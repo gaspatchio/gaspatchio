@@ -27,7 +27,7 @@ import "./theme/tokens.css";
 /**
  * Every artifact block the exported page carries, in document order.
  *
- * One from `gspio calc-graph --html`; two from `gspio diff --html`, the later
+ * One from `gspio audit export --html`; two from `gspio audit diff --html`, the later
  * document first and the earlier second, which is the order `render()` writes
  * them in and the order this page reads them in.
  */
@@ -49,7 +49,7 @@ function artifactLabels(): (string | undefined)[] {
 }
 
 /**
- * How far each line moved over the whole book, where `gspio diff --html` read
+ * How far each line moved over the whole book, where `gspio audit diff --html` read
  * the two runs' results files and carried its measurement in a block of its
  * own; null where the page carries none.
  */
@@ -73,7 +73,7 @@ if (root) {
     ) : (
       // The first artifact is the page. A second is the document it is being
       // compared against — the earlier of the two, written second by `gspio
-      // diff --html` — and what moved between them is derived in the page. A
+      // audit diff --html` — and what moved between them is derived in the page. A
       // second block that is not the same model is refused by name, travels as
       // the notice, and leaves the first a page on its own.
       <App

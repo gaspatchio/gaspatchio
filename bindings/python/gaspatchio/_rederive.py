@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # ABOUTME: Rebuilds a model's graph from the files in hand, in a process of its own.
-# ABOUTME: Run by `gspio verify --model` as `python -m gaspatchio._rederive`; no import.
+# ABOUTME: Run by `gspio audit verify --model` as `python -m gaspatchio._rederive`.
 """The graph a model's files build here, taken in a fresh process.
 
-``gspio verify --model`` decides the model by rebuilding its graph: the model
+``gspio audit verify --model`` decides the model by rebuilding its graph: the model
 file is imported, its ``main`` is run over the policy data given -- or the
-scenario plan given is composed over it -- exactly as ``gspio calc-graph``
+scenario plan given is composed over it -- exactly as ``gspio audit export``
 builds the frame it exports, and the graph is fingerprinted. Nothing is
 collected, so no value is computed and the cost does not grow with the book.
 
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
-# The function a model file declares its calculation in, as calc-graph reads it.
+# The function a model file declares its calculation in, as audit export reads it.
 _MODEL_FUNCTION = "main"
 
 # What a calculation that hands the engine a Python function is called, and
@@ -52,7 +52,7 @@ _PYTHON_FUNCTION = "a Python function (map_batches, map_elements or rolling_map)
 def _frame_of(
     model: Path, book_path: Path, scenarios: Path | None
 ) -> tuple[ActuarialFrame, list[str]]:
-    """Return the frame calc-graph exports for these files, built and not collected.
+    """Return the frame audit export exports for these files, built and not collected.
 
     With the book's own columns, which the export is handed beside the frame:
     they are what tells a column the data arrived with from one nothing
@@ -146,7 +146,7 @@ def rebuilt(model: Path, book_path: Path, scenarios: Path | None) -> dict[str, A
     """Return the graph these files build here, as the JSON the caller reads.
 
     The graph is the one an export of the frame writes -- folded with the
-    book's columns, by the exporter calc-graph uses -- with no values: the
+    book's columns, by the exporter audit export uses -- with no values: the
     frame is never collected, so nothing is computed, and the document's
     fingerprints are the answer.
     """

@@ -67,8 +67,8 @@ class StringNamespace:
             " A line written through .polars_native() records as "
             "engine_native: it runs only on Polars, and so does every "
             "calculation that reads it -- af.graph.tiers() (or gspio "
-            "graph tiers) names the line, and gspio validate --engine "
-            "jax names it and every calculation that reads it."
+            "audit tiers) names the line, and gspio audit validate "
+            "--engine jax names it and every calculation that reads it."
         )
         raise AttributeError(msg)
 
@@ -162,8 +162,8 @@ class ListNamespace:
             " A line written through .polars_native() records as "
             "engine_native: it runs only on Polars, and so does every "
             "calculation that reads it -- af.graph.tiers() (or gspio "
-            "graph tiers) names the line, and gspio validate --engine "
-            "jax names it and every calculation that reads it."
+            "audit tiers) names the line, and gspio audit validate "
+            "--engine jax names it and every calculation that reads it."
         )
         raise AttributeError(msg)
 

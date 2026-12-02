@@ -1,0 +1,989 @@
+{
+  "schema": "gaspatchio-graph/v0-preview.3",
+  "profile": "audit",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "producer": {
+    "name": "gaspatchio",
+    "version": "1.0.0",
+    "versions": {
+      "core_version": "1.0.0",
+      "extension_version": "1.0.0",
+      "polars_version": "1.42.1",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python_version": "3.13.0",
+      "extension_sha256": "sha256:35bfe91cc3ea62894614ee0594d4d83b907b9c23d36c9a3ff6b52bf0624730fd",
+      "imports": {}
+    }
+  },
+  "created_at": "2026-12-01T19:16:01Z",
+  "model": {
+    "label": null,
+    "source_path": "frozen_rollforward.py",
+    "source_sha": "sha256:eb9639744d0eae81a3577a75e8f6f73a400bef271e581c2fcf20be5145630efe",
+    "modules": [],
+    "git": null,
+    "model_points": {
+      "path": "book.parquet",
+      "fingerprint": "sha256:5bcc58ac3f6042904a0a1eecd7b5d2c215306557cffab57eb358cd5ee304740e"
+    },
+    "results": {
+      "path": "model.results.parquet",
+      "fingerprint": "sha256:81d9c68d15bb050f7f4033d9667c701a5a2dede340c597227831fe4b5025f603"
+    }
+  },
+  "graph_fingerprint": "sha256:2333bc56b0566146222ca5e4116202df166b3f2ae63139cfbc306193adcbe722",
+  "formulas_fingerprint": "sha256:40743ca89ea7155cbc9bff6df018edfd34322e968acdf6caa0ea7e5d9a2a2d5d",
+  "book": {
+    "columns": [
+      "av_init",
+      "fund_return",
+      "me_charge",
+      "policy_id"
+    ],
+    "digest": "sha256:c68eed26da21c924dc66af03c87ed0cf4b1a03477da91a8c0fd4c8e4e8075e72"
+  },
+  "facets_used": [
+    "gaspatchio_column_transformation"
+  ],
+  "facets_required": [],
+  "nodes": [
+    {
+      "id": "policy_id",
+      "column": "policy_id",
+      "version": null,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b398b35427f0f53c4e58d7cef7eec6c65b1f946cfc1d9785381196ef10541a59",
+      "fingerprint": "sha256:78b37d7dd3523f7be5e475317b76036afa247a5657685f9f33267fd531412ef2",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        "F-001",
+        "F-002"
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "av_init",
+      "column": "av_init",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:a8de6c7182bec667bdd3e28deb10716c729b6739a00bc5ceadaaa1dd6c5599bc",
+      "fingerprint": "sha256:feb867e3a8481b16b4acef6e06e84b202ee4a41611a375cb3b55f9a986eafb28",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        50000.0,
+        120000.0
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "fund_return",
+      "column": "fund_return",
+      "version": null,
+      "kind": "input",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:c54e4680aee0f9a16e57078ff0614e58c6d0940dc0c3568eb2160faf04ecc154",
+      "fingerprint": "sha256:7f2445aa1cd4ffa88b7df253c3347d078596e2b588c9433b3e034a6ed51d3d09",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        [
+          0.004,
+          -0.012,
+          0.007,
+          0.002,
+          -0.003,
+          0.009
+        ],
+        [
+          0.006,
+          0.001,
+          -0.02,
+          0.011,
+          0.004,
+          -0.001
+        ]
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "me_charge",
+      "column": "me_charge",
+      "version": null,
+      "kind": "input",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:0f393a0cc831b5072b39d96baa0d9b339c63036b783632e87dcc71851e44d798",
+      "fingerprint": "sha256:db4f126929f9a0b71eee445de9103be4e56613de52be2fb10568d8075ebbef20",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        [
+          0.0012,
+          0.0012,
+          0.0012,
+          0.0012,
+          0.0012,
+          0.0012
+        ],
+        [
+          0.001,
+          0.001,
+          0.001,
+          0.001,
+          0.001,
+          0.001
+        ]
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "projection_start_date@1",
+      "column": "projection_start_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:1ba52a8a8332a2413cceed830ea0507143671d7ab69ef647e0a76a56e3e3a255",
+      "fingerprint": "sha256:3634d25d87ea4355e13e7b942a3f6f653c11987519ffbc3017dc3a6ecff31cce",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_rollforward.py:15",
+      "facets": {},
+      "value_sample": [
+        "2025-01-31",
+        "2025-01-31"
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-01-31",
+            "result": "2025-01-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-01-31",
+            "result": "2025-01-31"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "projection_end_date@1",
+      "column": "projection_end_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:1ba52a8a8332a2413cceed830ea0507143671d7ab69ef647e0a76a56e3e3a255",
+      "fingerprint": "sha256:3634d25d87ea4355e13e7b942a3f6f653c11987519ffbc3017dc3a6ecff31cce",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_rollforward.py:15",
+      "facets": {},
+      "value_sample": [
+        "2025-07-31",
+        "2025-07-31"
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-07-31",
+            "result": "2025-07-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-07-31",
+            "result": "2025-07-31"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "num_proj_months@1",
+      "column": "num_proj_months",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:1ba52a8a8332a2413cceed830ea0507143671d7ab69ef647e0a76a56e3e3a255",
+      "fingerprint": "sha256:3634d25d87ea4355e13e7b942a3f6f653c11987519ffbc3017dc3a6ecff31cce",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_rollforward.py:15",
+      "facets": {},
+      "value_sample": [
+        7,
+        7
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "7",
+            "result": 7
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "7",
+            "result": 7
+          }
+        ]
+      ]
+    },
+    {
+      "id": "month@1",
+      "column": "month",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:1ba52a8a8332a2413cceed830ea0507143671d7ab69ef647e0a76a56e3e3a255",
+      "fingerprint": "sha256:3634d25d87ea4355e13e7b942a3f6f653c11987519ffbc3017dc3a6ecff31cce",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_rollforward.py:15",
+      "facets": {},
+      "value_sample": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (7 periods)",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 1, 2, \u2025, 6]  (7 periods)",
+            "result": 0,
+            "shape": "7 periods \u00b7 first 0 \u00b7 last 6 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 7."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (7 periods)",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 1, 2, \u2025, 6]  (7 periods)",
+            "result": 0,
+            "shape": "7 periods \u00b7 first 0 \u00b7 last 6 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 7."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "state:av@eop",
+      "column": null,
+      "version": null,
+      "kind": "state",
+      "dtype": "unknown",
+      "shape": "list",
+      "provenance": null,
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:47a81cd6618de9c29cd589e8fa5fd5a95586ba70769e9d2c259a7a3d367f427f",
+      "fingerprint": "sha256:8e343e7ff229961b9b9afed0d111c70da6db61269103668c6a629d673adadf3b",
+      "in_final_schema": false,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        [
+          50139.76,
+          49478.637180544,
+          49765.19765563884,
+          49804.890377288975,
+          49595.88913530972,
+          49982.20143496247
+        ],
+        [
+          120599.28,
+          120599.15940071997,
+          118068.98903649286,
+          119248.38016797838,
+          119605.64831496164,
+          119366.55662398004
+        ]
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "rollforward:8aca2606070b",
+      "column": null,
+      "version": null,
+      "kind": "rollforward",
+      "dtype": "unknown",
+      "shape": "unknown",
+      "provenance": "rollforward",
+      "formula": null,
+      "reads": [
+        "av_init",
+        "fund_return",
+        "state:av@eop",
+        "me_charge"
+      ],
+      "reads_assumptions": [
+        "schedule:ab9a28f8"
+      ],
+      "tier": "core",
+      "local_fingerprint": "sha256:eee8fee1a98bacc94702f0637fe6e7ad2556aad7279a34963b77a52f319903ac",
+      "fingerprint": "sha256:fca9929fb1daed08b429f02c6b8544594ba31b332e10ed688d04e4e8f59fd0cc",
+      "in_final_schema": false,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "av_init",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            },
+            {
+              "source": "fund_return",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": "first",
+                    "to": 0
+                  }
+                }
+              ]
+            },
+            {
+              "source": "state:av@eop",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "me_charge",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": "first",
+                    "to": 0
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "states": [
+        "av"
+      ],
+      "increments": [
+        {
+          "ordinal": 1,
+          "label": "fund_return",
+          "operation": "Grow",
+          "target": "av@eop",
+          "reads_running_balance": true
+        },
+        {
+          "ordinal": 2,
+          "label": "me_charge",
+          "operation": "Charge",
+          "target": "av@eop",
+          "reads_running_balance": true
+        },
+        {
+          "ordinal": 3,
+          "label": null,
+          "operation": "Floor",
+          "target": "av@eop",
+          "reads_running_balance": true
+        }
+      ],
+      "rollforward": {
+        "points": [
+          "bop",
+          "eop"
+        ],
+        "states": [
+          {
+            "name": "av",
+            "init": {
+              "op": "col",
+              "name": "av_init"
+            }
+          }
+        ],
+        "increments": [
+          {
+            "label": "fund_return",
+            "operation": "Grow",
+            "target": "av@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "col",
+                "name": "fund_return"
+              },
+              {
+                "op": "state",
+                "name": "av@eop"
+              }
+            ],
+            "settings": {
+              "round_charge": null
+            }
+          },
+          {
+            "label": "me_charge",
+            "operation": "Charge",
+            "target": "av@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "col",
+                "name": "me_charge"
+              },
+              {
+                "op": "state",
+                "name": "av@eop"
+              }
+            ],
+            "settings": {
+              "round_charge": null
+            }
+          },
+          {
+            "label": null,
+            "operation": "Floor",
+            "target": "av@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "state",
+                "name": "av@eop"
+              }
+            ],
+            "settings": {
+              "value": 0.0
+            }
+          }
+        ],
+        "track_increments": false,
+        "lapse_when_all_non_positive": [],
+        "contract_boundary": null,
+        "engine_binding": "portable",
+        "batch_axes": [
+          "policy"
+        ],
+        "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+      },
+      "movements": {
+        "fund_return": [
+          [
+            200.0,
+            -601.6771200000003,
+            346.35046026380587,
+            99.53039531127433,
+            -149.4146711318681,
+            446.3630022177822
+          ],
+          [
+            720.0,
+            120.59927999998035,
+            -2411.9831880144047,
+            1298.7588794014155,
+            476.9935206719092,
+            -119.60564831495867
+          ]
+        ],
+        "me_charge": [
+          [
+            -60.23999999999796,
+            -59.44569945600233,
+            -59.78998516896536,
+            -59.83767366113898,
+            -59.58657084738661,
+            -60.050702565029496
+          ],
+          [
+            -120.72000000000116,
+            -120.71987928000453,
+            -118.18717621271207,
+            -119.36774791589414,
+            -119.72537368864869,
+            -119.48604266664188
+          ]
+        ],
+        "floor@3": [
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        ]
+      },
+      "value_sample": [
+        null,
+        null
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "av@1",
+      "column": "av",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "compile_rollforward(fund).expr_for(\"av\")",
+      "reads": [
+        "rollforward:8aca2606070b"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "rollforward:8aca2606070b",
+        "state": "av@eop"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:140d4806b2392cc127e66ceb71e745c66bdef78f7aafa69b243473bd78fc6521",
+      "fingerprint": "sha256:dffefae354e815849c92689fe66e472977b91c5f621f50a677273af3b1d3826e",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_rollforward.py:25",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "rollforward:8aca2606070b",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          50139.76,
+          49478.637180544,
+          49765.19765563884,
+          49804.890377288975,
+          49595.88913530972,
+          49982.20143496247
+        ],
+        [
+          120599.28,
+          120599.15940071997,
+          118068.98903649286,
+          119248.38016797838,
+          119605.64831496164,
+          119366.55662398004
+        ]
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "fee@1",
+      "column": "fee",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.av * af.me_charge",
+      "reads": [
+        "av@1",
+        "me_charge"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:2d680a40e01aef252cedcb639e3990dbc000de09af3131751809cb2b6040e8cf",
+      "fingerprint": "sha256:04d420b030da35e048822f950bbd0ca11c81db26b8b7225ee39068f9c9a1b9f6",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_rollforward.py:26",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "av@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "me_charge",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          60.167711999999995,
+          59.37436461665279,
+          59.7182371867666,
+          59.765868452746766,
+          59.51506696237166,
+          59.978641721954965
+        ],
+        [
+          120.59928000000001,
+          120.59915940071998,
+          118.06898903649287,
+          119.24838016797838,
+          119.60564831496164,
+          119.36655662398005
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(av) * (me_charge)"
+          },
+          {
+            "step": 2,
+            "expr": "(([50139.8, 49478.6, 49765.2, \u2025, 49982.2])) * (([0.0012, 0.0012, 0.0012, \u2025, 0.0012]))  (6 periods)",
+            "values": {
+              "me_charge": "[0.0012, 0.0012, 0.0012, \u2025, 0.0012] (6 periods)",
+              "av": "[50139.8, 49478.6, 49765.2, \u2025, 49982.2] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[60.1677, 59.3744, 59.7182, \u2025, 59.9786]  (6 periods)",
+            "result": 60.167711999999995,
+            "shape": "6 periods \u00b7 first 60.1677 \u00b7 last 59.9786 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(av) * (me_charge)"
+          },
+          {
+            "step": 2,
+            "expr": "(([120599, 120599, 118069, \u2025, 119367])) * (([0.001, 0.001, 0.001, \u2025, 0.001]))  (6 periods)",
+            "values": {
+              "me_charge": "[0.001, 0.001, 0.001, \u2025, 0.001] (6 periods)",
+              "av": "[120599, 120599, 118069, \u2025, 119367] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[120.599, 120.599, 118.069, \u2025, 119.367]  (6 periods)",
+            "result": 120.59928000000001,
+            "shape": "6 periods \u00b7 first 120.599 \u00b7 last 119.367 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=2 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "av_init",
+      "target": "rollforward:8aca2606070b",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "fund_return",
+      "target": "rollforward:8aca2606070b",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state:av@eop",
+      "target": "rollforward:8aca2606070b",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "me_charge",
+      "target": "rollforward:8aca2606070b",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "rollforward:8aca2606070b",
+      "target": "av@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "av@1",
+      "target": "fee@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "me_charge",
+      "target": "fee@1",
+      "relationship": "DIRECT"
+    }
+  ],
+  "assumptions": [
+    {
+      "kind": "schedule",
+      "name": "schedule:ab9a28f8",
+      "fingerprint": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+      "payload": {
+        "kind": "from_calendar_grid",
+        "frequency": "1M",
+        "calendar": "NullCalendar",
+        "convention": "Unadjusted",
+        "day_count": "OneTwelfth",
+        "n_periods": 6,
+        "anchor": "month_end",
+        "start_date": "2025-01-31"
+      }
+    }
+  ],
+  "holes": [],
+  "boundaries": [],
+  "sources": [
+    {
+      "path": "frozen_rollforward.py",
+      "fingerprint": "sha256:eb9639744d0eae81a3577a75e8f6f73a400bef271e581c2fcf20be5145630efe",
+      "payload": {
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n# ruff: noqa: INP001\n\n\"\"\"A fund rolled forward: grown by its return, charged, and floored at zero.\"\"\"\n\nimport datetime\n\nfrom gaspatchio import ActuarialFrame, compile_rollforward\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Roll each policy's fund forward over six months.\"\"\"\n    af = af.projection.set(\n        start_date=datetime.date(2025, 1, 31), n_periods=6, frequency=\"monthly\"\n    )\n    fund = af.projection.rollforward(states={\"av\": af[\"av_init\"]})\n    (\n        fund[\"av\"]\n        .grow(af[\"fund_return\"], label=\"fund_return\")\n        .charge(af[\"me_charge\"], label=\"me_charge\")\n        .floor(value=0.0)\n    )\n    af.av = compile_rollforward(fund).expr_for(\"av\")\n    af.fee = af.av * af.me_charge\n    return af\n"
+      }
+    }
+  ],
+  "enrichment": {
+    "policy_id": "F-001",
+    "aggregation": null,
+    "periods": null,
+    "filter": null
+  },
+  "policies": [
+    {
+      "policy_id": "F-001",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 0 of 2 in book.parquet, selected by ':10'"
+    },
+    {
+      "policy_id": "F-002",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 1 of 2 in book.parquet, selected by ':10'"
+    }
+  ],
+  "facets": {},
+  "document_digest": "sha256:154a7193c7d0bbf353e62beb141a3d7a08cac479a4a3907df9cbd9b6ba718ab0"
+}

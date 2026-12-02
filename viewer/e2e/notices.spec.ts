@@ -15,7 +15,7 @@
  * never opened would fail the third.
  *
  * Both shapes of page, because both are what the command writes: one artifact
- * (`calc-graph --html`) and two (`diff --html`).
+ * (`audit export --html`) and two (`audit diff --html`).
  */
 
 import { readFileSync } from "node:fs";

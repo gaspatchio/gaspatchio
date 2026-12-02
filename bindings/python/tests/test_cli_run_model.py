@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# ABOUTME: Tests for `gspio run-model` file-loading behaviour.
+# ABOUTME: Tests for `gspio run` file-loading behaviour.
 # ABOUTME: Guards CSV/Parquet support and model-points paths outside the model's directory.
-"""Tests for the run-model CLI command's model-points loading."""
+"""Tests for the gspio run CLI command's model-points loading."""
 
 from pathlib import Path
 
@@ -51,7 +51,7 @@ def test_run_model_loads_data_from_separate_directory(tmp_path: Path, ext: str):
     data_path = data_dir / f"model_points{ext}"
     _write_data(data_path)
 
-    result = runner.invoke(app, ["run-model", str(model_path), str(data_path)])
+    result = runner.invoke(app, ["run", str(model_path), str(data_path)])
 
     assert result.exit_code == 0, result.output
     assert "doubled" in result.output
@@ -65,21 +65,21 @@ def test_run_model_loads_colocated_data(tmp_path: Path, ext: str):
     data_path = tmp_path / f"model_points{ext}"
     _write_data(data_path)
 
-    result = runner.invoke(app, ["run-model", str(model_path), str(data_path)])
+    result = runner.invoke(app, ["run", str(model_path), str(data_path)])
 
     assert result.exit_code == 0, result.output
 
 
 @pytest.mark.parametrize("ext", [".csv", ".parquet"])
-def test_run_single_policy_auto_detects_id_column(tmp_path: Path, ext: str):
-    """run-single-policy resolves the policy_id column without --policy-id-column."""
+def test_run_policies_auto_detects_id_column(tmp_path: Path, ext: str):
+    """``run --policies`` finds the policy_id column without --policy-id-column."""
     model_path = tmp_path / "model.py"
     model_path.write_text(MODEL_SRC)
     data_path = tmp_path / f"model_points{ext}"
     _write_data(data_path)
 
     result = runner.invoke(
-        app, ["run-single-policy", str(model_path), str(data_path), "A"]
+        app, ["run", str(model_path), str(data_path), "--policies", "A"]
     )
 
     assert result.exit_code == 0, result.output
@@ -119,7 +119,7 @@ def test_run_model_dataclass_with_future_annotations(tmp_path: Path):
     data_path = tmp_path / "model_points.parquet"
     _write_data(data_path)
 
-    result = runner.invoke(app, ["run-model", str(model_path), str(data_path)])
+    result = runner.invoke(app, ["run", str(model_path), str(data_path)])
 
     assert result.exit_code == 0, result.output
     assert "doubled" in result.output

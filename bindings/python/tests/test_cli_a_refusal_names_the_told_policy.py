@@ -4,8 +4,8 @@
 
 """Every run door names a refused policy by the ``--policy-id-column`` it was told.
 
-``gspio run-model`` and ``run-single-policy`` named the policy by the column
-the run was told; ``gspio calc-graph`` ran the model outside that telling, so
+``gspio run`` and ``run --policies`` named the policy by the column
+the run was told; ``gspio audit export`` ran the model outside that telling, so
 a book keyed by ``pid`` got ``Policy: row 1`` -- no identifier -- under the
 same flag.
 """
@@ -46,20 +46,19 @@ def _files(tmp_path: Path) -> tuple[str, str]:
 
 
 @pytest.mark.parametrize(
-    "door",
+    ("command", "options"),
     [
-        ["run-model"],
-        ["calc-graph", "--artifact", "{tmp}/a.json"],
+        (("run",), []),
+        (("audit", "export"), ["--output", "{tmp}/a.json"]),
     ],
-    ids=["run-model", "calc-graph"],
+    ids=["run", "audit export"],
 )
 def test_the_told_column_names_the_refused_policy(
-    tmp_path: Path, door: list[str]
+    tmp_path: Path, command: tuple[str, ...], options: list[str]
 ) -> None:
     model, book = _files(tmp_path)
-    command, *options = door
     arguments = [
-        command,
+        *command,
         model,
         book,
         *(option.format(tmp=tmp_path) for option in options),

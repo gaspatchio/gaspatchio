@@ -116,6 +116,8 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEFAULT_SELECTION",
+    "NothingSelectedError",
+    "OverTheCeilingError",
     "PolicySelectionError",
     "SelectedPolicy",
     "refuse_over_the_ceiling",
@@ -160,6 +162,27 @@ _ALL: Final[str] = "all"
 
 class PolicySelectionError(ValueError):
     """A selection that names no honest set of model points."""
+
+
+class NothingSelectedError(PolicySelectionError):
+    """A selection that names nothing in the book: no row, not one too many.
+
+    A kind of :class:`PolicySelectionError`, told apart because the command
+    line answers it with its own status (3): the policies asked for are not
+    in the book. Every other refusal of a selection -- an id two rows answer
+    to, a step of nothing, a column the book lacks, a row the model dropped
+    -- names something but no one honest answer, and is no answer (2).
+    """
+
+
+class OverTheCeilingError(PolicySelectionError):
+    """A document the selected policies make, heavier than the caller would accept.
+
+    A kind of :class:`PolicySelectionError`, so a caller catching that one
+    still catches this; told apart because the policies are in the book --
+    it is the file they would make that is over the limit, which the command
+    line answers as no answer (status 2) rather than as nothing selected.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,7 +301,7 @@ def select_policies(  # noqa: PLR0913 — one parameter per thing a sentence or 
     identifiers = _identifiers(book, id_column, total)
     positions = tuple(range(total)) if kept is None else tuple(kept)
     if not positions:
-        raise PolicySelectionError(_a_cut_with_nothing_in_it(cut, source, total))
+        raise NothingSelectedError(_a_cut_with_nothing_in_it(cut, source, total))
     among = _among(cut, positions)
     chosen: dict[int, SelectedPolicy] = {}
     for spec in specs or (DEFAULT_SELECTION,):
@@ -434,7 +457,7 @@ def _by_identity(  # noqa: PLR0913 — one parameter per thing a refusal has to 
     """
     total = len(identifiers)
     if not wanted:
-        raise PolicySelectionError(_named_nothing(spec, source=source, total=total))
+        raise NothingSelectedError(_named_nothing(spec, source=source, total=total))
     if id_column is None:
         raise PolicySelectionError(_no_identifier_column(wanted, source=source))
     rows: dict[str, list[int]] = {}
@@ -446,7 +469,7 @@ def _by_identity(  # noqa: PLR0913 — one parameter per thing a refusal has to 
     for identifier in wanted:
         found = rows.get(identifier)
         if not found:
-            raise PolicySelectionError(
+            raise NothingSelectedError(
                 _no_such_policy(
                     identifier,
                     id_column=id_column,
@@ -503,7 +526,7 @@ def _slice(
         raise PolicySelectionError(_a_step_of_nothing(spec))
     rows = list(positions)[slice(*bounds)]
     if not rows:
-        raise PolicySelectionError(
+        raise NothingSelectedError(
             _an_empty_slice(spec, source=source, total=len(positions))
         )
     return [
@@ -629,11 +652,11 @@ def _spread(  # noqa: PLR0913 — one parameter per thing a refusal or a sentenc
     total = len(positions)
     count, _, column = spec[len(_SPREAD) :].partition("@")
     if not column:
-        raise PolicySelectionError(_named_nothing(spec, source=source, total=total))
+        raise NothingSelectedError(_named_nothing(spec, source=source, total=total))
     try:
         points = int(count)
     except ValueError:
-        raise PolicySelectionError(
+        raise NothingSelectedError(
             _named_nothing(spec, source=source, total=total)
         ) from None
     if points < 1:
@@ -838,8 +861,9 @@ def refuse_over_the_ceiling(measured: int, limit: int) -> None:
         limit: The ceiling the caller set, in bytes.
 
     Raises:
-        PolicySelectionError: If ``measured`` is over ``limit``.
+        OverTheCeilingError: If ``measured`` is over ``limit``; a
+            :class:`PolicySelectionError`.
 
     """
     if measured > limit:
-        raise PolicySelectionError(_too_large(measured, limit))
+        raise OverTheCeilingError(_too_large(measured, limit))

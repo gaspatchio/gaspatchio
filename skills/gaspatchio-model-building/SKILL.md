@@ -25,6 +25,7 @@ Every concept in this skill has a worked example in the tutorial:
 - Data enrichment, BEF_DECR, **`accumulate()` for recursive calculations** → Level 4 (`tutorial/level-4-lifelib/`)
 - Reconciliation gaps including `accumulate()` vs `cum_prod()` → Level 3 Step 06 (`tutorial/level-3-mini-va/steps/06-reconcile/`)
 - Scenarios → Level 5 (`tutorial/level-5-scenarios/`)
+- Multi-state (`StateGraph`, clock, select tables, DLR/ALR, the grid) → `gspio tutorial init disability-income`
 
 Start from the level closest to your target and adapt: Level 3 base is an 11-section model with inline data, Steps 01-05 each add one feature, and Level 4 is the 860-line production model reconciled to 0.0000% against lifelib.
 
@@ -88,7 +89,7 @@ After examining the source data or specification but BEFORE writing any model co
 |---|---|---|---|
 | **Standard projection** | Per-policy, uniform timeline, decrement-driven (life, annuity, mortgage) | Three-phase pattern (Phase 1 setup → Phase 2 timeline → Phase 3 calculations). This is the default. | `af.projection.set`, `cumulative_survival`, `Table.lookup` |
 | **Linear recurrence (closed-form)** | Values at time *t* depend on state at *t-1* via a *single* multiply-and-add — fund balances under deterministic returns, cumulative gains, term-life reserve accumulation — or on *t+1*, a reserve rolled back from the last period (`V[t] = v[t]·V[t+1] + cf[t]`). Charges DO NOT depend on the running balance. | Use `accumulate()` — pre-compute the multiply and add components as list columns, then walk the recurrence in one closed-form pass; `reverse=True` rolls it back from each policy's own last period. Faster + reads as a closed-form. | `accumulate`, `previous_period`, `cum_prod` |
-| **Multi-state occupancy** | Probability moving between states — disability with recovery, levels of care; often a Thiele or Kolmogorov grid with no dates. | **Not the rollforward.** One `accumulate()` per state on the fixed-step axis, each state's inflow reading only states already computed; with recovery, sweeps until a sweep changes nothing. See [references/recursive-patterns.md](references/recursive-patterns.md) Pattern 6. | `projection.set(n_periods=, step_years=)`, `accumulate`, `previous_period` |
+| **Multi-state product** | Rates keyed on state or time in state — DI, LTC. | **`StateGraph`, not the rollforward**: states, moves, clocks, payments; answers from the doors ([references/multi-state.md](references/multi-state.md)). A hand-built Kolmogorov sheet matched cell by cell: per-state `accumulate()` (Pattern 6). | `StateGraph`, `clock`, `time_in`, `held_reserve`, `grid` |
 | **State-machine rollforward** | Within-period charges depend on the running balance (COI on net amount at risk, IUL floor/cap, GMDB ratchet). The recurrence ISN'T expressible as a single multiply-and-add. | Use `af.projection.rollforward(states={…})` — a typed state-machine builder. Each `.add` / `.charge` / `.grow` / `.deduct_nar` / `.ratchet` declares a within-period step; `compile_rollforward` produces an inspectable, fingerprinted model. Several balances are fine (a GMDB ratchet reads the fund); probability moving between states is the row above. | `rollforward`, `RollforwardBuilder`, `compile_rollforward`, `CompiledRollforward.expr_for` |
 | **Fund / portfolio aggregate** | Per-entity calculations → aggregate → fund-level outputs (NAV, P&L, balance sheet) | Phase 1-3 per-entity using AF, then `group_by` aggregation. Fund-level financials may use sequential operations IF there are cross-line dependencies. | `accumulate`, `group_by`, see [references/aggregate-patterns.md](references/aggregate-patterns.md) |
 | **Cash flow waterfall** | Sequential allocation with priority rules (debt service, distributions) | `when/then/otherwise` chains for priority logic + `accumulate` for running balances | `when/then/otherwise`, `accumulate` |
@@ -109,7 +110,7 @@ silently three conversions in a row when skipped:
 
 > "Does the within-period charge depend on the running balance?" — Yes → rollforward. No → accumulate.
 >
-> "Is it probability moving between states, rather than a balance?" — per-state `accumulate`, never the rollforward.
+> "Is it probability moving between states, rather than a balance?" → `StateGraph` (a hand-built Kolmogorov sheet: per-state `accumulate`), never the rollforward.
 
 A UL fund grown by an interest rate + reduced by an admin fee on the running balance is a state-machine. The same fund grown by an interest rate + reduced by a flat dollar fee is a linear recurrence. The dollar fee can be pre-computed as a list column; the AV-proportional fee can't.
 
@@ -130,17 +131,17 @@ If the model doesn't fit any class above, load [references/recursive-patterns.md
 Always use `uv run` for Python commands — the system Python does not have gaspatchio or polars installed:
 
 ```bash
-uv run gspio run-model model.py data.parquet                                        # full run
-uv run gspio run-single-policy model.py data.parquet 123                            # single policy (POSITIONAL arg)
-uv run gspio run-single-policy model.py data.parquet 123 --output-file /tmp/r.parquet  # save to parquet
-uv run python3 -c "import polars as pl; ..."                                        # inline scripts
+uv run gspio run model.py data.parquet                                  # full run
+uv run gspio run model.py data.parquet --policies 123                   # single policy, period by period
+uv run gspio run model.py data.parquet --policies 123 -o /tmp/r.parquet  # save to parquet
+uv run python3 -c "import polars as pl; ..."                            # inline scripts
 ```
 
-**Agent workflow**: Always use `--output-file` to save model results as parquet. Read the parquet with `gspio describe --json` or inline Polars for validation. Do NOT parse stdout.
+**Agent workflow**: Always use `-o` to save model results as parquet. Read the parquet with `gspio describe --json` or inline Polars for validation. Do NOT parse stdout.
 
-**Portfolio scale**: `gspio run-model` and `af.collect()` materialise the full result and OOM at portfolio scale. Use the memory-bounded runners: `run_aggregated(model_fn, mp, aggregations)` for portfolio aggregates (BEL, CTE, term structure; `engine="jax"` for a book too big to hold or on a GPU), and `run_to_parquet(model_fn, mp, output_dir)` for full per-policy output as parquet shards. API, gotchas and examples: [references/running-at-scale.md](references/running-at-scale.md).
+**Portfolio scale — decide by the deliverable.** A total, a per-period vector or a tail metric (BEL, CTE): `run --aggregate aggs.json -o totals.json`, which folds the book in batches and writes no per-policy file (`run_aggregated` in Python). Every policy needed: `-o results.parquet` (`run_to_parquet`). Without `-o`, `run` and `af.collect()` hold the whole result. Details: [references/running-at-scale.md](references/running-at-scale.md).
 
-Model directories (e.g., `my-model/`) are NOT Python packages. To import a model file programmatically from a driver script, use `importlib.util.spec_from_file_location()`. Inside the model, import your own helper modules by name — `import my_helpers` or `from my_helpers import load_tables`, at the top of the model file — never by path: the audit record's `model.modules` lists only what import statements name, so a helper loaded through `importlib`, `runpy` or `exec` is not on the record, and `gspio verify --model` reports the modules as "could not be checked".
+Model directories (e.g., `my-model/`) are NOT Python packages. To import a model file programmatically from a driver script, use `importlib.util.spec_from_file_location()`. Inside the model, import your own helper modules by name — `import my_helpers` or `from my_helpers import load_tables`, at the top of the model file — never by path: the audit record's `model.modules` lists only what import statements name, so a helper loaded through `importlib`, `runpy` or `exec` is not on the record, and `gspio audit verify --model` reports the modules as "could not be checked".
 
 ---
 
@@ -155,7 +156,7 @@ import datetime
 # Phase 1: Assumption loading (module-level or helper functions)
 def load_assumptions():
     # Hand Table the file path: the audit file then records where the table was
-    # read from, and `gspio verify --assumptions` can decide it against that file.
+    # read from, and `gspio audit verify --assumptions` can decide it against that file.
     mort = Table(name="mortality", source="assumptions/mortality.parquet",
                  dimensions={"age": "age"}, value="rate")
     return {"mortality": mort}
@@ -237,10 +238,10 @@ gmxb = space_params.filter(pl.col("space") == "GMXB").select(["expense_acq", "ex
 mp = mp.join(gmxb, how="cross")     # each parameter arrives as a model-point column
 ```
 
-Keep a parameter a model-point column (or a one-row `Table` read). A number pulled out with
-`.item()` and written into a formula is a bare literal on the record: nothing says which file
-or row it came from, and a scenario shock cannot name it — a `column=` shock names a
-model-point column.
+Keep an assumption an owner changes (a rate, a loading) a model-point column or a one-row
+`Table` read: pulled out with `.item()` into a formula it is a bare literal, naming no file
+or row, that no `column=` shock can name. Any other fixed number may be a named
+module-level constant; `source_sha` and the fingerprint pin it.
 
 **Wide-to-long unpivot:**
 ```python
@@ -287,6 +288,7 @@ Load these when working in the relevant area:
 | **Gotchas** | [references/gotchas.md](references/gotchas.md) | Before the first calculation — the commonest mistakes, one line each |
 | **Common mistakes** | [references/common-mistakes.md](references/common-mistakes.md) | Troubleshooting — full annotated list of real failures |
 | **Recursive patterns** | [references/recursive-patterns.md](references/recursive-patterns.md) | Account value rollforward, cumulative gains, reserve rollforward, running balances |
+| **Multi-state** | [references/multi-state.md](references/multi-state.md) | `StateGraph` idioms, DLR and ALR |
 | **Aggregate patterns** | [references/aggregate-patterns.md](references/aggregate-patterns.md) | Fund models, per-entity → fund-level P&L, balance sheet, NAV |
 | **Running at scale** | [references/running-at-scale.md](references/running-at-scale.md) | `run_aggregated` (fold to aggregates) and `run_to_parquet` (full output) — memory-bounded portfolio execution |
 
@@ -297,13 +299,13 @@ Load these when working in the relevant area:
 **Before writing any model code**, confirm:
 
 1. **Per-entity calculations will use ActuarialFrame operations** (column assignments, `when/then`, accessor methods), NOT Python `for` loops over entities or time periods
-2. **Sequential dependencies will use `accumulate()`**, NOT running state variables in a loop
+2. **Sequential dependencies will use `accumulate()`** (or `StateGraph` for a multi-state product), NOT running state variables in a loop
 3. **Aggregation will use `group_by().agg()`**, NOT iterating over groups
 
 If you believe the model genuinely requires Python loops (this should be extremely rare), you MUST:
 1. Search `uv run gspio docs` for an alternative (try: "accumulate", "group_by", "previous_period")
 2. State explicitly WHY no gaspatchio API covers this case
-3. Limit loops to the smallest possible scope — never loop over both entities AND time periods
+3. Never loop over entities AND periods. Allowed: an unstable sheet step (references/recursive-patterns.md)
 
 **Red flags that you're about to write anti-pattern code:**
 - `for inv in df.iter_rows()` — use AF column operations instead
@@ -317,11 +319,11 @@ If you believe the model genuinely requires Python loops (this should be extreme
 ## Validate Incrementally
 
 - Build in **sections**, not entire models at once.
-- After each section: `uv run gspio run-single-policy model.py data.parquet 1 --output-file /tmp/result.parquet` and check output for a single policy.
+- After each section: `uv run gspio run model.py data.parquet --policies 1 -o /tmp/result.parquet` and check output for a single policy.
 - Only move on when the current section is clearly correct.
 - **REQUIRED:** If reconciling against a reference (Excel, lifelib, vendor output), invoke `gaspatchio-model-reconciliation` **before writing any reconciliation code**. Do not write your own diff scripts.
 - **REQUIRED:** If running scenarios (stress tests, sensitivities, shocks), invoke `gaspatchio-model-scenarios` **before writing a scenario runner**. Do not write scenarios.py from scratch.
-- **REQUIRED:** When the model is complete, invoke `gaspatchio-model-review` **before claiming the work is done**.
+- **Recommended:** When the model is complete, invoke `gaspatchio-model-review`. It is optional: a build that skips it has not failed.
 
 ## Red Flags — You Are Skipping a Required Skill
 
@@ -330,12 +332,12 @@ If you catch yourself thinking any of these, STOP:
 | Thought | Reality |
 |---------|---------|
 | "I'll just write a quick reconciliation script" | The reconciliation skill has structured diagnostics. Invoke it. |
-| "The model runs, so it's correct" | Running != correct. Invoke model-review. |
+| "The model runs, so it's correct" | Running != correct. Check the completion gate below; model-review is recommended. |
 | "I can check a few outputs manually" | Spot-checking misses systematic errors. Invoke model-reconciliation. |
 | "I'll add scenarios later" | Scenario structure affects model design. Invoke model-scenarios now. |
 | "The user didn't ask for reconciliation" | If there is a reference to match against, reconciliation is implied. |
 | "I already know how to write a scenarios runner" | Your runner won't follow the two-script pattern or use shock composables. Invoke the skill. |
-| "This model type doesn't fit gaspatchio's pattern" | Classify the model first. Recursive → accumulate. Aggregate → group_by. Check references. |
+| "This model type doesn't fit gaspatchio's pattern" | Classify the model first. Recursive → accumulate. Multi-state → StateGraph. Aggregate → group_by. Check references. |
 | "I'll just use a for loop, it's simpler" | Loops defeat vectorization. Look up accumulate, previous_period, when/then first. |
 | "There are only N entities, loops won't be slow" | Correctness matters more than speed. AF patterns are also more readable and auditable. |
 
@@ -350,7 +352,9 @@ If you catch yourself thinking any of these, STOP:
 **REQUIRED next steps (invoke these, do not skip):**
 - `gaspatchio-model-reconciliation` — when a reference model exists (Excel, lifelib, vendor)
 - `gaspatchio-model-scenarios` — when stress tests, sensitivities, or what-if analysis is needed
-- `gaspatchio-model-review` — always, before claiming the model is complete
+
+**Recommended next step (optional):**
+- `gaspatchio-model-review` — when the model is complete
 
 **Use when needed:**
 - `gaspatchio-extending` — when a needed calculation doesn't exist as a built-in method
@@ -364,9 +368,9 @@ Before claiming the model is complete, verify ALL of these:
 - [ ] No Python for-loops over rows (no `for row in df.iter_rows()`)
 - [ ] All sections have header comments (SECTION 1, SECTION 2, etc.)
 - [ ] All `Table.lookup()` calls verified with `uv run gspio docs "Table.lookup"`
-- [ ] Model runs without errors: `uv run gspio run-single-policy model.py data.parquet 1 --output-file /tmp/result.parquet`
+- [ ] Model runs without errors: `uv run gspio run model.py data.parquet --policies 1 -o /tmp/result.parquet`
 - [ ] Key outputs have expected signs (claims positive, net_cf can be negative)
 - [ ] All assumption Tables created with correct dimensions
-- [ ] No hardcoded magic numbers — all rates come from Table lookups or named constants
+- [ ] No bare literal assumptions: an owner-changed rate is a Table or model-point column
 
 This checklist is the completion gate for this skill.

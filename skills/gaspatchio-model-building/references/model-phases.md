@@ -11,10 +11,12 @@ Before the projection timeline, columns are **scalar** (one value per policy). T
 - Join external data (product params, surrender values)
 - Compute derived scalar attributes (age bands, flags, durations)
 
-A parameter that is one number for the run — an expense loading, a valuation rate — stays a
-model-point column (join it on, or cross-join a one-row frame) or a one-row `Table` read. Do
-not pull it out with `.item()` into a formula: the record then holds a bare literal that names
-no file or row, and a scenario's `column=` shock has no column to name.
+An assumption an owner changes that is one number for the run — an expense loading, a
+valuation rate — stays a model-point column (join it on, or cross-join a one-row frame) or a
+one-row `Table` read. Do not pull it out with `.item()` into a formula: the record then holds
+a bare literal that names no file or row, and a scenario's `column=` shock has no column to
+name. A fixed number that is not an assumption — a statutory rate, months in a year — may be
+a named module-level constant: `source_sha` and the graph fingerprint pin it.
 
 ### Stay on the Frame, Then `materialize()`
 
@@ -266,7 +268,7 @@ Production models have 10+ logical sections, not just 3 phases. Here is the real
 
 | Section | What it computes | Key patterns |
 |---------|-----------------|--------------|
-| 1. Assumptions | Load tables, join product params | `Table()`, `.collect()` + `.join()` OK here |
+| 1. Assumptions | Load tables, join product params | `Table()`, `af.join()`, then close setup with `af.materialize()` (not a `.collect()` round trip) |
 | 2. Time setup | `month`, `duration`, `age`, projection timeline | `af.projection.set()`, `af.projection.period_dates()`, date arithmetic |
 | 3. Mortality | Table lookup, scalars, annual→monthly | `Table.lookup()`, `.clip()`, `1-(1-q)^(1/12)` |
 | 4. Lapse | Base rate lookup, dynamic adjustment | ITM ratio, `.clip()` for caps/floors |
@@ -304,16 +306,16 @@ uv run gspio docs "cumulative_survival" -t code_example
 
 ```bash
 # Single policy — your primary debugging tool
-uv run gspio run-single-policy model.py data.parquet 123 -r 30 -f 5 -l 10
+uv run gspio run model.py data.parquet --policies 123 -r 30 -f 5 -l 10
 
 # Full model run
-uv run gspio run-model model.py data.parquet
+uv run gspio run model.py data.parquet
 
 # Describe data file structure
 uv run gspio describe data.parquet
 ```
 
-Use `run-single-policy` heavily. Verify each section produces correct output for one policy before proceeding.
+Use `run --policies` heavily. Verify each section produces correct output for one policy before proceeding.
 
 ---
 
@@ -321,10 +323,10 @@ Use `run-single-policy` heavily. Verify each section produces correct output for
 
 For production models with multiple decrements and new business:
 
-1. `pols_if_bef_mat` = survival × policy_count × (duration ≤ maturity) × (duration > 0)
-2. `pols_maturity` = pols_if_bef_mat × (duration == maturity_month)
+1. `pols_if_bef_mat` = `when((duration > 0) & (duration <= maturity_month)).then(survival × policy_count).otherwise(0.0)`
+2. `pols_maturity` = `when(duration == maturity_month).then(pols_if_bef_mat).otherwise(0.0)`
 3. `pols_if_bef_nb` = pols_if_bef_mat − pols_maturity
-4. `pols_new_biz` = policy_count × (duration == 0)
+4. `pols_new_biz` = `when(duration == 0).then(policy_count).otherwise(0.0)`
 5. `pols_if_bef_decr` = pols_if_bef_nb + pols_new_biz
 6. `pols_death` = pols_if_bef_decr × mort_rate_mth
 7. `pols_lapse` = (pols_if_bef_decr − pols_death) × lapse_rate_mth

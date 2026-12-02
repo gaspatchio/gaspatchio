@@ -224,12 +224,12 @@ def main() -> int:
         print("RESULT: ALL POINTS PASS")
     else:
         print("RESULT: RECONCILIATION FAILED")
-        print("Investigate mismatches using gspio run-single-policy:")
+        print("Investigate mismatches using gspio run --policies:")
         print(
-            "  uv run gspio run-single-policy "
+            "  uv run gspio run "
             "tutorial/level-3-mini-va/steps/06-reconcile/model_with_gaps.py "
-            "tutorial/level-4-lifelib/base/model_points.parquet 1 "
-            "--output-file /tmp/debug.parquet"
+            "tutorial/level-4-lifelib/base/model_points.parquet --policies 1 "
+            "-o /tmp/debug.parquet"
         )
     print("=" * 80)
 

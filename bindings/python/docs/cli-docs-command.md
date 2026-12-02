@@ -24,6 +24,8 @@ gspio docs <query> [OPTIONS]
 | `--search-type` | `-s` | hybrid | Search algorithm to use |
 | `--content-type` | `-t` | None | Filter by content type (can specify multiple) |
 | `--answer` | `-a` | False | Generate a synthesized answer instead of search results |
+| `--json` | `-j` | False | Print the results as one JSON document on stdout instead of text |
+| `--output` | `-o` | None | Also store the report `--json` prints in this file |
 
 ## Search Types (`-s`)
 
@@ -46,7 +48,9 @@ Filter results to specific documentation types. You can specify multiple `-t` fl
 
 ## Output Format
 
-Returns JSON with this structure:
+Prints readable text by default. Under `--json` (`-j`) it prints one JSON
+document on stdout instead, with this structure, and `-o FILE` stores the same
+document:
 
 ```json
 {

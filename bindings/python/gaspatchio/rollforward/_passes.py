@@ -9,8 +9,10 @@ used in TRACE-level logs; ``apply(ir)`` returns a transformed IR. Passes
 are pure functions over IRs (no shared mutable state); rerun-friendly.
 
 Pass chain:
-  Validate           — per-Op verify(); state/point consistency; a
-                       state opened at an expression is refused
+  Validate           — per-Op verify(); state/point consistency; each
+                       state's opening value held to one column of the
+                       frame or one finite number, and a number rewritten
+                       as the pl.lit(float) the record states
   ResolveStateRefs   — compile-time check that every StateRef points
                        at a declared state and a declared point
   FoldConstants      — pass-through; Polars's optimiser folds eagerly
@@ -21,13 +23,16 @@ Pass chain:
 
 from __future__ import annotations
 
+import decimal
 import math
-from dataclasses import dataclass, fields
+import numbers
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Protocol
 
 import polars as pl
 from loguru import logger
 
+from gaspatchio._semantic.ir import EngineNative, Lit, State
 from gaspatchio.frame.lowering.columns import column_reference
 from gaspatchio.frame.lowering.rules.schedule import _per_policy_period_count
 from gaspatchio.rollforward._canonical import canonical_form
@@ -44,10 +49,13 @@ from gaspatchio.rollforward._ops import (
     Ratchet,
     Round,
     Subtract,
+    increment_key,
 )
 from gaspatchio.rollforward._refs import StateRef
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from gaspatchio.rollforward._ir import IR
     from gaspatchio.rollforward._ops import Op
 
@@ -153,7 +161,12 @@ class Pass(Protocol):
 
 @dataclass(frozen=True)
 class Validate:
-    """Per-Op verify(), state/point consistency, the two label gates."""
+    """Per-Op verify(), state/point consistency, the label rules, opening values.
+
+    The one pass that rewrites what it reads: a state opened at a number is
+    rewritten as ``pl.lit(float)``, so the identity, the binding and the
+    kernel all read the value the record states.
+    """
 
     def name(self) -> str:
         return "validate"
@@ -181,22 +194,40 @@ class Validate:
                 raise _apply_refusal(op)
             # Per-Op verify (e.g., Charge negative-literal check)
             op.verify()
-            # When track_increments=True every label-bearing Op must have a label
-            if ir.track_increments:
-                op_fields = {f.name for f in fields(op)}  # type: ignore[arg-type]
-                if "label" in op_fields and getattr(op, "label", None) is None:
-                    msg = (
-                        "track_increments=True requires every label-bearing Op to "
-                        f"have label=...; {type(op).__name__} has label=None"
-                    )
-                    raise ValueError(msg)
+            # An unlabelled Op under track_increments takes the default key
+            # ``{kind}@{ordinal}``, as Floor and Round do (decided 2026-11-24):
+            # refusing it left an audit export that re-tracks
+            # an idiomatic model with no movement amounts at all.
         _verify_label_characters(ir)
         if ir.track_increments:
             _verify_unique_increment_labels(ir)
-        names, points = set(state_names), set(ir.points)
-        for state in ir.states:
-            _verify_opening_value(state.name, state.init, names, points)
-        return ir
+        point_names = set(ir.points)
+        inits = {s.name: s.init for s in ir.states}
+        # A read at the first point that no operation moves holds, at the
+        # first period, exactly what the state opens at -- and no other
+        # read does, so only these get the move that names the opening.
+        moved = {
+            target.canonical_name()
+            for target in (getattr(op, "target", None) for op in ir.transitions)
+            if target is not None
+        }
+        opening_reads = {
+            f"{s.name}{RESERVED_LABEL_CHARACTER}{ir.points[0]}" for s in ir.states
+        } - moved
+        openings = [
+            _opening_value(s.name, s.init, inits, point_names, opening_reads)
+            for s in ir.states
+        ]
+        if all(new is s.init for new, s in zip(openings, ir.states, strict=True)):
+            return ir
+        # A number is rewritten as the pl.lit(float) the record states, so
+        # the identity, the binding and the kernel all read that one value.
+        return replace(
+            ir,
+            states=tuple(
+                replace(s, init=new) for s, new in zip(ir.states, openings, strict=True)
+            ),
+        )
 
 
 @dataclass(frozen=True)
@@ -388,60 +419,205 @@ def _single_column_name(expr: pl.Expr, op_name: str, field_name: str) -> str:
     raise NotImplementedError(msg)
 
 
-def _verify_opening_value(
-    state: str, init: object, state_names: set[str], point_names: set[str]
-) -> None:
-    """Refuse a state opened at an expression, naming the move.
+def _opening_value(
+    state: str,
+    init: object,
+    inits: Mapping[str, object],
+    point_names: set[str],
+    opening_reads: set[str],
+) -> pl.Expr:
+    """Return the expression a state opens at, or refuse it under the state's name.
 
-    A compiled machine is identified by what it reads, and the record reads a
-    state's opening value through the classifier: a column, a declared
-    ``state@point``, or a literal is stated as what it is. Anything else
-    could only be recorded as an engine's display text, which drops
-    arguments -- ``.round(2)`` and ``.round(0)`` print alike -- so two
-    machines shared one identity and, in one process, the second compiled
-    ran the first's numbers. A number, a literal of one value, and a bare
-    column -- aliased or not -- open as they always have. A Series literal
-    prints as the word ``Series``, without its values, so it is refused too.
+    A state opens at one column of the frame or at one finite number -- the
+    two things the record can state as what they are, and the two a machine
+    has before it runs. A number, written bare or as ``pl.lit``, is returned
+    as ``pl.lit(float)``, so ``1000`` and ``1000.0`` compile to one machine.
+
+    Anything else is refused. A compiled machine is identified by what it
+    reads, and any other expression could only be recorded as an engine's
+    display text, which drops arguments: ``.round(2)`` and ``.round(0)``
+    print alike, so two machines shared one identity and, in one process,
+    the second compiled ran the first's numbers. Another state's running
+    value is refused too: it has no column until the machine has run, so a
+    state opened at it compiled and then failed when the model collected.
+    The classifier is the one the record reads the opening value through,
+    so what compiles and what the record can say are decided by one test.
     """
-    from gaspatchio._semantic.ir import EngineNative  # noqa: PLC0415
     from gaspatchio.frame.lowering.rules.rollforward import (  # noqa: PLC0415 — rules load lazily
         classify_operand_expression,
     )
 
+    if isinstance(init, str):
+        msg = (
+            f"The opening value of state {state!r} is the bare string "
+            f"{init!r}, which could be a column name or a value. For the "
+            f'column, open the state at af["{init}"] or pl.col("{init}"); a '
+            "state opens at one column of the frame or at one number."
+        )
+        raise NotImplementedError(msg)
+    if isinstance(init, numbers.Real) and not isinstance(init, bool):
+        try:
+            init = pl.lit(float(init))
+        except OverflowError:
+            raise NotImplementedError(_opening_overflow_refusal(state, init)) from None
+    elif isinstance(init, (bool, decimal.Decimal)):
+        raise NotImplementedError(_opening_literal_refusal(state, init))
     if not isinstance(init, pl.Expr):
-        return
+        msg = (
+            f"The opening value of state {state!r} is {init!r}, a "
+            f"{type(init).__name__}: a state opens at one column of the "
+            f'frame -- af["<column>"] -- or at one int or float.'
+        )
+        raise NotImplementedError(msg)
+    # An alias renames the output and changes nothing the machine reads, so
+    # an aliased column opens at that column, as it always has.
     bare = init.meta.undo_aliases()
+    node = classify_operand_expression(bare, set(inits), point_names)
+    if isinstance(node, Lit):
+        return pl.lit(node.value)
+    if isinstance(node, State):
+        raise NotImplementedError(
+            _opening_state_refusal(state, node.name, inits, opening_reads)
+        )
+    if not isinstance(node, EngineNative):
+        return init if bare.meta.eq(init) else bare
     if init.meta.is_literal(allow_aliasing=True):
-        if not _literal_is_one_value(bare):
-            raise NotImplementedError(_opening_series_refusal(state))
-        return
-    if isinstance(
-        classify_operand_expression(bare, state_names, point_names), EngineNative
-    ):
-        raise NotImplementedError(_opening_expression_refusal(state, init))
+        raise NotImplementedError(_opening_literal_refusal(state, _held(init)))
+    raise NotImplementedError(_opening_expression_refusal(state, init))
 
 
-def _literal_is_one_value(literal: pl.Expr) -> bool:
-    """Return whether a literal holds one plain value its display text states."""
-    if str(literal) == "Series":
-        return False
+def _held(init: pl.Expr) -> object:
+    """Return the value a literal holds, its values where it holds several."""
     try:
-        held = pl.select(literal).to_series()
-    except Exception:  # noqa: BLE001 -- a literal holding no value states none
-        return False
-    return len(held) == 1 and not held.dtype.is_nested()
+        held = pl.select(init).to_series()
+    except Exception:  # noqa: BLE001 -- the value is only for the message
+        return init
+    return held.item() if len(held) == 1 else held
 
 
-def _opening_series_refusal(state: str) -> str:
-    """Return the refusal for a state opened at a Series or nested literal."""
-    return (
-        f"The opening value of state {state!r} is a literal holding a Series "
-        "or a list, which a compiled rollforward records without its values, "
-        "so two different openings would share one identity and one would run "
-        "the other's numbers. Open the state at one number -- "
-        f"states={{{state!r}: 1000.0}} -- or at a column of the frame holding "
-        f'its value for each policy -- states={{{state!r}: af["<column>"]}}.'
+def _opening_literal_refusal(state: str, value: object) -> str:
+    """Return the refusal for a state opened at a value that is no amount.
+
+    Each kind of value gets the reason it is not one -- a flag, a value
+    that is not finite, a null, text, several values, a decimal -- so the
+    move a reader is given is the one that fixes what they wrote.
+    """
+    held = (
+        "or at a column of the frame holding it -- "
+        f'states={{{state!r}: af["<column>"]}}'
     )
+    move = f"Open the state at the number you mean, {held}."
+    if isinstance(value, bool):
+        reason = "a true/false flag, and a flag is not read as 1 or 0"
+    elif isinstance(value, float):
+        reason = "not finite, and every period the machine runs would carry it"
+    elif value is None:
+        reason = "a null, which holds no value at all"
+        move = (
+            f"Open the state at the number it starts from -- "
+            f"states={{{state!r}: 0.0}} for a balance that starts empty -- {held}."
+        )
+    elif isinstance(value, str):
+        reason = "text, and text is not read as a number"
+        if _parses_as_float(value):
+            move = f"Write the number itself: states={{{state!r}: {float(value)!r}}}."
+    elif isinstance(value, decimal.Decimal):
+        reason = (
+            "a decimal, and a compiled rollforward runs every balance in "
+            "64-bit floats, so the decimal would be rounded to one unseen"
+        )
+        if value.is_finite():
+            move = f"Write the float you mean: states={{{state!r}: {float(value)!r}}}."
+    elif isinstance(value, pl.Series):
+        value = value.to_list()
+        reason = "a list, and a state opens at one value for each policy"
+        move = f"Open the state at one number for every policy, {held}."
+    else:
+        reason = f"a {type(value).__name__}, which is not an amount"
+    shown = value if isinstance(value, pl.Expr) else repr(value)
+    return (
+        f"The opening value of state {state!r} is {shown}: {reason}. A "
+        f"balance opens at one column of the frame or at one finite number. "
+        f"{move}"
+    )
+
+
+def _parses_as_float(text: str) -> bool:
+    """Return whether ``text`` reads as one finite float."""
+    try:
+        return math.isfinite(float(text))
+    except ValueError:
+        return False
+
+
+def _opening_overflow_refusal(state: str, value: object) -> str:
+    """Return the refusal for a number too large for a 64-bit float."""
+    digits = len(str(abs(int(value))))  # type: ignore[call-overload]
+    return (
+        f"The opening value of state {state!r} is a number with {digits} "
+        "digits before the decimal point, more than a 64-bit float holds "
+        "(about 1.8e308), and a compiled rollforward runs every balance in "
+        "64-bit floats. Open the state at the amount you mean, or at a "
+        f'column of the frame holding it -- states={{{state!r}: af["<column>"]}}.'
+    )
+
+
+def _opening_state_refusal(
+    state: str,
+    reference: str,
+    inits: Mapping[str, object],
+    opening_reads: set[str],
+) -> str:
+    """Return the refusal for a state opened at another state's running value.
+
+    A running value has no column until the machine has run, so it cannot be
+    what a state opens at. A read at the first point that no operation moves
+    holds, at the first period, what the other state opens at, so for that
+    read the move names that opening value, spelled as it was given. Any
+    other read -- ``eop``, or a point an operation moves -- holds a balance
+    one period's movements on, so naming the opening there would hand the
+    reader a number that looks right and is not: its move is to put the
+    value meant in a column.
+    """
+    other, _, point = reference.partition(RESERVED_LABEL_CHARACTER)
+    opens_at = (
+        _spelled(inits.get(other))
+        if other != state and reference in opening_reads
+        else None
+    )
+    move = (
+        f"To open it where {other!r} opens -- which is what {reference!r} "
+        f"holds at the first period -- open it at the same value: "
+        f"states={{{other!r}: {opens_at}, {state!r}: {opens_at}}}."
+        if opens_at is not None
+        else (
+            "Assign the value you mean it to open at to a column of the frame "
+            f'and open it there -- states={{{state!r}: af["<column>"]}} -- or '
+            "open it at one number."
+        )
+    )
+    return (
+        f"The opening value of state {state!r} is {reference!r}, the running "
+        f"value of state {other!r} at {point!r}. A state opens before the "
+        "machine runs, and a running value has no column until the machine "
+        "has run, so the model would compile and then fail when it is "
+        f"collected, naming a column that is not there. {move}"
+    )
+
+
+def _spelled(init: object) -> str | None:
+    """Return how a state's opening value is written, where the move can name it."""
+    if isinstance(init, numbers.Real) and not isinstance(init, bool):
+        return repr(float(init))
+    if not isinstance(init, pl.Expr):
+        return None
+    roots = init.meta.root_names()
+    if len(roots) == 1 and str(init) == f'col("{roots[0]}")':
+        return f'af["{roots[0]}"]'
+    number = _held(init) if init.meta.is_literal(allow_aliasing=True) else None
+    if isinstance(number, (int, float)) and not isinstance(number, bool):
+        return repr(float(number))
+    return None
 
 
 def _constant(init: pl.Expr) -> object:
@@ -469,10 +645,10 @@ def _opening_expression_refusal(state: str, init: pl.Expr) -> str:
     An expression reading no column comes to one value for every policy, so
     where that value is a finite number the move is to write the number. An
     expression reading a running balance cannot be worked out beforehand, so
-    its move is to open at a column or a number; anything else is assigned to
-    a column first, spelled so the move can be written as given -- a name
-    starting with an underscore is no attribute of the frame, so its column
-    is bracketed.
+    is refused without the route the operation refusals name, since a
+    running balance opens nothing; anything else is assigned to a column first, spelled
+    so the move can be written as given -- a name starting with an
+    underscore is no attribute of the frame, so its column is bracketed.
     """
     roots = init.meta.root_names()
     balances = [root for root in roots if RESERVED_LABEL_CHARACTER in root]
@@ -622,7 +798,7 @@ class LowerToPolarsPlugin:
             return {"kind": "input", "idx": _register_column(name)}
 
         ops: list[dict[str, object]] = []
-        for op in ir.transitions:
+        for ordinal, op in enumerate(ir.transitions, start=1):
             target = op.target  # type: ignore[attr-defined]
             target_state = state_index[target.state]
             target_point = point_index[target.point]
@@ -632,6 +808,11 @@ class LowerToPolarsPlugin:
                 target_point=target_point,
                 classify=_classify_arg,
             )
+            # A step the author did not name is handed to the kernel under the
+            # key ``increment_key`` gives it, so the kernel's field and
+            # ``increment_for`` agree on one name. Only a tracking run asks.
+            if ir.track_increments and "label" in entry and entry["label"] is None:
+                entry["label"] = increment_key(op, ordinal)
             ops.append(entry)
 
         captures_resolved = [

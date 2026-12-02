@@ -1,0 +1,78 @@
+{
+ "about": "a loaded-premium column computed with map_batches and a lambda over the whole column.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "loaded": 139.0
+   },
+   {
+    "policy_id": 102,
+    "loaded": 328.0
+   },
+   {
+    "policy_id": 103,
+    "loaded": 160.0
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "loaded",
+    null,
+    139.0
+   ],
+   [
+    "102",
+    "loaded",
+    null,
+    328.0
+   ],
+   [
+    "103",
+    "loaded",
+    null,
+    160.0
+   ]
+  ]
+ }
+}

@@ -328,8 +328,8 @@ jobs:
           checksum: ${{ env.SETUP_UV_SHA256_WINDOWS }}
       - name: Install dependencies (with lifelib)
         run: uv sync --locked --no-dev --group benchmark
-      - name: Generate model points (all scales)
-        run: uv run --no-dev python ../../evals/benchmarks/generate_model_points.py
+      - name: Generate the comparison's model points (every policy inside its term)
+        run: uv run --no-dev python ../../evals/benchmarks/generate_model_points.py --for-comparison
       - name: Run comparison benchmarks
         run: |
           mkdir -p ../../benchmark-output

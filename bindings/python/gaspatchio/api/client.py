@@ -156,16 +156,17 @@ class KnowledgeAPIClient:
     def _raise_connection_error(self, e: httpx.ConnectError) -> typing.NoReturn:
         """Raise connection error with formatted message."""
         msg = (
-            f"API unavailable: Could not connect to {self.base_url}. "
-            "Please check your network connection or try again later."
+            f"API unavailable: Could not connect to {self.base_url}. The query was "
+            "not at fault: check the network, then run the same command again."
         )
         raise APIConnectionError(msg) from e
 
     def _raise_timeout_error(self, e: httpx.TimeoutException) -> typing.NoReturn:
         """Raise timeout error with formatted message."""
         msg = (
-            f"API unavailable: Request to {self.base_url} timed out. "
-            "Please try again later."
+            f"API unavailable: Request to {self.base_url} timed out after "
+            f"{self.timeout:g} s. The query was not at fault: run the same command "
+            "again."
         )
         raise APIConnectionError(msg) from e
 

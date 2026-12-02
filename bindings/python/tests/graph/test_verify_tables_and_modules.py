@@ -6,7 +6,7 @@
 
 Seven of seven independent builds hand-built the same check: an assumption table
 edited on disk, and a helper module the model imports edited beside it, both
-passed ``gspio verify`` with exit 0, because the audit file's ``source_sha``
+passed ``gspio audit verify`` with exit 0, because the audit file's ``source_sha``
 covers the model file alone and nothing read a table back from a file. The
 audit file now names the local modules a model imports, each with the hash
 of its bytes, and the file each table was read from; ``verify --model``
@@ -132,7 +132,7 @@ def _a_room_at(folder: Path) -> Room:
     ).write_parquet(points)
     audit = folder.parent / f"{folder.name}.audit.json"
     exported = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(audit)]
+        app, ["audit", "export", str(model), str(points), "-o", str(audit)]
     )
     assert exported.exit_code == 0, exported.output
     return Room(model, helper, tables, points, audit)
@@ -161,8 +161,8 @@ def _said(report: VerificationReport, against: str) -> str:
 
 
 def _verify(audit: Path, *options: str) -> Result:
-    """Run ``gspio verify`` over one audit file."""
-    return runner.invoke(app, ["verify", str(audit), *options])
+    """Run ``gspio audit verify`` over one audit file."""
+    return runner.invoke(app, ["audit", "verify", str(audit), *options])
 
 
 _MORTALITY = "assumptions[name=verify_mortality].fingerprint"
@@ -776,7 +776,7 @@ def _a_joining_room_at(folder: Path) -> tuple[Path, Path, Path]:
     ).write_parquet(points)
     audit = folder.parent / f"{folder.name}.audit.json"
     exported = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(audit)]
+        app, ["audit", "export", str(model), str(points), "-o", str(audit)]
     )
     assert exported.exit_code == 0, exported.output
     return model, tables, audit

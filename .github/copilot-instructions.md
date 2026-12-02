@@ -119,6 +119,8 @@ af.pols_maturity = when(af.month == af.policy_term * 12).then(af.surviving_at_t)
 af.commissions = when(af.duration == 0).then(af.premiums).otherwise(0.0)
 ```
 
+**Multi-state** (rates keyed on state or time in state — DI, LTC): `StateGraph`, not rollforward.
+
 **Column access:** prefer `af.mortality_rate` over `af["mortality_rate"]`; brackets only for
 spaces or keywords (`af["Policy Number"]`, `af["class"]`). Underscore-prefixed names raise
 (`af._flag`). snake_case for calculated columns; alias raw inputs first.
@@ -185,19 +187,19 @@ published docs write `uv run gspio`; **in a checkout of this repository substitu
 `bindings/python/.venv/bin/gspio`** (see the rule at the top of this file).
 
 ```bash
-gspio run-model model.py data.parquet
-gspio run-single-policy model.py data.parquet 123          # policy ID POSITIONAL, not a flag
-gspio run-single-policy model.py data.parquet 123 --output-file /tmp/result.parquet
-gspio run-single-policy ... --policy-id-column "Policy number"   # different thing to the ID
+gspio run model.py data.parquet
+gspio run model.py data.parquet --policies 123             # one policy, period by period
+gspio run model.py data.parquet --policies 123 -o /tmp/result.parquet
+gspio run ... --policies 123 --policy-id-column "Policy number"  # where the ID is
 gspio docs "cumulative_survival"        # look up API docs before using any method
 gspio knowledge "CSM calculation" -T ifrs17
 gspio describe assumptions/mortality.parquet
-gspio run-artifact m.json data.parquet --engine jax  # JAX: gaspatchio[jax]; m.json from calc-graph --profile executable
+gspio audit run m.json data.parquet --engine jax  # JAX: gaspatchio[jax]; m.json from audit export --profile executable
 ```
 
-**Agent workflow:** build one section at a time, validating with `run-single-policy` after
-each. Always `--output-file` to parquet, then read it with `gspio describe --json` or inline
-Polars. Do NOT parse stdout.
+**Agent workflow:** build one section at a time, validating with `run --policies` after
+each. Always `-o` to parquet, then read it with `gspio describe --json` or inline
+Polars, or ask any command for `--json`. Do NOT parse its text.
 
 ---
 
@@ -221,7 +223,7 @@ Let Polars handle parallelization. Never add Rayon or threading inside plugins.
 | 1 | Arithmetic-masking blends in conditional code | Old workaround for a fixed limitation -- `when/then/otherwise` now handles mixed scalar/list branches |
 | 2 | `until_value=99` | Truncates final year; use 100 (off-by-one is catastrophic, ~3% BEL gap) |
 | 3 | system `python3`, or `uv run` on this branch | `ModuleNotFoundError: polars`; `uv run` also swaps the parked release build — use `bindings/python/.venv/bin/python` |
-| 4 | `--policy-id` flag | Policy ID is positional. `--policy-id-column` is a different thing |
+| 4 | `--policy-id` flag | One policy is `--policies 123`. `--policy-id-column` is a different thing |
 | 5 | Hand-rolled exp/log identity for `scalar ** list` | `**` works directly on list columns now -- write it as the operator |
 | 6 | Guessing method signatures | Agents get it wrong ~70% of the time -- `gspio docs` first |
 | 7 | `proj_year` vs `year` confusion | Stress scenarios silently wrong -- mass lapse never fires. The framework materialises **only** `month`; derive your year label with the formula you mean (`month // 12` duration-style, or the ordinal `when/then` from the period-index section — a bare `(month + 11) // 12` labels the month-0 boundary year 0) and never reuse a calendar `year` column as a projection year |
@@ -376,15 +378,15 @@ them answer for the **live** definition of a column name; pass `"column@ordinal"
 arrived with, and a column nothing accounts for. A **joined** column is not a leaf: it reads the
 key it was joined on, and the right-hand table's content is in its fingerprint.
 
-**The doors out**, on the audit file `gspio calc-graph model.py mp.parquet -o m.audit.json
+**The doors out**, on the audit file `gspio audit export model.py mp.parquet -o m.audit.json
 --results r.parquet` writes (Python forms, and which identity answers which question:
 model-review's `audit-record.md`):
 
 ```bash
-gspio verify m.audit.json --results r.parquet --model model.py  # are these its files?
-gspio diff old.audit.json m.audit.json --results old.parquet r.parquet  # what moved, how far
-gspio graph trace m.audit.json reserve  # af.graph, from the file alone
-gspio sheet m.audit.json -o m.xlsx      # each policy as a sheet, no Python
+gspio audit verify m.audit.json --results r.parquet --model model.py  # are these its files?
+gspio audit diff old.audit.json m.audit.json --results old.parquet r.parquet  # how far
+gspio audit trace m.audit.json reserve  # af.graph, from the file alone
+gspio audit sheet m.audit.json -o m.xlsx  # each policy as a sheet, no Python
 ```
 
 ---
@@ -403,17 +405,16 @@ gspio sheet m.audit.json -o m.xlsx      # each policy as a sheet, no Python
 | Chart or total a finished run from its artifact and results file | `gaspatchio-results-analysis` |
 | Add custom accessors or port functions from other libraries | `gaspatchio-extending` |
 
-Skills are in the `skills/` directory. Each has a `SKILL.md` with full instructions. The
-table names are the canonical skill names (directory and frontmatter). In Claude Code the
-plugin prefixes its own name, so invoke as `gaspatchio:gaspatchio-model-building`.
+Each skill is `skills/<name>/SKILL.md`; table names are canonical (directory and
+frontmatter). Claude Code prefixes the plugin: `gaspatchio:gaspatchio-model-building`.
 
 ---
 
 ## Tutorial Levels
 
-Six graded tutorials in `tutorial/` — Level 1 (ActuarialFrame basics) to Level 5 (scenarios),
-plus `rollforward-patterns` for the state-machine recursion. `gspio tutorial list` / `init
-<name>`. Level 3 is the smallest complete VA model; Level 4 the lifelib reconciliation.
+Level 1 (ActuarialFrame basics) to Level 5 (scenarios), plus `rollforward-patterns` for the
+state-machine recursion and `disability-income` for `StateGraph`. `gspio tutorial list` / `init
+<name>`. Level 3 is the smallest full VA model; Level 4 the lifelib reconciliation.
 
 ---
 

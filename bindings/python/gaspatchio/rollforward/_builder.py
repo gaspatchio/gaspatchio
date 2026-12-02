@@ -101,7 +101,7 @@ class RollforwardBuilder:
     def __init__(  # noqa: PLR0913 — every kwarg maps to an IR field; collapsing into a config dict would lose call-site readability
         self,
         *,
-        states: dict[str, ExprLike],
+        states: dict[str, ExprLike | float],
         schedule: Schedule,
         points: Iterable[str] | None = None,
         track_increments: bool = False,

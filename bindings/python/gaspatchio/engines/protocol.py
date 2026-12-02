@@ -215,9 +215,8 @@ class ResultManifest:
                 message = (
                     f"This file carries no {key!r}, so it does not say which "
                     "graph, which book or which scope its columns are of. "
-                    "Write it with gspio run-model --results, gspio "
-                    "run-single-policy --results, gspio calc-graph --results "
-                    "or gspio run-artifact, which put the manifest in the "
+                    "Write it with gspio run -o, gspio audit export --results "
+                    "or gspio audit run, which put the manifest in the "
                     "file's own metadata."
                 )
                 raise ValueError(message)
@@ -1463,12 +1462,25 @@ class _Stream:
     """
 
     def __init__(
-        self, schema: pl.Schema, manifest: ResultManifest, path: Path, *, rows: int
+        self,
+        schema: pl.Schema,
+        manifest: ResultManifest | Callable[[], dict[str, str]],
+        path: Path,
+        *,
+        rows: int,
     ) -> None:
         """Take what the writer will write; nothing starts until :meth:`start`.
 
         ``rows`` is how many rows a row group of the file holds, and so how
         many a piece does.
+
+        ``manifest`` is the manifest the file carries, or a callable that
+        returns the file's metadata and is called once the last row is
+        written -- for a result whose manifest is a fact about every row,
+        such as which columns name each row once, and so is not known until
+        the end. Polars calls it after the data (pinned in
+        ``tests/engines/test_stream_metadata.py``); it runs on the writer's
+        thread and must not raise.
         """
         self._schema = schema
         self._manifest = manifest
@@ -1656,7 +1668,7 @@ class _Stream:
                     self._pieces, schema=self._schema, validate_schema=True
                 ).sink_parquet(
                     self._path,
-                    metadata=self._manifest.to_metadata(),
+                    metadata=self._metadata(),
                     row_group_size=self._rows,
                     engine="streaming",
                 )
@@ -1670,6 +1682,18 @@ class _Stream:
             with self._changed:
                 self._returned = True
                 self._changed.notify_all()
+
+    def _metadata(self) -> dict[str, str] | Callable[[object], dict[str, str]]:
+        """Return the file's metadata as Polars takes it: a dict, or a callable.
+
+        A manifest is encoded now; a callable is handed on, taking the
+        context Polars passes and ignoring it, so it is read once the last
+        row is written.
+        """
+        manifest = self._manifest
+        if isinstance(manifest, ResultManifest):
+            return manifest.to_metadata()
+        return lambda _context: manifest()
 
     def _pieces(
         self,
@@ -1743,8 +1767,16 @@ def _piece_of(batch: pl.DataFrame, at: int, rows: int) -> pl.DataFrame:
     so much less well that the file came out half as large again, 345
     against 227 MiB. The copy is one pass over the batch, on the writer's
     thread while Polars encodes the pieces before it.
+
+    The rows are sliced out first and the slice copied, not gathered from the
+    batch: gathered from a batch of about 4 GiB or more in several chunks, each piece
+    read the whole batch. A test model's 268-row piece took 17 ms to cut
+    from a 3.4 GB batch and 324 ms from an 8 GB one, and its writes grew
+    with the square of the batch, 2.3 s at 14,286 policies and 41 s at
+    33,334. A slice costs nothing, and the copy of it only its own rows.
     """
-    return batch[np.arange(at, min(at + rows, batch.height), dtype=np.int64)]
+    count = min(rows, batch.height - at)
+    return batch.slice(at, count)[np.arange(count, dtype=np.int64)]
 
 
 def _as_frame(batch: ArrowStreamExportable) -> pl.DataFrame:

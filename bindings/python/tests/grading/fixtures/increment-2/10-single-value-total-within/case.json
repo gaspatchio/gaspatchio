@@ -1,0 +1,67 @@
+{
+ "about": "The same total, 0.5% high.",
+ "design_row": "a total of a single-value variable",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "pv_premium": 1230.0
+   },
+   {
+    "policy_id": 102,
+    "pv_premium": 3105.75
+   },
+   {
+    "policy_id": 103,
+    "pv_premium": 1845.0
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    null,
+    "pv_premium",
+    null,
+    6150.0
+   ]
+  ],
+  "totals_policies": 3
+ }
+}

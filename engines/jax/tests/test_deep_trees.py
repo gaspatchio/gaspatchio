@@ -8,7 +8,7 @@ A model line summing a few hundred per-rider terms, a ``when`` nested a few
 hundred times in its ``otherwise``, or a long conjunction of conditions
 exports a tree that deep, and the producer writes such trees to about 245
 levels. This engine lowered one operation inside the next, five Python frames
-a level, so ``run-artifact`` ran out of Python's call depth at about 190 and
+a level, so ``audit run`` ran out of Python's call depth at about 190 and
 printed a ``RecursionError`` traceback. The operators a line chains are now
 lowered from one stack (``gaspatchio_jax.lowerings``, *in steps*); any other
 operation nested past the call depth is refused naming the node and its

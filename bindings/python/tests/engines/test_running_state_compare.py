@@ -85,8 +85,8 @@ def test_unknown_state_does_not_admit_a_wrong_physical_carrier() -> None:
 
 def test_unknown_state_needs_a_proven_portable_declaration() -> None:
     artifact, reference, manifest = specimen()
-    facet = artifact["facets"]["gaspatchio_rollforward_ir"]
-    body = next(iter(facet["compilations"].values()))
+    owner = next(node for node in artifact["nodes"] if node["kind"] == "rollforward")
+    body = owner["rollforward"]
     body["increments"][0]["operation"] = "GrowCapped"
     with pytest.raises(ValueError, match=r"state:fund@eop.*unknown"):
         compare_results(

@@ -121,8 +121,9 @@ about to change. A COI on the net amount at risk said it read a rate and
 a death benefit and nothing else: true of the arguments, false of the
 calculation.
 
-Neither namespace is shared. A column whose name begins ``state:`` or
-``rollforward:`` is refused by name at the door that would mint it --
+No reserved namespace is shared. A column whose name begins ``state:``,
+``rollforward:``, ``selection:`` or ``state_graph:`` is refused by name at
+the door that would mint it --
 whether it arrived with the data, was assigned, or was written straight
 into the query plan -- and the refusal is categorical rather than a
 response to a collision. A consumer reading ids by namespace has to be
@@ -145,6 +146,7 @@ recognise the door and not enough to stand for what came through it. See
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final, assert_never
@@ -161,12 +163,14 @@ from gaspatchio._dtypes import (
     with_integers_as_i64,
 )
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     Call,
     Col,
     EngineNative,
     Lit,
     State,
+    TimeIn,
     WhenThen,
     walk,
 )
@@ -183,15 +187,22 @@ from gaspatchio.frame.lowering._polars.rendering import conditional_comparisons
 from .edges import (
     AGGREGATION,
     CONDITIONAL,
+    FIRST,
+    LAST,
     STATE_EXTRACTION,
+    STATE_GRAPH_EXTRACTIONS,
+    STATE_GRAPH_QUANTITIES,
     TRANSFORMATION,
+    Periods,
     ReadClaim,
     claim_over,
     classify_reads,
     extraction_of,
     join_keys,
+    lives_struct,
     operand_windows,
     stronger,
+    valuation_operands,
     without_windows,
 )
 from .graph_models import (
@@ -203,6 +214,11 @@ from .graph_models import (
     ROLLFORWARD_SCHEDULE_ATTR,
     ROLLFORWARD_STATE_ATTR,
     SELECTION_NAMESPACE,
+    STATE_GRAPH_BASES_ATTR,
+    STATE_GRAPH_CALL,
+    STATE_GRAPH_NAMESPACE,
+    STATE_GRAPH_PAYMENT_ATTR,
+    STATE_GRAPH_STATE_ATTR,
     STATE_NAMESPACE,
     Extraction,
     GraphEdge,
@@ -217,6 +233,7 @@ from .graph_models import (
 )
 from .graph_utils import clean_expression_string, source_location
 from .row_identity import ROW_STAMP
+from .selection import stream_read
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -224,9 +241,18 @@ if TYPE_CHECKING:
     from gaspatchio._semantic.ir import AttrValue, EngineName, OpNode
     from gaspatchio.frame.calculations import LogEntry, SelectionRecord
     from gaspatchio.frame.graph.frame_view import GraphSource
+    from gaspatchio.frame.lowering.state_graph_spec import StateGraphProduct
     from gaspatchio.frame.plan_writes import Origin
 
     from .edges import Reference
+
+# The quantities of a product held in one state: the lives there, and a reserve
+# held there. Cash and the value at the start are the product's whole.
+_IN_A_STATE: Final = frozenset({"occupancy", "held"})
+
+# What a refusal says of a read it cannot name: a raw Polars chain leaves only
+# a column the fold wrote, which says nothing the model wrote.
+_A_RAW_READ: Final = "the valuation"
 
 # column name -> the node that currently defines it. Rebuilt as the fold
 # walks the log; never part of the finished graph, which records the
@@ -276,7 +302,7 @@ _RE_ENTRY: Final[str] = "continuation"
 # restating the machine inside the node would hash the same structure
 # twice under two different grammars. Both strings are read back out by
 # whatever asks the graph which compilations it holds, so they are named
-# where the two id namespaces are.
+# where the reserved id namespaces are.
 _COMPILATION = ROLLFORWARD_CALL
 _FINGERPRINT_ATTR = ROLLFORWARD_FINGERPRINT_ATTR
 _SCHEDULE_ATTR = ROLLFORWARD_SCHEDULE_ATTR
@@ -286,22 +312,31 @@ _SCHEDULE_ATTR = ROLLFORWARD_SCHEDULE_ATTR
 # the schedule out, so it names the machine and the pair names the kernel
 # run -- which is what the process files a compilation under.
 
-# What each reserved id namespace names, said once. Both phrases go into
+# What each reserved id namespace names, said once. Each phrase goes into
 # refusals -- the one that keeps a column out of a namespace and the one
 # that keeps two things out of a single id -- and a namespace whose purpose
 # is worded two ways in two refusals is one a reader has to reconcile.
 _STATE_IS = "one running rollforward state"
 _COMPILATION_IS = "one compiled rollforward"
 _SELECTION_IS = "one step that chose which rows the model values"
+_STATE_GRAPH_IS = "one product declared as states and the moves between them"
+
+# How a declared product's node reads each column of its trees: folded into
+# the answer over the whole of the policy's run. The forward fold reads a
+# rate at every period up to the one it is at, and the reserve that reads
+# the same node reads every period after it, so {first, last} is the window
+# both read.
+_ACROSS_THE_RUN: Final[ReadClaim] = claim_over(AGGREGATION, (Periods(FIRST, LAST),))
 
 # The reserved namespaces, paired with what each one names, for the check
-# that walks them. A pair rather than two branches so that adding a third
-# namespace is adding a line here rather than finding every place two were
-# spelled out.
+# that walks them. Pairs rather than one branch each, so that adding another
+# namespace is adding a line here rather than finding every place the others
+# were spelled out.
 _RESERVED_NAMESPACES: tuple[tuple[str, str], ...] = (
     (STATE_NAMESPACE, _STATE_IS),
     (ROLLFORWARD_NAMESPACE, _COMPILATION_IS),
     (SELECTION_NAMESPACE, _SELECTION_IS),
+    (STATE_GRAPH_NAMESPACE, _STATE_GRAPH_IS),
 )
 
 
@@ -309,7 +344,7 @@ def _refuse_reserved(column: str) -> None:
     """Refuse a column named into a reserved id namespace.
 
     Section 8.1 of the format says a column name may not be produced into
-    either namespace, and it is a rule about the *name* rather than about a
+    any reserved namespace, and it is a rule about the *name* rather than about a
     collision: the point of a reserved namespace is that a consumer reading
     ids by namespace can trust what it finds there. A column called
     ``state:premium@bop`` that no compilation happens to contend with is
@@ -453,7 +488,10 @@ def _references(node: OpNode) -> Iterator[Reference]:
     name. A compiled rollforward is yielded as the call that reads it back
     out, and nothing inside that call is descended into: the operands
     there are what the *compilation* reads, and they belong to its own
-    node rather than to every line that pulls a state out of it.
+    node rather than to every line that pulls a state out of it. A read of a
+    declared state graph is yielded the same way, and its seeds and its
+    discount -- the call's operands, which no other valuation shares -- are
+    walked, as the reading line's own.
 
     The same shape as ``col_refs``, which this deliberately does not reuse:
     that function answers "which columns must the frame supply", which is a
@@ -473,6 +511,8 @@ def _references(node: OpNode) -> Iterator[Reference]:
     extraction = extraction_of(node)
     if extraction is not None:
         yield extraction
+        for operand in valuation_operands(extraction):
+            yield from _references(operand)
         return
     yield from join_keys(node)
     match node:
@@ -490,7 +530,7 @@ def _references(node: OpNode) -> Iterator[Reference]:
             yield from _references(cond)
             yield from _references(then)
             yield from _references(otherwise)
-        case Lit() | State():
+        case Lit() | State() | TimeIn() | AtEntry():
             pass
         case _ as unreachable:
             assert_never(unreachable)
@@ -517,6 +557,144 @@ def _string_attr(node: Call, key: str) -> str:
 def _run_of(node: Call) -> tuple[str, str]:
     """Return the run one rollforward call names: its fingerprint and schedule."""
     return _string_attr(node, _FINGERPRINT_ATTR), _string_attr(node, _SCHEDULE_ATTR)
+
+
+def _state_graph_run_of(node: Call) -> tuple[str, str, str]:
+    """Return the run a read of a product names: its fingerprint, schedule and bases."""
+    return (
+        _string_attr(node, _FINGERPRINT_ATTR),
+        _string_attr(node, _SCHEDULE_ATTR),
+        _string_attr(node, STATE_GRAPH_BASES_ATTR),
+    )
+
+
+def _product_of(run: tuple[str, str, str], read: str) -> StateGraphProduct:
+    """Return the declared product a run names, or refuse: its node is the product.
+
+    Section 17 requires the product on its node, and the product is a fact
+    about the declaration, which only the process that valued it holds. A
+    graph folded where it was never valued -- from a log that travelled, or
+    in a worker that never declared it -- cannot write it, and a node
+    without it is one the format refuses. So the fold refuses here, by name.
+
+    The product is the one filed under the run, never a caller's own
+    declaration: two declarations of one product in two line orders are one
+    run, the first filed, and every valuation of either reads its seeds in
+    the order that first one's payload writes them.
+
+    Raises:
+        ValueError: If no product of that run was valued in this process.
+
+    """
+    # The lowering package imports the op-tree, so importing it at module
+    # scope here would close a cycle.
+    from gaspatchio.frame.lowering.artefacts import (  # noqa: PLC0415 — import cycle
+        state_graph_for,
+    )
+
+    try:
+        return state_graph_for(*run)
+    except KeyError:
+        which = f"({short_fingerprint(run[0])}) "
+        raise _never_valued(read, which) from None
+
+
+def _never_valued(read: str, which: str = "") -> ValueError:
+    """Return the refusal of a read of a product no valuation here wrote."""
+    msg = (
+        f"This model reads {read} of a state graph {which}that was never "
+        "valued in this process, so the calculation graph cannot write the "
+        "product its node stands for: section 17 requires the product on that "
+        "node. Build the graph in the process that ran the model -- af.graph, "
+        "or gspio audit export on the model file."
+    )
+    return ValueError(msg)
+
+
+def _product_columns(product: StateGraphProduct) -> tuple[str, ...]:
+    """Return the columns a product's node reads: its trees', then the horizon."""
+    from gaspatchio.frame.lowering.state_graph_fold import (  # noqa: PLC0415 — import cycle
+        product_reads,
+    )
+
+    return product_reads(product)
+
+
+def _valuation_trees_under_a_fragment(tree: OpNode) -> tuple[OpNode, ...]:
+    """Return the seeds and discount of each valuation an engine fragment reads.
+
+    A fragment's reads are column names, and a curve is no column, so a raw
+    chain on a discounted read would name no curve where the direct line does.
+    Nothing for a fragment reading no fold, or one laid out in another process.
+    """
+    from gaspatchio.frame.lowering.artefacts import (  # noqa: PLC0415 — import cycle
+        state_graph_fold_for,
+        state_graph_named_by,
+    )
+    from gaspatchio.frame.lowering.state_graph_spec import (  # noqa: PLC0415 — as above
+        valuation_of,
+        valuation_trees,
+    )
+
+    folds = dict.fromkeys(
+        fold
+        for leaf in walk(tree)
+        if isinstance(leaf, EngineNative)
+        for fold in map(valuation_of, leaf.deps)
+        if fold is not None and state_graph_named_by(fold) is not None
+    )
+    return tuple(
+        argument
+        for fold in folds
+        for argument in valuation_trees(state_graph_fold_for(fold))
+    )
+
+
+def _state_graph_struct(name: str) -> tuple[str, str, str] | None:
+    """Return the run of the product whose fold writes the column ``name``.
+
+    A model that chains raw Polars on a read of a product hands the
+    engine the name of the column the fold writes, and that name is all the
+    record keeps of which product was read. It resolves to the product's
+    node, as a compilation's kernel column resolves to the compilation's
+    (:func:`_kernel_column`). None for any other name.
+
+    A fold's column no valuation in this process wrote -- a log that
+    travelled -- is refused as a call reading a product never valued here is
+    (:func:`_product_of`), rather than bound: binding it would mint a hole
+    under the frame's own working name and warn with it.
+
+    Raises:
+        ValueError: If ``name`` is a fold's column no valuation here wrote.
+
+    """
+    is_struct, run = lives_struct(name)
+    if is_struct and run is None:
+        raise _never_valued(_A_RAW_READ)
+    return run
+
+
+def _state_graph_id(fingerprint: str) -> NodeId:
+    """Return the id of a declared product's node: the namespace, then its fingerprint.
+
+    The fingerprint leaves the projection out and masks the bases, so every
+    run of one declaration claims this one id (``_refuse_two_runs_on_one_id``).
+    """
+    return f"{STATE_GRAPH_NAMESPACE}{short_fingerprint(fingerprint)}"
+
+
+def _read_said(reference: Call) -> str:
+    """Return what one call reads of a product, as a refusal says it to the model."""
+    if reference.name == "state_graph.occupancy":
+        return "the lives"
+    return stream_read(reference.name, dict(reference.attrs)) or _A_RAW_READ
+
+
+def _read_by(read: str, reader: str | None) -> str:
+    """Return what one record reads of a product, naming the record to the model."""
+    if reader is None:
+        return f"{read} a step choosing the rows reads"
+    return f"{read} the column {reader!r} reads"
 
 
 def _declared_states(run: tuple[str, str]) -> tuple[str, ...] | None:
@@ -851,6 +1029,15 @@ class CalcGraph:
         # arrived with and for a column nothing accounts for: neither has a
         # record, which is what makes them the leaves they are.
         self.op_trees: dict[NodeId, OpNode] = {}
+        # declared-product node id -> every tree of the product: its rates,
+        # values at entry and payment patterns. The node's own tree names the
+        # product by its fingerprint; these are the trees it reads its
+        # assumption tables through, which the export's directory, each
+        # node's reads_assumptions and graph_fingerprint all walk. A raw chain
+        # on a read of a product is here too, under its own id, with the
+        # valuation's seeds and discount: its fragment names the fold's
+        # column, which says nothing of a base those arguments read.
+        self.state_graph_trees: dict[NodeId, tuple[OpNode, ...]] = {}
         # The materializations the log recorded, in the order they
         # happened. A boundary defines no column and so contributes no node
         # -- but where the plan was frozen is still part of what happened,
@@ -883,6 +1070,15 @@ class CalcGraph:
         # schedules is two compilations here and is refused by name in
         # :meth:`_compilation` rather than merged into one node.
         self._compilations: dict[tuple[str, str], NodeId] = {}
+        # declared product run (fingerprint, schedule, bases) -> the one node
+        # standing for the product. Every line valuing it reads that node,
+        # whichever valuation it reads; two runs under one fingerprint would
+        # claim one id, and are refused by name in :meth:`_state_graph`.
+        self._state_graphs: dict[tuple[str, str, str], NodeId] = {}
+        # declared product run -> what minted its node, as a refusal says it
+        # (``_read_by``: the read and the column that wrote it), so a second
+        # run under the same fingerprint is refused naming both lines.
+        self._state_graph_readers: dict[tuple[str, str, str], str] = {}
         # running-state node id -> the compilation that minted it. A state
         # is named by the compilation that carries it, and two
         # compilations in one model declaring a state of the same name
@@ -920,6 +1116,25 @@ class CalcGraph:
             return defined[-1]
         return column if column in self.nodes else None
 
+    def trees_reading_bases(self) -> list[OpNode]:
+        """Return every tree the model reads an assumption base through.
+
+        Each node's own tree, each selection step's, and each declared
+        product's -- its rates, values at entry and payment patterns, which no
+        node's own tree holds. The export's directory of bases and the
+        tables section of the graph fingerprint both read this one list, so
+        the two cannot disagree about which tables the model read, and
+        ``validate``, which recomputes the second from the first, agrees with
+        both. Each node's ``reads_assumptions`` reads the same product trees
+        from :attr:`state_graph_trees`, per node rather than through this
+        list, because it answers for one node at a time.
+        """
+        return [
+            *self.op_trees.values(),
+            *(step.tree for step in self.selection),
+            *(tree for trees in self.state_graph_trees.values() for tree in trees),
+        ]
+
     def get_node_stats(self) -> dict[str, Any]:
         """Get statistics about the graph."""
         input_nodes = sum(1 for n in self.nodes.values() if n.kind == NodeType.INPUT)
@@ -937,6 +1152,9 @@ class CalcGraph:
             1 for n in self.nodes.values() if n.kind == NodeType.ROLLFORWARD
         )
         state_nodes = sum(1 for n in self.nodes.values() if n.kind == NodeType.STATE)
+        state_graph_nodes = sum(
+            1 for n in self.nodes.values() if n.kind == NodeType.STATE_GRAPH
+        )
 
         return {
             "total_nodes": len(self.nodes),
@@ -945,6 +1163,7 @@ class CalcGraph:
             "hole_nodes": hole_nodes,
             "rollforward_nodes": rollforward_nodes,
             "state_nodes": state_nodes,
+            "state_graph_nodes": state_graph_nodes,
             "total_edges": len(self.edges),
             "node_names": list(self.nodes.keys()),
         }
@@ -1105,7 +1324,7 @@ class CalcGraph:
         for record in records:
             reads: list[NodeId] = []
             for reference in _references(record.node):
-                node_id = self._resolve(reference, live)
+                node_id = self._resolve(reference, live, reader=None)
                 if node_id is not None and node_id not in reads:
                     reads.append(node_id)
             self.selection = (
@@ -1145,7 +1364,7 @@ class CalcGraph:
         reads: list[NodeId] = []
         claims: dict[NodeId, ReadClaim] = {}
         for reference in _references(record.node):
-            node_id = self._resolve(reference, live)
+            node_id = self._resolve(reference, live, reader=record.column)
             if node_id is None:
                 continue
             held = claims.get(node_id)
@@ -1164,7 +1383,9 @@ class CalcGraph:
             return without_windows(claim)
         return claim
 
-    def _resolve(self, reference: Reference, live: _LiveMap) -> NodeId | None:
+    def _resolve(
+        self, reference: Reference, live: _LiveMap, *, reader: str | None
+    ) -> NodeId | None:
         """Return the node one reference names, or None where nothing answers it.
 
         A compilation is named either by the call that reads it, which
@@ -1176,9 +1397,24 @@ class CalcGraph:
         its author never wrote, behind a warning that nothing in the model
         accounts for the name. Saying nothing about it is the honest
         answer there.
+
+        A declared product is named the same two ways: by the call reading
+        it, which carries its run, or by a column a valuation's
+        fold writes. ``reader`` is the column the record defines (None for a
+        step choosing the rows), which a refusal at the product's node names.
         """
         if isinstance(reference, Call):
+            if reference.name in STATE_GRAPH_EXTRACTIONS:
+                return self._state_graph(
+                    _state_graph_run_of(reference),
+                    live,
+                    reader=reader,
+                    read=_read_said(reference),
+                )
             return self._compilation(_run_of(reference), reference.args, live)
+        product = _state_graph_struct(reference)
+        if product is not None:
+            return self._state_graph(product, live, reader=reader)
         if _kernel_column(reference) and self._compilation_named_by(reference) is None:
             return None
         return self._bind(live, reference)
@@ -1274,17 +1510,7 @@ class CalcGraph:
             args=(),
             attrs=((_FINGERPRINT_ATTR, fingerprint), (_SCHEDULE_ATTR, schedule)),
         )
-        self.edges.extend(
-            GraphEdge(
-                source=read,
-                target=node_id,
-                relationship=claim.edge[0],
-                subtype=claim.edge[1],
-                offset=claim.offset,
-                ways=claim.ways,
-            )
-            for read, claim in zip(reads, read_as, strict=True)
-        )
+        self._read_into(node_id, reads, read_as)
         self._compilations[run] = node_id
         logger.trace(f"Compiled rollforward node: {node_id} reads {reads}")
         return node_id
@@ -1414,6 +1640,165 @@ class CalcGraph:
             elif isinstance(current, EngineNative):
                 for dependency in current.deps:
                     yield self._bind(live, dependency), ReadClaim(AGGREGATION)
+
+    def _state_graph(
+        self,
+        run: tuple[str, str, str],
+        live: _LiveMap,
+        *,
+        reader: str | None,
+        read: str = _A_RAW_READ,
+    ) -> NodeId:
+        """Add the node standing for one declared product, or return the one held.
+
+        Minted at the first record that reads the product, whichever
+        valuation that record reads, and read by every line valuing it
+        after: one product, one node. Where the lives start and their seeds
+        are the reading line's, on its own node. ``read`` is what the record
+        reads of it, as a refusal says it.
+
+        **Its reads are the product's, bound here.** These are every column
+        its trees read -- rates, values at entry, payment patterns -- in the
+        fingerprint's order, then the horizon. Each is bound to the
+        definition live at this first read, which is the version the
+        product is valued over: the frame refuses a later read once one of
+        them has moved. Each is an ``AGGREGATION`` over ``{first, last}``.
+
+        **The id is the fingerprint's, and the node states the rest.** The
+        fingerprint masks the content of every table the product reads and
+        leaves its schedule out, so the id does too. The node's one call
+        carries the schedule's ``source_sha()`` and the bases digest beside
+        the fingerprint, which is how a re-sourced table still moves the
+        node's digests. Two runs under one fingerprint in one model would put
+        two declarations under one id, so that is refused by name, and so is
+        a product this process never valued (:func:`_product_of`). The
+        declaration the node writes is the one filed under the run.
+
+        Raises:
+            ValueError: If the product was never valued in this process, or
+                this model already holds its fingerprint on another run.
+
+        """
+        held = self._state_graphs.get(run)
+        if held is not None:
+            return held
+        product = _product_of(run, read)
+        said = _read_by(read, reader)
+        self._refuse_two_runs_on_one_id(run, product.name, said)
+        fingerprint, schedule, bases = run
+        node_id = _state_graph_id(fingerprint)
+        self._claim_reserved(node_id, _STATE_GRAPH_IS)
+        # Bound before the node is added, for the reason a compilation's are.
+        reads = tuple(
+            dict.fromkeys(self._bind(live, name) for name in _product_columns(product))
+        )
+        self.nodes[node_id] = GraphNode(
+            id=node_id,
+            kind=NodeType.STATE_GRAPH,
+            data=NodeData(
+                id=node_id,
+                column=None,
+                version=None,
+                provenance=None,
+                reads=reads,
+                dtype=neutral_dtype(None, column=node_id),
+                shape=shape_from_dtype(None),
+                # A copy all the way down: the node's payload is the
+                # export's to extend, and must never reach the filed product.
+                state_graph=copy.deepcopy(dict(product.payload)),
+            ),
+        )
+        self.op_trees[node_id] = Call(
+            STATE_GRAPH_CALL,
+            args=(),
+            attrs=(
+                (_FINGERPRINT_ATTR, fingerprint),
+                (_SCHEDULE_ATTR, schedule),
+                (STATE_GRAPH_BASES_ATTR, bases),
+            ),
+        )
+        self.state_graph_trees[node_id] = product.trees
+        self._read_into(
+            node_id,
+            reads,
+            tuple(self._periodic(read, _ACROSS_THE_RUN) for read in reads),
+        )
+        self._state_graphs[run] = node_id
+        self._state_graph_readers[run] = said
+        logger.trace(f"State graph node: {node_id} reads {reads}")
+        return node_id
+
+    def _read_into(
+        self,
+        node_id: NodeId,
+        reads: tuple[NodeId, ...],
+        read_as: tuple[ReadClaim, ...],
+    ) -> None:
+        """Add an edge from each of ``reads`` into ``node_id``, as it was read."""
+        for read, claim in zip(reads, read_as, strict=True):
+            self.edges.append(
+                GraphEdge(
+                    source=read,
+                    target=node_id,
+                    relationship=claim.edge[0],
+                    subtype=claim.edge[1],
+                    offset=claim.offset,
+                    ways=claim.ways,
+                )
+            )
+
+    def _refuse_two_runs_on_one_id(
+        self, run: tuple[str, str, str], name: str, second: str
+    ) -> None:
+        """Refuse a second run under a fingerprint this model already holds a node for.
+
+        The node's id is the declaration's fingerprint, which leaves out the
+        projection it is valued on and masks the bases its trees read. So
+        two runs under one fingerprint claim one id: one declaration valued
+        on two projections, or two declarations of one logic over different
+        bases -- a table re-sourced between two reads, or two curves read in
+        swapped places. Either way two runs that value differently would
+        share one node, and the graph could not say whose reads were whose,
+        so the refusal names the line reading each, and ``second`` is what
+        this one reads.
+
+        Raises:
+            ValueError: If a run under the same fingerprint, on another
+                schedule or over other bases, is already held.
+
+        """
+        fingerprint, schedule, _ = run
+        other = next(
+            (held for held in self._state_graphs if held[0] == fingerprint), None
+        )
+        if other is None:
+            return
+        node_id = _state_graph_id(fingerprint)
+        first = self._state_graph_readers[other]
+        if other[1] != schedule:
+            msg = (
+                f"StateGraph '{name}' is valued on two projections in this "
+                f"model: {first} on one, and {second} on the other. The "
+                f"calculation graph names a declaration's node by its "
+                f"fingerprint, {node_id}, which leaves the projection out, so "
+                f"both would claim that one node and the graph could not say "
+                f"which projection each line was valued on. Keep the second "
+                f"valuation in a frame of its own, or value both lines on one "
+                f"projection."
+            )
+            raise ValueError(msg)
+        msg = (
+            f"Two declarations of StateGraph '{name}' read different bases: "
+            f"{first} and {second} are valued by the same states, moves and "
+            f"formulas over different assumption tables, curves or other data "
+            f"those formulas read, or over the same ones read in different "
+            f"places. The calculation graph names a declaration's node by its "
+            f"fingerprint, {node_id}, which masks the bases, so both would "
+            f"claim that one node and the graph could not say which bases each "
+            f"line was valued over. Give one of the two declarations another "
+            f"name, or value it in a frame of its own."
+        )
+        raise ValueError(msg)
 
     def _state(self, name: str, fingerprint: str) -> NodeId:
         """Add the leaf standing for one running state, or return the one held.
@@ -1576,16 +1961,16 @@ class CalcGraph:
     def _claim_reserved(self, node_id: NodeId, what: str) -> None:
         """Refuse to let one reserved id stand for two different things.
 
-        No column reaches here. A name in either namespace is refused at
-        the door that would mint it (:func:`_refuse_reserved`), so nothing
-        under ``state:`` or ``rollforward:`` is ever an account of a
-        column, and this guard is not what keeps the namespaces reserved.
+        No column reaches here. A name in any reserved namespace is refused
+        at the door that would mint it (:func:`_refuse_reserved`), so
+        nothing there is ever an account of a column, and this guard is not
+        what keeps the namespaces reserved.
 
         What it does keep out is one reserved id claimed twice by two
-        reserved things: two compiled rollforwards whose published
-        identities agree across the twelve hex characters the id carries.
-        They are two kernel runs and two state machines, and merging them
-        into one node would report the second one's reads as the first
+        reserved things: two compiled rollforwards, or two products declared
+        as states, whose published identities agree across the twelve hex
+        characters the id carries. They are two calculations, and merging
+        them into one node would report the second one's reads as the first
         one's, in the one artifact whose job is to say truthfully which
         calculation fed which.
 
@@ -1599,10 +1984,10 @@ class CalcGraph:
             f"Two different things both claim the calculation-graph node id "
             f"{node_id!r}, which is reserved for {what}. A reserved id names "
             "one of them and the graph cannot say which, so it says neither. "
-            "Two compiled rollforwards whose published fingerprints agree "
-            "across the first twelve hex characters is the way this happens; "
-            "changing either compilation moves its fingerprint and its id "
-            "with it."
+            "Two compiled rollforwards, or two products declared as states, "
+            "whose published fingerprints agree across the first twelve hex "
+            "characters is the way this happens; changing either moves its "
+            "fingerprint and its id with it."
         )
         raise ValueError(msg)
 
@@ -1754,7 +2139,9 @@ class CalcGraph:
         for a reader chasing what actually ran; it stays off the wire unless
         the export is asked for it, because it moves whenever the engine
         changes how it prints an expression and the artifact's own identity
-        should not move with it.
+        should not move with it. Being the engine's text, it names the
+        working columns the engine reads -- a compiled rollforward's struct,
+        a declared product's fold -- which no other field of the node does.
 
         A record reaching into an engine's own expression language carries
         the engines that text needs, and says its period reference is
@@ -1838,17 +2225,10 @@ class CalcGraph:
             ),
         )
         self.op_trees[node_id] = record.node
-        self.edges.extend(
-            GraphEdge(
-                source=read,
-                target=node_id,
-                relationship=claim.edge[0],
-                subtype=claim.edge[1],
-                offset=claim.offset,
-                ways=claim.ways,
-            )
-            for read, claim in zip(reads, read_as, strict=True)
-        )
+        through_a_fragment = _valuation_trees_under_a_fragment(record.node)
+        if through_a_fragment:
+            self.state_graph_trees[node_id] = through_a_fragment
+        self._read_into(node_id, reads, read_as)
         self._definitions.setdefault(record.column, []).append(node_id)
         logger.trace(f"Definition node: {node_id} reads {reads}")
         return node_id
@@ -1908,7 +2288,7 @@ class CalcGraph:
             return UNKNOWN
 
     def _extracts(self, node: OpNode) -> tuple[Extraction, ...] | None:
-        """Return the running balances one record materialises, or None.
+        """Return what one record reads back out of a node, or None.
 
         A column assigned ``compiled.expr_for("fund")`` **is** the fund's
         running balance, written onto the frame. Nothing but the formula's
@@ -1924,25 +2304,56 @@ class CalcGraph:
         time this runs -- the caller binds the reads first -- so the
         fingerprint on the call resolves to an id the graph holds.
 
-        **Only the state door is an extraction of a balance.** Of the three
-        calls that read a compilation back out, ``rollforward.state`` is the
-        one carrying a state and a point, and it is the one whose result is
-        a balance. ``rollforward.increment`` reads back a signed *movement*,
-        which is not a balance and which names no state on the call;
-        ``rollforward.struct`` is refused at export with every other Struct
-        (section 16.3), so no node ever carries one. Deriving the increment's
-        target from the compilation's own summary was rejected: the movement
-        the column holds is not the balance it landed on, and writing one as
-        the other would put a wrong claim in the record that exists to be
-        checked.
+        **Two reads are extractions: a rollforward's state, and a read of a
+        declared product.** Of the three calls that read a compilation back out,
+        ``rollforward.state`` is the one carrying a state and a point, and it
+        is the one whose result is a balance. ``rollforward.increment`` reads
+        back a signed *movement*, which is not a balance and which names no
+        state on the call; ``rollforward.struct`` is refused at export with
+        every other Struct (section 16.3), so no node ever carries one.
+        Deriving the increment's target from the compilation's own summary
+        was rejected: the movement the column holds is not the balance it
+        landed on, and writing one as the other would put a wrong claim in
+        the record that exists to be checked.
 
-        De-duplicated on the pair, in first-mention order, for the reason
+        A read of a declared state graph is the other: the column holds one
+        of its quantities -- its lives in a state, a stream's cash, the
+        reserve held in a state, a stream's value at the start -- named by
+        the quantity, and by the state and the stream as it takes them.
+
+        De-duplicated on what the record names -- the node, the quantity, the
+        state and the stream -- in first-mention order, for the reason
         ``reads`` is: a formula naming one balance twice materialised one
         balance.
         """
-        found: dict[tuple[NodeId, str], Extraction] = {}
+        found: dict[tuple[NodeId, str | None, str | None, str | None], Extraction] = {}
         for reference in _references(node):
-            if not isinstance(reference, Call) or reference.name != STATE_EXTRACTION:
+            if not isinstance(reference, Call):
+                continue
+            quantity = STATE_GRAPH_QUANTITIES.get(reference.name)
+            if quantity is not None:
+                product = self._state_graphs[_state_graph_run_of(reference)]
+                state = (
+                    _string_attr(reference, STATE_GRAPH_STATE_ATTR)
+                    if quantity in _IN_A_STATE
+                    else None
+                )
+                payment = (
+                    None
+                    if quantity == "occupancy"
+                    else _string_attr(reference, STATE_GRAPH_PAYMENT_ATTR)
+                )
+                found.setdefault(
+                    (product, quantity, state, payment),
+                    Extraction(
+                        compilation=product,
+                        state=state,
+                        payment=payment,
+                        quantity=quantity,
+                    ),
+                )
+                continue
+            if reference.name != STATE_EXTRACTION:
                 continue
             compilation = self._compilations[_run_of(reference)]
             # StateRef.canonical_name() spells this on the way in and
@@ -1954,7 +2365,7 @@ class CalcGraph:
                 f"@{_string_attr(reference, ROLLFORWARD_POINT_ATTR)}"
             )
             found.setdefault(
-                (compilation, state),
+                (compilation, None, state, None),
                 Extraction(compilation=compilation, state=state),
             )
         return tuple(found.values()) or None
@@ -2155,7 +2566,7 @@ def _the_book_s_columns(
 ) -> frozenset[str] | None:
     """Return the columns the policy data carried, from the caller or the frame.
 
-    The caller's word wins: ``gspio calc-graph`` read the file and then
+    The caller's word wins: ``gspio audit export`` read the file and then
     started the run. Failing that, the frame's own: a frame built while a
     batch runner or a scenario plan ran the model was told the book's
     columns by it, and carries them through every step after (a frame

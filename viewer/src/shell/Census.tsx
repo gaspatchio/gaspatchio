@@ -14,7 +14,7 @@
  * says nothing about whether every line is in the format's own vocabulary.
  *
  * Where a calculation sits below core, the census opens to name them, the
- * first five at each tier as `gspio calc-graph` names them, each one a way to
+ * first five at each tier as `gspio audit export` names them, each one a way to
  * select its node; past five, "and N more" opens the drawer's Model tab, which
  * names every one. A census of core lines alone has nothing to name and is
  * not a control.

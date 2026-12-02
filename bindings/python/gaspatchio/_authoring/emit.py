@@ -202,6 +202,21 @@ def call(
     )
 
 
+def deferred(node: OpNode, parent: ActuarialFrame | None) -> ExpressionProxy:
+    """Carry an already built tree in an ``ExpressionProxy``, lowered only where used.
+
+    For a tree no single operation emits: a state graph's clock leaf, or a
+    read keyed on one. Such a tree has a value only cell by cell on a clocked
+    state's months-in-state grid, so it must not be lowered as a column of
+    the frame until something assigns it -- where the lowering refuses it by
+    name. Operators and declared methods on the result keep building the
+    tree, as they do on any proxy this module emits.
+    """
+    from gaspatchio.column.expression_proxy import ExpressionProxy  # noqa: PLC0415
+
+    return ExpressionProxy._from_node(node, parent)  # noqa: SLF001
+
+
 def comparison(
     op: BinOpKind,
     left: object,

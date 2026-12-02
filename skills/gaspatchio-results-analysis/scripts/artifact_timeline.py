@@ -35,9 +35,9 @@ negative ones included; the table and JSON forms are unchanged.
 
 Run it::
 
-    bindings/python/.venv/bin/python artifact_timeline.py graph.json
-    bindings/python/.venv/bin/python artifact_timeline.py graph.json --what nodes
-    bindings/python/.venv/bin/python artifact_timeline.py graph.json --format csv
+    uv run python artifact_timeline.py graph.json
+    uv run python artifact_timeline.py graph.json --what nodes
+    uv run python artifact_timeline.py graph.json --format csv
 
 Import it::
 
@@ -104,7 +104,7 @@ def read_artifact(path: Path) -> dict[str, Any]:
     """Return the artifact document at ``path``.
 
     Args:
-        path: The JSON file ``gspio calc-graph -o`` wrote.
+        path: The JSON file ``gspio audit export -o`` wrote.
 
     Returns:
         The parsed document.
@@ -229,8 +229,8 @@ def timeline(document: dict[str, Any]) -> pl.DataFrame:
     if document.get("enrichment") is None:
         message = (
             "this artifact carries no values, so it has no timeline to read; "
-            "export one with `gspio calc-graph model.py points.parquet "
-            "--policy-id <id> -o graph.json`"
+            "export one with `gspio audit export model.py points.parquet "
+            "--policies <id> -o graph.json`"
         )
         raise ValueError(message)
     axis = document.get("policies")
@@ -241,7 +241,7 @@ def timeline(document: dict[str, Any]) -> pl.DataFrame:
             "node's `value_sample` here is an array along that axis, so "
             "reading it as a projection would lay policies out under the "
             "period numbers. Export the one policy you want -- `gspio "
-            "calc-graph model.py points.parquet --policies <id> -o "
+            "audit export model.py points.parquet --policies <id> -o "
             "graph.json` -- or read the axis yourself"
         )
         raise ValueError(message)

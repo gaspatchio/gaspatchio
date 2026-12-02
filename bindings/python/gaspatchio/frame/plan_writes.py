@@ -79,6 +79,7 @@ __all__ = [
     "PlanReading",
     "PlanWrite",
     "ValuesAccount",
+    "columns_selected",
     "outputs_of",
     "plan_version",
     "read_plan_write",
@@ -830,6 +831,42 @@ def outputs_of(
         except Exception:  # noqa: BLE001 -- read again over every column below
             logger.debug("A select's expression is read over every column.")
     return _outputs_over(schema, expression)
+
+
+def columns_selected(
+    schema: Mapping[str, pl.DataType], expression: pl.Expr
+) -> tuple[str, ...]:
+    """Return each column of ``schema`` the selections inside ``expression`` reach.
+
+    A selection -- a regex, a type, ``pl.all()``, ``polars.selectors`` -- is
+    a set of columns only over a frame, and :func:`outputs_of` has to resolve
+    the whole expression to say which. Polars refuses some that a selection
+    is the reason for: ``pl.col("^.*_1$").alias("k")`` writes one name twice.
+    So each selection is taken out of the expression, however deep it sits,
+    and read on its own. A column the expression names itself is no
+    selection's; what cannot be read over ``schema`` reaches nothing here,
+    and is Polars' to refuse.
+
+    Answers an expression holding no selection for one call into Polars,
+    with no frame built.
+    """
+    reached: dict[str, None] = {}
+    over: pl.LazyFrame | None = None
+    pending = [expression]
+    while pending:
+        part = pending.pop()
+        meta = part.meta
+        if not meta.has_multiple_outputs():
+            continue
+        try:
+            if not meta.is_column_selection():
+                pending.extend(meta.pop())
+                continue
+            over = pl.LazyFrame(schema=dict(schema)) if over is None else over
+            reached.update(dict.fromkeys(over.select(part).collect_schema().names()))
+        except Exception:  # noqa: BLE001 -- Polars refuses it when the plan resolves
+            logger.opt(exception=True).debug("A selection did not read over a frame.")
+    return tuple(reached)
 
 
 def _columns_named(

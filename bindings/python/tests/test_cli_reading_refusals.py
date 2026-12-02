@@ -43,10 +43,17 @@ _POINTER = (
 
 
 def _refused_on_stderr(result: Result, named: str) -> None:
-    """Assert a refusal: exit 2, nothing on stdout, and the sentence on stderr."""
+    """Assert a refusal: exit 2, the sentence on stderr, and no report on stdout.
+
+    Under --json stdout is the one document that states the refusal: its
+    status and the sentence (GSP-264). Without it, stdout is empty.
+    """
     assert result.exit_code == 2, result.output
-    assert result.stdout == "", result.stdout
     assert _needle(named) in _unwrapped(result.stderr), result.stderr
+    if result.stdout:
+        stated = json.loads(result.stdout)
+        assert stated["status"] == 2, stated
+        assert _needle(named) in _unwrapped(" ".join(stated["error"])), stated
 
 
 def _artifact(path: Path) -> Path:
@@ -67,10 +74,10 @@ def test_an_artifact_that_cannot_be_read_is_refused_on_stderr(
     results = tmp_path / "results.parquet"
     results.write_bytes(b"")
     arguments = {
-        "validate": ["validate", str(unread)],
-        "verify": ["verify", str(unread)],
-        "diff": ["diff", str(unread), str(other)],
-        "compare": ["compare", str(unread), str(results), str(results)],
+        "validate": ["audit", "validate", str(unread)],
+        "verify": ["audit", "verify", str(unread)],
+        "diff": ["audit", "diff", str(unread), str(other)],
+        "compare": ["audit", "compare", str(unread), str(results), str(results)],
     }[command]
 
     result = runner.invoke(app, [*arguments, "--json"])
@@ -83,7 +90,7 @@ def test_diff_refuses_a_file_that_is_not_there_as_click_would(tmp_path: Path) ->
     missing = tmp_path / "missing.json"
     other = _artifact(tmp_path / "other.json")
 
-    result = runner.invoke(app, ["diff", str(missing), str(other), "--json"])
+    result = runner.invoke(app, ["audit", "diff", str(missing), str(other), "--json"])
 
     _refused_on_stderr(result, missing.name)
 
@@ -97,9 +104,9 @@ def test_two_artifacts_diff_cannot_compare_are_refused_on_stderr(
     after = tmp_path / "after.json"
     after.write_text(json.dumps(later))
 
-    result = runner.invoke(app, ["diff", str(before), str(after), "--json"])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after), "--json"])
 
-    _refused_on_stderr(result, "These two artifacts cannot be compared")
+    _refused_on_stderr(result, "These two audit files cannot be compared")
 
 
 def test_a_results_file_compare_cannot_read_is_refused_on_stderr(
@@ -110,7 +117,7 @@ def test_a_results_file_compare_cannot_read_is_refused_on_stderr(
     results.write_bytes(b"not parquet")
 
     result = runner.invoke(
-        app, ["compare", str(artifact), str(results), str(results), "--json"]
+        app, ["audit", "compare", str(artifact), str(results), str(results), "--json"]
     )
 
     _refused_on_stderr(result, "is not a result this can read")
@@ -122,7 +129,7 @@ def test_policy_data_verify_cannot_read_is_refused_on_stderr(tmp_path: Path) -> 
     points.write_bytes(b"not parquet")
 
     result = runner.invoke(
-        app, ["verify", str(artifact), "--model-points", str(points), "--json"]
+        app, ["audit", "verify", str(artifact), "--model-points", str(points), "--json"]
     )
 
     _refused_on_stderr(result, "could not be read as policy data")
@@ -136,7 +143,7 @@ def test_a_report_that_cannot_be_stored_leaves_stdout_the_document(
     nowhere = tmp_path / "no_such_directory" / "report.json"
 
     result = runner.invoke(
-        app, ["validate", str(artifact), "--json", "-o", str(nowhere)]
+        app, ["audit", "validate", str(artifact), "--json", "-o", str(nowhere)]
     )
 
     assert result.exit_code == 2, result.output
@@ -154,7 +161,15 @@ def test_a_page_diff_cannot_write_leaves_stdout_the_report(
 
     result = runner.invoke(
         app,
-        ["diff", str(before), str(after), "--json", "--html", str(tmp_path / "p.html")],
+        [
+            "audit",
+            "diff",
+            str(before),
+            str(after),
+            "--json",
+            "--html",
+            str(tmp_path / "p.html"),
+        ],
     )
 
     assert result.exit_code == 2, result.output
@@ -173,7 +188,7 @@ def test_a_page_diff_writes_beside_json_is_said_on_stderr(tmp_path: Path) -> Non
     page = tmp_path / "drift.html"
 
     result = runner.invoke(
-        app, ["diff", str(before), str(after), "--json", "--html", str(page)]
+        app, ["audit", "diff", str(before), str(after), "--json", "--html", str(page)]
     )
 
     assert result.exit_code == 0, result.output
@@ -193,12 +208,12 @@ def test_a_pointer_on_disk_says_how_to_fetch_the_file(tmp_path: Path) -> None:
     near = tmp_path / "notes.audit.json"
     near.write_text("version https://git-lfs.github.com/spec/v1x,notes\n1,a\n")
 
-    result = runner.invoke(app, ["validate", str(pointer)])
-    near_result = runner.invoke(app, ["validate", str(near)])
+    result = runner.invoke(app, ["audit", "validate", str(pointer)])
+    near_result = runner.invoke(app, ["audit", "validate", str(near)])
 
     _refused_on_stderr(result, "is a Git LFS pointer, not the file it stands for")
     said = _unwrapped(result.stderr)
     assert _needle(f"sha256 {'4d7a' * 16}, 38826 bytes") in said
     assert _needle("checked out without Git LFS, and git lfs pull fetches it") in said
-    _refused_on_stderr(near_result, "could not be read as an artifact document")
+    _refused_on_stderr(near_result, "could not be read as an audit file")
     assert "Git LFS" not in near_result.stderr

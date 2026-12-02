@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Export the two shipped models this engine is measured on.
+"""Export the models this engine is measured on.
 
 Run from ``bindings/python`` with the **core** venv, which is where the
 producer lives::
@@ -17,7 +17,7 @@ versions (``--no-versions``): those name one machine's build, and a diff
 should show the model moving, not the machine that exported it.
 
 **The reference is not written here.** The suite takes it fresh, with
-``gspio run-model --every-node``, from the live tutorial model -- every
+``gspio run --every-node``, from the live tutorial model -- every
 value-bearing node's column keyed by node id, with the result manifest in the
 file's own metadata. Two reasons. The frozen exports under ``viewer/fixtures``
 are deliberately not regenerated and are not a reference for anything; and a
@@ -30,9 +30,14 @@ pair by name, which is the guard committing it would have bought.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import polars as pl
 
 HERE = Path(__file__).resolve().parent
 TUTORIALS = Path("gaspatchio/tutorials")
@@ -84,6 +89,28 @@ JAGGED_POLICIES = 10_000
 JAGGED_TERMS_YEARS: tuple[int, ...] = (1, 2, 3, 4, 5, 6, 7)
 JAGGED_WIDTHS: tuple[int, ...] = (12, 24, 36, 48)
 
+# The committed state-graph models: the income protection reserve on annual
+# forces with a pooled clock, the same product on monthly probabilities with a
+# full clock, and the product on forces so low that a last-place difference in
+# `exp` is amplified. There is no state-graph tutorial, so the model files live
+# here beside what they export to, and all three read one book.
+STATE_GRAPHS: dict[str, str] = {
+    "ip-reserve": "ip_reserve.py",
+    "ip-reserve-full": "ip_reserve_full.py",
+    "ip-low-force": "ip_low_force.py",
+}
+STATE_GRAPH_FOLDER = HERE / "state_graph"
+
+# Forty policies, five terms and three bucket widths: 61 and 73 boundaries in
+# one width, 181 and 217 in the next, 301 in the last, so a horizon never fills
+# its width and a policy's values are held against whatever shares its batch.
+# Five claims are already running when the projection starts: three at five
+# months on claim, inside the clock's select period, and two at thirty, past
+# the rung ip_reserve pools at.
+STATE_GRAPH_POLICIES = 40
+STATE_GRAPH_TERMS: tuple[int, ...] = (60, 72, 180, 216, 300)
+STATE_GRAPH_CLAIMS: dict[int, int] = {2: 5, 9: 5, 15: 5, 24: 30, 33: 30}
+
 
 def jagged(destination: Path, policies: int = JAGGED_POLICIES) -> tuple[Path, Path]:
     """Write the jagged term book and its artifact, and return where they went.
@@ -118,7 +145,8 @@ def jagged(destination: Path, policies: int = JAGGED_POLICIES) -> tuple[Path, Pa
     subprocess.run(  # noqa: S603 -- this project's own venv and tutorials
         [
             str(Path(sys.executable).with_name("gspio")),
-            "calc-graph",
+            "audit",
+            "export",
             str(base / "model.py"),
             str(at),
             "--profile",
@@ -139,7 +167,8 @@ def _exported(gspio: Path, model: Path, book: Path, artifact: Path) -> None:
     subprocess.run(  # noqa: S603 -- this project's own venv and tutorials
         [
             str(gspio),
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "--profile",
@@ -170,6 +199,61 @@ def patterns() -> int:
     return 0
 
 
+def state_graph_book() -> pl.DataFrame:
+    """Return the book the state-graph models read: every column by arithmetic.
+
+    No random numbers: a reader can work out any policy's row from its index.
+    ``low_force`` runs geometrically from 1e-5 to 5e-3 a year. The moves out of
+    'active' sum to 1.5 times it and rise with the month by at most a quarter,
+    so the largest total force in ip_low_force stays below 0.01 a year.
+    """
+    import polars as pl
+
+    policies = range(STATE_GRAPH_POLICIES)
+    ages = [25 + (i * 7) % 31 for i in policies]
+    claims = [STATE_GRAPH_CLAIMS.get(i, 0) for i in policies]
+    return pl.DataFrame(
+        {
+            "policy_id": [i + 1 for i in policies],
+            "issue_age": ages,
+            "sex": [("F", "M")[i % 2] for i in policies],
+            "occ_class": [
+                ("manual", "professional", "skilled")[i % 3] for i in policies
+            ],
+            "term_months": [
+                STATE_GRAPH_TERMS[i % len(STATE_GRAPH_TERMS)] for i in policies
+            ],
+            "monthly_benefit": [500.0 + (i % 8) * 500.0 for i in policies],
+            "monthly_premium": [30.0 + (i % 6) * 15.0 for i in policies],
+            "sum_assured": [50_000.0 + (i % 10) * 50_000.0 for i in policies],
+            "waiting_months": [(0, 1, 3, 6)[i % 4] for i in policies],
+            "valuation_rate": [0.02 + (i % 7) * 0.005 for i in policies],
+            "months_on_claim": claims,
+            "age_at_claim": [
+                age - claim // 12 for age, claim in zip(ages, claims, strict=True)
+            ],
+            "low_force": [1e-5 * 500 ** (i / 39) for i in policies],
+        }
+    )
+
+
+def state_graphs() -> int:
+    """Write the state-graph book and each model's executable artifact."""
+    gspio = Path(sys.executable).with_name("gspio")
+    STATE_GRAPH_FOLDER.mkdir(parents=True, exist_ok=True)
+    book = STATE_GRAPH_FOLDER / "book.parquet"
+    state_graph_book().write_parquet(book)
+    for name, source in STATE_GRAPHS.items():
+        _exported(
+            gspio,
+            Path(os.path.relpath(STATE_GRAPH_FOLDER / source)),
+            book,
+            STATE_GRAPH_FOLDER / f"{name}.artifact.json",
+        )
+        print(f"{name}: artifact written")  # noqa: T201 -- a script
+    return 0
+
+
 def main() -> int:
     """Write each model's executable artifact and its book, beside this file."""
     gspio = Path(sys.executable).with_name("gspio")
@@ -182,7 +266,8 @@ def main() -> int:
         subprocess.run(  # noqa: S603 -- this project's own venv and tutorials
             [
                 str(gspio),
-                "calc-graph",
+                "audit",
+                "export",
                 str(model),
                 str(book),
                 "--profile",
@@ -197,7 +282,9 @@ def main() -> int:
         )
         (HERE / f"{name}.book.parquet").write_bytes(book.read_bytes())
         print(f"{name}: artifact and book written")  # noqa: T201 -- a script
-    return patterns()
+    if patterns() != 0:
+        return 2
+    return state_graphs()
 
 
 if __name__ == "__main__":

@@ -104,7 +104,8 @@ def test_one_calc_graph_run_states_one_set_in_the_record_and_the_manifest(
     ran = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",
@@ -221,7 +222,7 @@ def test_calc_graph_no_versions_records_them_as_withheld(tmp_path: Path) -> None
 
     ran = runner.invoke(
         app,
-        ["calc-graph", str(model), str(points), "-o", str(audit), "--no-versions"],
+        ["audit", "export", str(model), str(points), "-o", str(audit), "--no-versions"],
     )
 
     assert ran.exit_code == 0, ran.output

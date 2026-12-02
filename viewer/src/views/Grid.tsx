@@ -62,11 +62,12 @@ import type { Comparison } from "../reader/compare";
 import { comparedAs } from "../reader/exact";
 import { DID_NOT_FOLD, NOT_FOLDED, isFold, noTimelineInThisFold } from "../reader/fold";
 import { cellExactly, formatFormula, formatValue, isIntegerDtype } from "../reader/format";
-import { windowLabel, windowRows } from "../reader/periods";
 import type { Index } from "../reader/index";
 import { NO_VALUES_IN_GRID, Refusal } from "../shell/Refusal";
 import type { Selection, SelectionAction } from "../state/selection";
 import { SHORT_MARKS, markSaid } from "./Changes";
+import { operandCells } from "./operands";
+import type { Operand } from "./operands";
 import { followOffset, rowsInBlocks } from "./rows";
 import type { Hovered } from "./Proof";
 
@@ -89,13 +90,6 @@ const LABEL_WIDTH = 64;
  * row under it. Measured at 23 in Chromium and WebKit.
  */
 const ROW_HEIGHT = 23;
-
-/** Where the outline for one read sits, and the offset or window that put it there. */
-interface Operand {
-  period: number;
-  offset?: number;
-  window?: string;
-}
 
 /**
  * The name to write at the head of a column.
@@ -356,35 +350,8 @@ export function Grid({
   const [obscured, setObscured] = useState(0);
 
   const operands = useMemo(() => {
-    const found = new Map<string, Operand[]>();
     const id = selection.nodeId;
-    if (id === null) return found;
-    for (const source of index.readsOf.get(id) ?? []) {
-      if (found.has(source)) continue;
-      const windows = index.windowsOf(id, source);
-      if (windows.length > 0) {
-        // Every cell of every window the read states, the first window's label
-        // on a cell two of them cover. The run is the source's own, which on a
-        // per-policy timeline may be shorter than the grid's.
-        const length = index.timeline(source)?.length ?? index.periods;
-        const cells = new Map<number, Operand>();
-        for (const window of windows) {
-          const label = windowLabel(window) ?? "";
-          for (const period of windowRows(window, selection.period, length)) {
-            if (!cells.has(period)) cells.set(period, { period, window: label });
-          }
-        }
-        found.set(source, [...cells.values()]);
-        continue;
-      }
-      const offset = index.offsetOf(id, source);
-      const period = selection.period + (offset ?? 0);
-      // A read pointing off either end of the sampled timeline has no cell to
-      // outline, and the page says nothing rather than outlining the edge.
-      if (period < 0 || period >= index.periods) continue;
-      found.set(source, [offset === undefined ? { period } : { period, offset }]);
-    }
-    return found;
+    return id === null ? new Map<string, Operand[]>() : operandCells(index, id, selection.period);
   }, [index, selection.nodeId, selection.period]);
 
   const rows = useVirtualizer({

@@ -1,7 +1,7 @@
 [project]
 name = "gaspatchio-viewer"
-version = "0.1.0rc3"
-description = "The viewer's built page, for gspio calc-graph --html"
+version = "0.1.0rc4"
+description = "The viewer's built page, for gspio audit export --html"
 readme = "README.md"
 authors = [{ name = "mrmattwright", email = "matt@opioinc.com" }]
 # What the wheel carries, not only what this repository wrote. The bundle and

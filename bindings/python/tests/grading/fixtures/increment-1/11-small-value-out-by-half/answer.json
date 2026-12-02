@@ -1,0 +1,81 @@
+{
+ "about": "Policy 101's last benefit should be 100 and is 50, on a timeline that starts at 10,000.",
+ "design_row": "a small value out by half, on a timeline whose largest value is a hundred times its size",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "95.8%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [
+  "N2"
+ ],
+ "also": [
+  "N3"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 1,
+  "N3": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "95.8%",
+  "deciding": "N1",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N3"
+  ],
+  "match_share": 0.9583333333333334,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 24,
+   "match": 23,
+   "within_tolerance": 0,
+   "over_tolerance": 1,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [
+    [
+     "benefit",
+     7
+    ]
+   ],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "benefit"
+   ],
+   "produced": [
+    "benefit"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

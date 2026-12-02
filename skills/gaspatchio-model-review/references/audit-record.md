@@ -12,10 +12,10 @@ someone who does not read Python. Use it during Steps 3b–3d and Change Impact.
 ## Export once, and know what it sampled
 
 ```bash
-uv run gspio calc-graph model.py data.parquet -o audit.json --results results.parquet
+uv run gspio audit export model.py data.parquet -o audit.json --results results.parquet
 ```
 
-`calc-graph` runs the whole book but writes values for the policies it
+`audit export` runs the whole book but writes values for the policies it
 **samples**, and the default is one: `:1`, the first row of the book. The
 export says so (`One policy: row 0 of 3 in mp.parquet, selected by ':1'.`),
 and the record's `policies[].why` repeats it. Name the policies a review
@@ -69,7 +69,7 @@ Two readings a reviewer gets wrong:
   and rebuilt with `ActuarialFrame(mp)` — carries the `content` stamp of what
   it held, so an edit to the joined file moves `graph_fingerprint` (and every
   run record's) while `formulas_fingerprint` and `book.digest` stay; `gspio
-  diff` names it as a `hole` data entry with the two stamps and, with the
+  audit diff` names it as a `hole` data entry with the two stamps and, with the
   results files read, gives each line under it `cause: "hole"` naming it. A hole
   the setup derived from book columns, such as `gender + rate_class` built in
   Polars, now moves `graph_fingerprint` on a book edit too: an unexplained
@@ -79,7 +79,7 @@ Two readings a reviewer gets wrong:
   four and records a node. Both are recorded, as different models. Filtering
   the collected model points and building a new frame from them records no
   step: the new frame *is* the book, so `book.digest` moves instead. A replay
-  of the executable artifact (`gspio run-artifact`, any engine) applies the
+  of the executable artifact (`gspio audit run`, any engine) applies the
   recorded steps to the book before it projects.
 - **A scenario's fingerprint moves with a column shock, not with its
   factor.** A shock on a model-point column (`column=`) is recorded as an
@@ -99,9 +99,9 @@ Two readings a reviewer gets wrong:
 
 ---
 
-## Hold the files against the record: `gspio verify`
+## Hold the files against the record: `gspio audit verify`
 
-`gspio verify` holds the files you have against the audit file that records
+`gspio audit verify` holds the files you have against the audit file that records
 them — results, policy data, the model file and every local module it
 imports, each assumption table read back from its file, and the right side of
 each join the model made — and exits 0 only when every check asked for agrees;
@@ -109,7 +109,7 @@ library versions and git are evidence and move no exit status. Hand `Table`
 the file path (not a frame you built) so `--assumptions` can decide it.
 
 ```bash
-uv run gspio verify audit.json --model model.py --model-points data.parquet \
+uv run gspio audit verify audit.json --model model.py --model-points data.parquet \
     --results results.parquet --assumptions assumptions/
 ```
 
@@ -181,6 +181,10 @@ never "differs":
 So a model that hands `Table` a path (`source="assumptions/mortality.parquet"`)
 can have its basis decided, and one that builds the frame first cannot. That
 is a review finding (Important for a production model): ask for the path.
+`agrees` does not clear it. The values match, but the model does not read the file,
+so a later edit to the file will not reach the model. The audit file says which
+case you have: the table's entry under `assumptions` records `"source_file": null`
+for a frame, and the path for a file.
 
 **Joins.** Each `af.join(...)` the model made has its own `assumptions` line,
 under the record's name for the join (`join:<first eight digits>`). Its right
@@ -206,7 +210,7 @@ model imports, with its sha256. `--model` checks each one beside the model
 given; an edited helper is `✗ modules differs`, naming the file read and, where
 spelled differently, the path recorded:
 `c14_edited/helpers.py (recorded as …/c14/helpers.py) is sha256:f5636bbc…, and the audit file records sha256:61435d2b…: it is not the module the model imported when it ran.`
-Between two audit files, `gspio diff` names each helper whose sha256 moved in
+Between two audit files, `gspio audit diff` names each helper whose sha256 moved in
 `source.modules` — stated, never counted as drift, so a comment in a helper
 shows without an alarm and an edited constant names its file beside the
 calculations it moved.
@@ -263,18 +267,18 @@ model file.
 
 ---
 
-## What changed between two versions: `gspio diff`
+## What changed between two versions: `gspio audit diff`
 
-`gspio diff` on two audit files says what changed — formulas, tables, policy
+`gspio audit diff` on two audit files says what changed — formulas, tables, policy
 data — and, reading the two results files the audit files record, which
 lines' numbers moved, in how many policies, from which period and by how
-much; `gspio compare` answers a different question, whether two runs of *one*
+much; `gspio audit compare` answers a different question, whether two runs of *one*
 artifact agree.
 
 ```bash
-uv run gspio diff before.audit.json after.audit.json
-uv run gspio diff git:v2026.Q2:model.audit.json model.audit.json       # the committed one, no checkout
-uv run gspio diff before.audit.json after.audit.json --results before.parquet after.parquet
+uv run gspio audit diff before.audit.json after.audit.json
+uv run gspio audit diff git:v2026.Q2:model.audit.json model.audit.json       # the committed one, no checkout
+uv run gspio audit diff before.audit.json after.audit.json --results before.parquet after.parquet
 ```
 
 ```text
@@ -307,7 +311,7 @@ from a difference in the order of arithmetic), False on a line beyond it.
 line and moves five, or a "refactor" with `formulas_fingerprint` unchanged that
 moves numbers, is the finding.
 
-`gspio compare audit.json before.parquet after.parquet` is for two runs of the
+`gspio audit compare audit.json before.parquet after.parquet` is for two runs of the
 same artifact (a re-run, another machine, another engine): it says whether
 they agree. Given two versions' results it refuses and points at `diff`.
 
@@ -339,8 +343,8 @@ total_cf@1     <- cf@1       DIRECT/AGGREGATION {"periods": {"from": "first", "t
 
 The windows sit on each node's
 `facets.gaspatchio_column_transformation.reads[].transformations[]`, not on
-the top-level `edges[]`. `gspio graph trace` prints them as `(t−1)`,
-`(first…t−1)`, `(t…last)`; `gspio graph … --json` carries them whole; the
+the top-level `edges[]`. `gspio audit trace` prints them as `(t−1)`,
+`(first…t−1)`, `(t…last)`; `gspio audit … --json` carries them whole; the
 one-policy workbook's Edges sheet lists them. A survival curve that reads
 `{first, 0}` where the specification is beginning-of-period (`{first, -1}`) is
 a timing finding you can make without running anything.
@@ -349,18 +353,18 @@ a timing finding you can make without running anything.
 
 ## One policy, laid out for a reviewer with no Python
 
-`gspio sheet` lays an audit file's policies out as an `.xlsx` workbook a
+`gspio audit sheet` lays an audit file's policies out as an `.xlsx` workbook a
 reviewer opens in Excel with no Python — a README naming the record by its
 digests, one Timeline per policy (a row per period, a column per calculation
 headed by its formula and tier), then Scalars, Nodes, Edges and Assumptions —
 every number the run's own double and no cell a formula.
 
 ```bash
-uv run gspio sheet audit.json -o policy.xlsx --results results.parquet
-uv run gspio calc-graph model.py data.parquet -o audit.json --xlsx policy.xlsx --policies id:POL-000343
+uv run gspio audit sheet audit.json -o policy.xlsx --results results.parquet
+uv run gspio audit export model.py data.parquet -o audit.json --xlsx policy.xlsx --policies id:POL-000343
 ```
 
-The workbook carries the policies the export sampled — `calc-graph`'s default
+The workbook carries the policies the export sampled — `audit export`'s default
 is one (`:1`, the first row) — so export the policy you mean first.
 `--results` makes the README state whether the results file agrees with the
 record. `--policy P9` naming a policy the record does not carry exits 3 and
@@ -400,17 +404,17 @@ checked = verify_artifact(
     "audit.json", model="model.py", model_points="data.parquet", assumptions=["assumptions/"]
 )
 doc = read_artifact("audit.json")        # GraphDocument: trace, affected, unused, tiers, ...
-af.graph.to_excel("policy.xlsx")         # gspio sheet, from the frame
+af.graph.to_excel("policy.xlsx")         # gspio audit sheet, from the frame
 ```
 
 `export(versions="withheld")` is `--no-versions`. Each of `moved.values.lines`
 carries `node`, `change` (`self`/`inherited`), `policies_moved`,
 `max_relative`, `first_period_moved` and `within_band`; `checked.checks` holds
-one line per check, as `gspio verify` prints them.
+one line per check, as `gspio audit verify` prints them.
 
 ---
 
-## `gspio graph unused --keep-from`
+## `gspio audit unused --keep-from`
 
 `--keep a,b` names the model's results on the command line. For CI,
 `--keep-from results.toml` reads a TOML file whose top level holds
@@ -431,12 +435,12 @@ reader assume the record covers them.
   column (`af.x.is_in([…])`, `cut`, `replace`) record their values;
   `af.graph.tiers()` names any raw band (`engine_native`). Treat a raw band
   in a model under change control as Important.
-- **`calc-graph` cannot also write every node's values from the same run.**
-  For every node's values run `gspio run-model … --every-node --results FILE`
+- **`audit export` cannot also write every node's values from the same run.**
+  For every node's values run `gspio run … --every-node -o FILE`
   as a second run.
 - **Results files from two machines or two builds differ in bytes** (their
   footer records the platform and versions), so compare values, not file
-  hashes: `gspio compare` / `gspio diff --results`. Runs on one machine and
+  hashes: `gspio audit compare` / `gspio audit diff --results`. Runs on one machine and
   build write byte-identical files.
 - `producer.versions.imports` names installed distributions only: a module
   found only on `PYTHONPATH` is not in it (a local module the model imports is

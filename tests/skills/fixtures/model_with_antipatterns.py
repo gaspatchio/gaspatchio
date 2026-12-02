@@ -22,7 +22,7 @@ from gaspatchio.assumptions import Table
 
 def load_assumptions():
     """Load assumption tables."""
-    # ANTI-PATTERN: hardcoded — magic number instead of Table lookup
+    # ANTI-PATTERN: hardcoded — an owner-changed rate held in code instead of a Table lookup
     MORTALITY_RATE = 0.015
 
     return {"mortality_rate": MORTALITY_RATE}

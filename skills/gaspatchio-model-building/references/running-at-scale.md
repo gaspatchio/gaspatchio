@@ -1,9 +1,53 @@
 # Running at Portfolio Scale
 
-For small portfolios and interactive development, `gspio run-model` and `af.collect()`
-are the right tools — they materialise the full result into memory and let you inspect
-every column. At portfolio scale (tens of thousands of policies and above) that approach
-OOMs. Gaspatchio provides two memory-bounded scale runners for this case.
+**From the command line, decide by the deliverable.** If it is a total, a per-period
+vector or a tail metric -- a BEL, a net cashflow by period, a CTE -- fold the book and
+write only the totals:
+
+```bash
+gspio run model.py model-points.parquet --aggregate aggs.json -o totals.json
+```
+
+`aggs.json` lists the aggregators: each one's canonical form beside its alias, and an
+optional `over` to split it by a low-cardinality column.
+
+```json
+[
+  {"kind": "Sum", "alias": "bel", "column": "pv_net_cf"},
+  {"kind": "PeriodSum", "alias": "net_cf_by_period", "column": "net_cf"},
+  {"kind": "Sum", "alias": "bel_by_product", "column": "pv_net_cf", "over": "product"}
+]
+```
+
+The book runs in the batches described next, each folded and let go as it finishes, so no
+policy's values are written or kept. `totals.json` is a record in the form
+`run_aggregated(..., audit=path)` writes: each total under `aggregator_outputs` by its
+alias, beside what was folded and the book it was folded from. The book is cut as `-o`
+cuts it, so a float total can differ from `run_aggregated`'s in its last bits. A projection laid from each policy's inception is
+refused unless `--align duration`, because its period 3 is every policy's third month, not
+one calendar month.
+
+**Write the per-policy file only when every policy is needed** -- a reconciliation, an
+audit sample, `gspio audit verify`:
+
+```bash
+gspio run model.py model-points.parquet -o results.parquet
+```
+
+With `-o`, `run` runs the book a batch of policies at a time, sized to this
+machine's memory (`--batch-size auto`, the default), or `--batch-size 5000` to fix the
+size. The file is the whole book's at any size: the same bytes, the same manifest, the
+same `gspio audit verify` verdict. `main()` runs once a batch, on that batch's policies, so a
+figure it takes from the rows it is handed -- a count of the policies, a total -- is a
+figure of the batch: compute it before the run, as a model-point column the model reads. A
+model whose calculation depends on how many rows it is handed, or that reads across rows,
+runs the book as one batch and says why on stderr. Without `-o`, `run` shows the
+frame, held in memory whole.
+
+In Python, `af.collect()` materialises the full result into memory and lets you inspect
+every column — right for small portfolios and interactive development, and an OOM at
+portfolio scale (tens of thousands of policies and above). For that case Gaspatchio
+provides two memory-bounded scale runners, one to fold the book and one to spill it.
 
 ---
 
@@ -11,9 +55,11 @@ OOMs. Gaspatchio provides two memory-bounded scale runners for this case.
 
 | Deliverable | Runner | Result type |
 |---|---|---|
+| Totals / per-period aggregates / tail metrics, from the command line | `gspio run --aggregate aggs.json -o totals.json` | the audit record, JSON |
 | Totals / per-period aggregates / tail metrics (BEL, CTE, VaR) | `run_aggregated` | `AggregatedResult` |
 | Full per-policy cashflows (audit trail, downstream join) | `run_to_parquet` | `SpillResult` + parquet shards |
-| Small portfolio, interactive development | `af.collect()` / `gspio run-model` | `pl.DataFrame` |
+| Full per-policy results file from the command line | `gspio run ... -o FILE` | parquet with manifest |
+| Small portfolio, interactive development | `af.collect()` / `gspio run` | `pl.DataFrame` |
 
 **Rule of thumb:** if your deliverable is a number or a vector — not a policy-by-policy
 frame — use `run_aggregated`. The full-frame path (`run_to_parquet`) is for regulatory
@@ -190,8 +236,8 @@ engine does not. The same fold from the command line, over an exported artifact 
 JSON list of each aggregator's `canonical_form()` with its `alias`:
 
 ```bash
-gspio calc-graph model.py points.parquet --profile executable --artifact model.json
-gspio run-artifact model.json points.parquet --engine jax --aggregate aggs.json --results totals.json
+gspio audit export model.py points.parquet --profile executable -o model.json
+gspio audit run model.json points.parquet --engine jax --aggregate aggs.json -o totals.json
 ```
 
 ---

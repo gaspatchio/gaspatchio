@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, cast
 
 import polars as pl
 
-from gaspatchio._semantic.ir import Col
+from gaspatchio._semantic.ir import AtEntry, Col, walk
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering._polars.validation import (
     checked_integer_refusal,
@@ -32,7 +32,7 @@ from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
 if TYPE_CHECKING:
     from polars._typing import ClosedInterval
 
-    from gaspatchio._semantic.ir import AttrValue, Call
+    from gaspatchio._semantic.ir import AttrValue, Call, OpNode
     from gaspatchio.frame.lowering.context import LoweringContext
 
 # Excel counts days from the day before 1900-01-01 on the 1900 system, and
@@ -293,18 +293,49 @@ def _per_policy_operands(node: Call, ctx: LoweringContext | None) -> list[pl.Exp
     (``cannot cast List type``, ```year` operation not supported``), naming
     neither the line nor a way through; it is refused where the line is
     written, with the operation's own move.
+
+    Nothing is refused of a formula that is never run. A state graph lowers a
+    rate for every transition, and the rate of a state nothing enters is
+    lowered and never evaluated, so a refusal there would refuse a model that
+    answers. On the cells of a state a life does reach the rule is the
+    frame's: an operand holding a value at every cell is refused.
     """
     lowered = [lower_arg(argument, ctx) for argument in node.args]
+    if ctx is not None and ctx.never_run:
+        return [expr for expr, _shape in lowered]
     for operand, (_expr, shape) in zip(node.args, lowered, strict=True):
         if shape == "list":
             reads, move = _PER_POLICY_READING[node.name]
             msg = (
                 f"{node.name}() {reads} for each policy (11.1.33), and "
                 f"{kinds.shown(operand)} holds one value per period, so the "
-                f"line is refused. {move}"
+                f"line is refused. {move}{_entry_move(operand, ctx)}"
             )
             raise ValueError(msg)
     return [expr for expr, _shape in lowered]
+
+
+def _entry_move(operand: OpNode, ctx: LoweringContext | None) -> str:
+    """Return the move for a value at entry that holds a value per period.
+
+    On a state graph's cells a value at entry holds what its column held in
+    the period the life entered, so one fixed from a column held per period
+    differs from cell to cell. The operation's own move speaks of the frame;
+    this one names the value at entry and where to fix it from.
+    """
+    if ctx is None or ctx.cells is None:
+        return ""
+    for leaf in walk(operand):
+        if not isinstance(leaf, AtEntry):
+            continue
+        bound = ctx.cells.leaves.get(leaf)
+        if bound is not None and bound.shape == "list":
+            named = kinds.shown(leaf)
+            return (
+                f" {named[0].upper()}{named[1:]} is fixed from a value held "
+                "per period: fix it from a column holding one value per policy."
+            )
+    return ""
 
 
 # The largest magnitude a double holds every whole number below, as a double.

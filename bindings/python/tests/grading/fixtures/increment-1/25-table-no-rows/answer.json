@@ -1,0 +1,23 @@
+{
+ "about": "The table has its header and no rows.",
+ "design_row": "an expected table with no rows",
+ "expected": "expected.csv",
+ "writer": null,
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "the expected table has no rows",
+   "names": []
+  }
+ }
+}

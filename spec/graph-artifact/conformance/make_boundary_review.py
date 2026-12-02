@@ -114,8 +114,8 @@ notes = {
         "Backend rectangular-only capability is distinct from the portable per-policy shape rule. Not every dtype/configuration Cartesian product is enumerated.",
     ),
     "11.1.19": (
-        "Shift direction/fill, cumulative-survival opening value with and without start_at, a lost decrement propagating through the running survival, empty lists and empty portfolio.",
-        "Finite list values, numeric literal fill and from_survival=false only. The shifts' null boundary and alternative survival modes are not certified by these fixtures. A shifted run of Booleans is outside the entry; the producer's refusal of a numeric fill for one is a producer test.",
+        "Shift direction/fill under a numeric literal, a per-policy column or expression, and a per-period fill of the run's own length on a jagged book, including a distance past the run and a distance of none; a per-period fill of another length, shorter or longer, refused at every distance, none included; cumulative-survival opening value with and without start_at, a lost decrement propagating through the running survival, empty lists and empty portfolio.",
+        "Finite list values, a finite numeric literal, per-policy Float64 or per-period list Float64 fill, and from_survival=false only. The shifts' null boundary and alternative survival modes are not certified by these fixtures. A shifted run of Booleans is outside the entry; the producer's refusal of a numeric fill for one is a producer test.",
     ),
     "11.1.20": (
         "Linear recurrence in both directions, including zero/negative multiplier, literal steps, a jagged book whose reverse runs each open at their own last period, the workbook rollback and its spelling between two reversals, a lost step or a lost opening state nulling it from there on in the run's own direction, and a run whose every step is lost; suffix sums with a lost period nulling back toward period zero, an all-null run and a null outer list; suffix sums of whole numbers past 2**53 and to the edge of i64 answering list[i64] exactly, and one past i64 refused; empty lists/portfolio.",
@@ -203,11 +203,11 @@ notes = {
     ),
     "11.1.37": (
         "All eleven identifiers and three calendar kinds, month-aligned cadences, T versus T+1, expiry inclusive/null, null/negative term counts, zero horizon/portfolio, month-end clamp distinctions and unsupported recipe refusals; fixed_step t_years exact in both spellings, discriminating the other spelling and a running sum.",
-        "NullCalendar/Unadjusted/OneTwelfth only. Shared exact_date advances successively; inception/per-policy grids offset from original start. Other calendars/anchors/cadences need separate capabilities. fixed_step's other readings and its refusals have producer and engine tests, not published cases.",
+        "NullCalendar/Unadjusted/OneTwelfth only. Shared exact_date advances successively; inception/per-policy grids offset from original start. Only a boundary date needs exact_date: times, fractions and masks are counted in periods and read on any anchor. Other calendars and cadences need separate capabilities. fixed_step's other readings and its refusals have producer and engine tests, not published cases.",
     ),
     "16.1": (
-        "State values, both shipped rollforward patterns replayed against the state arrays their own exports carry, two floors biting in serialized order on a chain that tells them apart by ordinal alone, exact compilation selection, T=0/zero policies, state/point/axis/operand/period binding refusals, the ratchet gate's own column type, and structural identity.",
-        "Bounded BOP/EOP machine only, over Add, Subtract, Charge, Grow, Floor and Ratchet in the forms a compilation writes them. GrowCapped, DeductNAR, Round and Apply stay outside, as do a rounded Charge or Grow, a Floor without a finite bound, a Ratchet lifting to anything but a declared state, and an ungated Ratchet. No general independent compiler digest or version-binding reconstruction is claimed.",
+        "State values, both shipped rollforward patterns replayed against the state arrays their own exports carry, two floors biting in serialized order on a chain that tells them apart by ordinal alone, exact compilation selection, a state opening at one number for every policy, each compilation's identity recomputed from its body (12.1) with an edited body or a member the schema does not hold refused, T=0/zero policies, state/point/axis/operand/period binding refusals, the ratchet gate's own column type, and structural identity.",
+        "Bounded BOP/EOP machine only, over Add, Subtract, Charge, Grow, Floor and Ratchet in the forms a compilation writes them. GrowCapped, DeductNAR, Round and Apply stay outside, as do a rounded Charge or Grow, a Floor without a finite bound, a Ratchet lifting to anything but a declared state, and an ungated Ratchet. The identity recomputed is the body's, as published; no independent compilation from a model, and no version-binding reconstruction, is claimed.",
     ),
     "16.2": (
         "Signed credit/charge, after-minus-before cancellation, T=0/zero policies, tracking/label/settings/arity refusals.",
@@ -216,6 +216,14 @@ notes = {
     "16.3": (
         "Native raw result refuses both export profiles with named state/increment guidance.",
         "Excluded portable output, retained core identifier; no Struct type or implicit flattening.",
+    ),
+    "17.1": (
+        "Expected lives out of a clocked state on the full grid and pooled at a rung its rate's own clip and comparison prove, values at entry read at each cell's entry period, claims open at valuation seeded with their periods in the state and their values at entry, annual forces converted on a monthly axis, a select table looked up on the cells by the periods in the state and a value at entry, a book of no policies, the one-value rule refused in a clocked rate, and the structural state_graph identity.",
+        "Every policy's run is laid by its projection, and a book carrying one whose run was not laid is refused rather than answered. Payments, a discount and a reserve are section 17.2's. Weekly and daily axes state no length in years and refuse an annual force. An engine folds a product from its payload, the parent node's reads and the call's attributes, and writes no facet beside them.",
+    ),
+    "17.2": (
+        "The cash of a benefit paid at the end of each month on claim after a waiting month, and of a lump sum on every move into death from either state; the reserve held in a state for a premium collected at the start of each month active, for a benefit on a clock pooled at a rung its pattern proves, and for claims open at valuation inside and past their benefit period; the value at the start of a lump sum at a rate per policy and of a benefit discounted on a curve taken whole; each discounted read at an annual effective rate otherwise; a book of no policies for each call; a model's whole line, a benefit paid less a premium collected; the same line held and valued where the benefit pays a policy nothing and its amount is missing, NaN or negative; and a stream the product does not declare, a rate per period, a rate of minus one and a missing amount on a stream that pays refused.",
+        "Each call values one stream at an amount of 1: the amounts, the signs and the sum over streams are the reading line's own arithmetic, and an amount holding a value per period is refused by the producer. A mul with one of these calls as an operand reads its amount only where the call does not answer 0, departing from 11.1.25 on that mul alone: an infinite amount there, and a term written over another call, are read by the reader's and the producer's own tests rather than by a published case. A discount is an annual effective rate, one per policy, or a curve taken whole; a rate that differs by period, a rate at or below minus one or not finite, and any discount on a weekly or daily axis are refused by name. Cash and held values sum the lives over a state's cells, and agree within the published comparison rather than to the bit. An engine values a stream from the payload, the parent node's reads and the call, and writes no facet beside them.",
     ),
 }
 extra_cases = {
@@ -262,6 +270,7 @@ producer = {
     "11.1.19": [
         "tests/graph/test_operation_vectors.py",
         "tests/frame/test_per_period_flags.py",
+        "tests/projection/test_a_column_fills_a_shift.py",
     ],
     "11.1.20": [
         "tests/graph/test_operation_vectors.py",
@@ -309,6 +318,12 @@ producer = {
     ],
     "11.1.41": ["tests/graph/test_backward_recurrence.py"],
     "16.1": ["tests/graph/test_portable_rollforward_execution.py"],
+    "17.1": [
+        "tests/graph/test_operation_vectors.py",
+        "tests/multistate/test_occupancy.py",
+        "tests/multistate/test_dlr_occupancy.py",
+    ],
+    "17.2": ["tests/graph/test_operation_vectors.py", "tests/multistate/test_reserve.py"],
 }
 # The clauses whose operations section 9 has an edge state a window for: each
 # is held by a perturbation vector in windows.json, which moves one operand
@@ -327,6 +342,7 @@ windowed = {
     "11.1.36",
     "11.1.41",
     "16.1",
+    "17.1",
 }
 window_review = (
     " The window its edge states (section 9) is held by a perturbation vector:"

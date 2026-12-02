@@ -4,7 +4,7 @@
 
 """A change report over a date past the calendar refuses by its column, never a panic.
 
-``gspio diff --results`` reads the two results files' cells as values to
+``gspio audit diff --results`` reads the two results files' cells as values to
 write the cell that ranks a moved line, the policy the record declares, the
 policies' names and their timelines' start dates. A date or a timestamp
 outside the years 1 to 9999 there either panicked inside the engine's own
@@ -122,6 +122,7 @@ def test_the_cli_says_the_refusal_and_exits_unreadable(
     ran = CliRunner().invoke(
         app,
         [
+            "audit",
             "diff",
             str(tmp_path / "a.json"),
             str(tmp_path / "b.json"),

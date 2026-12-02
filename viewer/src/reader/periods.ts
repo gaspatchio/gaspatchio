@@ -18,7 +18,20 @@
  * narrower.
  */
 
-import type { Narrowing, PeriodBound } from "./types";
+import type { ArtifactNode, Narrowing, PeriodBound } from "./types";
+
+/**
+ * Whether an entry a node leaves without an `offset` means the period being
+ * computed (§9).
+ *
+ * Not on a node holding engine text or an identifier nothing can classify:
+ * the names such text declares are claimed at the period being computed
+ * whatever periods it reaches, so there the absence states no period, and the
+ * page shows none rather than a `t` the formula may not have read.
+ */
+export function seesPeriods(node: ArtifactNode | undefined): boolean {
+  return node?.tier !== "engine_native" && node?.tier !== "opaque";
+}
 
 /** Whether a narrowing states a window at all. */
 export function statesWindow(narrowing: Narrowing): boolean {
@@ -76,4 +89,20 @@ export function windowRows(narrowing: Narrowing, period: number, length: number)
   const rows: number[] = [];
   for (let at = low; at <= high; at += 1) rows.push(at);
   return rows;
+}
+
+/**
+ * The periods one read reached, as the label the cone loops on its reader.
+ *
+ * Null where the read reached only the period being computed, which is the
+ * read nothing is drawn for. A read at this period and another names both —
+ * `t, t−1` — because `t−1` alone would say it read last period only.
+ *
+ * @param offsets - The distances the read reached, `0` for this period, in the
+ *   facet's order (`Index.offsetsOf`).
+ * @returns `t−1`, `t, t−1`, `t, t−2, t−1, t+1`, and so on; or null.
+ */
+export function offsetsLabel(offsets: number[]): string | null {
+  if (offsets.every((offset) => offset === 0)) return null;
+  return offsets.map(boundLabel).join(", ");
 }

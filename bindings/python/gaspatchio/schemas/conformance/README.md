@@ -21,14 +21,14 @@ The source of truth and deterministic archive builder are in the public
 repository at `spec/graph-artifact/conformance/`. There are no private model
 files or private `ref` dependencies in the kit.
 
-`index.json` maps all 101 core identifiers to specification clauses and case
-ids. It distinguishes 99 bounded value contracts, the structural `rollforward`
-identity, and the explicit portable-output exclusion for `rollforward.struct` (§16.3). The
-conditional `when_then` tree has its own examples without becoming a 102nd
+`index.json` maps all 106 core identifiers to specification clauses and case
+ids. It distinguishes 103 bounded value contracts, the structural `rollforward`
+and `state_graph` identities, and the explicit portable-output exclusion for `rollforward.struct` (§16.3). The
+conditional `when_then` tree has its own examples without becoming a 107th
 operation. A positive example establishes only the invocation it checks:
 the index does **not** claim exhaustive coverage of each clause's boundaries.
 
-The kit publishes 909 operation cases in 23 bundles under `vectors/` (their
+The kit publishes 965 operation cases in 26 bundles under `vectors/` (their
 counts by kind are `index.json`'s `case_counts`, each bundle's its `cases`),
 the fourteen content-grammar cases of `content-identity.json` (two of them
 refusals), the corpus, and the two citation cases of `citations.json`.
@@ -101,6 +101,17 @@ is NaN, an infinity and a null kept, over policies and periods, with a value,
 a column and an expression as the fill, and over whole numbers, which hold no
 NaN and stand in the type they share with the fill.
 
+`vectors/shift-fills.json` carries §11.1.19's shifts under a fill that is not
+a literal: `projection.previous_period`, `projection.next_period` and
+`projection.at_period` over a jagged book, with a per-policy column or
+expression as the fill, standing in every position the shift exposes, and with
+a per-period fill of the run's own length, standing at each exposed position
+`t` with its own `fill[t]` -- a distance past the run is the fill throughout,
+and a distance of none the run as it was. A per-period fill of another length,
+shorter or longer, is refused at every distance, none included
+(`period-count-mismatch`), as two per-period operands of different lengths are
+(§11.1.18), and never cut or padded.
+
 `vectors/normal-cdf.json` carries `norm_cdf` of §11.1.12, the standard normal
 distribution function: the body, both tails to the end of the normal range at
 -37.5 under the family's 1e-12 relative budget, the subnormal and underflowed
@@ -172,11 +183,19 @@ The seven case classes are kept separate:
 
 Curve and schedule cases carry synthetic canonical recipes in `assumptions`;
 table cases carry the artifact's typed table payload. The reader independently
-recomputes those identities before evaluating. Rollforward cases carry the
-compilation facet and a public construction recipe for producer replay. The
-reader computes states and deltas from the facet, not the construction recipe
-or expected results. It checks exact facet resolution; a general independent
-compiler-fingerprint implementation remains outside this reader's scope.
+recomputes those identities before evaluating. Rollforward cases carry, in
+`compilations` under its fingerprint, the machine an artifact writes on its
+`rollforward:` node as the node's `rollforward` member (§16), and a public
+construction recipe for producer replay. The reader computes states and deltas
+from that machine, not the construction recipe or expected results. Before it
+reads anything the machine says, it takes the machine's identity again under
+§12.1 -- the recipe-grammar hash of its members less `schedule` -- and refuses a
+machine that does not hash to the fingerprint the call names, or that holds a
+member the schema does not, as `rollforward-payload-identity`. The machine's
+`schedule` stands outside that identity, so the reader holds it to the schedule
+the call names, and refuses a machine run on another as
+`rollforward-schedule-disagrees`. A state may open at a column or at one number
+for every policy (§16.1).
 
 The invocation reader is an oracle for the published cases. It does not load
 arbitrary artifacts, resolve all versioned bindings, or enforce every excluded

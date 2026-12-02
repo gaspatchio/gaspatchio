@@ -4,7 +4,7 @@
 
 """A name out of someone else's file reaches the reader as text, never as an action.
 
-``gspio describe`` and ``gspio graph`` print names a file supplied -- a
+``gspio describe`` and ``gspio audit`` print names a file supplied -- a
 column of a model-point extract, a node id in an audit file, the file's own
 name -- and ``describe`` writes them into Python a reader or an agent runs
 next. Three things used to act on such a name instead of showing it:
@@ -238,10 +238,10 @@ def _says_without_acting(text: str) -> None:
 def test_graph_shows_a_hostile_name_without_obeying_it(
     hostile_audit: Path, question: list[str]
 ) -> None:
-    """Every ``gspio graph`` answer that names the column spells it out."""
+    """Every ``gspio audit`` answer that names the column spells it out."""
     result = runner.invoke(
         app,
-        ["graph", question[0], str(hostile_audit), *question[1:]],
+        ["audit", question[0], str(hostile_audit), *question[1:]],
         terminal_width=400,
     )
 
@@ -333,7 +333,8 @@ def model_and_book(tmp_path: Path) -> tuple[Path, Path, Path]:
     made = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "--profile",
@@ -352,7 +353,8 @@ def _prints_the_path(output: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "command", ["calc-graph", "run-model", "run-single-policy", "run-artifact"]
+    "command",
+    ["audit export", "run", "run --policies", "audit run"],
 )
 def test_a_saved_line_prints_a_hostile_path_as_text(
     hostile_dir: Path,
@@ -363,17 +365,17 @@ def test_a_saved_line_prints_a_hostile_path_as_text(
     """``... saved to <path>`` raised MarkupError on a path that reads as markup."""
     model, book, artifact = model_and_book
     arguments = {
-        "calc-graph": [
-            *("calc-graph", model, book, "--profile", "executable"),
+        "audit export": [
+            *("audit", "export", model, book, "--profile", "executable"),
             *("-o", hostile_dir / "a.json", "--results", hostile_dir / "r.parquet"),
         ],
-        "run-model": ["run-model", model, book, "--output-file", hostile_dir / "m"],
-        "run-single-policy": [
-            *("run-single-policy", model, book, "P-1"),
-            *("--output-file", hostile_dir / "s.parquet"),
+        "run": ["run", model, book, "--output", hostile_dir / "m"],
+        "run --policies": [
+            *("run", model, book, "--policies", "P-1"),
+            *("--output", hostile_dir / "s.parquet"),
         ],
-        "run-artifact": [
-            *("run-artifact", artifact, book, "--engine", "twin"),
+        "audit run": [
+            *("audit", "run", artifact, book, "--engine", "twin"),
             *("-o", hostile_dir / "t.parquet"),
         ],
     }[command]
@@ -397,15 +399,15 @@ def test_a_read_error_prints_a_hostile_path_and_value_as_text(
     unread = hostile_dir / "unread"
     if case == "book":
         unread.write_text("not a parquet file")
-        arguments = ["run-artifact", artifact, unread, "--engine", "twin"]
+        arguments = ["audit", "run", artifact, unread, "--engine", "twin"]
     elif case == "aggregators":
         unread.write_text("{")
-        arguments = ["run-artifact", artifact, book, "--engine", "twin"]
+        arguments = ["audit", "run", artifact, book, "--engine", "twin"]
         arguments.extend(["--aggregate", unread])
     else:
         results = tmp_path / "results.parquet"
         made = runner.invoke(
-            app, ["run-model", str(model), str(book), "--results", str(results)]
+            app, ["run", str(model), str(book), "--output", str(results)]
         )
         assert made.exit_code == 0, made.output
         # Beside the hostile directory rather than in it: Polars reads a path
@@ -414,7 +416,7 @@ def test_a_read_error_prints_a_hostile_path_and_value_as_text(
         metadata = dict(pl.read_parquet_metadata(results))
         metadata["gaspatchio.scope"] = f'"{_AS_TEXT}"'
         pl.read_parquet(results).write_parquet(damaged, metadata=metadata)
-        arguments = ["compare", artifact, results, damaged]
+        arguments = ["audit", "compare", artifact, results, damaged]
 
     result = runner.invoke(app, [str(one) for one in arguments], terminal_width=400)
 
@@ -422,15 +424,15 @@ def test_a_read_error_prints_a_hostile_path_and_value_as_text(
     _prints_the_path(result.output)
 
 
-@pytest.mark.parametrize("command", ["run-model", "run-single-policy"])
+@pytest.mark.parametrize("one_policy", [False, True], ids=["run", "run --policies"])
 def test_a_printed_frame_spells_what_its_text_cells_would_do_to_a_terminal(
-    model_and_book: tuple[Path, Path, Path], command: str
+    model_and_book: tuple[Path, Path, Path], *, one_policy: bool
 ) -> None:
     """The frame went to the terminal through print(), escape sequences and all."""
     model, book, _ = model_and_book
-    arguments = [command, str(model), str(book)]
-    if command == "run-single-policy":
-        arguments.append("P-2")
+    arguments = ["run", str(model), str(book)]
+    if one_policy:
+        arguments += ["--policies", "P-2"]
 
     result = runner.invoke(app, arguments, terminal_width=400)
 
@@ -452,7 +454,7 @@ def test_a_model_error_on_stderr_spells_a_name_s_control_characters(
         "    return af\n"
     )
 
-    result = runner.invoke(app, ["run-model", str(model), str(book)])
+    result = runner.invoke(app, ["run", str(model), str(book)])
 
     assert result.exit_code == 1
     for character in _ACTING:

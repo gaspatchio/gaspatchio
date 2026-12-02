@@ -16,7 +16,7 @@ the hole (section 7.1's ``content``) and beside its name in the digest
 unchanged file does not. The formulas digest leaves the stamp out.
 
 The record is told which columns the book carried wherever a runner watched
-the run begin -- ``gspio calc-graph``, and now every batch runner and
+the run begin -- ``gspio audit export``, and now every batch runner and
 scenario plan -- so one model writes one record whichever of them wrote it.
 """
 
@@ -194,7 +194,7 @@ def test_an_overwritten_column_carries_no_stamp_and_keeps_its_digest() -> None:
 def test_every_door_that_watched_the_run_begin_writes_one_record(
     tmp_path: Path,
 ) -> None:
-    """calc-graph, run_aggregated and a scenario plan agree on the model's figure."""
+    """An export, run_aggregated and a scenario plan agree on the model's figure."""
     exported = _exported(1.0)["graph_fingerprint"]
     model = _setup_join(1.0)
 

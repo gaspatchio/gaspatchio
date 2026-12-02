@@ -12,7 +12,7 @@
  * defined?" with its own vocabulary instead of the file's.
  *
  * The types describe; they do not validate. Checking that a file means what it
- * says is `gspio validate`'s job, and the page says so rather than doing it
+ * says is `gspio audit validate`'s job, and the page says so rather than doing it
  * again from a second implementation that could disagree.
  */
 

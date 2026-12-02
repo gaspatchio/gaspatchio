@@ -92,38 +92,39 @@ itself is read-only throughout — extract values out; commit nothing back.
 Proof three passing says the numbers agree. It does not say the model is built the
 way the workbook is: a closing balance can reconcile in every cell while not reading a
 line the workbook builds it from, because on the shipped inputs that line's value
-arrives some other way. In one conversion every cell reconciled with exactly that
-flaw, and only a mutation of the line exposed it. So once proof three passes, break
-the model on purpose and watch the proof fail:
+arrives some other way. One conversion reconciled every cell with that flaw; only a
+mutation exposed it. Once proof three passes, break the model on purpose and watch the
+proof fail:
 
 1. **Copy the model beside itself** (`model_mutant.py`, so its relative paths still
-   resolve), change **one line**, and re-run the same proof-three script against the
-   copy. Delete the copy afterwards; the workbook is never edited.
+   resolve), change **one line**, and `gspio grade` the copy against the same expected
+   table: expect NO. A YES means nothing moved past 1%: say so. Never switch the
+   grade off for a control. Delete the copy; the workbook is never edited.
 2. **Mutate every line that feeds a total** with a plausible mistake — drop a term,
    read the wrong period, swap a rate — and **"fix" every quirk you reproduced**.
 3. **Every mutation must break what the workbook says depends on it.** List the
    workbook cells downstream of the mutated line (the formula text's references,
    followed forward); each must stop reconciling. A downstream cell that still
-   reconciles is a model line that does not read what the workbook builds it from —
-   right numbers, wrong structure. Fix the structure so the model line reads what the
-   workbook's cell reads, then re-run proof three and the control.
+   reconciles is a model line that does not read what the workbook builds it from.
+   Fix the structure so the model line reads what the workbook's cell reads, then
+   re-run proof three and the control.
 4. **A "fixed" quirk that breaks nothing is invisible on the shipped inputs** — say so
-   in the report beside the quirk, with the count, rather than claiming it matters.
+   in the report beside the quirk, with the count.
 
-`gspio diff` reads the model side of each control: export the base and the mutant with
-their results, and it lists the line you edited `(self)` and every line that moved
-with it `(inherited)`, policies and first period moved — the total that is missing from
-that list is the one that does not read the line.
+Beside the grade, never instead of it, `gspio audit diff` reads the model side of each
+control: export the base and the mutant with their results, and it lists the line you
+edited `(self)` and every line that moved with it `(inherited)`, policies and first
+period moved — the total missing from that list is the one that does not read the line.
 
 ```bash
-gspio calc-graph model.py mp.parquet -o base.audit.json --results base.parquet
-gspio calc-graph model_mutant.py mp.parquet -o mutant.audit.json --results mutant.parquet
-gspio diff base.audit.json mutant.audit.json      # exit 1: something moved, and which lines
+gspio audit export model.py mp.parquet -o base.audit.json --results base.parquet
+gspio audit export model_mutant.py mp.parquet -o mutant.audit.json --results mutant.parquet
+gspio audit diff base.audit.json mutant.audit.json      # exit 1: something moved, and which lines
 ```
 
-Keep the controls as their own script (`negative_controls`) with a table in the
-report: mutation, cells that stop reconciling, and whether that is what the workbook's
-dependencies predict.
+Keep the controls as their own script (`negative_controls`) and a report table:
+mutation, its grade, cells that stop reconciling, and whether that is what the
+workbook's dependencies predict.
 
 ## Read assumptions through defined names, not coordinates
 
@@ -139,17 +140,18 @@ row label beside a rate, the year header above it), so a moved row fails loudly 
 of silently reading its neighbour. Say in the report that the rule had nothing to bind
 to, and what you read instead.
 
-**Single-cell inputs are model-point columns, never literals** — a hardcoded scalar
-works until the second policy. A model-point column is also what a scenario plan
-shocks: a shock names exactly one target, an assumption table by its `Table` name
-(`table=`) or a model-point column such as a valuation rate (`column=`), so
+**Single-cell inputs an owner changes are model-point columns, never literals** — a
+hardcoded scalar works until the second policy. A model-point column is also what a
+scenario plan shocks: a shock names exactly one target, an assumption table by its
+`Table` name (`table=`) or a model-point column such as a valuation rate (`column=`), so
 `AdditiveShock(delta=0.01, column="valuation_rate")` moves it in that scenario while the
 plan runs the model you reconciled, unchanged. A literal in the formula cannot be
-shocked at all.
+shocked at all. A fixed number that is no assumption may be a named constant;
+`source_sha` and the fingerprint pin it.
 
 **Never bring a number in with `.item()`.** Read in setup and used as a Python float,
 it becomes a literal in the formula: the audit file records no link to the file it came
-from (nothing in `reads_assumptions`, nothing in `assumptions`), and `gspio verify
+from (nothing in `reads_assumptions`, nothing in `assumptions`), and `gspio audit verify
 --assumptions` has no table to hold against that file. Keep it a model-point column, or
 read it through a `Table` built from the file's path, keyed on the row you want:
 
@@ -216,15 +218,15 @@ one real modelling error across three conversion rounds was invisible to a
 closing-balance check and caught instantly by the column-by-column diff: 56
 cells, two columns, all post-lapse.
 
-**Every non-zero residual belongs to a named class with a stated bound**, and the
-report counts the cells in each: Excel's cosmetic zero (below 2⁻⁴⁸ of the operands —
-the discovery reference states the bound), whole-number `^` (by exponent, above), Φ
-(about 1e-14 relative), a sum taken in another order (an `NPV` or a long `SUM`; bound
-it relative to the largest term), and `t_years()` on a calendar grid against a
-workbook's `A/12` (the last bits; a fixed-step axis gives `k/12` exactly). A residual in
-no class is a defect until shown otherwise. Never widen the global tolerance to absorb
-one class: bound each class where it lives and keep every other cell at the tolerance
-the workbook's own rounding justifies.
+**Only the grade's YES passes, whatever the class**: proof three's verdict is
+`gspio grade` against the cached values, with the share that matches to rounding.
+**Every value within 1% not matching to rounding belongs to a named class with a stated
+bound**, and the report counts the cells in each: Excel's cosmetic zero (no bound
+holds: decide each cell by its formula, per the discovery reference), whole-number `^`
+(by exponent, above), Φ (about 1e-14 relative), a sum taken in another order (an `NPV` or a
+long `SUM`; bound it relative to the largest term), and `t_years()` on a calendar grid
+against a workbook's `A/12` (the last bits; a fixed-step axis gives `k/12` exactly).
+A residual in no class is where a defect shows first: trace it.
 
 Branches the shipped inputs never exercise (corridor tests, guarantees,
 mass-lapse triggers) have no cached reference at all — which is exactly where
@@ -256,8 +258,8 @@ it — so make it by hand, line by line:
   line as written; a regex over it is a guess about what the line reads.
 
 ```bash
-gspio graph precedents model.audit.json surv_bop --json   # each read with its window
-gspio graph unused model.audit.json --keep reserve        # calculations nothing reads
+gspio audit precedents model.audit.json surv_bop --json   # each read with its window
+gspio audit unused model.audit.json --keep reserve        # calculations nothing reads
 ```
 
 ```text
@@ -273,20 +275,21 @@ proves nothing.
 
 ## Deliverables
 
-1. The model, runnable via `gspio run-model` or a standalone script, with every
+1. The model, runnable via `gspio run` or a standalone script, with every
    assumption `Table` built from its file's path (not a frame built in code).
 2. The three proof scripts (`verify_reader`, `verify_formulas`, `reconcile`) and
    `negative_controls`, each self-reporting pass/fail.
-3. A reconciliation report: per-column match counts, worst residuals with each
-   residual's class, the quirks reproduced (with their locations in the workbook),
-   and the negative-control table.
-4. **The audit file, verified.** Export it with the results, then hold every file
-   against it; `gspio verify` exits 0 only when every check asked for agrees, and
+3. The `gspio grade --audit` report (`grade.json`), the record; beside it,
+   a reconciliation report as working notes: per-column match counts, worst residuals
+   with each residual's class, the quirks reproduced (with their locations in the
+   workbook), and the negative-control table.
+4. **The audit file, verified** — when an audit is asked for (recommended). Export it with the results, then hold every file
+   against it; `gspio audit verify` exits 0 only when every check asked for agrees, and
    library versions and git are evidence that moves no exit status:
 
    ```bash
-   gspio calc-graph model.py mp.parquet -o model.audit.json --results results.parquet
-   gspio verify model.audit.json --model model.py --model-points mp.parquet \
+   gspio audit export model.py mp.parquet -o model.audit.json --results results.parquet
+   gspio audit verify model.audit.json --model model.py --model-points mp.parquet \
        --results results.parquet --assumptions assumptions/
    ```
 
@@ -302,25 +305,25 @@ proves nothing.
 5. **The structural comparison** — the hand route above, each line's window against
    its cell's reads, with its own negative control — or, where it was not made, a
    sentence saying so.
-6. **A one-policy sheet for the reviewer.** `gspio sheet` lays an audit file's
+6. **A one-policy sheet for the reviewer.** `gspio audit sheet` lays an audit file's
    policies out as an `.xlsx` workbook a reviewer opens in Excel with no Python — a
    README naming the record by its digests, one Timeline per policy (a row per
    period, a column per calculation headed by its formula and tier), then Scalars,
    Nodes, Edges and Assumptions — every number the run's own double and no cell a
-   formula. The sheet carries the policies the export sampled, and **`calc-graph`
+   formula. The sheet carries the policies the export sampled, and **`audit export`
    samples one policy by default** (`:1`, the first row of the book); pass
    `--policies` for the ones the reviewer should see:
 
    ```bash
-   gspio sheet model.audit.json --results results.parquet -o policy.xlsx
-   gspio calc-graph model.py mp.parquet -o all.audit.json --policies all --xlsx all.xlsx
+   gspio audit sheet model.audit.json --results results.parquet -o policy.xlsx
+   gspio audit export model.py mp.parquet -o all.audit.json --policies all --xlsx all.xlsx
    ```
 
-7. **For every later change, what was edited and what moved.** `gspio diff
+7. **For every later change, what was edited and what moved.** `gspio audit diff
    before.audit.json after.audit.json` says what changed — formulas, tables, policy
    data — and, reading the two results files the audit files record, which lines'
    numbers moved, in how many policies, from which period and by how much: the line
-   edited `(self)`, the lines that moved with it `(inherited)`. (`gspio compare`
+   edited `(self)`, the lines that moved with it `(inherited)`. (`gspio audit compare`
    answers a different question, whether two runs of *one* artifact agree.)
 8. `LEARNINGS.md` kept from minute zero — friction recorded when it happens,
    with an executed repro before anything is called a bug.
@@ -334,9 +337,9 @@ proves nothing.
 - **Routes to:** `gaspatchio-model-building` for writing the model itself;
   `gaspatchio-model-reconciliation` for diff techniques inside proof three;
   `gaspatchio-extending` if a workbook function has no framework equivalent.
-- **Required next:** `gaspatchio-model-review` before the conversion is
-  reported as complete — the completion gate below is necessary, not
-  sufficient.
+- **Recommended next (optional):** `gaspatchio-model-review`, for code quality,
+  methodology and the audit record. A conversion that skips it has not failed
+  the completion gate below.
 
 ## Red Flags — stop if you catch yourself thinking
 
@@ -346,9 +349,9 @@ proves nothing.
 | "The closing balance reconciles, so the model is right" | The recursion walks every column regardless. The one real error in three rounds was invisible to the closing balance and obvious in the full grid. |
 | "I'll reconcile at the end instead of building the proofs first" | Without proof two, a residual could be a reader artefact, a semantics error, or recursion drift — you will debug all three at once. |
 | "The sheet's VLOOKUP clamp / notional charge / rounding spot is obviously a bug — I'll just fix it" | A silent fix diverges the first time the quirk matters. Reproduce it, flag it, let the owner decide. |
-| "These cells are close enough" | Name the tolerance and justify it against the workbook's own rounding. "Close" without a number is how reader truncation hides. |
+| "These cells are close enough" | The grade's 1%, and its count of cells matching to rounding. "Close" without a number is how reader truncation hides. |
 | "Proof three passed, so the structure is right" | Numbers can agree while a total does not read a line the workbook builds it from. Only a negative control — one mutated line, the proof re-run — shows it. |
-| "I'll widen the tolerance so the last few cells pass" | Every residual has a named class and a bound (cosmetic zero, whole-number `^`, Φ, summation order). A residual in no class is a defect; a wider global tolerance hides the next one. |
+| "I'll widen the tolerance so the last few cells pass" | 1% does not widen: a cell over it is a defect, whatever class it seems to fit. |
 | "I'll compare the graphs by parsing each node's formula" | The `formula` is source text. Read each read's window (`offset`, `periods`, `position`) from the audit file, and take the workbook's reads from the formula text, not the 0.4.0 edge table alone. |
 | "I'll pull that one expense out with `.item()`" | It becomes a literal with no link to its file; `verify --assumptions` cannot hold it and a scenario cannot shock it. Model-point column or `Table` read. |
 
@@ -360,9 +363,9 @@ Do not report the conversion as done until every box is checked:
       value column; all dtypes asserted `Float64`.
 - [ ] Every formula pattern re-evaluated bit-exact from cached precedents
       (recursion excluded), or the exceptions listed with reasons.
-- [ ] Full-grid reconciliation: every output column, every period, machine
-      diff, residuals reported against the workbook's own rounding.
-- [ ] Every non-zero residual counted in a named class with its bound.
+- [ ] Full-grid reconciliation: every output column, every period, graded by
+      `gspio grade --audit` against the cached values: `YES`.
+- [ ] Every value within 1% not matching to rounding counted in a named class.
 - [ ] Negative controls run: every line feeding a total mutated and every quirk
       "fixed", each breaking what the workbook's dependencies predict, tabled in the
       report.
@@ -370,10 +373,11 @@ Do not report the conversion as done until every box is checked:
       coordinates with the label asserted; zero hardcoded coordinates, no `.item()`
       scalars, no scalar literals that belong to the model point.
 - [ ] Every reproduced quirk named in the report with its workbook location.
-- [ ] The audit file exported with its results, and `gspio verify` with `--model`,
-      `--model-points`, `--results` and `--assumptions` exits 0.
+- [ ] If an audit was asked for: the audit file exported with its results, and
+      `gspio audit verify` with `--model`, `--model-points`, `--results` and
+      `--assumptions` exits 0.
 - [ ] The structural comparison made by hand (windows against cell reads) with its
       negative control, or its absence stated in the report.
-- [ ] The reviewer's sheet written for the policies they asked for (`calc-graph`
-      alone samples only the first).
+- [ ] If an audit was asked for: the reviewer's sheet written for the policies they
+      asked for (`audit export` alone samples only the first).
 - [ ] The workbook is byte-identical to when you started.

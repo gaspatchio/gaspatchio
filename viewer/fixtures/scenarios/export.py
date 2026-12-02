@@ -5,7 +5,7 @@
 """Export ``viewer/fixtures/scenarios.json`` and its run's own record from level 5.
 
 The viewer's scenario fixture is the level-5 tutorial's base model run
-through its own plan: ``gspio calc-graph model.py model_points.parquet
+through its own plan: ``gspio audit export model.py model_points.parquet
 --scenarios run_scenarios.py --policies :3``, which writes two records of one
 run -- the calculation-graph document, and the run's own record beside it,
 ``scenarios.run.audit.json``, which the document names in ``model.audit``.
@@ -18,7 +18,7 @@ where the producer lives::
 
 **Where it is exported.** The tutorial's ``base`` directory and an empty
 ``viewer/fixtures`` are laid out in a scratch directory outside any
-repository, at the depths they sit at here, and ``calc-graph`` runs in the
+repository, at the depths they sit at here, and ``audit export`` runs in the
 model's directory there. So the document states no git revision, every path
 in it is written against the model's own directory as section 7 asks where
 no revision is stated, and ``model.audit.path`` reaches the run's record
@@ -77,7 +77,7 @@ VERSION_KEYS = (
 
 
 def export(scratch: Path) -> Path:
-    """Run ``gspio calc-graph --scenarios`` over level 5, laid out as it is here.
+    """Run ``gspio audit export --scenarios`` over level 5, laid out as it is here.
 
     A process of its own, because the plan registers its stacked tables as
     it runs, and a registration made inside the caller would outlive the
@@ -94,7 +94,8 @@ def export(scratch: Path) -> Path:
             sys.executable,
             "-m",
             "gaspatchio.cli",
-            "calc-graph",
+            "audit",
+            "export",
             "model.py",
             "model_points.parquet",
             "--scenarios",
@@ -102,7 +103,7 @@ def export(scratch: Path) -> Path:
             "--policies",
             ":3",
             "--no-versions",
-            "--artifact",
+            "--output",
             str(written / DOCUMENT),
         ],
         cwd=model,

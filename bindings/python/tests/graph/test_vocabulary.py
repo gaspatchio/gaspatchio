@@ -173,8 +173,8 @@ def _clauses() -> dict[str, str]:
 _CLAUSES: Final[dict[str, str]] = _clauses()
 
 
-def _printed_vocabulary() -> list[str]:
-    """Return the identifiers the document's own 11.1 table prints, in order."""
+def _printed_rows() -> list[list[str]]:
+    """Return the body rows of the document's own 11.1 table, cells unquoted."""
     text = _SPECIFICATION.read_text("utf-8")
     tail = text[text.index(_VOCABULARY_SECTION) + len(_VOCABULARY_SECTION) :]
     stop = tail.find("\n#")
@@ -185,7 +185,12 @@ def _printed_vocabulary() -> list[str]:
         if line.strip().startswith("|")
     ]
     body = [row for row in rows if not all(set(cell) <= set("-: ") for cell in row)]
-    return [row[0] for row in body[1:]]
+    return body[1:]
+
+
+def _printed_vocabulary() -> list[str]:
+    """Return the identifiers the document's own 11.1 table prints, in order."""
+    return [row[0] for row in _printed_rows()]
 
 
 def _docstring(module_name: str, attribute: str) -> str:
@@ -263,6 +268,128 @@ def test_the_operators_are_the_rows_that_carry_no_sentence() -> None:
         frozenset(entry.identifier for entry in VOCABULARY if entry.voice is None)
         == SPOKEN_BY_SUBSTITUTION
     )
+
+
+# The rows section 11.1's third column marks as acting on one value, written
+# out so that moving an operation into or out of section 17's cell domain is
+# a line in a diff rather than a side effect of editing a row.
+_ONE_VALUE_ROWS = frozenset(
+    {
+        "add",
+        "sub",
+        "mul",
+        "div",
+        "floordiv",
+        "mod",
+        "pow",
+        "lt",
+        "le",
+        "gt",
+        "ge",
+        "eq",
+        "ne",
+        "and",
+        "or",
+        "abs",
+        "cbrt",
+        "ceil",
+        "clip",
+        "curve.discount_factor",
+        "curve.spot_rate",
+        "cut",
+        "date.months_between",
+        "date.offset_by",
+        "date.to_period",
+        "excel.days",
+        "excel.edate",
+        "excel.eomonth",
+        "excel.from_excel_serial",
+        "excel.pv",
+        "excel.round",
+        "excel.yearfrac",
+        "exp",
+        "fill_nan",
+        "fill_null",
+        "finance.compound",
+        "finance.discount",
+        "finance.present_value",
+        "finance.to_monthly",
+        "floor",
+        "is_finite",
+        "is_in",
+        "is_infinite",
+        "is_nan",
+        "is_not_nan",
+        "is_not_null",
+        "is_null",
+        "log",
+        "log10",
+        "log1p",
+        "lookup",
+        "mortality.at",
+        "norm_cdf",
+        "not_",
+        "replace",
+        "round",
+        "round_sig_figs",
+        "sign",
+        "sqrt",
+        "str.to_date",
+        "to_float",
+        "to_integer",
+        "to_text",
+    }
+)
+
+
+def test_the_rows_that_act_on_one_value_are_the_ones_section_17_admits() -> None:
+    """A clocked state's rate may use these and nothing else.
+
+    On a months-in-state grid a value has no single neighbour, so an
+    operation that reads one has no meaning there; the mark is what section
+    17's cell domain is defined by, and an operation gains or loses it only
+    in a commit that says so.
+    """
+    marked = {entry.identifier for entry in VOCABULARY if entry.one_value}
+
+    assert marked == _ONE_VALUE_ROWS
+    assert len(marked) == 63
+
+
+def test_the_one_value_column_is_the_row_s_one_value_mark() -> None:
+    """The document's third column and the table this package reads agree."""
+    printed = {row[0]: row[2] for row in _printed_rows()}
+
+    assert printed == {
+        entry.identifier: "yes" if entry.one_value else "no" for entry in VOCABULARY
+    }
+
+
+def _signature_operands() -> dict[str, str]:
+    """Return section 11.1.11's operand cell for each identifier it schedules."""
+    rows: dict[str, str] = {}
+    for line in _CLAUSES["11.1.11"].splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) == 3 and cells[0].startswith("`"):
+            rows[cells[0].strip("`")] = cells[1]
+    return rows
+
+
+def test_the_rows_holding_written_values_are_those_section_11_1_11_writes() -> None:
+    """A band's breakpoints, a set's members, a substitution's two sides.
+
+    Section 11.1.11 writes each as a sequence literal, or a membership set, in
+    the operand run; anywhere else a list written into a rate is read as a
+    value per period. The mark is what a state graph's rate reads them by.
+    """
+    marked = {entry.identifier for entry in VOCABULARY if entry.sequence_operands}
+    written = {
+        identifier
+        for identifier, operands in _signature_operands().items()
+        if "sequence literal" in operands or "membership set" in operands
+    }
+
+    assert marked == written == {"cut", "is_in", "replace"}
 
 
 # --- the document is the authority -------------------------------------------

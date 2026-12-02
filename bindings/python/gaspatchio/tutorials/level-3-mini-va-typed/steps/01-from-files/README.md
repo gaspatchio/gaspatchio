@@ -68,10 +68,10 @@ These match the typed base model exactly — confirming the refactor from inline
 uv run python tutorial/level-3-mini-va-typed/steps/01-from-files/model.py
 
 # Via CLI (single policy)
-uv run gspio run-single-policy tutorial/level-3-mini-va-typed/steps/01-from-files/model.py tutorial/level-3-mini-va-typed/steps/01-from-files/data/model_points.parquet 1
+uv run gspio run tutorial/level-3-mini-va-typed/steps/01-from-files/model.py tutorial/level-3-mini-va-typed/steps/01-from-files/data/model_points.parquet --policies 1
 
 # With output file for analysis
-uv run gspio run-single-policy tutorial/level-3-mini-va-typed/steps/01-from-files/model.py tutorial/level-3-mini-va-typed/steps/01-from-files/data/model_points.parquet 1 --output-file /tmp/typed-step01.parquet
+uv run gspio run tutorial/level-3-mini-va-typed/steps/01-from-files/model.py tutorial/level-3-mini-va-typed/steps/01-from-files/data/model_points.parquet --policies 1 -o /tmp/typed-step01.parquet
 ```
 
 ## When a user asks about this

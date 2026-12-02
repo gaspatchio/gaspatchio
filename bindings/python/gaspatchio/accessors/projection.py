@@ -644,7 +644,9 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
 
         return temp_proxy
 
-    def previous_period(self, fill_value=0.0) -> ExpressionProxy:
+    def previous_period(
+        self, fill_value: float | ColumnProxy | ExpressionProxy | pl.Expr | None = 0.0
+    ) -> ExpressionProxy:
         """Get value from previous period (t-1).
 
         Equivalent to shifting back one period. Most common case for
@@ -667,12 +669,11 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
 
         Parameters
         ----------
-        fill_value : scalar, optional
+        fill_value : scalar, column or expression, optional
             Value to use for first period where no previous value exists.
-            Default is 0. One value for every policy, or None for a blank; a
-            column is refused. To open each policy's run with its own value,
-            write ``when(af.month == 0).then(af.opening_value)``
-            ``.otherwise(af.run.projection.previous_period())``.
+            Default is 0. A per-policy column or expression -- an opening
+            balance, say -- puts each policy's own value there; a per-period
+            one puts its own value for that period.
 
         Returns
         -------
@@ -730,6 +731,35 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         └──────────────────┴──────────────────┘
         ```
 
+        **Opening Value From a Column: Account Value Rollforward**
+
+        ```python
+        from gaspatchio import ActuarialFrame
+
+        data = {
+            "opening_av": [100.0, 250.0],
+            "av": [[100.0, 110.0, 120.0], [250.0, 260.0, 270.0]],
+        }
+        af = ActuarialFrame(data)
+
+        # Each policy's own opening value stands at period 0
+        af.av_prev = af.av.projection.previous_period(fill_value=af.opening_av)
+
+        print(af.collect())
+        ```
+
+        ```text
+        shape: (2, 3)
+        ┌────────────┬───────────────────────┬───────────────────────┐
+        │ opening_av ┆ av                    ┆ av_prev               │
+        │ ---        ┆ ---                   ┆ ---                   │
+        │ f64        ┆ list[f64]             ┆ list[f64]             │
+        ╞════════════╪═══════════════════════╪═══════════════════════╡
+        │ 100.0      ┆ [100.0, 110.0, 120.0] ┆ [100.0, 100.0, 110.0] │
+        │ 250.0      ┆ [250.0, 260.0, 270.0] ┆ [250.0, 250.0, 260.0] │
+        └────────────┴───────────────────────┴───────────────────────┘
+        ```
+
         **Actuarial Formula: Inforce Rollforward**
 
         ```python
@@ -771,7 +801,6 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         """
         from gaspatchio._authoring import emit
 
-        _refuse_a_column_fill(fill_value, call="previous_period")
         parent_af = self._get_parent_frame()
         return emit.call(
             "projection.previous_period",
@@ -779,7 +808,9 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             parent_af,
         )
 
-    def next_period(self, fill_value=0.0) -> ExpressionProxy:
+    def next_period(
+        self, fill_value: float | ColumnProxy | ExpressionProxy | pl.Expr | None = 0.0
+    ) -> ExpressionProxy:
         """Get value from next period (t+1).
 
         Equivalent to shifting forward one period. Less common than
@@ -803,11 +834,11 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
 
         Parameters
         ----------
-        fill_value : scalar, optional
+        fill_value : scalar, column or expression, optional
             Value to use for last period where no next value exists.
-            Default is 0. One value for every policy, or None for a blank; a
-            column is refused, and a per-policy value is a conditional on
-            ``af.month``.
+            Default is 0. A per-policy column or expression puts each
+            policy's own value there; a per-period one puts its own value
+            for that period.
 
         Returns
         -------
@@ -874,7 +905,6 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         """
         from gaspatchio._authoring import emit
 
-        _refuse_a_column_fill(fill_value, call="next_period")
         parent_af = self._get_parent_frame()
         return emit.call(
             "projection.next_period",
@@ -883,7 +913,9 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         )
 
     def at_period(
-        self, relative_period: int, fill_value: float | None = 0.0
+        self,
+        relative_period: int,
+        fill_value: float | ColumnProxy | ExpressionProxy | pl.Expr | None = 0.0,
     ) -> ExpressionProxy:
         """Get value at relative period offset.
 
@@ -917,10 +949,11 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             - Negative values: prior periods (e.g., -1 for t-1, -2 for t-2)
             - Positive values: future periods (e.g., 1 for t+1, 2 for t+2)
             - Zero: current period (no shift)
-        fill_value : scalar, optional
+        fill_value : scalar, column or expression, optional
             Value to use for missing entries at boundaries. Default is 0.
-            One value for every policy, or None for a blank; a column is
-            refused, and a per-policy value is a conditional on ``af.month``.
+            A per-policy column or expression puts each policy's own value
+            in every period the offset runs off; a per-period one puts its
+            own value for that period.
 
         Returns
         -------
@@ -1043,7 +1076,6 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         """
         from gaspatchio._authoring import emit
 
-        _refuse_a_column_fill(fill_value, call="at_period")
         parent_af = self._get_parent_frame()
         return emit.call(
             "projection.at_period",
@@ -1894,8 +1926,28 @@ def _a_run_shifted_under(
     states (section 11.1.20), and it is stated the same way here: the run
     reaches the tree as ``to_float(...)``, which refuses a whole number no
     double names exactly rather than rounding it.
+
+    A fill that is a decimal column or expression widens the run the same
+    way: the shift joins the run and the fill into one list, which Polars
+    would otherwise write in doubles without a word on the record. So does
+    a decimal that is not a Python ``float`` -- ``np.float32(0.5)`` reaches
+    the tree as a number literal, ``pl.lit(0.5)`` as engine text -- because
+    the frame fills in doubles whatever the decimal's spelling.
     """
-    if not isinstance(fill_value, float):
+    if isinstance(fill_value, float):
+        return _read_as_a_double(run, parent_af, opening=False)
+    if fill_value is None or isinstance(fill_value, (bool, int, str)):
+        return run
+    from gaspatchio._semantic.ir import Lit
+    from gaspatchio.frame.lowering.ingress import to_node
+
+    fill = to_node(fill_value)
+    if isinstance(fill, Lit):
+        if isinstance(fill.value, float):
+            return _read_as_a_double(run, parent_af, opening=False)
+        return run
+    fill_type = _element_type(fill, parent_af)
+    if fill_type is None or not fill_type.is_float():
         return run
     return _read_as_a_double(run, parent_af, opening=False)
 
@@ -1933,36 +1985,6 @@ def _is_a_column(value: object) -> bool:
     from gaspatchio.column import ColumnProxy, ExpressionProxy
 
     return isinstance(value, ColumnProxy | ExpressionProxy | pl.Expr | pl.Series)
-
-
-def _refuse_a_column_fill(fill_value: object, *, call: str) -> None:
-    """Refuse a column as a period shift's fill, at the line that wrote it.
-
-    The fill is what stands where the shift runs off the run -- one value,
-    the same for every policy. A column there used to build and then fail
-    at collect with an engine message naming neither the shift nor the
-    fill. What the author almost always meant is each policy's own opening
-    value, and that is a conditional on the first period.
-
-    Args:
-        fill_value: The fill as the caller passed it.
-        call: The shift the caller wrote, for the message.
-
-    Raises:
-        TypeError: If ``fill_value`` is a column.
-
-    """
-    if not _is_a_column(fill_value):
-        return
-    msg = (
-        f"{call}(fill_value=...) takes one value for the period the shift runs "
-        "off -- a number, or None for a blank -- the same for every policy, and "
-        "this is a column. To open each policy's run with its own value, shift "
-        "with a number and replace the first period with a conditional: "
-        "when(af.month == 0).then(af.opening_value)"
-        f".otherwise(af.run.projection.{call}(...))."
-    )
-    raise TypeError(msg)
 
 
 def _refuse_a_column_override(value: object, *, written: str) -> None:

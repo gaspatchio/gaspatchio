@@ -6,10 +6,10 @@
 # ABOUTME: A missing directory, a directory that is a file, a path that is a directory.
 """Every file a gspio command writes is refused by its flag where it cannot go.
 
-``gspio run-model ... -o report/results.parquet`` with no ``report/`` ran the
+``gspio run ... -o report/results.parquet`` with no ``report/`` ran the
 whole model and then raised a traceback; ``-o`` naming a directory did the
-same; ``run-artifact --aggregate -o report/totals.json`` quietly created
-``report/``; ``diff --html`` and ``calc-graph --html`` naming a directory raised
+same; ``audit run --aggregate -o report/totals.json`` quietly created
+``report/``; ``diff --html`` and ``audit export --html`` naming a directory raised
 after other files were written. No command creates a directory for its output
 file, so every output flag is asked, before the command runs anything, whether
 the path has a place to go, and is refused by name with status 2 where it has
@@ -20,7 +20,7 @@ destination and the directories above it, as it always has. Only the two
 destinations that raised a traceback -- one inside a file, and a file given
 with ``--force`` -- are refused by name.
 
-The report commands -- validate, diff, compare, verify and the ``graph``
+The report commands -- ``audit`` validate, diff, compare, verify and its
 questions -- say their verdict first and then refuse the storing, because
 a verdict reached and not stored is a job unfinished rather than a refusal
 (``test_cli_artifact.py`` holds that order); the refusal still names the flag
@@ -88,7 +88,8 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     reference = here / "reference.parquet"
     for argv in (
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "-o",
@@ -96,7 +97,7 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
             "--results",
             str(results),
         ],
-        ["run-model", str(model), str(book), "--every-node", "-o", str(reference)],
+        ["run", str(model), str(book), "--every-node", "-o", str(reference)],
     ):
         result = runner.invoke(app, argv)
         assert result.exit_code == 0, result.output
@@ -143,60 +144,66 @@ def _command_lines() -> dict[str, tuple[str, _CommandLine]]:
         return str(f["a_file"].parent / "staged.audit.json")
 
     return {
-        "run-model --results": (
+        "grade --output": (
+            "--output",
+            lambda f, t: ["grade", *run(f, "-o", t)],
+        ),
+        "run --output": (
+            "--output",
+            lambda f, t: ["run", *run(f, "-o", t)],
+        ),
+        "run --every-node --output": (
+            "--output",
+            lambda f, t: ["run", *run(f, "--every-node", "-o", t)],
+        ),
+        "run --policies --output": (
+            "--output",
+            lambda f, t: ["run", *run(f, "--policies", "A", "-o", t)],
+        ),
+        "audit export --output": (
+            "--output",
+            lambda f, t: ["audit", "export", *run(f, "-o", t)],
+        ),
+        "audit export --results": (
             "--results",
-            lambda f, t: ["run-model", *run(f, "-o", t)],
+            lambda f, t: ["audit", "export", *run(f, "-o", staged(f), "--results", t)],
         ),
-        "run-model --every-node --results": (
-            "--results",
-            lambda f, t: ["run-model", *run(f, "--every-node", "-o", t)],
-        ),
-        "run-single-policy --results": (
-            "--results",
-            lambda f, t: ["run-single-policy", *run(f, "A", "-o", t)],
-        ),
-        "calc-graph --artifact": (
-            "--artifact",
-            lambda f, t: ["calc-graph", *run(f, "-o", t)],
-        ),
-        "calc-graph --results": (
-            "--results",
-            lambda f, t: ["calc-graph", *run(f, "-o", staged(f), "--results", t)],
-        ),
-        "calc-graph --html": (
+        "audit export --html": (
             "--html",
-            lambda f, t: ["calc-graph", *run(f, "-o", staged(f), "--html", t)],
+            lambda f, t: ["audit", "export", *run(f, "-o", staged(f), "--html", t)],
         ),
-        "calc-graph --xlsx": (
+        "audit export --xlsx": (
             "--xlsx",
-            lambda f, t: ["calc-graph", *run(f, "-o", staged(f), "--xlsx", t)],
+            lambda f, t: ["audit", "export", *run(f, "-o", staged(f), "--xlsx", t)],
         ),
-        "run-artifact --results": (
-            "--results",
-            lambda f, t: ["run-artifact", *artifact(f, "-o", t)],
+        "audit run --output": (
+            "--output",
+            lambda f, t: ["audit", "run", *artifact(f, "-o", t)],
         ),
-        "run-artifact --aggregate --results": (
-            "--results",
+        "audit run --aggregate --output": (
+            "--output",
             lambda f, t: [
-                "run-artifact",
+                "audit",
+                "run",
                 *artifact(f, "--aggregate", str(f["spec"]), "-o", t),
             ],
         ),
-        "validate --output-file": (
-            "--output-file",
-            lambda f, t: ["validate", audit(f), "-o", t],
+        "audit validate --output": (
+            "--output",
+            lambda f, t: ["audit", "validate", audit(f), "-o", t],
         ),
-        "diff --output-file": (
-            "--output-file",
-            lambda f, t: ["diff", audit(f), audit(f), "-o", t],
+        "audit diff --output": (
+            "--output",
+            lambda f, t: ["audit", "diff", audit(f), audit(f), "-o", t],
         ),
-        "diff --html": (
+        "audit diff --html": (
             "--html",
-            lambda f, t: ["diff", audit(f), audit(f), "--html", t],
+            lambda f, t: ["audit", "diff", audit(f), audit(f), "--html", t],
         ),
-        "compare --output-file": (
-            "--output-file",
+        "audit compare --output": (
+            "--output",
             lambda f, t: [
+                "audit",
                 "compare",
                 audit(f),
                 str(f["reference"]),
@@ -205,16 +212,19 @@ def _command_lines() -> dict[str, tuple[str, _CommandLine]]:
                 t,
             ],
         ),
-        "verify --output-file": (
-            "--output-file",
-            lambda f, t: ["verify", audit(f), "-o", t],
+        "audit verify --output": (
+            "--output",
+            lambda f, t: ["audit", "verify", audit(f), "-o", t],
         ),
-        "sheet --output": ("--output", lambda f, t: ["sheet", audit(f), "-o", t]),
+        "audit sheet --output": (
+            "--output",
+            lambda f, t: ["audit", "sheet", audit(f), "-o", t],
+        ),
         **{
-            f"graph {question} --output-file": (
-                "--output-file",
+            f"audit {question} --output": (
+                "--output",
                 lambda f, t, q=question, c=column: [
-                    "graph",
+                    "audit",
                     q,
                     audit(f),
                     *c,
@@ -232,6 +242,24 @@ def _command_lines() -> dict[str, tuple[str, _CommandLine]]:
                 ("tiers", []),
             )
         },
+        # A report stored at -o, refused before anything is read or asked.
+        "describe --output": (
+            "--output",
+            lambda f, t: ["describe", str(f["book"]), "-o", t],
+        ),
+        "docs --output": ("--output", lambda _f, t: ["docs", "survival", "-o", t]),
+        "knowledge --output": (
+            "--output",
+            lambda _f, t: ["knowledge", "csm", "-o", t],
+        ),
+        "tutorial list --output": (
+            "--output",
+            lambda _f, t: ["tutorial", "list", "-o", t],
+        ),
+        "tutorial check --output": (
+            "--output",
+            lambda _f, t: ["tutorial", "check", "level-1", "-o", t],
+        ),
     }
 
 
@@ -292,12 +320,12 @@ def test_a_missing_directory_is_named_with_the_command_that_makes_it(
 
     result = runner.invoke(
         app,
-        ["run-model", *_model_run(made), "-o", str(folder / "r.parquet")],
+        ["run", *_model_run(made), "-o", str(folder / "r.parquet")],
     )
 
     assert result.exit_code == 2, result.output
     said = _unwrapped(result.stderr)
-    assert _needle(f"--results names r.parquet in {folder}") in said
+    assert _needle(f"--output names r.parquet in {folder}") in said
     assert _needle(f"mkdir -p {folder}") in said
     assert not folder.exists()
 
@@ -309,13 +337,13 @@ def test_a_report_with_no_place_to_go_is_still_said_first(
     folder = str(made["a_file"].parent)
 
     result = runner.invoke(
-        app, ["validate", str(made["audit"]), "--json", "-o", folder]
+        app, ["audit", "validate", str(made["audit"]), "--json", "-o", folder]
     )
 
     assert result.exit_code == 2, result.output
     assert '"ok": true' in result.stdout
     said = _unwrapped(result.stderr)
-    assert _needle("The report was reached but not stored: --output-file names") in said
+    assert _needle("The report was reached but not stored: --output names") in said
 
 
 def test_an_output_that_is_an_existing_file_is_still_written_over(
@@ -325,7 +353,7 @@ def test_an_output_that_is_an_existing_file_is_still_written_over(
     target = tmp_path / "results.parquet"
     target.write_text("last quarter's")
 
-    result = runner.invoke(app, ["run-model", *_model_run(made), "-o", str(target)])
+    result = runner.invoke(app, ["run", *_model_run(made), "-o", str(target)])
 
     assert result.exit_code == 0, result.output
     assert pl.read_parquet(target).height == 2
@@ -350,13 +378,13 @@ def _the_output_options() -> set[tuple[str, str]]:
 
 # Path options that a command reads rather than writes; every other path
 # option is an output and has a case above.
-_READ_NOT_WRITTEN = {("graph unused", "--keep-from")}
+_READ_NOT_WRITTEN = {("audit unused", "--keep-from")}
 
 
 def test_every_output_flag_is_probed_here() -> None:
     probed = {
         (case.split(" --")[0], flag) for case, (flag, _) in _COMMAND_LINES.items()
-    } | {("tutorial init", "--dest")}
+    } | {("tutorial init", "--output")}
 
     assert _the_output_options() - _READ_NOT_WRITTEN == probed
 
@@ -380,13 +408,13 @@ def test_tutorial_init_refuses_a_destination_inside_a_file(
 
     result = runner.invoke(
         app,
-        ["tutorial", "init", "level-1", "--dest", str(dest), *(["-f"] * force)],
+        ["tutorial", "init", "level-1", "--output", str(dest), *(["-f"] * force)],
     )
 
     assert result.exit_code == 2, result.output
     assert isinstance(result.exception, SystemExit), result.exception
     said = _unwrapped(result.stderr)
-    assert _needle(f"--dest names {dest}, which is inside {a_file}") in said
+    assert _needle(f"--output names {dest}, which is inside {a_file}") in said
     assert _needle("a file rather than a directory, so nothing was written") in said
     assert a_file.read_text() == "keep me"
 
@@ -397,13 +425,13 @@ def test_tutorial_init_force_never_deletes_a_file(tmp_path: Path) -> None:
     a_file.write_text("keep me")
 
     result = runner.invoke(
-        app, ["tutorial", "init", "level-1", "--dest", str(a_file), "--force"]
+        app, ["tutorial", "init", "level-1", "--output", str(a_file), "--force"]
     )
 
     assert result.exit_code == 2, result.output
     assert isinstance(result.exception, SystemExit), result.exception
     said = _unwrapped(result.stderr)
-    assert _needle(f"--dest names {a_file}, which is a file") in said
+    assert _needle(f"--output names {a_file}, which is a file") in said
     assert _needle("--force replaces a tutorial's directory, never a file") in said
     assert a_file.read_text() == "keep me"
 
@@ -413,7 +441,7 @@ def test_tutorial_init_creates_the_directories_above_its_destination(
 ) -> None:
     dest = tmp_path / "work" / "tutorials" / "level-one"
 
-    result = runner.invoke(app, ["tutorial", "init", "level-1", "--dest", str(dest)])
+    result = runner.invoke(app, ["tutorial", "init", "level-1", "--output", str(dest)])
 
     assert result.exit_code == 0, result.output
     assert (dest / "model.py").exists()
@@ -429,9 +457,11 @@ def test_tutorial_init_without_force_refuses_an_existing_destination_as_before(
     else:
         dest.write_text("keep me")
 
-    result = runner.invoke(app, ["tutorial", "init", "level-1", "--dest", str(dest)])
+    result = runner.invoke(app, ["tutorial", "init", "level-1", "--output", str(dest)])
 
-    assert result.exit_code == 1, result.output
+    # An existing destination without --force is no answer (2), as every
+    # other destination this command cannot use is.
+    assert result.exit_code == 2, result.output
     assert isinstance(result.exception, SystemExit), result.exception
     assert _needle("Destination already exists") in _unwrapped(result.output)
     assert dest.exists()
@@ -440,12 +470,12 @@ def test_tutorial_init_without_force_refuses_an_existing_destination_as_before(
 def test_tutorial_init_force_replaces_a_copy_it_made(tmp_path: Path) -> None:
     """--force replaces a tutorial copy this command made, marker and all."""
     dest = tmp_path / "level-one"
-    first = runner.invoke(app, ["tutorial", "init", "level-1", "--dest", str(dest)])
+    first = runner.invoke(app, ["tutorial", "init", "level-1", "--output", str(dest)])
     assert first.exit_code == 0, first.output
     (dest / "old.txt").write_text("old")
 
     result = runner.invoke(
-        app, ["tutorial", "init", "level-2", "--dest", str(dest), "--force"]
+        app, ["tutorial", "init", "level-2", "--output", str(dest), "--force"]
     )
 
     assert result.exit_code == 0, result.output
@@ -459,7 +489,7 @@ def test_tutorial_init_force_replaces_an_empty_directory(tmp_path: Path) -> None
     dest.mkdir()
 
     result = runner.invoke(
-        app, ["tutorial", "init", "level-1", "--dest", str(dest), "--force"]
+        app, ["tutorial", "init", "level-1", "--output", str(dest), "--force"]
     )
 
     assert result.exit_code == 0, result.output
@@ -476,14 +506,15 @@ def test_tutorial_init_force_never_deletes_a_directory_it_did_not_make(
     (dest / "model.py").write_text("mine")
 
     result = runner.invoke(
-        app, ["tutorial", "init", "level-1", "--dest", str(dest), "--force"]
+        app, ["tutorial", "init", "level-1", "--output", str(dest), "--force"]
     )
 
     assert result.exit_code == 2, result.output
     assert isinstance(result.exception, SystemExit), result.exception
     said = _unwrapped(result.stderr)
     assert (
-        _needle(f"--dest names {dest}, which gspio tutorial init did not make") in said
+        _needle(f"--output names {dest}, which gspio tutorial init did not make")
+        in said
     )
     assert _needle("it holds model.py, models, and no .gspio-tutorial marker") in said
     assert (dest / "models" / "reserve.py").read_text() == "keep me"
@@ -495,7 +526,7 @@ def test_tutorial_init_force_never_deletes_a_repository(tmp_path: Path) -> None:
     dest = tmp_path / "level-one"
     assert (
         runner.invoke(
-            app, ["tutorial", "init", "level-1", "--dest", str(dest)]
+            app, ["tutorial", "init", "level-1", "--output", str(dest)]
         ).exit_code
         == 0
     )
@@ -503,7 +534,7 @@ def test_tutorial_init_force_never_deletes_a_repository(tmp_path: Path) -> None:
     (dest / ".git" / "config").write_text("[core]")
 
     result = runner.invoke(
-        app, ["tutorial", "init", "level-1", "--dest", str(dest), "--force"]
+        app, ["tutorial", "init", "level-1", "--output", str(dest), "--force"]
     )
 
     assert result.exit_code == 2, result.output
@@ -516,11 +547,11 @@ def test_tutorial_init_force_never_deletes_a_repository(tmp_path: Path) -> None:
 def test_tutorial_init_force_never_deletes_the_directory_it_runs_in(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """--dest . names the working directory, which --force leaves alone."""
+    """--output . names the working directory, which --force leaves alone."""
     dest = tmp_path / "level-one"
     assert (
         runner.invoke(
-            app, ["tutorial", "init", "level-1", "--dest", str(dest)]
+            app, ["tutorial", "init", "level-1", "--output", str(dest)]
         ).exit_code
         == 0
     )
@@ -530,7 +561,7 @@ def test_tutorial_init_force_never_deletes_the_directory_it_runs_in(
 
     for named in (".", ".."):
         result = runner.invoke(
-            app, ["tutorial", "init", "level-1", "--dest", named, "--force"]
+            app, ["tutorial", "init", "level-1", "--output", named, "--force"]
         )
 
         assert result.exit_code == 2, result.output

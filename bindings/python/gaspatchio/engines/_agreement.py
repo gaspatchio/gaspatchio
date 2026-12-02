@@ -4,9 +4,9 @@
 
 """Section 11.1.12's agreement rule for one line, in one Polars pass.
 
-The rule is written here once. ``gspio compare`` reads every line it compares
+The rule is written here once. ``gspio audit compare`` reads every line it compares
 through :func:`read_line`, and a comparison of two versions of a model
-(``gspio diff --results``) is meant to call the same function, so that the
+(``gspio audit diff --results``) is meant to call the same function, so that the
 two commands cannot come to hold two versions of one rule.
 
 **What one call is given.** The two columns of one line, row ``i`` of each

@@ -16,7 +16,7 @@ showing it:
   -- the line that said ``✗``. :func:`spelled` writes every C0 and C1
   control character, ESC, BEL and CR among them, as the escape Python
   writes for it (``\x1b``, ``\x07``, ``\r``), the form ``gspio
-  validate`` already shows an id in; :func:`terminal_console` makes a Rich
+  audit validate`` already shows an id in; :func:`terminal_console` makes a Rich
   console that does so to everything it prints.
 * **Rich markup.** ``[link=...]`` in a name becomes a live hyperlink and
   ``[/bogus]`` raises ``MarkupError`` mid-command. :func:`shown` escapes
@@ -35,6 +35,7 @@ reads moves for a name that holds none of these characters. This serves
 from __future__ import annotations
 
 import re
+import weakref
 from typing import TYPE_CHECKING
 
 from rich.console import Console, ConsoleRenderable, RenderHook
@@ -157,4 +158,15 @@ def terminal_console(*, stderr: bool = False) -> Console:
     """
     console = Console(stderr=stderr)
     console.push_render_hook(_SpellControls())
+    _MADE.add(console)
     return console
+
+
+# Every console terminal_console made, so a command answering in one JSON
+# document can stop the stderr ones wrapping while it collects what they say.
+_MADE: weakref.WeakSet[Console] = weakref.WeakSet()
+
+
+def stderr_consoles() -> list[Console]:
+    """Return every console :func:`terminal_console` made that writes to stderr."""
+    return [console for console in _MADE if console.stderr]

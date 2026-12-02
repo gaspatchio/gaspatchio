@@ -273,7 +273,9 @@ class FinanceFrameAccessor(BaseFrameAccessor):
             Period number (1, 2, 3...), named the same two ways. Must be >= 1.
             Each of the three is one value per policy (spec section 11.1.29);
             one held per period is refused by name -- a per-period valuation
-            is ``.projection.prospective_value()``.
+            is ``.projection.prospective_value()``. Scalar operands are the
+            portable form, the one every engine reads, and the only one a
+            state graph's rate or payment pattern takes.
 
         Returns
         -------
@@ -696,7 +698,11 @@ class FinanceColumnAccessor(BaseColumnAccessor):
             One discounted value per policy. Every operand is one value per
             policy (spec section 11.1.29); one held per period is refused by
             name -- a per-period valuation is
-            ``.projection.prospective_value()``.
+            ``.projection.prospective_value()``. Scalar operands are the
+            portable form, the one every engine reads, and the only one a
+            state graph's rate or payment pattern takes: there, discount a
+            value held per period as a formula,
+            ``value / (1 + rate) ** periods``.
 
         Examples
         --------

@@ -97,9 +97,9 @@ STEPS: dict[Lowering, Steps] = {}
 # The identifiers this engine refuses on purpose, each with the sentence a
 # reader can act on and the clause that sentence rests on. Three rows, and
 # every one of them is a refusal the *format* states rather than a corner
-# nobody has reached: two of them have no portable value contract at all in
-# this preview, and the third takes an operand section 10 names no type for,
-# so no document this engine can be handed carries one.
+# nobody has reached: two have no portable value contract at all in this
+# preview, and the third takes an operand section 10 names no type for, so no
+# document this engine can be handed carries one.
 REFUSED: dict[str, tuple[str, str]] = {
     "rollforward.increment": (
         (
@@ -238,5 +238,6 @@ def load() -> None:
         rounding,
         schedule,
         selection,
+        state_graph,
         tables,
     )

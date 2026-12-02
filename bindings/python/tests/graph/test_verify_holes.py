@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio verify`` never agrees over a column the record cannot account for.
+"""``gspio audit verify`` never agrees over a column the record cannot account for.
 
 A column in the holes section reaches the record by name only, so whatever
 its values were read or computed from is held by no check. The commonest
@@ -239,13 +239,13 @@ def test_the_command_exits_four_naming_the_hole(tmp_path: Path) -> None:
         str(tmp_path / "model.py"),
     ]
 
-    result = CliRunner().invoke(app, ["verify", str(audit), *given])
+    result = CliRunner().invoke(app, ["audit", "verify", str(audit), *given])
 
     assert result.exit_code == 4, result.output
     assert "holes could not be checked" in " ".join(result.output.split())
 
     documented = CliRunner().invoke(
-        app, ["verify", str(audit), *given, "--assumptions", str(tmp_path)]
+        app, ["audit", "verify", str(audit), *given, "--assumptions", str(tmp_path)]
     )
     assert documented.exit_code == 4, documented.output
 
@@ -260,6 +260,7 @@ def test_the_documented_assumptions_command_passes_on_a_table_free_model(
     result = CliRunner().invoke(
         app,
         [
+            "audit",
             "verify",
             str(audit),
             "--model",

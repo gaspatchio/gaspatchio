@@ -5,7 +5,7 @@
 /**
  * A scenario run's page, read off the artifact the exporter writes.
  *
- * `gspio calc-graph --scenarios run_scenarios.py` runs the plan the
+ * `gspio audit export --scenarios run_scenarios.py` runs the plan the
  * modeller wrote and exports the cross-joined frame. Four things are held to
  * here, and each is a thing a reader of a sensitivity pack asks.
  *

@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Final, NoReturn
 import polars as pl  # Import polars for exception type checking
 from loguru import logger
 
-from gaspatchio._warning import GaspatchioWarning
+from gaspatchio._warning import PerformanceWarning
 from gaspatchio.util import _ENHANCING_ERROR_MODES, _ERROR_MODE_OFF, get_error_mode
 
 # The two modules are read by attribute, not name by name, so that a test
@@ -65,13 +65,6 @@ if TYPE_CHECKING:
     from gaspatchio.frame.calculations import CalculationRecord
 
     from .formatter import GraphFacts
-
-
-class PerformanceWarning(GaspatchioWarning):
-    """A pattern in the user's own code that Polars cannot run fast.
-
-    A ``GaspatchioWarning``, so a filter on either class reaches it.
-    """
 
 
 def _extract_missing_column_robust(error_str: str) -> str | None:
@@ -557,6 +550,28 @@ def _finer_unit_sentence(column: str | None) -> str:
     )
 
 
+def _shift_fill_periods_sentence(column: str | None) -> str:
+    """Return the refusal a shift's per-period fill of another length earns.
+
+    A shift fills the periods it runs off the timeline from the fill's own
+    value for each of those periods, so the fill has to line up with the run
+    period for period. A longer fill would be cut and a shorter one read
+    short, giving a run a period shy, so the run stops and names the ways out.
+    """
+    named = f"The fill_value {column!r}" if column else "The fill_value"
+    return (
+        f"{named} holds another number of periods than the run it fills, in "
+        "at least one policy.\n"
+        "\n"
+        "previous_period(), next_period() and at_period() fill the periods "
+        "the shift runs off the projection with the fill's own value for "
+        "each of those periods, so a fill given per period has one value "
+        "for each period of the run it fills, in every policy. Build the "
+        "fill on the same projection as the run, or fill with one value per "
+        "policy (a per-policy column or a number) instead."
+    )
+
+
 def _decimal_pair_sentence(column: str | None) -> str:
     """Return the refusal a value the pair's decimal type cannot hold earns.
 
@@ -798,6 +813,14 @@ def _checked_float_sentence(column: str | None) -> str:
     )
 
 
+# The engine's account of the expression a plan failed in, down to the
+# attribution beneath it or the end of the message.
+_ENGINE_DUMP = re.compile(
+    r"\n*This error occurred in the following expression:"
+    r".*?(?=\n\s*Failing column:|\Z)",
+    re.DOTALL,
+)
+
 # Where Polars reports the values a strict cast could not convert:
 # ``... failed in column 'literal' for 1 out of 1 values: ["<the sentence>"]``.
 # That list is the channel a plan refusal actually travels through, and it is
@@ -925,6 +948,28 @@ def _clip_past_2_53_sentence(column: str | None) -> str:
     )
 
 
+def _stream_amount_sentence(stream: str | None) -> str:
+    """Return the refusal a payment stream's amount that is not finite earns.
+
+    The fold holds a stream's own values; the amount is the reading line's,
+    which is why the plan refuses it there, for a policy the stream pays.
+    """
+    named = f"The amount of the payment stream {stream!r}" if stream else "An amount"
+    return (
+        f"{named} is missing, NaN or infinite for a policy the stream pays, so "
+        "the line valuing it is refused.\n"
+        "\n"
+        "A line valuing a product multiplies each stream by the amount its "
+        "g.pays() or g.collects() declared, so that policy's cash, reserve and "
+        "value at the start would read as no number at all, and any total over "
+        "the book would read the same or leave the policy out. The run stops "
+        "here rather than answering one.\n"
+        "\n"
+        "Correct the amount where it is computed, so that every policy the "
+        "stream pays holds the number it is paid."
+    )
+
+
 def _plan_refusals() -> tuple[tuple[str, Callable[[str | None], str]], ...]:
     """Pair each smuggled sentence with the headline it is owed.
 
@@ -945,8 +990,10 @@ def _plan_refusals() -> tuple[tuple[str, Callable[[str | None], str]], ...]:
         ROUND_PAST_I64_RULE,
         RUNNING_PRODUCT_PAST_I64_RULE,
         RUNNING_SUM_PAST_I64_RULE,
+        SHIFT_FILL_PERIODS_RULE,
         SIG_FIGS_PAST_I64_RULE,
         STORED_PREDICATE_RULE,
+        STREAM_AMOUNT_RULE,
         SUM_PAST_I64_RULE,
         WIDE_ABSOLUTE_VALUE_RULE,
         WIDE_ARITHMETIC_RULE,
@@ -967,9 +1014,11 @@ def _plan_refusals() -> tuple[tuple[str, Callable[[str | None], str]], ...]:
         (INTEGER_RANGE_RULE, _integer_range_sentence),
         (FINER_UNIT_RULE, _finer_unit_sentence),
         (DECIMAL_PAIR_RULE, _decimal_pair_sentence),
+        (STREAM_AMOUNT_RULE, _stream_amount_sentence),
         (SIG_FIGS_PAST_I64_RULE, _sig_figs_past_i64_sentence),
         (ROUND_PAST_I64_RULE, _round_past_i64_sentence),
         (CLIP_PAST_2_53_RULE, _clip_past_2_53_sentence),
+        (SHIFT_FILL_PERIODS_RULE, _shift_fill_periods_sentence),
         (ABSOLUTE_VALUE_PAST_I64_RULE, _absolute_value_past_i64_sentence),
         (SUM_PAST_I64_RULE, _fold_past_i64_headline("sum", per_period=False)),
         (
@@ -1016,7 +1065,9 @@ def _lift_plan_refusal(error: BaseException) -> None:
     original exception is re-raised untouched.
     """
     from gaspatchio.frame.lowering._polars.validation import (  # noqa: PLC0415 — import cycle
+        STREAM_AMOUNT_RULE,
         refused_column,
+        refused_stream,
     )
 
     if getattr(error, "_plan_refusal_lifted", False):
@@ -1028,9 +1079,26 @@ def _lift_plan_refusal(error: BaseException) -> None:
     reported = found.group(1)
     for rule, headline in _plan_refusals():
         if rule in reported:
-            error.args = (f"{headline(refused_column(reported))}\n\n{text}",)
+            named = (
+                refused_stream(reported)
+                if rule == STREAM_AMOUNT_RULE
+                else refused_column(reported)
+            )
+            error.args = (f"{headline(named)}\n\n{text}",)
             attach(error, _plan_refusal_lifted=True)
+            if rule == STREAM_AMOUNT_RULE:
+                _without_the_fold_s_working(error)
             return
+
+
+def _without_the_fold_s_working(error: BaseException) -> None:
+    """Take the engine's dump of a refused line out of ``error``'s message.
+
+    The dump prints the line as the plan holds it, every read a column of the
+    fold's own working. A refusal names the model's stream and leaves those
+    out, and the line it failed on is attributed below the dump, which stays.
+    """
+    error.args = (_ENGINE_DUMP.sub("", str(error)),)
 
 
 def _handle_frame_error(frame: ActuarialFrame, e: Exception) -> None:

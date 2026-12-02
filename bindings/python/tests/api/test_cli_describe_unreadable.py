@@ -15,6 +15,7 @@ cannot read.
 
 from __future__ import annotations
 
+import json
 import os
 from typing import TYPE_CHECKING
 
@@ -22,7 +23,8 @@ import polars as pl
 import pytest
 from typer.testing import CliRunner
 
-from gaspatchio.cli import _EXIT_UNREADABLE, app
+from gaspatchio._cli_contract import Status
+from gaspatchio.cli import app
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,7 +95,7 @@ def test_an_unreadable_file_is_one_sentence_and_status_2(
 
     result = runner.invoke(app, ["describe", str(path)])
 
-    assert result.exit_code == _EXIT_UNREADABLE == 2
+    assert result.exit_code == Status.NO_ANSWER == 2
     assert result.stdout == ""
     lines = result.stderr.strip().splitlines()
     assert len(lines) == 1, result.stderr
@@ -119,7 +121,7 @@ def test_the_readers_advice_about_its_own_arguments_is_left_out(
 
     result = runner.invoke(app, ["describe", str(path)])
 
-    assert result.exit_code == _EXIT_UNREADABLE
+    assert result.exit_code == Status.NO_ANSWER
     lines = result.stderr.strip().splitlines()
     assert len(lines) == 1, result.stderr
     assert "could not be read as CSV" in lines[0]
@@ -146,7 +148,7 @@ def test_a_missing_reader_keeps_the_command_that_installs_it(
 
     result = runner.invoke(app, ["describe", str(path)])
 
-    assert result.exit_code == _EXIT_UNREADABLE
+    assert result.exit_code == Status.NO_ANSWER
     lines = result.stderr.strip().splitlines()
     assert len(lines) == 1, result.stderr
     assert "could not be read as an Excel workbook" in lines[0]
@@ -160,12 +162,14 @@ def test_a_pointer_names_the_command_that_fetches_the_data(tmp_path: Path) -> No
     assert "git lfs pull" in result.stderr
 
 
-def test_json_mode_leaves_stdout_empty(tmp_path: Path) -> None:
-    """An agent parsing --json gets no prose where the document would be."""
+def test_json_mode_states_the_refusal_as_its_one_document(tmp_path: Path) -> None:
+    """An agent parsing --json gets the refusal as a document, never prose."""
     result = runner.invoke(app, ["describe", "--json", str(_corrupt_parquet(tmp_path))])
 
-    assert result.exit_code == _EXIT_UNREADABLE
-    assert result.stdout == ""
+    assert result.exit_code == Status.NO_ANSWER
+    stated = json.loads(result.stdout)
+    assert stated["status"] == Status.NO_ANSWER
+    assert len(stated["error"]) == 1
     assert len(result.stderr.strip().splitlines()) == 1
 
 
@@ -197,7 +201,7 @@ def test_every_spelling_of_a_pointer_is_named_as_one(
 
     result = runner.invoke(app, ["describe", str(path)])
 
-    assert result.exit_code == _EXIT_UNREADABLE
+    assert result.exit_code == Status.NO_ANSWER
     assert "is a Git LFS pointer to 12,345 bytes" in result.stderr
 
 
@@ -232,7 +236,7 @@ def test_a_pointer_with_no_size_is_read_as_the_file_it_claims_to_be(
 
     result = runner.invoke(app, ["describe", str(path)])
 
-    assert result.exit_code == _EXIT_UNREADABLE
+    assert result.exit_code == Status.NO_ANSWER
     assert "could not be read as Parquet" in result.stderr
     assert "Git LFS" not in result.stderr
 
@@ -252,7 +256,7 @@ def test_a_file_that_cannot_be_opened_is_one_sentence(tmp_path: Path) -> None:
     finally:
         path.chmod(0o600)
 
-    assert result.exit_code == _EXIT_UNREADABLE
+    assert result.exit_code == Status.NO_ANSWER
     lines = result.stderr.strip().splitlines()
     assert len(lines) == 1, result.stderr
     assert "locked.parquet could not be opened" in lines[0]
@@ -267,7 +271,7 @@ def test_a_broken_link_names_the_link_and_what_it_points_at(tmp_path: Path) -> N
 
     result = runner.invoke(app, ["describe", str(link)])
 
-    assert result.exit_code == _EXIT_UNREADABLE
+    assert result.exit_code == Status.NO_ANSWER
     (line,) = result.stderr.strip().splitlines()
     assert f"{link} is a symbolic link to" in line
     assert str(tmp_path / "archive" / "2026q3.parquet") in line

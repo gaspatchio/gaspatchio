@@ -56,12 +56,11 @@ implementation writes or names to a row here, and every row to a file that is th
 | `https://gaspatchio.dev/schemas/gaspatchio-graph-v0.schema.json` | `bindings/python/gaspatchio/schemas/gaspatchio-graph-v0.schema.json` |
 | `https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json` | `bindings/python/gaspatchio/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json` |
 | `https://gaspatchio.dev/schemas/facets/gaspatchio_lowered-v0-preview.1.json` | `bindings/python/gaspatchio/schemas/facets/gaspatchio_lowered-v0-preview.1.json` |
-| `https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json` | `bindings/python/gaspatchio/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json` |
 
 The specification is published as a page rendered from its Markdown, and its `#holes`
 fragment is the anchor section 7.1 declares; *Before the rendered page is published*, below,
 says what the rendering owes it. A schema is published as the JSON file itself, and its `$id`
-is its address. What `/schemas/` serves is JSON and nothing else: the four schema files the
+is its address. What `/schemas/` serves is JSON and nothing else: the three schema files the
 table names. The directory they come from also holds the package's `__init__.py` and, under
 `conformance/`, the kit's `reader.pyz`, a Python zip application; neither is published there.
 
@@ -71,7 +70,7 @@ Three files in the reference implementation are each called an intermediate repr
 and the names do not say which one answers a given question. This section says which, and none
 of it is normative: section 1 says the record is engine-free, and a producer building on a
 different stack owes nothing to any of the three. Every claim below was read off the tree on
-2026-09-07; the anchors are class, function and field names because line numbers move. Each of the three modules points
+2026-09-07, and the rollforward claims again on 2026-11-14; the anchors are class, function and field names because line numbers move. Each of the three modules points
 back here from its own docstring, so opening one of them is a way in, as is a repository-wide
 search for one of the three paths below.
 
@@ -100,35 +99,37 @@ reconstruct the call from `args`"*.
 **`bindings/python/gaspatchio/rollforward/_ir.py` — what the kernel will execute, and which
 compilation it is.** `IR` is the frozen record of `states`, `points`, `transitions`,
 `schedule`, `batch_axes`, `track_increments`, `lapse_when_all_non_positive` and
-`contract_boundary`; `spec_fingerprint(ir)`, a SHA-256 over
-`canonical_bytes(canonical_form(ir))`, is what `CompiledRollforward.fingerprint()` returns; the
-canonical form leaves `schedule` out, so `register_rollforward` keys the process registry on
-that fingerprint paired with `ir.schedule.source_sha()`. Eleven modules imported it when
+`contract_boundary`; `spec_fingerprint(ir)`, `compiled_identity(identity_form(ir))` — the
+section 12.3 recipe-grammar hash of the body `frame/graph/rollforward_ir.py`'s `machine_body`
+builds, less its `schedule` (section 12.1) — is what `CompiledRollforward.fingerprint()`
+returns, so `register_rollforward` keys the process registry on that fingerprint paired with
+`ir.schedule.source_sha()`. Eleven modules imported it when
 this was written, nine of them inside `gaspatchio/rollforward/`; the two outside —
 `frame/graph/rollforward_ir.py` and `frame/lowering/rules/rollforward.py` — import it under
 `if TYPE_CHECKING:` only. What it is **not** is engine-free in the sense section 1 uses of the
 record. `State.init`,
 `IR.contract_boundary` and every expression-typed field of a transition hold a Polars
-expression, and `_canonical._expr_canonical` reduces each to `str(expr)`, so the bytes that
-identity is taken over are Polars' own rendering of the expression. `engine_binding` is
+expression, and `_canonical._expr_canonical` reduces each to `str(expr)` for the kernel's
+payload, which is never hashed; the identity is taken over the operation trees `machine_body`
+writes, which is why an opening value is refused unless it reads back as a tree that is the
+value (below). `engine_binding` is
 deliberately not a field of `IR`: `derive_engine_binding` recomputes it every time
 `canonical_form` runs, by walking each expression's own serialised tree and accepting only
 the closed subset — anything else, an unrecognised node kind included, stamps `'polars'`.
 
 **`bindings/python/gaspatchio/frame/graph/rollforward_ir.py` — what the artifact says about a
-compiled machine.** It is a reading rather than a third representation: `rollforward_ir_facet`
-opens with `ir = compiled.ir` and projects that `IR` through `classify_operand_expression`,
-whose signature is `(expr: pl.Expr, …) -> OpNode`. What it produces is the
-`gaspatchio_rollforward_ir` facet, which `_envelope_facets` emits behind
-`if profile != PROFILE_EXECUTABLE: return {}` and announces by calling `FacetLedger.record`
-on that name — the one call site passes no `required`, and `record`'s `required` argument
-defaults to `False`, so the name reaches `facets_used` and never `facets_required` (section
-6). The facet is inside `document_digest`, which section 13.1 takes with only that one member
-removed, and inside no fingerprint:
-`graph_fingerprint`'s three sections are node-id/fingerprint pairs, assumption content hashes
-and unaccounted column names. Where the compiled artefact is out of the exporting process's
-reach, `_compilations_in` logs and passes over it and `rollforward_ir_for` returns `None` —
-so the facet is absent rather than empty.
+compiled machine.** It is a reading rather than a third representation: `machine_body(ir)`
+projects the compiled `IR` through `classify_operand_expression`, whose signature is
+`(expr: pl.Expr, …) -> OpNode`, into the body a `rollforward:` node carries as its
+`rollforward` member (section 16), and the same function feeds the identity, so the body a
+file carries and the fingerprint it is published under are one structure. `artifact.py` writes
+the member on the node through `rollforward_body_for(graph, node)`, in both profiles; no facet
+carries the machine. The member is inside the node and so inside `document_digest`, and
+inside no fingerprint but the compiled one it is the recipe of: `graph_fingerprint`'s three
+sections are node-id/fingerprint pairs, assumption content hashes and unaccounted column
+names. Where the compiled artefact is out of the exporting process's reach,
+`rollforward_body_for` logs and returns `None`, so the node carries no member rather than an
+empty one.
 
 **Where two of them carry one fact, `rollforward/_ir.py` is upstream.**
 `gaspatchio.frame.lowering` names both directions in one breath: `lower_polars` is *"the sole
@@ -142,9 +143,12 @@ boundary come back as nodes as well, and the reason is the compiler rather than 
 `_passes._single_column_name` refuses either if it is anything but a bare `col("name")`, so
 `classify_operand_expression` always has one to read back — as a `Col`, or as a `State` where
 both halves of the `"<state>@<point>"` spelling `StateRef.canonical_name()` writes name a
-declared state and a declared point. A state's opening value is under no such rule: `_passes`
-takes it raw, `[s.init for s in ir.states]`, so a fund opening at `pl.lit(0.0)` reaches the
-artifact as an `engine_native` node. The machine itself is compiled before the tree is written
+declared state and a declared point. A state's opening value is under a rule of its own:
+`_passes._opening_value` reads it through the same classifier and admits a `Col` or a `Lit`
+— a number, bare or `pl.lit`, compiled as `pl.lit(float)` — and refuses a `State`, which has
+no column until the machine has run, and anything that would read back as `engine_native`,
+under the state's name, so a fund opening at
+`pl.lit(0.0)` reaches the artifact as a `lit` node. The machine itself is compiled before the tree is written
 from it — `CompiledRollforward` stamps the node with
 `(("fingerprint", fingerprint), ("schedule", schedule), *attrs)` from the pair
 `register_rollforward(self)` returns, `_run_of` reads that pair back off `Call.attrs`, and

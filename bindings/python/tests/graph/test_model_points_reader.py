@@ -4,8 +4,8 @@
 
 """One book, read one way, whichever command reads it.
 
-``gspio run-model`` reads its model points through ``read_model_points``,
-and ``gspio calc-graph`` and ``gspio verify`` read theirs through the reader
+``gspio run`` reads its model points through ``read_model_points``,
+and ``gspio audit export`` and ``gspio audit verify`` read theirs through the reader
 beside the version block. If the two inferred a CSV's column types
 differently, one file would carry two books: a column empty for its first
 rows reads as text to a reader that looks at a hundred rows and as numbers
@@ -81,7 +81,7 @@ def test_the_book_calc_graph_records_is_the_book_run_model_reads(
     audit = tmp_path / "model.audit.json"
 
     exported = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(audit)]
+        app, ["audit", "export", str(model), str(points), "-o", str(audit)]
     )
     assert exported.exit_code == 0, exported.output
     document = json.loads(audit.read_text())
@@ -104,7 +104,7 @@ def test_a_file_that_is_neither_parquet_nor_csv_is_refused_in_words(
     audit = tmp_path / "model.audit.json"
 
     exported = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(audit)]
+        app, ["audit", "export", str(model), str(points), "-o", str(audit)]
     )
 
     assert exported.exit_code != 0

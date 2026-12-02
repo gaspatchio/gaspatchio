@@ -89,14 +89,14 @@ from gaspatchio.engines.report import EngineRefusal, Refusal, RunReport
 from .horizon import periods_of
 from .lowerings.rollforward import STATE_KIND
 from .plan import ENGINE_NAME, ExecutionPlan, _as_series, _refuses, checked_depth
-from .preflight import findings_of, merged_findings
+from .preflight import NULL_VALUE_CLAUSE, book_move, findings_of, merged_findings
 from .typed import INT64_MAX, INT64_MIN, cell_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping, Sequence
 
     from .capability import NodeRecord
-    from .plan import Batched, Dispatched, Prepared
+    from .plan import Batched, Dispatched, Prepared, PreparedInputs
     from .preflight import Finding
 
 __all__ = [
@@ -1075,6 +1075,51 @@ def _empty_book() -> EngineRefusal:
     )
 
 
+def _refuse_a_fold_over_a_gap(
+    plan: ExecutionPlan, inputs: PreparedInputs, folds: Sequence[Fold]
+) -> None:
+    """Refuse a fold of an amount column whose gap travels as a NaN.
+
+    Section 17.2 lets a stream's amount carry a gap, read only where the
+    stream pays. A fold reads every policy's value of the column itself, and
+    a total over a NaN is not the total of the policies that hold a number.
+
+    Raises:
+        EngineRefusal: Naming each such column.
+
+    """
+    columns = sorted(
+        {
+            str(plan.records[one.node_id].column)
+            for one in folds
+            if plan.records[one.node_id].kind == "input"
+            and plan.records[one.node_id].column in inputs.gapped_amounts
+        }
+    )
+    if not columns:
+        return
+    raise EngineRefusal(
+        RunReport(
+            refusals=tuple(
+                Refusal(
+                    group="inputs",
+                    where=column,
+                    count=None,
+                    what=(
+                        f"this aggregation folds {column!r}, which carries values "
+                        "that are not there, and a stream's amount only "
+                        "travels past its gaps where the stream reads it"
+                    ),
+                    move=book_move(column),
+                    clause=NULL_VALUE_CLAUSE,
+                )
+                for column in columns
+            ),
+            notes=(),
+        )
+    )
+
+
 def aggregate(  # noqa: PLR0913 -- the door's three, and the bench's own two
     document: dict[str, Any],
     inputs: pl.DataFrame,
@@ -1126,7 +1171,9 @@ def aggregate(  # noqa: PLR0913 -- the door's three, and the bench's own two
         raise EngineRefusal(RunReport(refusals=tree, notes=tuple(plan.notes)))
     if inputs.height == 0:
         raise _empty_book()
-    prepared = plan.stage_prepare(plan.stage_validate_inputs(inputs))
+    carried = plan.stage_validate_inputs(inputs)
+    _refuse_a_fold_over_a_gap(plan, carried, folds)
+    prepared = plan.stage_prepare(carried)
     partitions = {
         one.by: partitions_of(prepared, one.by)
         for one in folds

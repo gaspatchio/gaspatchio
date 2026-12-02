@@ -4,12 +4,12 @@
 
 """A workbook of one policy, from the command line.
 
-Two ways in. ``gspio calc-graph ... --xlsx policy.xlsx`` lays out the record it
-has just written, as ``--html`` writes the page; ``gspio sheet audit.json``
+Two ways in. ``gspio audit export ... --xlsx policy.xlsx`` lays out the record
+it has just written, as ``--html`` writes the page; ``gspio audit sheet audit.json``
 lays out a record already on disk, or one a revision committed. Both reach
 ``render_xlsx``, so what is asserted here is the command's half: the file is
 written, the results file is checked and the README says so, and each refusal
-arrives with its own exit status. ``run-single-policy --help`` names the way to
+arrives with its own exit status. ``run --help`` names the way to
 a spreadsheet, because that is where somebody looking for one starts.
 """
 
@@ -82,7 +82,8 @@ def test_calc_graph_lays_the_record_it_wrote_out_beside_it(tmp_path: Path) -> No
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -120,7 +121,8 @@ def test_calc_graph_gives_each_policy_a_timeline(tmp_path: Path) -> None:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -142,7 +144,8 @@ def _exported(tmp_path: Path) -> Path:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -164,6 +167,7 @@ def test_sheet_lays_out_one_policy_of_a_record_on_disk(tmp_path: Path) -> None:
     result = runner.invoke(
         app,
         [
+            "audit",
             "sheet",
             str(artifact),
             "-o",
@@ -188,7 +192,7 @@ def test_sheet_names_its_workbook_after_the_record(
     artifact = _exported(tmp_path)
     monkeypatch.chdir(tmp_path)
 
-    result = runner.invoke(app, ["sheet", str(artifact)])
+    result = runner.invoke(app, ["audit", "sheet", str(artifact)])
 
     assert result.exit_code == 0, result.output
     assert _sheets(tmp_path / "model.audit.xlsx")[1:3] == ["Timeline A", "Timeline B"]
@@ -198,7 +202,8 @@ def test_sheet_refuses_a_policy_the_record_does_not_carry(tmp_path: Path) -> Non
     artifact = _exported(tmp_path)
 
     result = runner.invoke(
-        app, ["sheet", str(artifact), "-o", str(tmp_path / "x.xlsx"), "-p", "C"]
+        app,
+        ["audit", "sheet", str(artifact), "-o", str(tmp_path / "x.xlsx"), "-p", "C"],
     )
 
     assert result.exit_code == 3, result.output
@@ -213,7 +218,7 @@ def test_sheet_refuses_a_record_whose_seal_does_not_hold(tmp_path: Path) -> None
     artifact.write_text(json.dumps(document))
 
     result = runner.invoke(
-        app, ["sheet", str(artifact), "-o", str(tmp_path / "x.xlsx")]
+        app, ["audit", "sheet", str(artifact), "-o", str(tmp_path / "x.xlsx")]
     )
 
     assert result.exit_code == 1, result.output
@@ -224,13 +229,13 @@ def test_sheet_cannot_read_what_is_not_a_record(tmp_path: Path) -> None:
     path = tmp_path / "notes.json"
     path.write_text("[]")
 
-    result = runner.invoke(app, ["sheet", str(path)])
+    result = runner.invoke(app, ["audit", "sheet", str(path)])
 
     assert result.exit_code == 2, result.output
 
 
-def test_run_single_policy_points_to_the_workbook() -> None:
-    result = runner.invoke(app, ["run-single-policy", "--help"])
+def test_run_points_to_the_workbook() -> None:
+    result = runner.invoke(app, ["run", "--help"])
 
     assert result.exit_code == 0
     assert "--xlsx" in result.output
@@ -244,7 +249,7 @@ def test_sheet_refuses_a_workbook_in_a_missing_directory(tmp_path: Path) -> None
     artifact = _exported(tmp_path)
     workbook = tmp_path / "report" / "policy.xlsx"
 
-    result = runner.invoke(app, ["sheet", str(artifact), "-o", str(workbook)])
+    result = runner.invoke(app, ["audit", "sheet", str(artifact), "-o", str(workbook)])
 
     assert result.exit_code == 2, result.output
     assert isinstance(result.exception, SystemExit), result.exception
@@ -260,7 +265,7 @@ def test_sheet_refuses_a_workbook_under_a_file(tmp_path: Path) -> None:
     artifact = _exported(tmp_path)
 
     result = runner.invoke(
-        app, ["sheet", str(artifact), "-o", str(artifact / "policy.xlsx")]
+        app, ["audit", "sheet", str(artifact), "-o", str(artifact / "policy.xlsx")]
     )
 
     assert result.exit_code == 2, result.output
@@ -269,7 +274,7 @@ def test_sheet_refuses_a_workbook_under_a_file(tmp_path: Path) -> None:
     assert _needle("mkdir") not in said
 
 
-@pytest.mark.parametrize("flag", ["--artifact", "--results", "--html", "--xlsx"])
+@pytest.mark.parametrize("flag", ["--output", "--results", "--html", "--xlsx"])
 def test_calc_graph_refuses_any_output_in_a_missing_directory_before_writing(
     tmp_path: Path, flag: str
 ) -> None:
@@ -277,14 +282,15 @@ def test_calc_graph_refuses_any_output_in_a_missing_directory_before_writing(
     model_path, points_path = _model_and_points(tmp_path)
     artifact = tmp_path / "model.audit.json"
     missing = tmp_path / "report" / "out.file"
-    outputs = {"--artifact": missing} | (
-        {} if flag == "--artifact" else {"--artifact": artifact, flag: missing}
+    outputs = {"--output": missing} | (
+        {} if flag == "--output" else {"--output": artifact, flag: missing}
     )
 
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             *(part for option, path in outputs.items() for part in (option, str(path))),

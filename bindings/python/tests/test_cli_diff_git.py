@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio diff`` reading an audit file as a past revision committed it.
+"""``gspio audit diff`` reading an audit file as a past revision committed it.
 
 A team that commits the audit file beside the model holds every quarter's in
 the repository's history, and ``git:REV:path`` reads one from there: no
@@ -210,7 +210,7 @@ def test_the_audit_file_a_revision_committed_is_compared_without_a_checkout(
     history: _History,
 ) -> None:
     """The repro: the tag's audit file against the working tree's, one command."""
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     assert result.exit_code == 1, result.output
     printed = _unwrapped(result.output)
@@ -225,7 +225,7 @@ def test_the_audit_file_a_revision_committed_is_compared_without_a_checkout(
 
 @pytest.mark.usefixtures("history")
 def test_a_revision_that_committed_the_same_audit_file_is_nothing_moved() -> None:
-    result = runner.invoke(app, ["diff", f"git:HEAD:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:HEAD:{AUDIT}", AUDIT])
 
     assert result.exit_code == 0, result.output
     assert _needle(f"nothing moved between {AUDIT} at HEAD and {AUDIT}") in (
@@ -235,12 +235,22 @@ def test_a_revision_that_committed_the_same_audit_file_is_nothing_moved() -> Non
 
 @pytest.mark.usefixtures("history")
 def test_both_sides_can_be_revisions() -> None:
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", f"git:HEAD:{AUDIT}"])
+    result = runner.invoke(
+        app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", f"git:HEAD:{AUDIT}"]
+    )
 
     assert result.exit_code == 1, result.output
     assert _needle(f"between {AUDIT} at v2026.Q2 and {AUDIT} at HEAD") in (
         _unwrapped(result.output)
     )
+
+
+def _the_report(stdout: str, *, status: int) -> dict[str, Any]:
+    """Return the report --json printed, less the status a finding adds (GSP-264)."""
+    report: dict[str, Any] = json.loads(stdout)
+    assert report.pop("status") == status
+    report.pop("error")
+    return report
 
 
 def test_the_json_report_is_the_one_the_two_documents_give(history: _History) -> None:
@@ -250,10 +260,12 @@ def test_the_json_report_is_the_one_the_two_documents_give(history: _History) ->
     themselves, so what it says of the committed one is what two files on disk
     would give -- its fingerprint, its seal and when it was written.
     """
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT, "--json"])
+    result = runner.invoke(
+        app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT, "--json"]
+    )
 
     assert result.exit_code == 1, result.output
-    report = json.loads(result.stdout)
+    report = _the_report(result.stdout, status=1)
     assert report == diff_artifacts(history.q2, history.q3).to_dict()
     before = report["compared"]["before"]
     assert before["graph_fingerprint"] == history.q2["graph_fingerprint"]
@@ -269,7 +281,7 @@ def test_the_page_carries_the_committed_bytes(history: _History) -> None:
     page = history.root.parent / "drift.html"
 
     result = runner.invoke(
-        app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT, "--html", str(page)]
+        app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT, "--html", str(page)]
     )
 
     assert result.exit_code == 1, result.output
@@ -305,7 +317,9 @@ def test_a_replace_ref_does_not_change_the_bytes_read(history: _History) -> None
     q2_blob = _git(root, "rev-parse", f"v2026.Q2:{AUDIT}")
     _git(root, "replace", q2_blob, _git(root, "rev-parse", f"HEAD:{AUDIT}"))
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", f"git:HEAD:{AUDIT}"])
+    result = runner.invoke(
+        app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", f"git:HEAD:{AUDIT}"]
+    )
 
     assert result.exit_code == 1, result.output
     assert _needle("changed death_claims@1 (self)") in _unwrapped(result.output)
@@ -334,10 +348,14 @@ def test_a_revision_across_a_graft_is_read_through_the_recorded_parents(
     )
     _git(root, *identity, "replace", "--graft", "HEAD", orphan)
 
-    result = runner.invoke(app, ["diff", f"git:HEAD~1:{AUDIT}", AUDIT, "--json"])
+    result = runner.invoke(
+        app, ["audit", "diff", f"git:HEAD~1:{AUDIT}", AUDIT, "--json"]
+    )
 
     assert result.exit_code == 1, result.output
-    assert json.loads(result.stdout) == diff_artifacts(history.q2, history.q3).to_dict()
+    assert _the_report(result.stdout, status=1) == (
+        diff_artifacts(history.q2, history.q3).to_dict()
+    )
 
 
 # --- where the path is read from -------------------------------------------
@@ -350,7 +368,13 @@ def test_a_path_is_read_from_the_root_and_dot_slash_reads_it_from_here(
     monkeypatch.chdir(history.root / "term")
 
     result = runner.invoke(
-        app, ["diff", "git:HEAD:./term.audit.json", "git:HEAD:term/term.audit.json"]
+        app,
+        [
+            "audit",
+            "diff",
+            "git:HEAD:./term.audit.json",
+            "git:HEAD:term/term.audit.json",
+        ],
     )
 
     assert result.exit_code == 0, result.output
@@ -362,7 +386,9 @@ def test_a_path_written_from_a_subdirectory_is_refused_with_the_operand_that_rea
     """Read from the root, the path names nothing; the refusal gives the fix."""
     monkeypatch.chdir(history.root / "term")
 
-    result = runner.invoke(app, ["diff", "git:HEAD:term.audit.json", f"../{AUDIT}"])
+    result = runner.invoke(
+        app, ["audit", "diff", "git:HEAD:term.audit.json", f"../{AUDIT}"]
+    )
 
     _reached_no_answer(result, "HEAD holds no file at term.audit.json")
     assert _needle("read from the repository's root") in _unwrapped(result.output)
@@ -403,7 +429,7 @@ def test_a_path_that_names_a_file_both_ways_from_a_subdirectory_is_refused(
     """
     monkeypatch.chdir(history.root / "term")
 
-    result = runner.invoke(app, ["diff", f"git:{revision}:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:{revision}:{AUDIT}", AUDIT])
 
     _reached_no_answer(
         result, f"From term/, git:{revision}:{AUDIT} could name two files"
@@ -422,8 +448,8 @@ def test_each_spelling_from_a_subdirectory_reads_its_own_file(
     """The two spellings the refusal gives read the two files it names."""
     monkeypatch.chdir(history.root / "term")
 
-    here = runner.invoke(app, ["diff", f"git:HEAD:./{AUDIT}", AUDIT])
-    root = runner.invoke(app, ["diff", f"git:HEAD:../{AUDIT}", f"../{AUDIT}"])
+    here = runner.invoke(app, ["audit", "diff", f"git:HEAD:./{AUDIT}", AUDIT])
+    root = runner.invoke(app, ["audit", "diff", f"git:HEAD:../{AUDIT}", f"../{AUDIT}"])
 
     assert here.exit_code == 0, here.output
     assert root.exit_code == 0, root.output
@@ -434,7 +460,7 @@ def test_each_spelling_from_a_subdirectory_reads_its_own_file(
 
 @pytest.mark.usefixtures("history")
 def test_a_revision_git_does_not_know_is_no_answer() -> None:
-    result = runner.invoke(app, ["diff", f"git:v2026.Q9:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q9:{AUDIT}", AUDIT])
 
     _reached_no_answer(
         result, f"git knows no revision v2026.Q9 in this repository, so {AUDIT}"
@@ -460,7 +486,7 @@ def test_a_revision_beyond_a_shallow_clone_says_the_clone_is_shallow(
     )
     monkeypatch.chdir(shallow)
 
-    result = runner.invoke(app, ["diff", f"git:HEAD~1:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:HEAD~1:{AUDIT}", AUDIT])
 
     _reached_no_answer(
         result, f"git knows no revision HEAD~1 in this repository, so {AUDIT}"
@@ -473,12 +499,18 @@ def test_a_revision_beyond_a_shallow_clone_says_the_clone_is_shallow(
 
 @pytest.mark.usefixtures("history")
 def test_a_refusal_of_the_operand_is_said_on_stderr() -> None:
-    """With --json, stdout is a report or nothing, and a refusal is stderr's."""
-    result = runner.invoke(app, ["diff", f"git:v2026.Q9:{AUDIT}", AUDIT, "--json"])
+    """With --json, a refusal is stderr's, and stdout's one document states it."""
+    result = runner.invoke(
+        app, ["audit", "diff", f"git:v2026.Q9:{AUDIT}", AUDIT, "--json"]
+    )
 
     assert result.exit_code == 2, result.output
-    assert result.stdout == ""
     assert _needle("git knows no revision v2026.Q9") in _unwrapped(result.stderr)
+    stated = json.loads(result.stdout)
+    assert stated["status"] == 2
+    assert "drift" not in stated
+    said = _unwrapped(" ".join(stated["error"]))
+    assert _needle("git knows no revision v2026.Q9") in said
 
 
 @pytest.mark.usefixtures("history")
@@ -492,7 +524,7 @@ def test_a_revision_git_resolves_only_with_a_warning_is_no_answer() -> None:
     """
     revision = "main@{2001-01-01}"
 
-    result = runner.invoke(app, ["diff", f"git:{revision}:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:{revision}:{AUDIT}", AUDIT])
 
     _reached_no_answer(
         result,
@@ -507,7 +539,9 @@ def test_a_path_missing_at_that_revision_is_no_answer(history: _History) -> None
     """The file is there now and was not then: the revision is what decides."""
     assert (history.root / "term" / "term.audit.json").is_file()
 
-    result = runner.invoke(app, ["diff", "git:v2026.Q2:term/term.audit.json", AUDIT])
+    result = runner.invoke(
+        app, ["audit", "diff", "git:v2026.Q2:term/term.audit.json", AUDIT]
+    )
 
     _reached_no_answer(result, "v2026.Q2 holds no file at term/term.audit.json")
 
@@ -523,7 +557,7 @@ def test_a_directory_outside_any_repository_is_no_answer(
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
     monkeypatch.chdir(elsewhere)
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     _reached_no_answer(result, f"{AUDIT} at v2026.Q2 could not be read")
     assert _needle("git found no repository it can read") in _unwrapped(result.output)
@@ -532,9 +566,9 @@ def test_a_directory_outside_any_repository_is_no_answer(
 @pytest.mark.parametrize(
     ("held", "said"),
     [
-        ("model.py", "could not be read as an artifact document"),
+        ("model.py", "could not be read as an audit file"),
         ("model_points.parquet", "holds bytes rather than text"),
-        ("list.json", "holds a JSON array, and an artifact is a JSON object"),
+        ("list.json", "holds a JSON array, and an audit file is a JSON object"),
     ],
 )
 @pytest.mark.usefixtures("history")
@@ -542,7 +576,7 @@ def test_a_file_there_that_is_not_an_audit_file_is_no_answer(
     held: str, said: str
 ) -> None:
     """Held to what a file on disk is held to, and named with its revision."""
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{held}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{held}", AUDIT])
 
     _reached_no_answer(result, f"{held} at v2026.Q2 {said}")
 
@@ -555,8 +589,10 @@ def test_a_pointer_a_revision_committed_says_how_to_fetch_the_file() -> None:
     the refusal says it is a pointer and how to write the file out. A file that
     only begins like a pointer is read as the file it is.
     """
-    result = runner.invoke(app, ["diff", "git:v2026.Q2:q2 pointer.audit.json", AUDIT])
-    near = runner.invoke(app, ["diff", "git:v2026.Q2:notes.audit.json", AUDIT])
+    result = runner.invoke(
+        app, ["audit", "diff", "git:v2026.Q2:q2 pointer.audit.json", AUDIT]
+    )
+    near = runner.invoke(app, ["audit", "diff", "git:v2026.Q2:notes.audit.json", AUDIT])
 
     _reached_no_answer(
         result,
@@ -570,7 +606,7 @@ def test_a_pointer_a_revision_committed_says_how_to_fetch_the_file() -> None:
         said
     )
     _reached_no_answer(
-        near, "notes.audit.json at v2026.Q2 could not be read as an artifact document"
+        near, "notes.audit.json at v2026.Q2 could not be read as an audit file"
     )
     assert "Git LFS" not in near.output
 
@@ -578,7 +614,7 @@ def test_a_pointer_a_revision_committed_says_how_to_fetch_the_file() -> None:
 @pytest.mark.usefixtures("history")
 def test_a_command_a_refusal_suggests_pastes_whole_into_a_shell() -> None:
     """A path with a space in it is quoted, as a shell needs it to be."""
-    result = runner.invoke(app, ["diff", "git:v2026.Q2:audits q2", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", "git:v2026.Q2:audits q2", AUDIT])
 
     _reached_no_answer(result, "audits q2 at v2026.Q2 is a directory, not a file")
     assert _needle("git ls-tree --name-only 'v2026.Q2:audits q2'") in _unwrapped(
@@ -591,7 +627,9 @@ def test_an_operand_a_refusal_suggests_pastes_whole_into_a_shell(
 ) -> None:
     monkeypatch.chdir(history.root / "term")
 
-    result = runner.invoke(app, ["diff", "git:HEAD:term notes.audit.json", AUDIT])
+    result = runner.invoke(
+        app, ["audit", "diff", "git:HEAD:term notes.audit.json", AUDIT]
+    )
 
     _reached_no_answer(result, "HEAD holds no file at term notes.audit.json")
     assert _needle("as in 'git:HEAD:./term notes.audit.json'") in _unwrapped(
@@ -601,7 +639,7 @@ def test_an_operand_a_refusal_suggests_pastes_whole_into_a_shell(
 
 @pytest.mark.usefixtures("history")
 def test_a_directory_the_revision_holds_is_not_a_file() -> None:
-    result = runner.invoke(app, ["diff", "git:v2026.Q2:assumptions", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", "git:v2026.Q2:assumptions", AUDIT])
 
     _reached_no_answer(result, "assumptions at v2026.Q2 is a directory, not a file")
 
@@ -627,7 +665,7 @@ def test_what_a_revision_holds_that_is_not_a_file_is_named(
     submodule as a file git could not hand over; and a tag of a tree as a
     revision git did not know.
     """
-    result = runner.invoke(app, ["diff", operand, AUDIT])
+    result = runner.invoke(app, ["audit", "diff", operand, AUDIT])
 
     _reached_no_answer(result, said)
 
@@ -635,7 +673,7 @@ def test_what_a_revision_holds_that_is_not_a_file_is_named(
 @pytest.mark.usefixtures("history")
 def test_a_path_inside_a_submodule_names_the_submodule() -> None:
     """A submodule's files are its own repository's, so the submodule is named."""
-    result = runner.invoke(app, ["diff", f"git:edges:sub/{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:edges:sub/{AUDIT}", AUDIT])
 
     _reached_no_answer(
         result, f"sub/{AUDIT} is inside sub, which is a submodule at edges"
@@ -649,7 +687,7 @@ def test_a_path_inside_a_submodule_names_the_submodule() -> None:
 
 @pytest.mark.usefixtures("history")
 def test_a_submodule_named_as_a_file_says_how_to_check_it_out() -> None:
-    result = runner.invoke(app, ["diff", "git:edges:sub", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", "git:edges:sub", AUDIT])
 
     _reached_no_answer(result, "sub at edges is a submodule, not a file")
     assert _needle("git submodule update --init sub checks it out first") in (
@@ -670,7 +708,7 @@ def test_a_submodule_named_as_a_file_says_how_to_check_it_out() -> None:
 def test_an_operand_not_written_git_rev_path_says_the_form(
     operand: str, said: str
 ) -> None:
-    result = runner.invoke(app, ["diff", operand, AUDIT])
+    result = runner.invoke(app, ["audit", "diff", operand, AUDIT])
 
     _reached_no_answer(result, said)
     assert _needle("Write the operand as git:REV:path") in _unwrapped(result.output)
@@ -679,7 +717,7 @@ def test_an_operand_not_written_git_rev_path_says_the_form(
 @pytest.mark.usefixtures("history")
 def test_an_operand_that_names_only_a_file_suggests_the_current_commit() -> None:
     """git:model.audit.json reads as a revision named model.audit.json, and no path."""
-    result = runner.invoke(app, ["diff", f"git:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:{AUDIT}", AUDIT])
 
     _reached_no_answer(result, f"git:{AUDIT} names the revision {AUDIT} and no path")
     assert _needle(f"or git:HEAD:{AUDIT} for the file {AUDIT}") in _unwrapped(
@@ -696,7 +734,7 @@ def test_a_path_written_with_backslashes_says_git_writes_slashes(
     path: str, meant: str
 ) -> None:
     """A Windows path names nothing a revision holds: git writes every path with /."""
-    result = runner.invoke(app, ["diff", f"git:HEAD:{path}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:HEAD:{path}", AUDIT])
 
     _reached_no_answer(result, f"HEAD holds no file at {path}")
     said = _unwrapped(result.output)
@@ -711,7 +749,7 @@ def test_git_that_cannot_be_run_is_no_answer(
     """A machine without git: the operand says so, and what to pass instead."""
     monkeypatch.setenv("PATH", str(tmp_path / "no-git-here"))
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     _reached_no_answer(result, f"{AUDIT} at v2026.Q2 could not be read")
     said = _unwrapped(result.output)
@@ -744,7 +782,7 @@ def test_a_partial_clone_is_read_without_fetching(history: _History) -> None:
     ):
         _git(root, "config", key, value)
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     _reached_no_answer(result, f"{AUDIT} at v2026.Q2 is not in this clone")
     said = _unwrapped(result.output)
@@ -771,7 +809,7 @@ def test_the_environment_does_not_choose_the_repository(
     monkeypatch.chdir(history.root / "term")
 
     result = runner.invoke(
-        app, ["diff", f"git:v2026.Q2:../{AUDIT}", "git:HEAD:./term.audit.json"]
+        app, ["audit", "diff", f"git:v2026.Q2:../{AUDIT}", "git:HEAD:./term.audit.json"]
     )
 
     assert result.exit_code == 1, result.output
@@ -794,7 +832,7 @@ def test_git_tracing_does_not_read_as_a_warning(
     else:
         monkeypatch.setenv(traced, "1")
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     assert result.exit_code == 1, result.output
     assert _needle("changed death_claims@1 (self)") in _unwrapped(result.output)
@@ -806,8 +844,8 @@ _HOOK = """\
 #!/bin/sh
 read old new ref
 gspio="import sys; sys.argv[0] = 'gspio'; from gaspatchio.cli import app; app()"
-"{python}" -c "$gspio" diff "git:$old:model.audit.json" "git:$new:model.audit.json" \\
-    > "{record}" 2>&1
+"{python}" -c "$gspio" audit diff \\
+    "git:$old:model.audit.json" "git:$new:model.audit.json" > "{record}" 2>&1
 echo "exit $?" >> "{record}"
 """
 
@@ -964,7 +1002,7 @@ def test_a_repository_another_user_owns_is_said_to_be_one(
     """The repository is there; git reads it once it is marked safe, as git says."""
     _git_on_path(tmp_path, monkeypatch, _DUBIOUS_GIT)
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     _reached_no_answer(result, f"{AUDIT} at v2026.Q2 could not be read")
     said = _unwrapped(result.output)
@@ -985,7 +1023,7 @@ def test_a_bare_repository_git_reads_only_when_named_says_so(
     monkeypatch.chdir(bare)
 
     result = runner.invoke(
-        app, ["diff", f"git:v2026.Q2:{AUDIT}", str(history.root / AUDIT)]
+        app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", str(history.root / AUDIT)]
     )
 
     _reached_no_answer(result, f"{AUDIT} at v2026.Q2 could not be read")
@@ -1011,7 +1049,7 @@ def test_git_is_asked_with_no_one_to_answer_it(
     monkeypatch.setenv("GIT_TRACE", "1")
     _git_on_path(tmp_path, monkeypatch, _python_git(tmp_path, _RECORDING_GIT))
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     assert result.exit_code == 2, result.output
     asked = json.loads(record.read_text().splitlines()[0])
@@ -1041,7 +1079,7 @@ def test_a_git_that_does_not_answer_is_stopped_with_what_it_started(
     _git_on_path(tmp_path, monkeypatch, _HANGING_GIT)
     subprocess.run(["git", "--version"], check=True)  # noqa: S607 — the stand-in
 
-    result = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
+    result = runner.invoke(app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT])
 
     _reached_no_answer(result, f"{AUDIT} at v2026.Q2 could not be read")
     assert _needle("git did not answer within") in _unwrapped(result.output)
@@ -1113,15 +1151,21 @@ def test_the_operand_reads_the_revision_and_dot_slash_reads_the_file(
     on_disk = _valuation(0.00789)
     (history.root / f"git:v2026.Q2:{AUDIT}").write_text(json.dumps(on_disk))
 
-    from_git = runner.invoke(app, ["diff", f"git:v2026.Q2:{AUDIT}", AUDIT, "--json"])
-    from_disk = runner.invoke(app, ["diff", f"./git:v2026.Q2:{AUDIT}", AUDIT, "--json"])
+    from_git = runner.invoke(
+        app, ["audit", "diff", f"git:v2026.Q2:{AUDIT}", AUDIT, "--json"]
+    )
+    from_disk = runner.invoke(
+        app, ["audit", "diff", f"./git:v2026.Q2:{AUDIT}", AUDIT, "--json"]
+    )
 
     assert from_git.exit_code == 1, from_git.output
-    assert (
-        json.loads(from_git.stdout) == diff_artifacts(history.q2, history.q3).to_dict()
+    assert _the_report(from_git.stdout, status=1) == (
+        diff_artifacts(history.q2, history.q3).to_dict()
     )
     assert from_disk.exit_code == 1, from_disk.output
-    assert json.loads(from_disk.stdout) == diff_artifacts(on_disk, history.q3).to_dict()
+    assert _the_report(from_disk.stdout, status=1) == (
+        diff_artifacts(on_disk, history.q3).to_dict()
+    )
 
 
 @_NO_COLONS
@@ -1132,7 +1176,7 @@ def test_a_refusal_beside_a_file_of_that_name_says_how_to_name_the_file(
     operand = f"git:v2026.Q9:{AUDIT}"
     (history.root / operand).write_text(json.dumps(_valuation()))
 
-    result = runner.invoke(app, ["diff", operand, AUDIT])
+    result = runner.invoke(app, ["audit", "diff", operand, AUDIT])
 
     _reached_no_answer(result, "git knows no revision v2026.Q9")
     assert _needle(f"write ./{operand} to compare that file instead") in (
@@ -1149,7 +1193,7 @@ def test_a_name_too_long_to_be_a_file_is_no_answer() -> None:
     """
     operand = f"git:v2026.Q9:{'a' * 300}.audit.json"
 
-    result = runner.invoke(app, ["diff", operand, AUDIT])
+    result = runner.invoke(app, ["audit", "diff", operand, AUDIT])
 
     _reached_no_answer(result, "git knows no revision v2026.Q9")
 
@@ -1158,12 +1202,12 @@ def test_a_name_too_long_to_be_a_file_is_no_answer() -> None:
 
 
 def test_the_help_names_the_operand_and_gives_an_example() -> None:
-    result = runner.invoke(app, ["diff", "--help"], env={"COLUMNS": "200"})
+    result = runner.invoke(app, ["audit", "diff", "--help"], env={"COLUMNS": "200"})
 
     assert result.exit_code == 0, result.output
     said = _unwrapped(result.output)
     assert _needle("git:REV:path") in said
-    assert _needle(f"gspio diff git:v2026.Q2:{AUDIT} {AUDIT}") in said
+    assert _needle(f"gspio audit diff git:v2026.Q2:{AUDIT} {AUDIT}") in said
 
 
 def test_the_documented_examples_run() -> None:

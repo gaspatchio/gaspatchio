@@ -37,7 +37,7 @@ Their wall against each other is what the overlap is worth on the machine,
 the host's seconds in each stage say where the rest went, and the device's
 peak says what holding two batches' answers at once costs a card.
 
-**Polars beside, through its own command.** ``gspio run-model`` in the core
+**Polars beside, through its own command.** ``gspio run`` in the core
 venv, on the tutorial the artifact was exported from, over the same book --
 so the comparison is two engines over one model and not this engine against
 a recollection.
@@ -679,7 +679,7 @@ def _polars_beside(model: str, book: pl.DataFrame, where: Path) -> float | str:
     finished = subprocess.run(  # noqa: S603 -- the core's own venv and tutorials
         [
             str(CORE_GSPIO),
-            "run-model",
+            "run",
             str(CORE / TUTORIALS / MODELS[model] / "base/model.py"),
             str(at),
             "-o",

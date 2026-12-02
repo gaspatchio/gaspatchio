@@ -66,7 +66,7 @@ from gaspatchio_jax.checks import flag
 from gaspatchio_jax.horizon import Horizon, bucket_of
 from gaspatchio_jax.ieee import multiplied
 from gaspatchio_jax.lowerings import register
-from gaspatchio_jax.typed import DomainRefused, Value
+from gaspatchio_jax.typed import JNP_OF, DomainRefused, Value
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -77,32 +77,30 @@ if TYPE_CHECKING:
     from gaspatchio_jax.plan import LoweringContext
 
 __all__ = [
-    "FACET",
+    "BODY_MEMBER",
     "MACHINE",
     "MACHINE_DOORS",
-    "PRODUCER_URL",
+    "NO_RECIPE",
+    "NO_RECIPE_MOVE",
+    "ROLLFORWARD_DOORS",
     "ROLLFORWARD_KIND",
     "STATE_KIND",
     "body_of",
     "declares",
     "fingerprint_of",
+    "machine_node",
     "machine_tree",
+    "no_recipe",
     "outside_the_subset",
     "outside_the_types",
     "state_map",
+    "without_recipe",
+    "written_before_the_machine_rode_on_its_node",
 ]
 
-# Where the machine travels, and the one reading of it this subsection is
-# stated over.
-FACET: Final = "gaspatchio_rollforward_ir"
-SCHEMA_URL: Final = (
-    "https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json"
-)
-
-# What a facet says it was written under (§6). A facet carries both, and the
-# published schema requires both, so an adapter writing one and not the other
-# builds a document no second reader accepts.
-PRODUCER_URL: Final = "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3"
+# Where the machine travels: its compilation node's own member, in either
+# profile, so the node that names a machine carries the recipe it names.
+BODY_MEMBER: Final = "rollforward"
 
 _SUBSET: Final = "16.1"
 
@@ -116,8 +114,18 @@ MACHINE: Final = "rollforward"
 # The three doors onto a compilation, whose arguments are the *machine's*
 # operand run and never the call's own (§12.1) -- so a running state stands
 # among them, and nothing walking an operation tree may read them as operands.
-MACHINE_DOORS: Final[frozenset[str]] = frozenset(
+ROLLFORWARD_DOORS: Final[frozenset[str]] = frozenset(
     {"rollforward.state", "rollforward.increment", "rollforward.struct"}
+)
+# Every door onto a compiled machine or a product of states: a call whose
+# arguments the status walk does not read as ordinary operands.
+MACHINE_DOORS: Final[frozenset[str]] = ROLLFORWARD_DOORS | frozenset(
+    {
+        "state_graph.occupancy",
+        "state_graph.cashflow",
+        "state_graph.held",
+        "state_graph.value0",
+    }
 )
 
 # The two declared points, and the one extraction 16.1 admits.
@@ -296,12 +304,13 @@ def _outside_the_states(body: Mapping[str, Any]) -> str | None:
     outside = [
         name
         for name, one in zip(names, states, strict=True)
-        if not _is_column(one.get("init"))
+        if not (_is_column(one.get("init")) or _is_number(one.get("init")))
     ]
     if outside:
         return (
-            f"the opening value of {', '.join(outside)} is an expression, and "
-            "this subset opens each state at one column the compilation reads"
+            f"the opening value of {', '.join(outside)} is neither a column the "
+            "compilation reads nor one finite number, and this subset opens "
+            "each state at one or the other"
         )
     return None
 
@@ -424,6 +433,22 @@ def _is_column(operand: object) -> bool:
     return isinstance(operand, dict) and operand.get("op") == "col"
 
 
+def _is_number(operand: object) -> bool:
+    """Return whether one opening value is one finite number (``lit``).
+
+    A Boolean is not a number here: JSON's ``true`` is Python's ``int`` and a
+    balance opened at it would be a flag read as an amount.
+    """
+    if not isinstance(operand, dict) or operand.get("op") != "lit":
+        return False
+    value = operand.get("value")
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and bool(np.isfinite(value))
+    )
+
+
 def _is_state(operand: object, names: Sequence[str]) -> bool:
     """Return whether one operand reads a declared state at a declared point."""
     if not isinstance(operand, dict) or operand.get("op") != "state":
@@ -465,6 +490,24 @@ def fingerprint_of(tree: Mapping[str, Any] | None) -> str:
     return stated if isinstance(stated, str) else ""
 
 
+def machine_node(
+    document: Mapping[str, Any], fingerprint: str
+) -> Mapping[str, Any] | None:
+    """Return the compilation node whose call names one identity, or None.
+
+    The node is the only place a machine travels: its call states the
+    fingerprint (§12.1) and its ``rollforward`` member is the body.
+    """
+    for node in document.get("nodes") or ():
+        if (
+            isinstance(node, dict)
+            and node.get("kind") == ROLLFORWARD_KIND
+            and fingerprint_of(node.get("expr")) == fingerprint
+        ):
+            return node
+    return None
+
+
 def declares(document: Mapping[str, Any], fingerprint: str, reference: str) -> bool:
     """Return whether one machine declares the running state a reference names."""
     body = body_of(document, fingerprint)
@@ -477,20 +520,109 @@ def declares(document: Mapping[str, Any], fingerprint: str, reference: str) -> b
 
 
 def body_of(document: Mapping[str, Any], fingerprint: str) -> Mapping[str, Any] | None:
-    """Return the machine one identity names, or None where the file carries none."""
-    facet = (document.get("facets") or {}).get(FACET)
-    if not isinstance(facet, dict):
+    """Return the machine one identity names, or None where the file carries none.
+
+    Read off the compilation node's own ``rollforward`` member. A node with no
+    member is one whose compiled artefact was out of the exporting process's
+    reach (§16): it names a machine and does not carry it.
+    """
+    node = machine_node(document, fingerprint)
+    if node is None:
         return None
-    stated = facet.get("_schemaURL")
-    if isinstance(stated, str) and stated != SCHEMA_URL:
-        return None
-    body = (facet.get("compilations") or {}).get(fingerprint)
+    body = node.get(BODY_MEMBER)
     return body if isinstance(body, dict) else None
+
+
+def no_recipe(document: Mapping[str, Any], fingerprint: str) -> str:
+    """Return the sentence for a compiled rollforward whose recipe the file lacks.
+
+    Names the rollforward by its node and the states it declares, where the
+    file carries the node and the node lists them, so a reader is told which
+    machine is missing rather than handed a digest. The cause is the one the
+    file shows: a document still carrying the facet an earlier gaspatchio
+    wrote every machine into was written before a machine rode on its node,
+    and any other was written where the compilation was out of reach.
+    """
+    node = machine_node(document, fingerprint)
+    if node is None:
+        return (
+            f"this line reads the compiled rollforward {fingerprint}, and this "
+            f"file carries no rollforward node under that identity, so {NO_RECIPE}"
+        )
+    states = [str(one) for one in node.get("states") or ()]
+    declaring = f" (states {', '.join(states)})" if states else ""
+    return (
+        f"the compiled rollforward {node.get('id')}{declaring} is named in this "
+        f"file, but {NO_RECIPE}: {_why_no_recipe(document)}, so the node "
+        f"carries no {BODY_MEMBER} member"
+    )
+
+
+def written_before_the_machine_rode_on_its_node(document: Mapping[str, Any]) -> bool:
+    """Return whether a document still carries the retired rollforward facet."""
+    facets = document.get("facets")
+    listed = [
+        *(facets if isinstance(facets, dict) else ()),
+        *(document.get("facets_used") or ()),
+        *(document.get("facets_required") or ()),
+    ]
+    return RETIRED_FACET in listed
+
+
+def _why_no_recipe(document: Mapping[str, Any]) -> str:
+    """Return why a document names a machine and does not carry it."""
+    if written_before_the_machine_rode_on_its_node(document):
+        return (
+            "the file was written by an earlier gaspatchio, which put every "
+            f"machine in the {RETIRED_FACET} facet rather than on its node, "
+            "and this engine reads a machine only from its node"
+        )
+    return "the compilation was out of reach of the process that wrote the file"
+
+
+def without_recipe(document: Mapping[str, Any], state: str) -> list[str]:
+    """Return the compiled rollforwards a state may belong to whose recipe is absent.
+
+    A running state is declared by its machine, and a machine the file does
+    not carry declares nothing this engine can read -- so a state of one is
+    not a state no machine declares, nor one two machines claim. Narrowed to
+    the nodes that list the state where any does, since a file written by an
+    earlier gaspatchio lists the states on the node and one written out of
+    reach lists none.
+    """
+    missing = [
+        node
+        for node in document.get("nodes") or ()
+        if isinstance(node, dict)
+        and node.get("kind") == ROLLFORWARD_KIND
+        and not isinstance(node.get(BODY_MEMBER), dict)
+    ]
+    name = state.partition("@")[0]
+    listing = [node for node in missing if name in (node.get("states") or ())]
+    return [str(node.get("id")) for node in listing or missing]
+
+
+# What every sentence about a machine the file names and does not carry says,
+# so a refusal of the compilation's own node can be given the move that fits.
+NO_RECIPE: Final = "its recipe is not in this file"
+
+NO_RECIPE_MOVE: Final = (
+    "export the artifact again with this gaspatchio, from a process where the "
+    "rollforward is compiled, so its node carries the machine, or run this "
+    "model on Polars"
+)
+
+# The envelope facet an earlier gaspatchio wrote every compiled machine into,
+# retired when the machine moved onto its node. Read only to say why a file
+# names a machine it does not carry; nothing is read out of it.
+RETIRED_FACET: Final = "gaspatchio_rollforward_ir"
 
 
 def outside_the_types(body: Mapping[str, Any], dtypes: Mapping[str, str]) -> str | None:
     """Check the compilation's versioned carriers before generic widening."""
     for state in body.get("states") or ():
+        if not _is_column(state["init"]):
+            continue
         name = str(state["init"]["name"])
         if dtypes.get(name) != "f64":
             return (
@@ -544,15 +676,8 @@ def _the_body(ctx: LoweringContext, fingerprint: str) -> Mapping[str, Any]:
     body = body_of(ctx.document, fingerprint)
     if body is None:
         raise DomainRefused(
-            what=(
-                f"this line reads the compiled rollforward {fingerprint}, and "
-                "this artifact carries no machine under that identity"
-            ),
-            move=(
-                'export the artifact again with profile="executable" from the '
-                "process the rollforward was compiled in, so the machine "
-                "travels with the node that names it"
-            ),
+            what=no_recipe(ctx.document, fingerprint),
+            move=NO_RECIPE_MOVE,
             clause=_SUBSET,
         )
     outside = outside_the_subset(body)
@@ -712,6 +837,15 @@ def _opening(
     return value.array
 
 
+def _opened_at_a_number(ctx: LoweringContext, value: float) -> jax.Array:
+    """Return one state's opening balance where the machine opens it at a number.
+
+    Every policy of the batch opens at the same balance. The gate has already
+    held the number finite, so there is nothing for the finite check to see.
+    """
+    return jnp.full((ctx.rows,), value, dtype=JNP_OF["f64"])
+
+
 def _steps(
     ctx: LoweringContext,
     body: Mapping[str, Any],
@@ -839,7 +973,7 @@ def inspect_machine(fingerprint: str, ctx: LoweringContext) -> None:
     need no book: the file carries a body under this identity and the body is
     inside 16.1, and the body's schedule is one of the two forms the
     subsection states and supplies a period count. Asked at inspection, so
-    ``gspio validate --engine jax`` reports the refusal ``run-artifact`` would
+    ``gspio audit validate --engine jax`` reports the refusal ``audit run`` would
     meet, under the same sentence and clause, before any book is opened.
 
     Raises:
@@ -873,6 +1007,8 @@ def state_map(fingerprint: str, ctx: LoweringContext) -> dict[str, Value]:
     names = [str(one["name"]) for one in body["states"]]
     opening = tuple(
         _opening(bound, str(one["init"]["name"]), str(one["name"]), fingerprint)
+        if _is_column(one["init"])
+        else _opened_at_a_number(ctx, float(one["init"]["value"]))
         for one in body["states"]
     )
     steps, columns = _steps(ctx, body, bound, periods)

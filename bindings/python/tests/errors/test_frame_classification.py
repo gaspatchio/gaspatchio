@@ -355,7 +355,7 @@ class TestAModelIsLocatedWhereverItIsKept:
                 sys.executable,
                 "-m",
                 "gaspatchio.cli",
-                "run-model",
+                "run",
                 str(model),
                 str(book),
             ],

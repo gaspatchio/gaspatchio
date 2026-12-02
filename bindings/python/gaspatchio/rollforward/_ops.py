@@ -359,7 +359,8 @@ def increment_key(op: Op, ordinal: int) -> str:
     carry no label field, because a floor is a constraint on the balance
     rather than a movement anyone booked and a label on it would invite a
     modeller to book it as one; they take the synthetic ``{kind}@{ordinal}``
-    instead. Every step emits, so that ``closing = opening + Σ increments``
+    instead, and so does a step the author left unlabelled (decided
+    2026-11-24). Every step emits, so that ``closing = opening + Σ increments``
     is arithmetic the kernel closes rather than one carrying a residual.
     """
     label = getattr(op, "label", None)

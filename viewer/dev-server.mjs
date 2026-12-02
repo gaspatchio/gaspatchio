@@ -30,7 +30,7 @@
  * `--check` prints exactly that diff against a page the Python renderer wrote,
  * so the claim is measured rather than asserted. A page saved from this server
  * is a page with a dev script in it; the file an actuary opens still comes from
- * `gspio calc-graph --html`.
+ * `gspio audit export --html`.
  *
  * Nothing here writes into the repository. The build is held in memory, the
  * committed assets under `python/gaspatchio_viewer/assets/` are read and never

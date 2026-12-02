@@ -711,7 +711,7 @@ def test_a_rollforward_state_read_after_a_materialization_still_resolves() -> No
     ``collect()`` strips the ``__rollforward_*`` struct column before
     materialising, so the frozen plan no longer carries it. A state read
     after the freeze references a column the schema does not have, and
-    ``_ensure_rollforward_sources`` re-materialises it over the frozen
+    ``_ensure_kernel_structs`` re-materialises it over the frozen
     plan. This is the chain that keeps a rollforward usable either side
     of a freeze, and it is worth a test rather than a reading.
     """

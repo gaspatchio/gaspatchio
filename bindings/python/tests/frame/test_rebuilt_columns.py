@@ -366,10 +366,17 @@ def test_the_framework_s_own_constructions_over_the_book_are_not_searched(
     with_scenarios(scenario_base, ["BASE", "UP"])
     result = CliRunner().invoke(
         app,
-        ["calc-graph", str(model_path), str(points), "-o", str(tmp_path / "g.json")],
+        [
+            "audit",
+            "export",
+            str(model_path),
+            str(points),
+            "-o",
+            str(tmp_path / "g.json"),
+        ],
     )
     assert result.exit_code == 0, result.output
-    ran = CliRunner().invoke(app, ["run-model", str(model_path), str(points)])
+    ran = CliRunner().invoke(app, ["run", str(model_path), str(points)])
     assert ran.exit_code == 0, ran.output
 
     assert checks == []

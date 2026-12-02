@@ -4,7 +4,7 @@
 
 """A compare report cites the document it was handed by its seal too (§13.1).
 
-``gspio compare`` reads a written executable document, so its report is a
+``gspio audit compare`` reads a written executable document, so its report is a
 record that points at an artifact it does not enclose: it carries the
 document's ``document_digest`` beside the ``graph_fingerprint`` it already
 carried. Two exports of one model -- one fingerprint, two seals -- gave

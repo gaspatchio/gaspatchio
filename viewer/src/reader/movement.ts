@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * How far each line moved over the whole book, as `gspio diff` measured it.
+ * How far each line moved over the whole book, as `gspio audit diff` measured it.
  *
  * The page derives what moved from the two documents, and the two documents
- * carry the values of one policy. Where `gspio diff` read the two runs' results
+ * carry the values of one policy. Where `gspio audit diff` read the two runs' results
  * files it also measured every line over every policy both books hold, and
  * `--html` carries that measurement into the page as a block of its own: the
  * report's `values` member (§14.2). The page shows it **beside** the marks it
@@ -158,12 +158,12 @@ export function drillIn(
   after: { model: string | null; book: string | null },
 ): string[] {
   const exported = (side: { model: string | null; book: string | null }, name: string): string =>
-    `gspio calc-graph ${side.model ?? "model.py"} ${side.book ?? "book.parquet"} ` +
+    `gspio audit export ${side.model ?? "model.py"} ${side.book ?? "book.parquet"} ` +
     `--policies id:${policy} -o ${name}.audit.json`;
   return [
     exported(before, "before"),
     exported(after, "after"),
-    "gspio diff before.audit.json after.audit.json --html policy.html",
+    "gspio audit diff before.audit.json after.audit.json --html policy.html",
   ];
 }
 

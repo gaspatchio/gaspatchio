@@ -45,6 +45,27 @@
       "max_abs": 0.0,
       "scale": 161299.09346550377,
       "reason": "the multi-state GMDB ratchet of the rollforward tutorial: a growth on the fund and a gated lift of the benefit base to the fund's within-period close over sixty monthly periods, 2 policies, 13 value-bearing nodes, 7 of them numeric. The node named here is the worst of a set that is entirely nought, so it is the first of the tie rather than the hardest line; the hardest line is gmdb@1, the cross-state read at @eop that is the whole reason the operation exists, and it is exactly equal in value too. exactly equal in value to Polars on every line, including the balances. A compiled rollforward is a serialized chain of multiplies, adds and maxima applied one period at a time, and 16.1 fixes the order: there is no reassociation for a compiler to take and no closed form standing beside the recurrence for the two engines to differ over. The compared set is every value-bearing node of the artifact -- the running balances through the exporter's own re-track on the Polars side and through the scan on this one -- and every line meets the fixed strict floor, 1e-10 plus 1e-12 of the reference value, as well as the agreement rule's band. The complete-frame test permits only the artifact-declared Int32 to Int64 and List(Int32) to List(Int64) normalization; every other physical dtype matches. This records exact declared values and floating results, not identical physical frame layouts."
+    },
+    "state-graph-ip-reserve": {
+      "node": "lives_on_claim@1",
+      "ratio": 1.4144438447667388e-14,
+      "max_abs": 5.447031714567174e-16,
+      "scale": 0.038510059870672804,
+      "reason": "the income protection reserve of tests/models/state_graph/ip_reserve.py on annual forces with the clock on 'disabled' pooled at 24 months: a premium at the start while active, a benefit at the end while disabled, a lump sum on death, rates moving with attained age and a Curve, a number and a rate per policy as discounts. 40 policies, horizons 61 to 301 in three buckets, five claims already running at five and at thirty months; 31 value-bearing nodes, 18 of them numeric lines with a ratio. Every line reads inside the rule, and the worst is the lives on claim, about 70 times inside the band. The one difference between the engines is the force's conversion: 1 - exp(-h * H) rounds through each engine's own exp, one place apart on some cells, and the subtraction amplifies that place on the small total forces of an active life at young ages. Nothing else parts them: the same product on monthly probabilities is equal to Polars to the bit on every node with the clock pooled at 24 and on the full clock (state-graph-ip-reserve-full). Measured with jax 0.11.2 / jaxlib 0.11.2 on linux x86_64, extension 025fe3c1d911059e. The ip-low-force record says how far the same amplification can reach on a product of much lower forces."
+    },
+    "state-graph-ip-reserve-full": {
+      "node": "active_reserve@1",
+      "ratio": 0.0,
+      "max_abs": 0.0,
+      "scale": 50000.0,
+      "reason": "the same product on monthly probabilities with the clock on 'disabled' left unpooled, 31 value-bearing nodes: equal to Polars to the bit on every line. No force is converted, so no exp is taken, and the fold's own additions and multiplications are written to the kernel's order; assert_frame_equal(check_exact=True) holds on the CPU. The node named is the first of a tie, every line reading exactly nought. Measured with jax 0.11.2 / jaxlib 0.11.2 on linux x86_64, extension 025fe3c1d911059e."
+    },
+    "state-graph-ip-low-force": {
+      "node": "active_reserve@1",
+      "ratio": 0.0,
+      "max_abs": 0.0,
+      "scale": 50000.0,
+      "reason": "the product of tests/models/state_graph/ip_low_force.py, with every total force below 0.01 a year (one force per policy, 1e-5 to 5e-3 a year, rising with the month by at most a quarter), read through the same doors over the same forty policies, 26 value-bearing nodes. Exactly equal on every line of this book, the node named being the first of an exact tie: not one of its cells met a value where the two engines' exp round differently, which at these forces is a rare event, so this nought is what this book's cells produced and not a bound on the arithmetic. **What a published line does when one does:** measured beside this model and not committed, 300,000 policies at forces log-uniform from 1e-5 to 6.6e-3 a year, first-period-dominant (force 1.0 in period one, 0.02 after, so the lives on claim are nearly one cell's probability), over a horizon of 4: 34 rows part and 2 leave the band, worst lives_on_claim ratio 7.4e-11, about 74 times the band, on a row of force 1.1e-5 whose lives on claim are about 1e-6; the benefit and premium lines of the same run stay at 1.5e-16, their scale carrying the amount. Run on the slowly rising shape this model has, 50,000 policies over 120 months, the worst ratio is 6.2e-13, inside the band by a factor 1.6. The band is not widened for this: a line whose whole scale is one small probability can leave it, and the amount lines measured beside it did not. Measured with jax 0.11.2 / jaxlib 0.11.2 on linux x86_64, extension 025fe3c1d911059e."
     }
   },
   "ratios": {
@@ -111,6 +132,10 @@
     "schedule.year_fractions": 0.0,
     "sign": 0.0,
     "sqrt": 0.0,
+    "state_graph.cashflow": 0.0,
+    "state_graph.held": 0.0,
+    "state_graph.occupancy": 0.0,
+    "state_graph.value0": 0.0,
     "sub": 0.0,
     "sum": 0.0,
     "to_float": 0.0,

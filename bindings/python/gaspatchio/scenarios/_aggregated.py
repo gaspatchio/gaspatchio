@@ -51,6 +51,7 @@ if TYPE_CHECKING:
 
     from gaspatchio.engines.protocol import Producer
     from gaspatchio.frame import ActuarialFrame
+    from gaspatchio.runner import ModelRunResult
 
 
 @dataclass(frozen=True)
@@ -266,6 +267,19 @@ def _fold_per_policy(
         _fold_one_value_per_policy(frame, agg, accumulators, _alias_of(agg))
 
 
+class TheFoldRefused(ValueError):  # noqa: N818 -- a refusal, said as one
+    """A batch's values could not be folded into an aggregator the run was given.
+
+    An aggregator over a column the model does not write, or a per-period
+    one over a column holding one value a policy: found on the first batch,
+    and said in a sentence rather than as the fold's own traceback.
+    """
+
+
+class InceptionAlignedError(ValueError):
+    """A fold by period index over periods that are each policy's own duration."""
+
+
 def _check_period_origin(af: ActuarialFrame, align: str | None) -> None:
     """Reject inception-aligned (per-policy-origin) timelines unless align='duration'.
 
@@ -278,8 +292,8 @@ def _check_period_origin(af: ActuarialFrame, align: str | None) -> None:
         align: The ``align`` argument passed to :func:`run_aggregated`.
 
     Raises:
-        ValueError: When the schedule kind is ``"from_inception"`` and
-            ``align != "duration"``.
+        InceptionAlignedError: When the schedule kind is ``"from_inception"``
+            and ``align != "duration"``.
 
     """
     schedule = getattr(af, "_projection", None)
@@ -292,7 +306,7 @@ def _check_period_origin(af: ActuarialFrame, align: str | None) -> None:
             "a shared valuation grid (per_policy=False, its horizon a number "
             "where the book runs in batches) for calendar totals."
         )
-        raise ValueError(msg)
+        raise InceptionAlignedError(msg)
 
 
 def _check_document_origin(document: Mapping[str, Any], align: str | None) -> None:
@@ -791,7 +805,116 @@ def run_aggregated(  # noqa: PLR0913
     )
 
 
+class FoldingTheBatches:
+    """Fold each batch of a model-file run into aggregators, keeping no row.
+
+    The delivery ``run_model_in_batches`` hands every batch to, in book
+    order, so a run whose deliverable is a total, a per-period vector or a
+    tail metric holds about one batch of values at a time and writes no
+    per-policy file: the runner sizes the batches, refuses a read across
+    rows on a cut batch and runs the book whole instead, and :meth:`restart`
+    forgets what was folded before it does. Each batch's frame is asked the
+    alignment question ``run_aggregated`` asks, and its graph is noted for
+    the record. :meth:`finish` writes the record ``run_aggregated``'s
+    ``audit=`` writes.
+    """
+
+    def __init__(
+        self,
+        aggregations: Sequence[Any],
+        *,
+        align: Literal["calendar", "duration"] | None = None,
+    ) -> None:
+        """Take the aggregators to fold into, and how periods line up."""
+        _reject_scenario_axis_only(aggregations)
+        _reject_multi_level_over(aggregations)
+        self._aggregations = tuple(aggregations)
+        self._aliases = [_alias_of(one) for one in self._aggregations]
+        if len(set(self._aliases)) != len(self._aliases):
+            msg = f"Aggregator aliases must be unique; got {self._aliases}."
+            raise ValueError(msg)
+        self._align = align
+        self._started = time.perf_counter()
+        self.restart()
+
+    def restart(self) -> None:
+        """Forget every batch folded: the whole book follows, as one batch."""
+        self._accumulators: dict[str, Any] = {
+            alias: one.create_accumulator()
+            for alias, one in zip(self._aliases, self._aggregations, strict=True)
+        }
+        self._valued = 0
+        self._n_periods = 0
+        self._stamps: set[str | None] = set()
+
+    def open(self, frame: ActuarialFrame) -> None:
+        """Ask the first batch's frame whether its periods line up across policies."""
+        _check_period_origin(frame, self._align)
+
+    def __call__(self, ran: ModelRunResult) -> None:
+        """Fold one batch's values into every aggregator, and let the values go."""
+        if ran.frame is not None:
+            _check_period_origin(ran.frame, self._align)
+            note_graph(ran.frame, self._stamps)
+        values = ran.result
+        if values is None:
+            return
+        self._n_periods = max(self._n_periods, _max_period_len(values))
+        self._valued += values.height
+        try:
+            _fold_batch(values, self._aggregations, self._accumulators)
+        except (ValueError, pl.exceptions.PolarsError) as refused:
+            msg = f"The batch's values could not be folded: {refused}"
+            raise TheFoldRefused(msg) from refused
+
+    def rehearse(self, rows: pl.DataFrame) -> None:
+        """Fold a seed's rows into accumulators of their own, and drop them.
+
+        What taking a batch costs is folding it, so the auto sizer times
+        this over a seed's rows; the run's totals are not touched.
+        """
+        scratch = {
+            alias: one.create_accumulator()
+            for alias, one in zip(self._aliases, self._aggregations, strict=True)
+        }
+        _fold_batch(rows, self._aggregations, scratch)
+
+    def finish(
+        self, *, model_points: pl.DataFrame, audit: Path, batch_size: int
+    ) -> AggregatedResult:
+        """Return the totals, having written their record to ``audit``.
+
+        ``batch_size`` is the most policies a batch was given -- the book's
+        size where it ran whole -- as ``run_aggregated`` records the size it
+        cut to. The batches are the batched run's, spread evenly over the
+        book (:func:`~gaspatchio.runner._the_batches`), so a total over a
+        float column can differ in its last bits from ``run_aggregated``'s
+        at the same size, as ``run_aggregated``'s own do across sizes.
+        """
+        result = AggregatedResult(
+            aggregations=_extract_outputs(
+                self._aliases, self._aggregations, self._accumulators
+            ),
+            n_policies=self._valued,
+            n_periods=self._n_periods,
+            batch_size=batch_size,
+            wall_time_s=time.perf_counter() - self._started,
+            peak_rss_mb=None,
+        )
+        return _with_audit_record(
+            result,
+            audit=audit,
+            aliases=self._aliases,
+            aggregations=self._aggregations,
+            model_points=with_integers_as_i64(model_points),
+            stamps=self._stamps,
+        )
+
+
 __all__ = [
     "AggregatedResult",
+    "FoldingTheBatches",
+    "InceptionAlignedError",
+    "TheFoldRefused",
     "run_aggregated",
 ]

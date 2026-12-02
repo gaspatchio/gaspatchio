@@ -151,7 +151,7 @@ class TableData:
     # The file the table was read from where it was handed a path, resolved;
     # None where it was handed a frame, or where an extension appended rows
     # the file does not hold. The run record names it, so a reviewer holding
-    # the file can re-read it as this table (``gspio verify --assumptions``).
+    # the file can re-read it as this table (``gspio audit verify --assumptions``).
     _source_file: Path | None = None
     # The steps a table built from another one carries over from it: that
     # table's own recipe steps and inherited ones, then the shock or the

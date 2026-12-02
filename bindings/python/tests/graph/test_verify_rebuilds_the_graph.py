@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio verify --model`` decides the model by the graph its files rebuild.
+"""``gspio audit verify --model`` decides the model by the graph its files rebuild.
 
 Every recorded stamp can agree while the numbers move: a scalar read with
 ``.item()`` from a parameter file, a JSON config, an environment variable, a
@@ -34,7 +34,6 @@ from gaspatchio.frame.graph import (
     verify_artifact,
 )
 from gaspatchio.frame.graph.artifact import document_digest_of
-from gaspatchio.frame.graph.rollforward_ir import FACET_NAME
 from gaspatchio.runner import load_model_from_path
 
 if TYPE_CHECKING:
@@ -77,12 +76,13 @@ def _folder_with(folder: Path, model: str) -> Path:
 
 
 def _exported(model: Path, *options: str) -> Path:
-    """Export the model with ``gspio calc-graph`` and return the audit file."""
+    """Export the model with ``gspio audit export`` and return the audit file."""
     audit = model.parent / "model.audit.json"
     done = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(model.parent / "book.parquet"),
             "-o",
@@ -95,10 +95,11 @@ def _exported(model: Path, *options: str) -> Path:
 
 
 def _verify(audit: Path, model: Path, *options: str) -> Result:
-    """Run ``gspio verify --model --model-points --json`` over the files in hand."""
+    """Run ``audit verify --model --model-points --json`` over the files in hand."""
     return runner.invoke(
         app,
         [
+            "audit",
             "verify",
             str(audit),
             "--model",
@@ -241,7 +242,9 @@ def test_no_policy_data_leaves_the_graph_open(tmp_path: Path) -> None:
     model = _folder_with(tmp_path, _ITEM)
     audit = _exported(model)
 
-    result = runner.invoke(app, ["verify", str(audit), "--model", str(model), "--json"])
+    result = runner.invoke(
+        app, ["audit", "verify", str(audit), "--model", str(model), "--json"]
+    )
 
     assert result.exit_code == 4, result.output
     line = _line(result)
@@ -436,14 +439,16 @@ def _edit_charge(body: dict[str, Any]) -> None:
     body["increments"][1]["operation"] = "Grow"
 
 
+@pytest.mark.parametrize("profile", ["audit", "executable"])
 @pytest.mark.parametrize("edit", [_edit_floor, _edit_charge])
 def test_an_edited_rollforward_machine_resealed_is_named(
-    tmp_path: Path, edit: Callable[[dict[str, Any]], None]
+    tmp_path: Path, edit: Callable[[dict[str, Any]], None], profile: str
 ) -> None:
     # The compilation enters the graph only by its identity, so a body
     # edited after export and resealed rebuilt the same graph and verify
     # agreed while the file ran another machine. The body no longer hashes
-    # to its identity (section 12.1), and the graph line says so.
+    # to its identity (section 12.1), and the graph line says so -- in an
+    # audit file as in an executable one, since both carry the machine.
     model = _folder_with(tmp_path, _FUND)
     pl.DataFrame(
         {
@@ -453,12 +458,12 @@ def test_an_edited_rollforward_machine_resealed_is_named(
             "me_charge": [[0.001] * 3],
         }
     ).write_parquet(tmp_path / "book.parquet")
-    audit = _exported(model, "--profile", "executable")
+    audit = _exported(model, "--profile", profile)
     assert _verify(audit, model).exit_code == 0
 
     document = json.loads(audit.read_text())
-    ((fingerprint, body),) = document["facets"][FACET_NAME]["compilations"].items()
-    edit(body)
+    (node,) = [n for n in document["nodes"] if n["kind"] == "rollforward"]
+    edit(node["rollforward"])
     document.pop("document_digest")
     document["document_digest"] = document_digest_of(document)
     audit.write_text(json.dumps(document))
@@ -468,6 +473,57 @@ def test_an_edited_rollforward_machine_resealed_is_named(
     assert result.exit_code == 1, result.output
     line = _line(result)
     assert line["outcome"] == "disagree"
-    assert f"/facets/{FACET_NAME}/compilations/{fingerprint}" in line["detail"]
+    assert f"/nodes/{node['id']}/rollforward" in line["detail"]
     assert "is not the one its identity names" in line["detail"]
     assert _line(result, "seal")["outcome"] == "agree"
+
+
+def _as_written_before_the_machine_rode_on_its_node(document: dict[str, Any]) -> None:
+    """Rewrite an export in the earlier shape: the machine in an envelope facet."""
+    (node,) = [n for n in document["nodes"] if n["kind"] == "rollforward"]
+    body = node.pop("rollforward")
+    fingerprint = node["expr"]["attrs"]["fingerprint"]
+    document["facets"]["gaspatchio_rollforward_ir"] = {
+        "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+        "_schemaURL": (
+            "https://gaspatchio.dev/schemas/facets/"
+            "gaspatchio_rollforward_ir-v0-preview.1.json"
+        ),
+        "compilations": {fingerprint: body},
+    }
+    document["facets_used"] = sorted(
+        [*document["facets_used"], "gaspatchio_rollforward_ir"]
+    )
+
+
+def test_a_machine_edited_in_the_retired_facet_and_resealed_is_named(
+    tmp_path: Path,
+) -> None:
+    # An earlier gaspatchio wrote each machine into an envelope facet. Nothing
+    # reads that facet now, so a floor edited there and the file resealed
+    # agreed on every line; the file is refused, naming the facet.
+    model = _folder_with(tmp_path, _FUND)
+    pl.DataFrame(
+        {
+            "policy_id": ["VA-0001"],
+            "av_init": [100_000.0],
+            "fund_return": [[0.01] * 3],
+            "me_charge": [[0.001] * 3],
+        }
+    ).write_parquet(tmp_path / "book.parquet")
+    exported = _exported(model, "--profile", "executable")
+    document = json.loads(exported.read_text())
+    _as_written_before_the_machine_rode_on_its_node(document)
+    (body,) = document["facets"]["gaspatchio_rollforward_ir"]["compilations"].values()
+    _edit_floor(body)
+    document.pop("document_digest")
+    document["document_digest"] = document_digest_of(document)
+    exported.write_text(json.dumps(document))
+
+    result = _verify(exported, model)
+
+    assert result.exit_code == 1, result.output
+    line = _line(result)
+    assert line["outcome"] == "disagree"
+    assert "gaspatchio_rollforward_ir" in line["detail"]
+    assert "Export the model again with this gaspatchio" in line["detail"]

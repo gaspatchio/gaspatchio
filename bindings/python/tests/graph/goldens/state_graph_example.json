@@ -4,38 +4,59 @@
   "fingerprint_algorithm": "gspv0-preview-3",
   "producer": {
     "name": "gaspatchio",
-    "version": "1.0.0"
-  },
-  "created_at": "2026-08-30T09:00:00Z",
-  "model": {
-    "label": "disability-income",
-    "source_path": "models/disability_income.py",
-    "source_sha": "sha256:f3f49da15e4f23f029d42619757492bfef9e0dcdc7129320a305685c9723bee6",
-    "git": {
-      "commit": "9c2b7e14a0d5f8c3b6e1d4a7f0c9b2e5d8a1f4c7",
-      "dirty": false
-    },
-    "model_points": {
-      "path": "data/disability_income_model_points.parquet",
-      "fingerprint": "sha256:e04d24d2d1c179a8e07cb059e5efb7b53ce3878f3ee71c64399f675d255bb3e3"
+    "version": "1.0.0",
+    "versions": {
+      "omitted": "withheld"
     }
   },
-  "graph_fingerprint": "sha256:69017d3df19c611b69d9104ff93a60721128aa775f58d89f1c2d7cd2fc3f1d0d",
+  "created_at": "2026-11-09T03:15:51Z",
+  "model": {
+    "label": null,
+    "source_path": null,
+    "source_sha": null,
+    "git": null,
+    "model_points": null
+  },
+  "graph_fingerprint": "sha256:9e6fe697c82201eb00f17c763b38213717556031d41c26a3da504ae4132008cf",
+  "formulas_fingerprint": "sha256:5e392cd1ea185bea2123410f23ba751f5d172f1d36c7548eb1b9c783ee51f2b5",
   "book": {
     "columns": [
-      "attained_age",
+      "benefit_period_months",
       "issue_age",
-      "n_months",
+      "monthly_benefit",
+      "monthly_premium",
       "occ_class",
-      "sex"
+      "policy_id",
+      "sex",
+      "sum_assured",
+      "term_months"
     ],
-    "digest": "sha256:e15100c8b11f4118f31d96a2816e8035ce39b39195de1b5c93365e03bf406ac8"
+    "digest": "sha256:8b49dff38eb5c680e2546047ce36c4a4100129edc33c9ec5cee8a9b995842a47"
   },
   "facets_used": [
     "gaspatchio_column_transformation"
   ],
   "facets_required": [],
   "nodes": [
+    {
+      "id": "policy_id",
+      "column": "policy_id",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:019c6e04d2520cf6463c26a6c7a2e0289ffcd7837b7d60f0bfd0b78a16d441e3",
+      "fingerprint": "sha256:27eb5e9b3af7ec4b2c7bce2e82fdf29aecea1e17e68ca32b3a5f390825ac45b9",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {}
+    },
     {
       "id": "issue_age",
       "column": "issue_age",
@@ -94,27 +115,8 @@
       "facets": {}
     },
     {
-      "id": "attained_age",
-      "column": "attained_age",
-      "version": null,
-      "kind": "input",
-      "dtype": "list[i64]",
-      "shape": "list",
-      "provenance": "model_points",
-      "formula": null,
-      "reads": [],
-      "reads_assumptions": [],
-      "tier": null,
-      "local_fingerprint": "sha256:87cd6e94143b046c596d1356ebcbc7e15a6a2aca3d7ef37783ee45af782e6442",
-      "fingerprint": "sha256:7e8263dd06af87538cd6ec5356a7a4d911eb63333d0d6182ca2a41cd5816b109",
-      "in_final_schema": true,
-      "materialized_at": null,
-      "source_location": null,
-      "facets": {}
-    },
-    {
-      "id": "n_months",
-      "column": "n_months",
+      "id": "benefit_period_months",
+      "column": "benefit_period_months",
       "version": null,
       "kind": "input",
       "dtype": "i64",
@@ -124,15 +126,291 @@
       "reads": [],
       "reads_assumptions": [],
       "tier": null,
-      "local_fingerprint": "sha256:ef66f2c03f5d7af35eff66b94f830ac305936d3ca5d0edb67362e086ef9ac29d",
-      "fingerprint": "sha256:6e3ffd5abfe5b894177d52fcf88177fab07f6edf6d5d8c7a2d0e8d7c3c0c457d",
+      "local_fingerprint": "sha256:a1290c128f5b4736823f037979c1b95de9203d8ac18d99266cb68c935e8bebed",
+      "fingerprint": "sha256:cfbe3e9564b7b402bf85882e39c49669b519deb315b18807eb9dd606dee6c7d5",
       "in_final_schema": true,
       "materialized_at": null,
       "source_location": null,
       "facets": {}
     },
     {
-      "id": "state_graph:disability_income_3state",
+      "id": "monthly_benefit",
+      "column": "monthly_benefit",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b197873c18cf4a416f11fe5e94ff93454ed96f9f65e8476211c88950113ffa14",
+      "fingerprint": "sha256:5727432492df3366aecea9ca0bf58bf78db90936f196cfe15b40571f205a3f36",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {}
+    },
+    {
+      "id": "monthly_premium",
+      "column": "monthly_premium",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:eef68296efd759f6b899a446b52b9b19043c90cea973bf3590684f68908b45e7",
+      "fingerprint": "sha256:ebd547efd5caed21769ba83f774194a37be8521822245cab7391776ffc180cd5",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {}
+    },
+    {
+      "id": "sum_assured",
+      "column": "sum_assured",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b643510e5bc2884efbc56ffc1b90fca82f7cc07abb692dd75abb3cf7d1f60b38",
+      "fingerprint": "sha256:c7d944982f89b2858870c74491fff1c28758dbead932cdaa6ba90157ec2b3778",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {}
+    },
+    {
+      "id": "term_months",
+      "column": "term_months",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:38d7c6bf06195d2a5efcaa0b12e4724f75ddba1d00fa2f0b5e39694bcfea8a0d",
+      "fingerprint": "sha256:509b7b5720ec612971d881ce41d1e0606f2585ceebae80acaf518ca29599e402",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {}
+    },
+    {
+      "id": "projection_start_date@1",
+      "column": "projection_start_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:155",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "projection_end_date@1",
+      "column": "projection_end_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:155",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "num_proj_months@1",
+      "column": "num_proj_months",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:155",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "month@1",
+      "column": "month",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:155",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "attained_age@1",
+      "column": "attained_age",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.issue_age + af.month // 12",
+      "reads": [
+        "issue_age",
+        "month@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:b41cca561105d80bc924e99ec9e91f3de916aaef38d995ab1018300d23963aee",
+      "fingerprint": "sha256:04dd37d359f9bc158d0d9312ecfff685a3e2037c5cbcbd4b6f8c4fb3b90d4356",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:161",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "issue_age",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "month@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "state_graph:6a65157a3244",
       "column": null,
       "version": null,
       "kind": "state_graph",
@@ -141,21 +419,23 @@
       "provenance": null,
       "formula": null,
       "reads": [
-        "attained_age",
-        "occ_class",
+        "attained_age@1",
         "sex",
-        "issue_age",
-        "n_months"
+        "occ_class",
+        "benefit_period_months",
+        "num_proj_months@1"
       ],
       "reads_assumptions": [
         "di_incidence",
-        "di_occ_loading",
         "di_mortality",
-        "di_recovery"
+        "di_occ_loading",
+        "di_recovery",
+        "di_recovery_select",
+        "schedule:65966440"
       ],
       "tier": "core",
-      "local_fingerprint": "sha256:f887f6a67be105c5755f2a2bbd255c49a718a81b19523734a4673ae0971221c3",
-      "fingerprint": "sha256:a57098af9b1dded030f63b1fc12d0536197f65a0fca85904c1cb2b20f20f8209",
+      "local_fingerprint": "sha256:ee79d6af90abdcacbe39926ab56c6c76d92b7a862a19bfbdcf8d4f6300185495",
+      "fingerprint": "sha256:0233d6cfc29eabee3401974b0423a7c23755d51407b6d3d7266e968ad99ded0f",
       "in_final_schema": false,
       "materialized_at": null,
       "source_location": null,
@@ -165,7 +445,20 @@
           "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
           "reads": [
             {
-              "source": "attained_age",
+              "source": "attained_age@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": "first",
+                    "to": "last"
+                  }
+                }
+              ]
+            },
+            {
+              "source": "sex",
               "transformations": [
                 {
                   "type": "DIRECT",
@@ -183,7 +476,7 @@
               ]
             },
             {
-              "source": "sex",
+              "source": "benefit_period_months",
               "transformations": [
                 {
                   "type": "DIRECT",
@@ -192,16 +485,7 @@
               ]
             },
             {
-              "source": "issue_age",
-              "transformations": [
-                {
-                  "type": "DIRECT",
-                  "subtype": "AGGREGATION"
-                }
-              ]
-            },
-            {
-              "source": "n_months",
+              "source": "num_proj_months@1",
               "transformations": [
                 {
                   "type": "DIRECT",
@@ -222,46 +506,6 @@
         "transitions": [
           {
             "from": "active",
-            "to": "disabled",
-            "intensity": {
-              "op": "binop",
-              "kind": "mul",
-              "left": {
-                "op": "call",
-                "name": "lookup",
-                "args": [
-                  {
-                    "op": "col",
-                    "name": "attained_age"
-                  }
-                ],
-                "attrs": {
-                  "table": "di_incidence",
-                  "table_fingerprint": "sha256:d39ce1748bc68eb2366ea6c52a105b86c3964cde11b4b5fb67c6cc672ba49144",
-                  "on_missing": "raise",
-                  "fill_value": null
-                }
-              },
-              "right": {
-                "op": "call",
-                "name": "lookup",
-                "args": [
-                  {
-                    "op": "col",
-                    "name": "occ_class"
-                  }
-                ],
-                "attrs": {
-                  "table": "di_occ_loading",
-                  "table_fingerprint": "sha256:bd877d7a30ea2d0d83776b480b276046fdff40605d735ec1e8e57f8d66f92267",
-                  "on_missing": "raise",
-                  "fill_value": null
-                }
-              }
-            }
-          },
-          {
-            "from": "active",
             "to": "dead",
             "intensity": {
               "op": "call",
@@ -278,9 +522,49 @@
               ],
               "attrs": {
                 "table": "di_mortality",
-                "table_fingerprint": "sha256:dfddedb7dde6f462296a006ff5c8626a8ec457e5c1a20ee3a9e0a385414b1fd9",
+                "table_fingerprint": "sha256:b66b7fc612aec8f204ded4fb283de4dba4afa8ce22f6f1ffae86c9ab6c822a86",
                 "on_missing": "raise",
                 "fill_value": null
+              }
+            }
+          },
+          {
+            "from": "active",
+            "to": "disabled",
+            "intensity": {
+              "op": "binop",
+              "kind": "mul",
+              "left": {
+                "op": "call",
+                "name": "lookup",
+                "args": [
+                  {
+                    "op": "col",
+                    "name": "attained_age"
+                  }
+                ],
+                "attrs": {
+                  "table": "di_incidence",
+                  "table_fingerprint": "sha256:9f9f3e79bf62c934eea446a5187577b23cc5aa960de4f79ef59b40879272b46a",
+                  "on_missing": "raise",
+                  "fill_value": null
+                }
+              },
+              "right": {
+                "op": "call",
+                "name": "lookup",
+                "args": [
+                  {
+                    "op": "col",
+                    "name": "occ_class"
+                  }
+                ],
+                "attrs": {
+                  "table": "di_occ_loading",
+                  "table_fingerprint": "sha256:88df98d27c8c9f6bf9c8043b7b16a84aaf3caf5d823a6f2d64129c06ab2cd6fa",
+                  "on_missing": "raise",
+                  "fill_value": null
+                }
               }
             }
           },
@@ -288,19 +572,71 @@
             "from": "disabled",
             "to": "active",
             "intensity": {
-              "op": "call",
-              "name": "lookup",
-              "args": [
-                {
-                  "op": "col",
-                  "name": "attained_age"
+              "op": "when_then",
+              "cond": {
+                "op": "binop",
+                "kind": "lt",
+                "left": {
+                  "op": "time_in",
+                  "state": "disabled"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3
                 }
-              ],
-              "attrs": {
-                "table": "di_recovery",
-                "table_fingerprint": "sha256:d218cd43ed031b0d35a1a5c42d9c9064804dd0d1d51452a6d48b480bd455ade3",
-                "on_missing": "raise",
-                "fill_value": null
+              },
+              "then": {
+                "op": "call",
+                "name": "lookup",
+                "args": [
+                  {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  {
+                    "op": "call",
+                    "name": "clip",
+                    "args": [
+                      {
+                        "op": "time_in",
+                        "state": "disabled"
+                      },
+                      {
+                        "op": "lit",
+                        "value": 0
+                      },
+                      {
+                        "op": "lit",
+                        "value": 2
+                      }
+                    ],
+                    "attrs": {
+                      "bounds": "both"
+                    }
+                  }
+                ],
+                "attrs": {
+                  "table": "di_recovery_select",
+                  "table_fingerprint": "sha256:1345cd7627f1bf552bd348f5990f29cfbe99beff7f24e3d5c0be996d4fc0fa93",
+                  "on_missing": "raise",
+                  "fill_value": null
+                }
+              },
+              "otherwise": {
+                "op": "call",
+                "name": "lookup",
+                "args": [
+                  {
+                    "op": "col",
+                    "name": "attained_age"
+                  }
+                ],
+                "attrs": {
+                  "table": "di_recovery",
+                  "table_fingerprint": "sha256:82c7ddf00090ab44179760965477bad61a0295acfb2e71cefb00dd8d348af078",
+                  "on_missing": "raise",
+                  "fill_value": null
+                }
               }
             }
           },
@@ -325,7 +661,7 @@
                 ],
                 "attrs": {
                   "table": "di_mortality",
-                  "table_fingerprint": "sha256:dfddedb7dde6f462296a006ff5c8626a8ec457e5c1a20ee3a9e0a385414b1fd9",
+                  "table_fingerprint": "sha256:b66b7fc612aec8f204ded4fb283de4dba4afa8ce22f6f1ffae86c9ab6c822a86",
                   "on_missing": "raise",
                   "fill_value": null
                 }
@@ -337,16 +673,129 @@
             }
           }
         ],
+        "clocks": {
+          "disabled": {
+            "ultimate_after": null
+          }
+        },
+        "entries": [
+          {
+            "state": "disabled",
+            "name": "age_at_claim",
+            "expr": {
+              "op": "col",
+              "name": "attained_age"
+            }
+          }
+        ],
+        "payments": [
+          {
+            "name": "benefit",
+            "sign": 1,
+            "while_in": "disabled",
+            "timing": "end_of_period",
+            "pattern": {
+              "op": "when_then",
+              "cond": {
+                "op": "binop",
+                "kind": "lt",
+                "left": {
+                  "op": "time_in",
+                  "state": "disabled"
+                },
+                "right": {
+                  "op": "col",
+                  "name": "benefit_period_months"
+                }
+              },
+              "then": {
+                "op": "lit",
+                "value": 1.0
+              },
+              "otherwise": {
+                "op": "lit",
+                "value": 0.0
+              }
+            }
+          },
+          {
+            "name": "death_benefit",
+            "sign": 1,
+            "on": [
+              {
+                "from": "active",
+                "to": "dead"
+              },
+              {
+                "from": "disabled",
+                "to": "dead"
+              }
+            ],
+            "timing": "end_of_period",
+            "pattern": null
+          },
+          {
+            "name": "premium",
+            "sign": -1,
+            "while_in": "active",
+            "timing": "beginning_of_period",
+            "pattern": null
+          }
+        ],
         "time_axis": {
-          "periods": "n_months",
+          "periods": "num_proj_months",
           "frequency": "monthly",
           "intensity_basis": "annual"
         },
         "basis": [
           "issue_age",
           "sex",
-          "occ_class"
+          "occ_class",
+          "benefit_period_months"
         ]
+      }
+    },
+    {
+      "id": "on_claim@1",
+      "column": "on_claim",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.occupancy(af, state=\"disabled\")",
+      "reads": [
+        "state_graph:6a65157a3244"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "state_graph:6a65157a3244",
+        "state": "disabled",
+        "quantity": "occupancy"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:a1d0bb563491b7569080db38a809537fa6d6ba8942c8ec646a7747f461b48ed2",
+      "fingerprint": "sha256:9a6408db966fa152df50051fed6127346a99f54d13a4379d9b9121cb06d8c5a5",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:200",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "state_graph:6a65157a3244",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -357,25 +806,72 @@
       "dtype": "f64",
       "shape": "scalar",
       "provenance": "assignment",
-      "formula": "disability_income_3state.reserve(af, given=\"active\", basis=[\"issue_age\", \"sex\", \"occ_class\"], discount=0.04, periods=\"n_months\")",
+      "formula": "g.reserve(af, given=\"active\", discount=0.04)",
       "reads": [
-        "state_graph:disability_income_3state"
+        "monthly_benefit",
+        "state_graph:6a65157a3244",
+        "sum_assured",
+        "monthly_premium"
       ],
       "reads_assumptions": [],
+      "extracts": [
+        {
+          "compilation": "state_graph:6a65157a3244",
+          "payment": "benefit",
+          "quantity": "value0"
+        },
+        {
+          "compilation": "state_graph:6a65157a3244",
+          "payment": "death_benefit",
+          "quantity": "value0"
+        },
+        {
+          "compilation": "state_graph:6a65157a3244",
+          "payment": "premium",
+          "quantity": "value0"
+        }
+      ],
       "engines": [],
       "tier": "core",
-      "local_fingerprint": "sha256:91889d6e3156188d816858abfd0e0efdaab28a41835218dd0f587d3436dc9c9b",
-      "fingerprint": "sha256:a3d9d45d3d909f01e16611314c8476545ba56cba04971d48b86ff1100791b4da",
+      "local_fingerprint": "sha256:55ef94202601470084b802cac42d95a023592eeb6bb7c8b7e1fe13210bea3475",
+      "fingerprint": "sha256:4fbc3120ada72d6ee6f916319330e52bbe7a6d6d82fef04476a24c8b9cba7e6b",
       "in_final_schema": true,
       "materialized_at": null,
-      "source_location": "models/disability_income.py:74",
+      "source_location": "bindings/python/tests/graph/test_state_graph_example.py:201",
       "facets": {
         "gaspatchio_column_transformation": {
           "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
           "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
           "reads": [
             {
-              "source": "state_graph:disability_income_3state",
+              "source": "monthly_benefit",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:6a65157a3244",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "monthly_premium",
               "transformations": [
                 {
                   "type": "DIRECT",
@@ -390,53 +886,118 @@
   ],
   "edges": [
     {
-      "source": "attained_age",
-      "target": "state_graph:disability_income_3state",
+      "source": "term_months",
+      "target": "projection_start_date@1",
       "relationship": "DIRECT"
     },
     {
-      "source": "occ_class",
-      "target": "state_graph:disability_income_3state",
+      "source": "term_months",
+      "target": "projection_end_date@1",
       "relationship": "DIRECT"
     },
     {
-      "source": "sex",
-      "target": "state_graph:disability_income_3state",
+      "source": "term_months",
+      "target": "num_proj_months@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "term_months",
+      "target": "month@1",
       "relationship": "DIRECT"
     },
     {
       "source": "issue_age",
-      "target": "state_graph:disability_income_3state",
+      "target": "attained_age@1",
       "relationship": "DIRECT"
     },
     {
-      "source": "n_months",
-      "target": "state_graph:disability_income_3state",
+      "source": "month@1",
+      "target": "attained_age@1",
       "relationship": "DIRECT"
     },
     {
-      "source": "state_graph:disability_income_3state",
+      "source": "attained_age@1",
+      "target": "state_graph:6a65157a3244",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sex",
+      "target": "state_graph:6a65157a3244",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "occ_class",
+      "target": "state_graph:6a65157a3244",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "benefit_period_months",
+      "target": "state_graph:6a65157a3244",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "num_proj_months@1",
+      "target": "state_graph:6a65157a3244",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:6a65157a3244",
+      "target": "on_claim@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_benefit",
+      "target": "disability_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:6a65157a3244",
+      "target": "disability_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "disability_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_premium",
       "target": "disability_reserve@1",
       "relationship": "DIRECT"
     }
   ],
   "assumptions": [
     {
+      "kind": "schedule",
+      "name": "schedule:65966440",
+      "fingerprint": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+      "payload": {
+        "kind": "per_policy_grid",
+        "frequency": "1M",
+        "calendar": "NullCalendar",
+        "convention": "Unadjusted",
+        "day_count": "OneTwelfth",
+        "start_date": "2026-01-01",
+        "until_kind": "term_months",
+        "until_value_column": "term_months"
+      }
+    },
+    {
       "kind": "table",
       "name": "di_incidence",
-      "fingerprint": "sha256:d39ce1748bc68eb2366ea6c52a105b86c3964cde11b4b5fb67c6cc672ba49144",
+      "fingerprint": "sha256:9f9f3e79bf62c934eea446a5187577b23cc5aa960de4f79ef59b40879272b46a",
       "payload": {
         "dimensions": [
-          "attained_age"
+          "age"
         ],
-        "value": "incidence",
+        "value": "rate",
         "columns": [
           {
-            "name": "attained_age",
+            "name": "age",
             "dtype": "f64"
           },
           {
-            "name": "incidence",
+            "name": "rate",
             "dtype": "f64"
           }
         ],
@@ -452,26 +1013,116 @@
           [
             47.0,
             0.0052
+          ],
+          [
+            48.0,
+            0.0058
+          ],
+          [
+            49.0,
+            0.0065
           ]
         ]
-      }
+      },
+      "source_file": null,
+      "shaped_by": []
+    },
+    {
+      "kind": "table",
+      "name": "di_mortality",
+      "fingerprint": "sha256:b66b7fc612aec8f204ded4fb283de4dba4afa8ce22f6f1ffae86c9ab6c822a86",
+      "payload": {
+        "dimensions": [
+          "age",
+          "sex"
+        ],
+        "value": "rate",
+        "columns": [
+          {
+            "name": "age",
+            "dtype": "f64"
+          },
+          {
+            "name": "sex",
+            "dtype": "str"
+          },
+          {
+            "name": "rate",
+            "dtype": "f64"
+          }
+        ],
+        "rows": [
+          [
+            45.0,
+            "F",
+            0.0011
+          ],
+          [
+            45.0,
+            "M",
+            0.0016
+          ],
+          [
+            46.0,
+            "F",
+            0.0012
+          ],
+          [
+            46.0,
+            "M",
+            0.0017
+          ],
+          [
+            47.0,
+            "F",
+            0.0013
+          ],
+          [
+            47.0,
+            "M",
+            0.0019
+          ],
+          [
+            48.0,
+            "F",
+            0.0014
+          ],
+          [
+            48.0,
+            "M",
+            0.0021
+          ],
+          [
+            49.0,
+            "F",
+            0.0016
+          ],
+          [
+            49.0,
+            "M",
+            0.0023
+          ]
+        ]
+      },
+      "source_file": null,
+      "shaped_by": []
     },
     {
       "kind": "table",
       "name": "di_occ_loading",
-      "fingerprint": "sha256:bd877d7a30ea2d0d83776b480b276046fdff40605d735ec1e8e57f8d66f92267",
+      "fingerprint": "sha256:88df98d27c8c9f6bf9c8043b7b16a84aaf3caf5d823a6f2d64129c06ab2cd6fa",
       "payload": {
         "dimensions": [
           "occ_class"
         ],
-        "value": "loading",
+        "value": "rate",
         "columns": [
           {
             "name": "occ_class",
             "dtype": "str"
           },
           {
-            "name": "loading",
+            "name": "rate",
             "dtype": "f64"
           }
         ],
@@ -489,31 +1140,174 @@
             1.0
           ]
         ]
-      }
-    },
-    {
-      "kind": "table",
-      "name": "di_mortality",
-      "fingerprint": "sha256:dfddedb7dde6f462296a006ff5c8626a8ec457e5c1a20ee3a9e0a385414b1fd9",
-      "payload": {
-        "omitted": "size",
-        "bytes": 41208
-      }
+      },
+      "source_file": null,
+      "shaped_by": []
     },
     {
       "kind": "table",
       "name": "di_recovery",
-      "fingerprint": "sha256:d218cd43ed031b0d35a1a5c42d9c9064804dd0d1d51452a6d48b480bd455ade3",
+      "fingerprint": "sha256:82c7ddf00090ab44179760965477bad61a0295acfb2e71cefb00dd8d348af078",
       "payload": {
-        "omitted": "size",
-        "bytes": 18944
-      }
+        "dimensions": [
+          "age"
+        ],
+        "value": "rate",
+        "columns": [
+          {
+            "name": "age",
+            "dtype": "f64"
+          },
+          {
+            "name": "rate",
+            "dtype": "f64"
+          }
+        ],
+        "rows": [
+          [
+            45.0,
+            0.05
+          ],
+          [
+            46.0,
+            0.048
+          ],
+          [
+            47.0,
+            0.046
+          ],
+          [
+            48.0,
+            0.044
+          ],
+          [
+            49.0,
+            0.042
+          ]
+        ]
+      },
+      "source_file": null,
+      "shaped_by": []
+    },
+    {
+      "kind": "table",
+      "name": "di_recovery_select",
+      "fingerprint": "sha256:1345cd7627f1bf552bd348f5990f29cfbe99beff7f24e3d5c0be996d4fc0fa93",
+      "payload": {
+        "dimensions": [
+          "age_at_claim",
+          "claim_month"
+        ],
+        "value": "rate",
+        "columns": [
+          {
+            "name": "age_at_claim",
+            "dtype": "f64"
+          },
+          {
+            "name": "claim_month",
+            "dtype": "f64"
+          },
+          {
+            "name": "rate",
+            "dtype": "f64"
+          }
+        ],
+        "rows": [
+          [
+            45.0,
+            0.0,
+            0.62
+          ],
+          [
+            45.0,
+            1.0,
+            0.41
+          ],
+          [
+            45.0,
+            2.0,
+            0.3
+          ],
+          [
+            46.0,
+            0.0,
+            0.6
+          ],
+          [
+            46.0,
+            1.0,
+            0.4
+          ],
+          [
+            46.0,
+            2.0,
+            0.29
+          ],
+          [
+            47.0,
+            0.0,
+            0.58
+          ],
+          [
+            47.0,
+            1.0,
+            0.38
+          ],
+          [
+            47.0,
+            2.0,
+            0.28
+          ],
+          [
+            48.0,
+            0.0,
+            0.56
+          ],
+          [
+            48.0,
+            1.0,
+            0.37
+          ],
+          [
+            48.0,
+            2.0,
+            0.27
+          ],
+          [
+            49.0,
+            0.0,
+            0.54
+          ],
+          [
+            49.0,
+            1.0,
+            0.36
+          ],
+          [
+            49.0,
+            2.0,
+            0.26
+          ]
+        ]
+      },
+      "source_file": null,
+      "shaped_by": []
     }
   ],
   "holes": [],
   "boundaries": [],
+  "sources": [
+    {
+      "path": "bindings/python/tests/graph/test_state_graph_example.py",
+      "fingerprint": "sha256:77b85e92e4b2b62f56363cce6a2a054de78c2c5332735feab8687cf58664c35d",
+      "payload": {
+        "omitted": "withheld"
+      }
+    }
+  ],
   "enrichment": null,
   "policies": [],
   "facets": {},
-  "document_digest": "sha256:de1c97e93ef2451759aae48964785e66f77f0e961ec528ba29e3536ac75e2849"
+  "document_digest": "sha256:adab469ffd5b3d872ce66f1faeadb018fc190647e897cef6cd7464f1cf3ccfd4"
 }

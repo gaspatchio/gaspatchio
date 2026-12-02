@@ -88,7 +88,7 @@ Lapse claims changed from Step 03 — the duration-based lapse table produces di
 uv run python tutorial/level-3-mini-va/steps/04-dynamic-lapse/model.py
 
 # Via CLI
-uv run gspio run-single-policy tutorial/level-3-mini-va/steps/04-dynamic-lapse/model.py tutorial/level-3-mini-va/steps/04-dynamic-lapse/data/model_points.parquet 1
+uv run gspio run tutorial/level-3-mini-va/steps/04-dynamic-lapse/model.py tutorial/level-3-mini-va/steps/04-dynamic-lapse/data/model_points.parquet --policies 1
 ```
 
 ## When a user asks about this

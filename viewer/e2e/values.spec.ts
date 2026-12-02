@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * The comparison page with `gspio diff`'s book-wide reading beside its marks.
+ * The comparison page with `gspio audit diff`'s book-wide reading beside its marks.
  *
  * Packed from the values vector: `fixtures/values-{before,after}.json`, one
  * model a fee rate apart over a revised book, with the `values` member of
- * `gspio diff`'s report over the two runs' results files carried as the page's
+ * `gspio audit diff`'s report over the two runs' results files carried as the page's
  * movement block (`fixtures/values-movement.json`, written by
  * `fixtures/values/export.py`). The page still derives every mark from the two
  * documents; beside each entry it states how far the line moved over the whole
@@ -31,7 +31,7 @@ test("each entry says how far it moved over the book, and the identity-only line
   await expect(page.getByTestId("changes")).toBeVisible();
 
   await expect(page.getByTestId("book-note")).toHaveText(
-    "Over the whole book, as gspio diff read the two results files: 2 policies compared, " +
+    "Over the whole book, as gspio audit diff read the two results files: 2 policies compared, " +
       "1 (P4) joined, 1 (P3) left. Moved in the book and not for this policy, so in no entry " +
       "here: premium, reserve@1.",
   );
@@ -62,9 +62,9 @@ test("a selected entry prints the commands that open its worst policy in both ve
 
   await expect(page.getByTestId("drill")).toHaveText(
     [
-      "gspio calc-graph model.py model_points.csv --policies id:P2 -o before.audit.json",
-      "gspio calc-graph model.py model_points.csv --policies id:P2 -o after.audit.json",
-      "gspio diff before.audit.json after.audit.json --html policy.html",
+      "gspio audit export model.py model_points.csv --policies id:P2 -o before.audit.json",
+      "gspio audit export model.py model_points.csv --policies id:P2 -o after.audit.json",
+      "gspio audit diff before.audit.json after.audit.json --html policy.html",
     ].join("\n"),
   );
 });

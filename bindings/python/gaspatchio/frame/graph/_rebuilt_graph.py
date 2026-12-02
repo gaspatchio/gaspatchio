@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# ABOUTME: Decides a model by the graph its files rebuild, for `gspio verify --model`.
+# ABOUTME: Decides a model by the graph its files rebuild, for `audit verify --model`.
 # ABOUTME: Runs the rebuild in a fresh interpreter and names each line that moved.
 """Whether the files in hand rebuild the graph an audit file records.
 
@@ -17,7 +17,7 @@ and the formula's fingerprint moves with it.
 
 So ``verify --model`` builds the graph again. The model is imported and run
 over the policy data given -- or, for a scenario plan's record, the plan
-given is composed over it -- exactly as ``gspio calc-graph`` builds the frame
+given is composed over it -- exactly as ``gspio audit export`` builds the frame
 it exports, without collecting it, and the graph is fingerprinted. Where the
 fingerprint is the one recorded, the files given build the model the record
 is an account of; where it is not, each node whose own fingerprint moved is

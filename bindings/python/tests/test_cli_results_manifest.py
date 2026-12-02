@@ -7,7 +7,7 @@
 A reviewer handed a results file asks: same model, same data -- would the
 library this ran on give the same answer? The file can only take that
 question if it names the model (its fingerprint), the book (its content
-digest) and the library versions. ``gspio run-model --results`` writes them
+digest) and the library versions. ``gspio run -o`` writes them
 into the Parquet footer as a result manifest, beside the columns the modeller
 wrote under the names they wrote them.
 
@@ -92,7 +92,7 @@ def _model_and_book(
 def _audit_file(tmp_path: Path, model: Path, points: Path) -> dict[str, Any]:
     artifact = tmp_path / "audit.json"
     result = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(artifact)]
+        app, ["audit", "export", str(model), str(points), "-o", str(artifact)]
     )
     assert result.exit_code == 0, result.output
     document: dict[str, Any] = json.loads(artifact.read_text())
@@ -100,7 +100,7 @@ def _audit_file(tmp_path: Path, model: Path, points: Path) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("mode", ["debug", "optimize"])
-@pytest.mark.parametrize("flag", ["--results", "--output-file", "-o"])
+@pytest.mark.parametrize("flag", ["--output", "-o"])
 def test_run_model_results_carry_a_manifest_under_the_models_own_names(
     tmp_path: Path, mode: str, flag: str
 ) -> None:
@@ -108,7 +108,7 @@ def test_run_model_results_carry_a_manifest_under_the_models_own_names(
     out = tmp_path / "results.parquet"
 
     result = runner.invoke(
-        app, ["run-model", str(model), str(points), "--mode", mode, flag, str(out)]
+        app, ["run", str(model), str(points), "--mode", mode, flag, str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -137,7 +137,7 @@ def test_run_model_names_the_model_and_book_its_audit_file_names(
     model, points = _model_and_book(tmp_path)
     out = tmp_path / "results.parquet"
 
-    result = runner.invoke(app, ["run-model", str(model), str(points), "-o", str(out)])
+    result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
 
     assert result.exit_code == 0, result.output
     manifest = read_manifest(out)
@@ -150,7 +150,7 @@ def test_a_csv_book_is_one_input_to_run_model_and_calc_graph(tmp_path: Path) -> 
     """A CSV's column types come from the rows read, and both commands read alike.
 
     A column empty for its first 150 rows is typed from the values after them
-    only by a reader that reads that far. ``run-model`` and ``calc-graph`` read
+    only by a reader that reads that far. ``run`` and ``audit export`` read
     the book through one reader, so the results file and the audit file state
     one type for it, one fingerprint and one book digest.
     """
@@ -166,7 +166,7 @@ def test_a_csv_book_is_one_input_to_run_model_and_calc_graph(tmp_path: Path) -> 
     model.write_text(MODEL_SRC)
     out = tmp_path / "results.parquet"
 
-    result = runner.invoke(app, ["run-model", str(model), str(points), "-o", str(out)])
+    result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
 
     assert result.exit_code == 0, result.output
     manifest = read_manifest(out)
@@ -191,7 +191,7 @@ def test_a_model_that_rebuilds_its_frame_states_its_audit_files_fingerprint(
     model, points = _model_and_book(tmp_path, REBUILT_MODEL_SRC, book)
     out = tmp_path / "results.parquet"
 
-    result = runner.invoke(app, ["run-model", str(model), str(points), "-o", str(out)])
+    result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
 
     assert result.exit_code == 0, result.output
     manifest = read_manifest(out)
@@ -211,7 +211,7 @@ def test_a_frame_holding_no_calculation_log_is_saved_without_a_manifest(
 
     result = runner.invoke(
         app,
-        ["run-model", str(model), str(points), "--mode", "optimize", "-o", str(out)],
+        ["run", str(model), str(points), "--mode", "optimize", "-o", str(out)],
     )
 
     assert result.exit_code == 0, result.output
@@ -246,9 +246,7 @@ def test_an_unsigned_book_column_that_fits_is_the_i64_book_it_holds(
         )
         model, points = _model_and_book(where, MODEL_SRC, book)
         out = where / "results.parquet"
-        result = runner.invoke(
-            app, ["run-model", str(model), str(points), "-o", str(out)]
-        )
+        result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
         assert result.exit_code == 0, result.output
         assert "without a manifest" not in result.output
         assert pl.read_parquet(out)["result"].to_list() == [4.0, 6.0]
@@ -282,7 +280,7 @@ def test_a_wide_book_column_no_line_reads_is_written_as_the_dataframe_door_reads
     model, points = _model_and_book(tmp_path, MODEL_SRC, book)
     out = tmp_path / "results.parquet"
 
-    result = runner.invoke(app, ["run-model", str(model), str(points), "-o", str(out)])
+    result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
 
     assert result.exit_code == 0, result.output
     written = pl.read_parquet(out)
@@ -300,7 +298,7 @@ def test_a_computed_column_named_from_its_values_still_gets_its_manifest(
     model, points = _model_and_book(tmp_path, "import polars as pl\n" + source)
     out = tmp_path / "results.parquet"
 
-    result = runner.invoke(app, ["run-model", str(model), str(points), "-o", str(out)])
+    result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
 
     assert result.exit_code == 0, result.output
     assert "without a manifest" not in result.output
@@ -320,7 +318,7 @@ def test_a_value_no_i64_carries_withholds_the_fingerprint_and_says_how_to_keep_i
     model, points = _model_and_book(tmp_path, MODEL_SRC, book)
     out = tmp_path / "results.parquet"
 
-    result = runner.invoke(app, ["run-model", str(model), str(points), "-o", str(out)])
+    result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
 
     assert result.exit_code == 0, result.output
     said = " ".join(result.output.split())
@@ -333,7 +331,7 @@ def test_a_value_no_i64_carries_withholds_the_fingerprint_and_says_how_to_keep_i
         read_manifest(out)
 
 
-# --- calc-graph: the manifest and the audit file of one run ------------------
+# --- audit export: the manifest and the audit file of one run ------------------
 
 
 def _calc_graph(
@@ -344,7 +342,8 @@ def _calc_graph(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",
@@ -440,10 +439,10 @@ def test_calc_graph_names_the_row_identity_it_resolved(tmp_path: Path) -> None:
 def test_calc_graph_takes_a_second_identity_column_as_run_model_does(
     tmp_path: Path,
 ) -> None:
-    """``--policy-id-column`` repeats on calc-graph as on run-model and compare.
+    """``--policy-id-column`` repeats on audit export as on gspio run and compare.
 
     A book whose rows a policy and a scenario name together could not say so
-    to calc-graph, which took the option once: a second use was refused.
+    to audit export, which took the option once: a second use was refused.
     """
     book = pl.DataFrame(
         {
@@ -532,9 +531,7 @@ def test_an_unexpected_failure_keeps_the_values_says_so_in_red_and_logs_why(
     out = tmp_path / "results.parquet"
 
     try:
-        result = runner.invoke(
-            app, ["run-model", str(model), str(points), "-o", str(out)]
-        )
+        result = runner.invoke(app, ["run", str(model), str(points), "-o", str(out)])
     finally:
         logger.remove(sink)
 
@@ -561,7 +558,7 @@ def test_a_known_refusal_keeps_its_plain_line_and_logs_no_error(
     try:
         result = runner.invoke(
             app,
-            ["run-model", str(model), str(points), "-m", "optimize", "-o", str(out)],
+            ["run", str(model), str(points), "-m", "optimize", "-o", str(out)],
         )
     finally:
         logger.remove(sink)
@@ -585,13 +582,14 @@ def test_one_policy_s_results_carry_the_manifest_of_that_policy_s_book(
     result = runner.invoke(
         app,
         [
-            "run-single-policy",
+            "run",
             str(model),
             str(points),
+            "--policies",
             "P-2",
             "--policy-id-column",
             "POLICY_ID",
-            "--results",
+            "--output",
             str(out),
         ],
     )
@@ -622,7 +620,7 @@ def test_one_policy_found_by_the_resolved_column_records_it_as_the_row_identity(
     out = tmp_path / "one.parquet"
 
     result = runner.invoke(
-        app, ["run-single-policy", str(model), str(points), "P-1", "-o", str(out)]
+        app, ["run", str(model), str(points), "--policies", "P-1", "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -638,9 +636,10 @@ def test_one_policy_s_results_say_why_where_no_manifest_can_be_written(
     result = runner.invoke(
         app,
         [
-            "run-single-policy",
+            "run",
             str(model),
             str(points),
+            "--policies",
             "P-1",
             "--mode",
             "optimize",
@@ -674,7 +673,7 @@ def test_reading_a_results_manifest_prints_none_of_the_export_s_progress(
 ) -> None:
     model, points = _model_and_book(tmp_path)
 
-    run = _command("run-model", model, points, "-o", tmp_path / "results.parquet")
+    run = _command("run", model, points, "-o", tmp_path / "results.parquet")
 
     assert run.returncode == 0, run.stdout + run.stderr
     assert "Full model run finished" in run.stderr
@@ -688,7 +687,8 @@ def test_calc_graph_still_prints_its_own_export_s_progress_once(
     model, points = _model_and_book(tmp_path)
 
     run = _command(
-        "calc-graph",
+        "audit",
+        "export",
         model,
         points,
         "-o",

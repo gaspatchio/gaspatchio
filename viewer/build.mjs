@@ -8,7 +8,7 @@
  * It writes `dist/viewer.js` and `dist/viewer.css`, and never an artifact or
  * a page. Putting a file together — bundle, styles, one artifact, one
  * favicon, one document — belongs to `gaspatchio_viewer.render()`, which is
- * what `gspio calc-graph --html` calls. Keeping the two apart means the Python
+ * what `gspio audit export --html` calls. Keeping the two apart means the Python
  * distribution ships built assets it did not have to reproduce, and this
  * script never needs an artifact to run.
  *

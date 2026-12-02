@@ -108,7 +108,7 @@ Peak RSS during model execution is dominated by intermediate columns in the lazy
 Key findings:
 - **`tracemalloc` is useless** — it only tracks Python heap allocations, missing all Rust/Polars arrow buffers. CI uses process RSS via `psutil` instead.
 - **`sink_parquet` doesn't help** — the query plan isn't streamable for memory purposes (streaming helps speed, not peak memory for dependent column chains)
-- **Model-point batching** (GSP-89) is the proven approach: split policies into chunks, run each through the model independently, write to parquet. Caps peak memory at ~1.5 GB regardless of total scale.
+- **Model-point batching** is the route: run each chunk of policies through the model independently. From the CLI, `gspio run model.py mp.parquet -o results.parquet` batches the book to the machine's memory (`--batch-size auto|N`, GSP-263) and writes the whole book's file, byte for byte; in Python, `run_to_parquet` spills each batch to disk and `run_aggregated` folds it. A model that reads across rows runs whole and says so.
 - **Column pruning** (GSP-90) reduces final output size (124 cols → ~12 needed) but doesn't reduce peak RSS during computation
 - **Array storage** is 20-40x faster than hash storage for vector lookups. `Auto` mode already picks array for all L4 assumption tables.
 

@@ -18,7 +18,7 @@ the core's venv, which is where the producer lives::
     .venv/bin/python ../../viewer/fixtures/record/export.py
 
 **Where it is exported.** The files are copied to a directory outside any
-repository and ``gspio calc-graph`` runs there, so the document states no git
+repository and ``gspio audit export`` runs there, so the document states no git
 revision and every path in it is written against the model's own directory,
 as section 7 of the specification asks where no revision is stated. The
 results file is written beside the model in that directory and not kept: the
@@ -61,7 +61,7 @@ BESIDE = ("loadings.py", "mortality.csv", "lapse.csv")
 
 
 def export(destination: Path) -> None:
-    """Run ``gspio calc-graph`` over the model, outside any repository.
+    """Run ``gspio audit export`` over the model, outside any repository.
 
     A process of its own, because the model registers three tables as it
     runs, and a registration made inside the caller would outlive the export.
@@ -74,10 +74,11 @@ def export(destination: Path) -> None:
                 sys.executable,
                 "-m",
                 "gaspatchio.cli",
-                "calc-graph",
+                "audit",
+                "export",
                 MODEL,
                 POINTS,
-                "--artifact",
+                "--output",
                 str(destination),
                 "--results",
                 RESULTS,

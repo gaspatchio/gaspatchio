@@ -237,16 +237,16 @@ uv run gspio docs "cumulative_survival" -t code_example
 
 ```bash
 # Single policy — your primary debugging tool
-uv run gspio run-single-policy model.py data.parquet 123 -r 30 -f 5 -l 10
+uv run gspio run model.py data.parquet --policies 123 -r 30 -f 5 -l 10
 
 # Full model run
-uv run gspio run-model model.py data.parquet
+uv run gspio run model.py data.parquet
 
 # Describe data file structure
 uv run gspio describe data.parquet
 ```
 
-Use `run-single-policy` heavily. Verify each section produces correct output for one policy before proceeding.
+Use `run --policies` heavily. Verify each section produces correct output for one policy before proceeding.
 
 ---
 

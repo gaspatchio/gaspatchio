@@ -38,7 +38,7 @@ class TestKnowledgeCommand:
         assert result.exit_code == 0
         # Check for short options or key terms (robust against terminal width)
         assert "-T" in result.output or "tag" in result.output
-        assert "-j" in result.output or "jurisdiction" in result.output
+        assert "jurisdiction" in result.output
         assert "-d" in result.output or "doc-type" in result.output
         assert "-r" in result.output or "retrieval" in result.output
         # The tags the index actually uses, as it spells them
@@ -54,7 +54,7 @@ class TestKnowledgeCommand:
 
     @patch("gaspatchio.cli.KnowledgeAPIClient")
     def test_knowledge_returns_json(self, mock_client_class):
-        """Knowledge command returns JSON output."""
+        """Knowledge command prints one JSON document under --json."""
         mock_client = MagicMock()
         mock_client.search_knowledge.return_value = KnowledgeSearchResponse(
             results=[
@@ -76,7 +76,7 @@ class TestKnowledgeCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "IFRS 17 CSM"])
+        result = runner.invoke(app, ["knowledge", "--json", "IFRS 17 CSM"])
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -97,7 +97,7 @@ class TestKnowledgeCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "test", "-n", "15"])
+        result = runner.invoke(app, ["knowledge", "--json", "test", "-n", "15"])
 
         assert result.exit_code == 0
         mock_client.search_knowledge.assert_called_once_with(
@@ -124,7 +124,7 @@ class TestKnowledgeCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "CSM", "-T", "IFRS17"])
+        result = runner.invoke(app, ["knowledge", "--json", "CSM", "-T", "IFRS17"])
 
         assert result.exit_code == 0
         mock_client.search_knowledge.assert_called_once_with(
@@ -151,7 +151,9 @@ class TestKnowledgeCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "technical provisions", "-j", "EU"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "technical provisions", "--jurisdiction", "EU"]
+        )
 
         assert result.exit_code == 0
         mock_client.search_knowledge.assert_called_once_with(
@@ -178,7 +180,9 @@ class TestKnowledgeCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "risk adjustment", "-d", "standard"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "risk adjustment", "-d", "standard"]
+        )
 
         assert result.exit_code == 0
         mock_client.search_knowledge.assert_called_once_with(
@@ -206,7 +210,7 @@ class TestKnowledgeCommand:
         mock_client_class.return_value = mock_client
 
         result = runner.invoke(
-            app, ["knowledge", "IFRS 17 overview", "-r", "summaries"]
+            app, ["knowledge", "--json", "IFRS 17 overview", "-r", "summaries"]
         )
 
         assert result.exit_code == 0
@@ -238,10 +242,11 @@ class TestKnowledgeCommand:
             app,
             [
                 "knowledge",
+                "--json",
                 "discount rates",
                 "-T",
                 "IFRS17",
-                "-j",
+                "--jurisdiction",
                 "EU",
                 "-d",
                 "standard",
@@ -284,7 +289,9 @@ class TestKnowledgeCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "what is risk adjustment", "-a"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "what is risk adjustment", "-a"]
+        )
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -308,9 +315,9 @@ class TestKnowledgeCommand:
         mock_client.search_knowledge.side_effect = APIConnectionError("API unavailable")
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "test"])
+        result = runner.invoke(app, ["knowledge", "--json", "test"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == 2
         assert "API unavailable" in result.output
 
 
@@ -352,7 +359,7 @@ class TestKnowledgePayloadTrimming:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "net premium reserve"])
+        result = runner.invoke(app, ["knowledge", "--json", "net premium reserve"])
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -369,7 +376,7 @@ class TestKnowledgePayloadTrimming:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "reserve methodology"])
+        result = runner.invoke(app, ["knowledge", "--json", "reserve methodology"])
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -391,7 +398,9 @@ class TestKnowledgePayloadTrimming:
         mock_client.search_knowledge.return_value = self._mock_response(preamble_hits)
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "reserve methodology", "--full"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "reserve methodology", "--full"]
+        )
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -431,7 +440,9 @@ class TestKnowledgeAnswerFallback:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "net premium reserve", "--answer"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "net premium reserve", "--answer"]
+        )
 
         assert result.exit_code == 0
         output = json.loads(result.stdout)
@@ -454,9 +465,11 @@ class TestKnowledgeAnswerFallback:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "net premium reserve", "--answer"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "net premium reserve", "--answer"]
+        )
 
-        assert result.exit_code == 1
+        assert result.exit_code == 2
         assert "Search still works" not in result.stderr
 
 
@@ -496,7 +509,15 @@ class TestKnowledgeUnmatchedFilters:
 
         result = runner.invoke(
             app,
-            ["knowledge", "mortality improvement", "-T", "mortality", "-j", "EU"],
+            [
+                "knowledge",
+                "--json",
+                "mortality improvement",
+                "-T",
+                "mortality",
+                "--jurisdiction",
+                "EU",
+            ],
         )
 
         assert result.exit_code == 0
@@ -523,7 +544,16 @@ class TestKnowledgeUnmatchedFilters:
         mock_client_class.return_value = mock_client
 
         result = runner.invoke(
-            app, ["knowledge", "net premium ratio", "-T", "GAAP", "-j", "eu"]
+            app,
+            [
+                "knowledge",
+                "--json",
+                "net premium ratio",
+                "-T",
+                "GAAP",
+                "--jurisdiction",
+                "eu",
+            ],
         )
 
         assert result.exit_code == 0
@@ -539,7 +569,7 @@ class TestKnowledgeUnmatchedFilters:
         mock_client.search_knowledge.return_value = self._empty()
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "mortality improvement"])
+        result = runner.invoke(app, ["knowledge", "--json", "mortality improvement"])
 
         assert result.exit_code == 0
         assert json.loads(result.stdout)["note"] is None
@@ -556,7 +586,7 @@ class TestKnowledgeUnmatchedFilters:
         mock_client_class.return_value = mock_client
 
         result = runner.invoke(
-            app, ["knowledge", "mortality improvement", "-T", "unheard-of"]
+            app, ["knowledge", "--json", "mortality improvement", "-T", "unheard-of"]
         )
 
         assert result.exit_code == 0
@@ -577,7 +607,9 @@ class TestKnowledgeUnmatchedFilters:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["knowledge", "what is the CSM", "-a", "-T", "CSM"])
+        result = runner.invoke(
+            app, ["knowledge", "--json", "what is the CSM", "-a", "-T", "CSM"]
+        )
 
         assert result.exit_code == 0
         output = json.loads(result.stdout)

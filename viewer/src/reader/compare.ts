@@ -6,7 +6,7 @@
  * What moved between two artifacts of one model, derived here rather than read.
  *
  * The comparison lives in one page carrying both documents, and the
- * difference is derived **in the page**. Nothing about `gspio diff`'s report
+ * difference is derived **in the page**. Nothing about `gspio audit diff`'s report
  * travels with the two files — this module is a second implementation of the
  * definition `bindings/python/gaspatchio/frame/graph/diff.py` implements, and
  * the two are checked against each other over the same pair of fixtures. That
@@ -72,7 +72,7 @@
  * digest. `bases` carries §14.2's `hole` entry for it, and each line marked
  * *data* that reads the hole — is it, or reads it through what it reads —
  * names it in `holes`, which is the cause the record states for that line, as
- * `gspio diff` gives it `cause: "hole"`. The model file's own digest, and each
+ * `gspio audit diff` gives it `cause: "hole"`. The model file's own digest, and each
  * helper module's (`model.modules`), are `source`: stated beside the list and
  * never counted, as the report states them.
  *
@@ -118,7 +118,7 @@ export type ChangeMark = "model" | "numbers" | "data";
  *   build of the extension — which `producer.versions` states. The record holds
  *   either as a candidate, and the page does not claim it as the cause. A
  *   library one side withholds or does not state is not a move the record
- *   shows, as `gspio diff` prints no library line for that pair.
+ *   shows, as `gspio audit diff` prints no library line for that pair.
  * - `unexplained`: none of those, so nothing in the record explains the move,
  *   and the page says so and names the check that finds the line.
  *
@@ -176,7 +176,7 @@ export interface Change extends Movement {
   /**
    * Whether the two samples agree under §11.1.12's rule, on a *data* entry, and
    * false on every other. Such a line moved, and no more than two runs of one
-   * model are allowed to — the tolerance `gspio compare` applies — so it is not
+   * model are allowed to — the tolerance `gspio audit compare` applies — so it is not
    * a move the record has to explain.
    */
   agrees: boolean;
@@ -236,13 +236,13 @@ export interface Comparison {
    * The sentence for a results file only one of the two runs recorded, or null.
    *
    * No entry is written for it, because there is nothing to hold the other
-   * side against; the page says so, in the line `gspio diff` prints, so that
+   * side against; the page says so, in the line `gspio audit diff` prints, so that
    * an empty list is not read as "the same results".
    */
   resultsNote: string | null;
   /**
    * The sentence written beside a results entry: the step that works for
-   * these two runs, chosen as `gspio diff` chooses it (`resultsFileMoved`).
+   * these two runs, chosen as `gspio audit diff` chooses it (`resultsFileMoved`).
    */
   resultsMoved: string;
   /** What the record says moved under the columns marked *data*. */
@@ -254,7 +254,7 @@ export interface Comparison {
    */
   dataNote: string | null;
   /**
-   * How far each line moved over the whole book, where `gspio diff` read the
+   * How far each line moved over the whole book, where `gspio audit diff` read the
    * two runs' results files and wrote its measurement into the page; null
    * where it did not. Shown beside the marks, never instead of them.
    */
@@ -313,10 +313,10 @@ export function moved(comparison: Comparison): boolean {
 /**
  * The sentence for two documents this page will not compare, or null.
  *
- * **The page refuses what `gspio diff` refuses, and nothing else**, because
+ * **The page refuses what `gspio audit diff` refuses, and nothing else**, because
  * the page and the change report are two readings of one comparison and a
  * page that refused a pair the report compares would be the two disagreeing
- * at the first question. `gspio diff` refuses one pair and only one (§14.2):
+ * at the first question. `gspio audit diff` refuses one pair and only one (§14.2):
  * digests taken under two fingerprint algorithms, between which there is no
  * translation.
  *
@@ -381,7 +381,7 @@ export function compare(
 
   const comparable = later.policy === null || answering !== null;
   const dataCause = causeOfData(before, after, bases, later.policy);
-  // The book outranks a hole, as it does in `gspio diff`: it moves every line.
+  // The book outranks a hole, as it does in `gspio audit diff`: it moves every line.
   const holes = dataCause === "book" ? new Map<string, string[]>() : holesRead(later, movedHoles(bases));
   const changes = ranked(
     calculationChanges(earlier, later, reSourced, holes, comparable ? undefined : "no values"),
@@ -433,7 +433,7 @@ function crossChecked(
   const parted = disagreements(declared, book.lines, byNode);
   if (parted.length === 0) return null;
   return (
-    `This page and gspio diff read policy ${declared.policy} differently on ` +
+    `This page and gspio audit diff read policy ${declared.policy} differently on ` +
     `${parted.join(", ")}: the page from the two documents' own values, the report from ` +
     "the two results files. Two readings of one definition that disagree are a finding " +
     "about one of them, so neither is preferred here."
@@ -445,13 +445,13 @@ function crossChecked(
  *
  * A second engine recomputes every line from the audit file's own formulas,
  * so a column rewritten after the frame recorded it disagrees there, and
- * `gspio compare` names it; a release's arithmetic agrees there, within the
+ * `gspio audit compare` names it; a release's arithmetic agrees there, within the
  * rule both apply.
  */
 const RECOMPUTE =
   "To find a line whose own operands do not give its result, recompute the model from its " +
-  "audit file on a second engine with gspio run-artifact … --every-node, and compare that " +
-  "with the model's own run, also written with --every-node, using gspio compare.";
+  "audit file on a second engine with gspio audit run … --every-node, and compare that " +
+  "with the model's own run, also written with --every-node, using gspio audit compare.";
 
 /**
  * The sentence over the lines marked *data* that the rule does not account for, or null.
@@ -477,7 +477,7 @@ function dataNoteFor(cause: DataCause, before: Artifact, after: Artifact): strin
     case "producer": {
       // Name what moved. Where the release did, the sentence is about the
       // release, with the library beside it where that moved too; where only
-      // the library did, it is about the library, in `gspio diff`'s own words,
+      // the library did, it is about the library, in `gspio audit diff`'s own words,
       // and never one release printed as though it had changed into itself.
       const library = libraryMoved(before, after);
       const was = producerSaid(before);
@@ -502,7 +502,7 @@ function dataNoteFor(cause: DataCause, before: Artifact, after: Artifact): strin
   }
 }
 
-/** `gspio diff`'s word for each library key it names a move in, in its order. */
+/** `gspio audit diff`'s word for each library key it names a move in, in its order. */
 const LIBRARY_WORDS: [string, string][] = [
   ["core_version", "core"],
   ["extension_version", "extension"],
@@ -530,7 +530,7 @@ function importsOf(library: Record<string, unknown>): Record<string, string> {
 }
 
 /**
- * The line `gspio diff` prints where the library moved between two documents, or null.
+ * The line `gspio audit diff` prints where the library moved between two documents, or null.
  *
  * `diff._library_moved`, word for word: each named key that differs as
  * `word was → now`, "extension sha differs" where the digests do, and each
@@ -580,7 +580,7 @@ function producerSaid(artifact: Artifact): string {
  * What the record says moved under the columns whose values moved and whose definitions did not.
  *
  * See {@link DataCause}. The bases are §14.2's `data`, so the book is read
- * exactly as `gspio diff` reads it; an assumption or injection entry moves the
+ * exactly as `gspio audit diff` reads it; an assumption or injection entry moves the
  * fingerprints that read it and explains no *data* line, and a results file is
  * what the run wrote, which explains none of its own numbers.
  *
@@ -802,7 +802,7 @@ function stillness(): Movement {
 
 /**
  * §11.1.12's agreement rule: the tolerance two runs of one model are held to,
- * and the one `gspio compare` applies. Two finite results agree when
+ * and the one `gspio audit compare` applies. Two finite results agree when
  * `|a − b| ≤ 1e-12 · scale`.
  */
 const AGREEMENT = 1e-12;
@@ -1435,7 +1435,7 @@ function injectionChanges(before: Artifact, after: Artifact): BaseChange[] {
 // --- the results file each run wrote ----------------------------------------
 
 /**
- * What the page writes beside a results entry: `gspio diff`'s line under one,
+ * What the page writes beside a results entry: `gspio audit diff`'s line under one,
  * in the same words. A results file's digest is taken over its bytes, which
  * move with the writer as well as with the values, so the sentence says the
  * file moved and names the step that says whether the two results agree, to a
@@ -1445,20 +1445,20 @@ function injectionChanges(before: Artifact, after: Artifact): BaseChange[] {
 export const RESULTS_FILE_MOVED =
   "The results file differs between the two runs. A results file also records the " +
   "library versions and platform that wrote it, so this says the file moved, not that any " +
-  "number did. To see whether the two results agree, run gspio compare on the later audit " +
+  "number did. To see whether the two results agree, run gspio audit compare on the later audit " +
   "file and the two results files.";
 
 /**
  * The same entry where the two runs are of two different calculations —
- * `diff.py`'s `_RESULTS_OF_TWO_CALCULATIONS`, word for word. gspio compare
+ * `diff.py`'s `_RESULTS_OF_TWO_CALCULATIONS`, word for word. gspio audit compare
  * asks whether two runs of one calculation agree, and refuses these; what
- * moved between two versions is `gspio diff` with the two results files.
+ * moved between two versions is `gspio audit diff` with the two results files.
  */
 export const RESULTS_OF_TWO_CALCULATIONS =
   "The results file differs between the two runs, and so does the model: the two audit " +
   "files state different graph fingerprints, so the files hold the numbers of two different " +
   "calculations. The calculations listed above are the ones whose numbers can have moved. To " +
-  "see which did, and by how much, run gspio diff on the two audit files with --results and " +
+  "see which did, and by how much, run gspio audit diff on the two audit files with --results and " +
   "the two results files, earlier first.";
 
 /**
@@ -1469,11 +1469,11 @@ export const RESULTS_OF_TWO_CALCULATIONS =
 export const RESULTS_OVER_TWO_BOOKS =
   "The results file differs between the two runs, and so does the book the model ran over, " +
   "so the numbers can have moved with the data. To see which did, and by how much, run gspio " +
-  "diff on the two audit files with --results and the two results files, earlier first: it " +
+  "audit diff on the two audit files with --results and the two results files, earlier first: it " +
   "pairs the two books' policies and counts those only one of them holds.";
 
 /**
- * The entry where `gspio diff` read the two results files and wrote what it
+ * The entry where `gspio audit diff` read the two results files and wrote what it
  * measured into the page — `diff.py`'s `_RESULTS_READ`, word for word.
  */
 export const RESULTS_READ =
@@ -1482,7 +1482,7 @@ export const RESULTS_READ =
 
 /**
  * Whether two documents state one graph fingerprint, or cannot tell —
- * `diff.py`'s `_one_calculation`. The fingerprint gspio compare binds a
+ * `diff.py`'s `_one_calculation`. The fingerprint gspio audit compare binds a
  * results file to; a document stating none says nothing either way.
  */
 function oneCalculation(before: Artifact, after: Artifact): boolean {
@@ -1563,19 +1563,19 @@ function resultsNotCompared(before: Artifact, after: Artifact): string | null {
   if (!oneCalculation(before, after)) {
     return (
       `${opening} The two runs are of different calculations -- their graph fingerprints ` +
-      "differ. If a results file from each run is to hand, gspio diff on the two audit files " +
+      "differ. If a results file from each run is to hand, gspio audit diff on the two audit files " +
       "with --results and the two files, earlier first, says which numbers moved and by how much."
     );
   }
   if (!oneBook(before, after)) {
     return (
       `${opening} The two runs are over different books. If a results file from each run is ` +
-      "to hand, gspio diff on the two audit files with --results and the two files, earlier " +
+      "to hand, gspio audit diff on the two audit files with --results and the two files, earlier " +
       "first, pairs the two books' policies and says how far each line moved."
     );
   }
   return (
-    `${opening} If a results file from each run is to hand, run gspio compare on the later ` +
+    `${opening} If a results file from each run is to hand, run gspio audit compare on the later ` +
     "audit file and both of them to see whether the two results agree."
   );
 }

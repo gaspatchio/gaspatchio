@@ -14,7 +14,16 @@ from typing import TYPE_CHECKING
 
 import jax.numpy as jnp
 
-from gaspatchio.engines.format import BinOp, Call, Col, Lit, WhenThen
+from gaspatchio.engines.format import (
+    AtEntry,
+    BinOp,
+    Call,
+    Col,
+    Lit,
+    TimeIn,
+    WhenThen,
+)
+from gaspatchio_jax.cells import carrier_of_entry
 from gaspatchio_jax.checks import CHECKS, flag
 from gaspatchio_jax.horizon import aligned, periods_of, resolve_position
 from gaspatchio_jax.lowerings import LOWERINGS
@@ -48,6 +57,10 @@ def _known(node: OpNode, ctx: LoweringContext) -> Value | None:
         return ctx.lower(node)
     if isinstance(node, Lit) and not isinstance(node.value, tuple):
         return ctx.lower(node)
+    if isinstance(node, TimeIn) and ctx.cells is not None:
+        # The clock's count is laid out, not calculated: it is as known as an
+        # input. A value at entry is a calculation's, and stays unknown here.
+        return ctx.lower(node)
     return None
 
 
@@ -55,6 +68,15 @@ def _carrier(node: OpNode, ctx: LoweringContext) -> Carrier | None:
     """Read declared types even where the corresponding value is computed."""
     if isinstance(node, Col):
         return cell_of(ctx.node.read_dtypes.get(node.name, "unknown"))
+    if isinstance(node, TimeIn):
+        return "i64"
+    if isinstance(node, AtEntry):
+        held = None if ctx.cells is None else ctx.cells.entries.get(node.name)
+        return (
+            None
+            if held is None or ctx.cells is None
+            else carrier_of_entry(held, is_date=node.name in ctx.cells.dates)
+        )
     if isinstance(node, Lit):
         values = node.value if isinstance(node.value, tuple) else (node.value,)
         types = {type(value) for value in values}
@@ -133,6 +155,9 @@ def _shape(node: OpNode, ctx: LoweringContext) -> str | None:
         return (
             None if dtype is None else "list" if dtype.startswith("list[") else "scalar"
         )
+    if isinstance(node, (TimeIn, AtEntry)):
+        # One value per cell, and cells stand on the axis as periods do.
+        return "list"
     if isinstance(node, Lit):
         return "scalar" if not isinstance(node.value, tuple) else None
     if isinstance(node, BinOp):

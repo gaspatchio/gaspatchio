@@ -88,14 +88,14 @@ uv run python3 -c "import polars as pl; ..."
 
 ---
 
-## 7. `--policy-id` Flag vs Positional Argument
+## 7. `--policy-id` Flag vs `--policies`
 
 ```bash
 # WRONG — "No such option: --policy-id"
-uv run gspio run-single-policy model.py data.parquet --policy-id 123
+uv run gspio run model.py data.parquet --policy-id 123
 
-# RIGHT — POLICY_ID is positional
-uv run gspio run-single-policy model.py data.parquet 123
+# RIGHT — one policy is --policies
+uv run gspio run model.py data.parquet --policies 123
 ```
 
 `--policy-id-column` is a separate option that specifies which column contains the policy identifier.
@@ -132,7 +132,7 @@ from helpers import load_tables
 ```
 
 The audit record's `model.modules` lists every local module the model's import statements
-name, with its sha256, and `gspio verify --model` checks each one. A helper loaded by path is
+name, with its sha256, and `gspio audit verify --model` checks each one. A helper loaded by path is
 on no import statement, so it is not on the record: `verify` names the call and reports the
 modules as "could not be checked" (exit 4), and an edit to that helper would go unseen.
 
@@ -344,7 +344,7 @@ If you need interpolation, pre-compute the interpolated values and include them 
 
 ---
 
-## 23. `Table` with Multi-String-Key Dimensions Silently Returns NaN
+## 21. `Table` with Multi-String-Key Dimensions Silently Returns NaN
 
 If your Table has 2+ string-type dimension columns (e.g., `sex`, `smoker`, `product_code`), the default `storage_mode="auto"` silently returns NaN on lookup. No error, no warning — the model runs but produces wrong results.
 
@@ -365,7 +365,7 @@ mort = Table(name="mortality", source=df,
 
 ---
 
-## 21. Writing Running Totals or Account Values with Python Loops
+## 22. Writing Running Totals or Account Values with Python Loops
 
 ```python
 # WRONG — Python loops over periods, defeats vectorization
@@ -388,7 +388,7 @@ Polars parallelises across policies automatically. See Level 3 Step 06 and Level
 
 ---
 
-## 22. Using Python stdlib or raw Polars Instead of Gaspatchio Methods
+## 23. Using Python stdlib or raw Polars Instead of Gaspatchio Methods
 
 Gaspatchio wraps common numeric operations to work on both scalar and list columns. These are available on any AF column or expression via the proxy dispatch.
 
@@ -430,8 +430,8 @@ density is written in core operations: `(-af.z**2 / 2).exp() / (2 * math.pi) ** 
 ## 24. Reaching for `.polars_native()` Without Counting the Cost
 
 A line written through `.polars_native()` records as `engine_native`: it runs only on Polars,
-and so does every calculation that reads it — `af.graph.tiers()` (or `gspio graph tiers`)
-names the line, and `gspio validate --engine jax` names it and every calculation that reads it. Prefer the declared form where one
+and so does every calculation that reads it — `af.graph.tiers()` (or `gspio audit tiers`)
+names the line, and `gspio audit validate --engine jax` names it and every calculation that reads it. Prefer the declared form where one
 exists:
 
 | Need | Declared form (core) |
@@ -473,7 +473,8 @@ af.code = af.status.replace({"IF": "INFORCE"})           # replace("IF", "INFORC
 af.smoker_load = af.smoker * 100.0                       # a flag reads 1.0 / 0.0 in arithmetic
 ```
 
-A shift of a Boolean column needs a flag fill (`previous_period(fill_value=False)`), and a
+A shift of a Boolean column needs a flag fill (`previous_period(fill_value=False)`, or a
+column of flags the data carries, one per policy or one for each period), and a
 Boolean `accumulate` operand is refused — write the amount it stands for,
 `when(af.flags).then(1.0).otherwise(0.0)`. A comparison stored on a timeline frame
 (`af.flag = af.month > 0`) is held as 1.0/0.0, so these two meet only a Boolean list column

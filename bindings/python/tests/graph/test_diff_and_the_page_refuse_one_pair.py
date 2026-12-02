@@ -2,10 +2,10 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio diff`` and the comparison page refuse the same pair, and only it.
+"""``gspio audit diff`` and the comparison page refuse the same pair, and only it.
 
 The page refused two artifacts whose ``model.source_path`` differed while
-``gspio diff`` compared them: the two readings of one comparison disagreed at
+``gspio audit diff`` compared them: the two readings of one comparison disagreed at
 the first question. The page is held to the report's refusal -- two
 fingerprint algorithms, between which there is no translation (section 14.2)
 -- in ``viewer/test/compare.test.ts``, ``viewer/test/parse.test.ts`` and
@@ -82,7 +82,7 @@ def test_a_differing_grammar_is_refused_whatever_the_path_says() -> None:
 def test_the_command_compares_the_one_pair_and_refuses_the_other(
     tmp_path: Path,
 ) -> None:
-    """``gspio diff`` exits 1 with the changes over the moved pair, 2 over the other."""
+    """``audit diff`` exits 1 with the changes over the moved pair, 2 over the other."""
     before = tmp_path / "before.json"
     moved = tmp_path / "moved.json"
     regrammared = tmp_path / "regrammared.json"
@@ -98,9 +98,11 @@ def test_the_command_compares_the_one_pair_and_refuses_the_other(
     )
     runner = CliRunner()
 
-    compared = runner.invoke(app, ["diff", str(before), str(moved), "--no-results"])
+    compared = runner.invoke(
+        app, ["audit", "diff", str(before), str(moved), "--no-results"]
+    )
     refused = runner.invoke(
-        app, ["diff", str(before), str(regrammared), "--no-results"]
+        app, ["audit", "diff", str(before), str(regrammared), "--no-results"]
     )
 
     assert compared.exit_code == 1, compared.output

@@ -371,6 +371,8 @@ def test_every_check_a_lowering_raises_is_declared_beside_it() -> None:
 # support module carries no registration of its own, so keying it by its own
 # file name would ask an empty set to contain something.
 _RAISES_FOR: Final[dict[str, tuple[str, ...]]] = {
+    # A cell tree is read for a product's doors, and answers to them.
+    "cells": ("state_graph",),
     # Preparation raises the same declared predicates as these numerical families.
     "domains": (
         "conversion",

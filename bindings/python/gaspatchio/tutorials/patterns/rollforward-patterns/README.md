@@ -28,11 +28,11 @@ values is the success signal.
 ## Exporting the audit artifact
 
 The first two patterns are `main(af)` models with a model-point file beside
-them, so `calc-graph` runs them like any other model:
+them, so `audit export` runs them like any other model:
 
 ```bash
-uv run gspio calc-graph 01_single_state_fund.py 01_model_points.parquet -o fund.json
-uv run gspio calc-graph 02_multistate_ratchet.py 02_model_points.parquet -o ratchet.json
+uv run gspio audit export 01_single_state_fund.py 01_model_points.parquet -o fund.json
+uv run gspio audit export 02_multistate_ratchet.py 02_model_points.parquet -o ratchet.json
 ```
 
 What that gets you is the thing a rollforward is audited by: **the movement

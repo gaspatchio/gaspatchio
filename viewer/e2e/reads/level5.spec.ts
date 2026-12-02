@@ -159,7 +159,7 @@ test("conditional — pols_maturity at 12", async ({ page }) => {
   // Made without --branches: the panel says so and prices neither branch.
   expect(index.branchesOf("pols_maturity@1")).toBeUndefined();
   await expect(proof.locator('[data-kind="note"] .text')).toHaveText(
-    "the export states only the branch that fired. Run calc-graph with --branches " +
+    "the export states only the branch that fired. Run gspio audit export with --branches " +
       "and this panel names it and shows what the other branch would have held.",
   );
   await expect(proof.locator('[data-kind="dead"]')).toHaveCount(0);

@@ -108,7 +108,7 @@ class AggregatingEngine(Engine, Protocol):
     An optional capability, and so a protocol of its own. An engine that runs
     a model is an engine whether or not it can reduce one, and the base
     protocol does not grow a method most engines will not have. The two doors
-    that fold -- ``run_aggregated(engine=...)`` and ``gspio run-artifact
+    that fold -- ``run_aggregated(engine=...)`` and ``gspio audit run
     --aggregate`` -- ask for this one, and refuse by name an engine that does
     not answer to it (:func:`aggregating`).
 

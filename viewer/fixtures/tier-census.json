@@ -46,7 +46,7 @@
   },
   "goldens/state_graph_example": {
     "counts": {
-      "core": 2,
+      "core": 8,
       "engine_native": 0,
       "opaque": 0
     },

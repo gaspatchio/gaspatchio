@@ -1,0 +1,89 @@
+{
+ "about": "The table holds book totals only. Every policy's claims are 0.5% high, so every total is.",
+ "design_row": "a table of book totals only, all within 1%",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on book totals only, no policy compared",
+  "within 1%",
+  "0.0%"
+ ],
+ "report_has": [],
+ "finding": "N5",
+ "required": [
+  "N5"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N6",
+  "N7",
+  "N8"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {
+  "N5": 12
+ },
+ "first_line": {
+  "policies_phrase": "on book totals only, no policy compared",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "0.0%",
+  "deciding": "N5",
+  "deciding_count": 12
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N5"
+  ],
+  "match_share": 0.0,
+  "policies": {
+   "compared": 0,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 0,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 12
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": true,
+  "totals": {
+   "compared": 12,
+   "match": 0,
+   "within_tolerance": 12,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "values_over": [],
+   "sums_over": []
+  }
+ }
+}

@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, Final
 
 import polars as pl
 
-from gaspatchio._semantic.ir import BinOp, Col, EngineNative, Lit
+from gaspatchio._semantic.ir import AtEntry, BinOp, Col, EngineNative, Lit, TimeIn, walk
 
 if TYPE_CHECKING:
     from typing import Literal
@@ -161,7 +161,9 @@ def shown(node: OpNode | str) -> str:
     """Return how a refusal names an operand: its value, its column, or neither.
 
     A site that holds the value as written rather than as a node -- a
-    substitution's pairs -- passes the text it should be named by.
+    substitution's pairs -- passes the text it should be named by. A state
+    graph's clock leaves are named as the model wrote them:
+    g.time_in('disabled'), and the value at entry 'age_at_claim'.
     """
     if isinstance(node, str):
         return node
@@ -169,11 +171,20 @@ def shown(node: OpNode | str) -> str:
         return repr(node.value)
     if isinstance(node, Col):
         return f"the column {node.name!r}"
+    if isinstance(node, TimeIn | AtEntry):
+        return _clock_leaf(node)
     if isinstance(node, EngineNative):
         written = _a_literal_as_written(node)
         if written is not None:
             return written
     return "an expression"
+
+
+def _clock_leaf(node: TimeIn | AtEntry) -> str:
+    """Return a state graph's clock leaf as the model wrote it, or names it."""
+    if isinstance(node, TimeIn):
+        return f"g.time_in('{node.state}')"
+    return f"the value at entry '{node.name}'"
 
 
 def _a_literal_as_written(node: EngineNative) -> str | None:
@@ -266,17 +277,100 @@ _CALENDAR_EXAMPLE: dict[str, str] = {
 
 
 def written(node: OpNode) -> str:
-    """Return an operand as a model writes it: ``af.d``, ``3``, an expression."""
+    """Return an operand as a model writes it: ``af.d``, ``3``, an expression.
+
+    The periods in a state are ``g.time_in('disabled')``, as the model wrote
+    them. A value at entry has no spelling of its own -- the model holds it
+    under a name of its choosing -- so it is written as the value it is, in
+    brackets a move can be read around: ``(the value at entry 'age_at_claim')``.
+    """
     if isinstance(node, Lit):
         # A date as a model imports and writes it, not as its repr spells it.
         return repr(node.value).removeprefix("datetime.")
     if isinstance(node, Col):
         return f"af.{node.name}" if node.name.isidentifier() else f"af[{node.name!r}]"
+    if isinstance(node, TimeIn):
+        return _clock_leaf(node)
+    if isinstance(node, AtEntry):
+        return f"({_clock_leaf(node)})"
     if isinstance(node, BinOp) and node.op in _ARITHMETIC_SYMBOL:
         # An operand that is itself arithmetic, as the model wrote it.
         symbol = _ARITHMETIC_SYMBOL[node.op]
         return f"({written(node.left)} {symbol} {written(node.right)})"
     return "(the expression)"
+
+
+# How the move says to build a count off a date. It is anchored where the rate
+# means -- the valuation date, fixed per policy, or each period's own date,
+# moving with the clock -- in the clock's unit, so both are the model's to
+# choose, and the move says so rather than choose one for it.
+_A_COUNT_OFF_A_DATE = (
+    "build the count you mean off it as a column of the frame first -- "
+    "{example}, say, counted from {moment} in the clock's own unit, the "
+    "projection's periods, and measured to the point the rate means: the "
+    "valuation date, or each period's own date --"
+)
+
+# A moment a state graph's clock may be set against: what it is, an example of
+# the count built off it, and how the move says to build that count.
+_MOMENT_COUNT: dict[str, tuple[str, str, str]] = {
+    "date": ("A date", "af.months_since_issue", _A_COUNT_OFF_A_DATE),
+    "datetime": ("A date and time", "af.months_since_issue", _A_COUNT_OFF_A_DATE),
+    "time": (
+        "A time of day",
+        "af.hours_since_midnight",
+        (
+            "build the count off it as a column of the frame first -- {example}, "
+            "say, the whole hours from midnight to {moment} --"
+        ),
+    ),
+}
+
+
+def _a_clock_against_a_moment(
+    left: OpNode, left_kind: _Kind, right: OpNode, right_kind: _Kind, symbol: str
+) -> str | None:
+    """Return the move for a state graph's clock set against a moment, or None.
+
+    ``g.time_in('disabled') < af.issued`` is a count of periods against a
+    date. The move a number against a date is given writes a date in the
+    number's place, which here would drop the clock: followed literally, the
+    rate would no longer read the periods in the state, and would fold
+    without complaint. So the clock, or the value at entry, keeps its place,
+    and the count is built off the moment instead. Only a state graph's rate
+    holds those leaves, so no other comparison's move changes.
+    """
+    for number, number_kind, moment, moment_kind in (
+        (left, left_kind, right, right_kind),
+        (right, right_kind, left, left_kind),
+    ):
+        if number_kind != "number" or moment_kind not in _MOMENT_COUNT:
+            continue
+        leaf = next(
+            (node for node in walk(number) if isinstance(node, TimeIn | AtEntry)),
+            None,
+        )
+        if leaf is None:
+            return None
+        what, example, build = _MOMENT_COUNT[moment_kind]
+        if number is not leaf:
+            compare = (
+                f"compare the side that reads {shown(leaf)} with that column in "
+                f"place of {written(moment)}"
+            )
+        elif number is left:
+            compare = (
+                f"compare {written(leaf)} with that column: "
+                f"{written(leaf)} {symbol} {example}"
+            )
+        else:
+            compare = (
+                f"compare {written(leaf)} with that column: "
+                f"{example} {symbol} {written(leaf)}"
+            )
+        built = build.format(example=example, moment=written(moment))
+        return f"{what} is a moment, not a count: {built} and {compare}."
+    return None
 
 
 def _comparison_move(
@@ -287,8 +381,12 @@ def _comparison_move(
     Every move named is one a model can write: the value in the column's own
     kind, ``.str.to_date()`` for text holding dates, ``to_text()`` for a
     number compared as a code. No declared conversion reads text as a
-    number, so that one is named where the data is loaded.
+    number, so that one is named where the data is loaded. A state graph's
+    clock against a moment keeps the clock (``_a_clock_against_a_moment``).
     """
+    clocked = _a_clock_against_a_moment(left, left_kind, right, right_kind, symbol)
+    if clocked is not None:
+        return clocked
     kinds = {left_kind, right_kind}
     calendar = kinds & set(_CALENDAR_EXAMPLE)
     if len(calendar) == 1 and kinds & {"number", "text"}:
@@ -623,6 +721,21 @@ def _a_run_beside_a_written_number(
     return op in {"floordiv", "mod"} and isinstance(right.value, float)
 
 
+def a_number_refused(*, line: str, operand: OpNode, dtype: pl.DataType) -> str:
+    """Return the sentence every refusal of a value that is not a number opens with.
+
+    A numeric call and a state graph's rate say it alike, so it is written
+    once: the value as the model wrote it, what it is, and why the line is
+    refused where it is written.
+    """
+    return (
+        f"{line}: the value it reads -- {shown(operand)} -- is {describe(dtype)}, "
+        f"and {line} reads a number, so the line is refused where it is written; "
+        "Polars would read it as a number of its own choosing, or refuse it in "
+        "its own words when the frame runs."
+    )
+
+
 def not_a_number_refusal(
     *, line: str, operand: OpNode, dtype: pl.DataType
 ) -> TypeError:
@@ -636,10 +749,7 @@ def not_a_number_refusal(
     kind = kind_of(dtype)
     instead = _NUMBER_OF.get(str(kind), "a number")
     msg = (
-        f"{line}: the value it reads -- {shown(operand)} -- is "
-        f"{describe(dtype)}, and {line} reads a number, so the line is refused "
-        "where it is written; Polars would read it as a number of its own "
-        "choosing, or refuse it in its own words when the frame runs. "
+        f"{a_number_refused(line=line, operand=operand, dtype=dtype)} "
         f"Write {instead}, and {line} over that."
     )
     return TypeError(msg)

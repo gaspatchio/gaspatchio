@@ -7,16 +7,21 @@
 # ruff: noqa: T201, PLR0913, E501, F841, BLE001, FBT001, RSE102, D400, D415, C901, PLR0912, PLR0915, B904, FBT002
 """CLI commands for the Gaspatchio actuarial modeling framework."""
 
+import contextlib
+import io
 import json
 import os
+import re
 import sys
+import zipfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import get_close_matches
 from enum import StrEnum
+from html import unescape as html_unescape
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Final, NoReturn, cast
+from typing import TYPE_CHECKING, Annotated, Any, Final, Literal, NoReturn, cast
 
 import polars as pl
 import typer
@@ -26,6 +31,20 @@ from rich.markup import escape
 from rich.padding import Padding
 from rich.text import Text
 
+from ._canonical import short_fingerprint
+from ._cli_contract import (
+    JsonOutput,
+    OneDocumentGroup,
+    Status,
+    answer,
+    answering,
+    answering_in_json,
+    exits,
+    refuse_an_output_with_no_place,
+    refuse_one_file_named_twice,
+    store_report,
+)
+from ._dtypes import _TOO_WIDE_FOR_I64, UnmappedDtypeError, with_integers_as_i64
 from ._git_operand import (
     CommittedFile,
     CommittedFileError,
@@ -35,6 +54,7 @@ from ._git_operand import (
 from ._internal import __version__ as rust_core_version
 from ._lfs import LfsPointer, parse_lfs_pointer
 from ._output_target import no_place_for_a_file
+from ._results_file import ResultsFile, rehearse_a_write
 from ._shown import python_literal, shown, spelled, terminal_console
 from ._table_inference import (
     CodeExamples,
@@ -45,6 +65,7 @@ from ._table_inference import (
 )
 from ._version import package_version
 from .api import APIConnectionError, KnowledgeAPIClient, postprocess
+from .api.models import DocResult
 from .assumptions import Table
 
 # The seam. All of it is core -- importing it loads no engine's dependencies,
@@ -53,8 +74,14 @@ from .assumptions import Table
 # a lazy import waiting to happen.
 from .engines import EngineBrokenError, EngineNotInstalledError, engine_named
 from .engines.compare import compare_results
-from .engines.protocol import ParquetSink, read_manifest, write_with_manifest
+from .engines.protocol import (
+    ParquetSink,
+    digest_of_inputs,
+    read_manifest,
+    write_with_manifest,
+)
 from .engines.reference import (
+    _exported,
     _final_schema_manifest,
     _ManifestWithheldError,
     _reference_from_collection,
@@ -73,6 +100,7 @@ from .frame.graph import (
     verify_artifact,
 )
 from .frame.graph._model_files import book_from_file, git_output
+from .frame.graph.artifact import _first_sentence
 from .frame.graph.diff import (
     _formulas_said,
     _library_moved,
@@ -89,6 +117,12 @@ from .frame.graph.html_export import (
     render_html,
 )
 from .frame.graph.policies import (
+    _ALL,
+    _LITERAL,
+    _SLICE,
+    _SPREAD,
+    NothingSelectedError,
+    OverTheCeilingError,
     PolicySelectionError,
     SelectedPolicy,
     refuse_over_the_ceiling,
@@ -102,6 +136,7 @@ from .frame.graph.row_identity import (
 )
 from .frame.graph.tiers import _census_of_document
 from .frame.graph.xlsx_export import _NotOnTheAxisError, render_xlsx
+from .grading._command import GRADE_EPILOG, GRADE_HELP, grade
 from .graph_cli import graph_app
 from .runner import (  # Changed to relative import
     _ID_COLUMN_CANDIDATES,
@@ -111,6 +146,7 @@ from .runner import (  # Changed to relative import
     _model_failure_message,
     _resolve_id_column,
     load_model_from_path,
+    run_model_in_batches,
     transpose_single_policy_result,
 )
 from .runner import (
@@ -126,6 +162,7 @@ from .scenarios._graph_export import (
     run_the_plan,
     the_grid,
 )
+from .scenarios._memory import STATED_LIMIT_VARIABLE, IrreducibleCellError, stated_limit
 from .scenarios._portfolio_export import fold_the_book
 from .scenarios._with_scenarios import scenario_axis_columns
 from .tutorial_cli import tutorial_app
@@ -133,7 +170,13 @@ from .util import read_model_points
 
 if TYPE_CHECKING:
     from loguru import Record
+    from rich.console import Console
 
+    from .api.models import (
+        DocsAnswerResponse,
+        KnowledgeAnswerResponse,
+        KnowledgeResult,
+    )
     from .engines.compare import CompareReport
     from .engines.protocol import Engine, NodeStatus, ResultManifest
     from .frame import ActuarialFrame
@@ -146,6 +189,7 @@ if TYPE_CHECKING:
         VerificationReport,
     )
     from .runner import ModelRunResult
+    from .scenarios._aggregated import FoldingTheBatches
 
 _MODEL_MODE_HELP = (
     "Diagnostics: debug traces and profiles; optimize skips profiling. "
@@ -186,12 +230,25 @@ _DISPLAY_ROWS_OPTION = typer.Option(
 )
 
 _MODEL_RESULTS_OPTION = typer.Option(
-    "--results",
-    "--output-file",
+    "--output",
     "-o",
     help="Save calculated values to Parquet instead of displaying the frame",
     rich_help_panel="Output Options",
 )
+
+
+# The report file a reading of an audit file offers, declared once and named.
+# Typer reads an annotation, so a named one is the same declaration in one
+# place rather than several. --json is the contract's own (JsonOutput).
+_ReportFile = Annotated[
+    Path | None,
+    typer.Option(
+        "--output",
+        "-o",
+        help="Save the report as JSON to this path",
+        rich_help_panel="Output Options",
+    ),
+]
 
 
 class ConformanceProfile(StrEnum):
@@ -207,37 +264,18 @@ class ConformanceProfile(StrEnum):
     EXECUTABLE = "executable"
 
 
-# What the artifact commands say with their exit status, so that a pipeline
-# step can branch on it. Zero is the quiet answer: the artifact conforms, or
-# nothing moved. One is the command having an answer worth reading. Two is
-# the command never reaching an answer at all -- an unreadable file, or two
-# documents there is no way to compare -- which is not a verdict about a
-# model and must not be read as one.
-_EXIT_REPORTED = 1
-_EXIT_UNREADABLE = 2
+# What every command says with its exit status is _cli_contract.Status, one
+# table for every command, so a pipeline step branches on one meaning
+# whichever command it called. Two of its rows are worth their reasons here.
+# NOTHING_SELECTED (3) is what audit export and run --policies say when the
+# policies asked for are not a set of model points they can honestly carry:
+# nothing ran, and a caller should be able to tell "your command line named
+# nothing" from "your model raised". UNDECIDED (4) is what audit compare and
+# audit verify say when the values in hand cannot answer the question: a
+# pipeline branching on "the two engines differ" must not branch the same
+# way on "this comparison could not tell".
 
-# What ``calc-graph`` says when the policies it was asked for are not a set of
-# model points it can honestly carry: an id the book does not hold, a slice
-# that lands on nothing, a column it cannot order the book by, a document over
-# the ceiling -- and what ``run-single-policy`` says when its one policy
-# cannot be found, for the same reason. Its own status rather than the general failure above, because
-# nothing ran: the model never started, and a caller branching on the status
-# should be able to tell "your command line named nothing" from "your model
-# raised".
-_EXIT_REFUSED_SELECTION = 3
-
-# What ``compare`` says when the question could not be answered from the
-# values in hand: a line that fails the reduced test with a read absent might
-# still pass the full rule, and a required result no file carries is not
-# agreement either. Its own status rather than 1, because a pipeline branching
-# on "the two engines differ" must not branch the same way on "this comparison
-# could not tell", which is a file to write with --every-node rather than a
-# model to fix. ``verify`` says it for the same reason, where a check asked
-# for has nothing recorded to check against: a results file the audit file
-# names no digest for is not a results file that agrees.
-_EXIT_INDETERMINATE = 4
-
-# How many bytes a calculation-graph document may weigh before ``calc-graph``
+# How many bytes a calculation-graph document may weigh before ``audit export``
 # refuses to write it. Twenty-five mebibytes, and the guard is over the
 # assembled document rather than over a count of policies because per-policy
 # bytes vary by model -- a projection over 241 periods costs several times
@@ -310,12 +348,14 @@ def _print_answer_fallback_notice(status_code: int) -> None:
 
 app = typer.Typer(
     name="gspio",
+    # Under --json, one document on stdout whatever any command does.
+    cls=OneDocumentGroup,
     help="""Gaspatchio CLI for running actuarial models and discovering knowledge.
 
 This CLI serves three purposes:
-1. Execute actuarial models (run-model, run-single-policy)
-2. Audit a run from the file it writes (calc-graph, verify, diff, graph,
-   sheet, compare, validate)
+1. Run actuarial models (run)
+2. Audit a run from the audit file it writes (audit export, verify, diff,
+   trace and the other questions, sheet, compare, validate, run)
 3. Search documentation and actuarial knowledge (docs, knowledge)
 
 [bold]When building a model and you need to find:[/bold]
@@ -334,8 +374,8 @@ you don't need to weigh multiple options.
     gspio docs "how do I shift time?" --answer                # ← only for summaries
     gspio knowledge "IFRS 17 contractual service margin"      # ← preferred
     gspio knowledge "what is risk adjustment?" --answer       # ← only for summaries
-    gspio run-model model.py data.parquet --mode debug
-    gspio run-single-policy model.py data.parquet "POL001"
+    gspio run model.py data.parquet --mode debug
+    gspio run model.py data.parquet --policies POL001
 """,
     add_completion=True,
     rich_markup_mode="rich",
@@ -343,7 +383,73 @@ you don't need to weigh multiple options.
     pretty_exceptions_show_locals=False,
 )
 app.add_typer(tutorial_app, name="tutorial")
-app.add_typer(graph_app, name="graph", rich_help_panel="Audit")
+
+audit_app = typer.Typer(
+    help=(
+        "Write an audit file, and read, check, compare and run one: what "
+        "is behind a number, whether a file is the record of these files, "
+        "what moved between two"
+    ),
+    rich_markup_mode="rich",
+)
+# The questions an audit file answers -- what is behind a column, what reads
+# it -- are commands of the one audit group, not a group of their own.
+audit_app.registered_commands.extend(graph_app.registered_commands)
+app.add_typer(audit_app, name="audit", rich_help_panel="Audit")
+
+
+# The 0.9 names, each answering with the 1.0.0 spelling and running nothing.
+# 1.0.0 ships the new names only (decided 2026-11-16): these are not aliases --
+# none of them runs a model or reads a file -- so a pipeline still calling an
+# old name is told the new one instead of Click's bare "No such command".
+_RENAMED: Final[dict[str, str]] = {
+    "run-model": "gspio run MODEL DATA",
+    "run-single-policy": "gspio run MODEL DATA --policies ID",
+    "calc-graph": "gspio audit export MODEL DATA",
+    "run-artifact": "gspio audit run FILE DATA",
+    "validate": "gspio audit validate FILE",
+    "verify": "gspio audit verify FILE",
+    "diff": "gspio audit diff A B",
+    "sheet": "gspio audit sheet FILE",
+    "compare": "gspio audit compare FILE BEFORE AFTER",
+    "graph": "gspio audit QUESTION FILE (trace, precedents, dependents, affected, unused, holes, tiers)",
+}
+
+
+def _the_status_of(refusal: PolicyNotFoundError | PolicySelectionError) -> Status:
+    """Return the exit status a refused selection of policies answers with.
+
+    3 where the policies asked for name nothing in the book; 2 where they
+    name something but no one honest answer -- an id two rows answer to, a
+    step of nothing, a column the book lacks, a row the model dropped, a
+    file over its limit.
+    """
+    if isinstance(refusal, (PolicyNotFoundError, NothingSelectedError)):
+        return Status.NOTHING_SELECTED
+    return Status.NO_ANSWER
+
+
+def _renamed(old: str, new: str) -> None:
+    """Register ``old`` as a hidden command that names ``new`` and exits 2."""
+
+    def refuse() -> None:
+        err_console.print(
+            f"[red]gspio {escape(old)} is now {escape(new)}.[/red] "
+            "gspio --help lists the commands."
+        )
+        raise typer.Exit(Status.NO_ANSWER)
+
+    refuse.__doc__ = f"Renamed: {new}."
+    app.command(
+        name=old,
+        hidden=True,
+        add_help_option=False,
+        context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+    )(refuse)
+
+
+for _old, _new in _RENAMED.items():
+    _renamed(_old, _new)
 
 
 def mode_complete() -> list[str]:
@@ -363,6 +469,58 @@ def _known_mode(value: str) -> str:
         f"and 'optimize' (skips profiling), and both give the same numbers.{hint}"
     )
     raise typer.BadParameter(msg)
+
+
+def _a_batch_size(value: str | None) -> str | None:
+    """Refuse a ``--batch-size`` that is neither ``auto`` nor a whole number of policies."""
+    if value is None or value == "auto":
+        return value
+    with contextlib.suppress(ValueError):
+        if int(value) >= 1:
+            return value
+    msg = f"{value!r} is not a batch size: give 'auto' or a whole number of policies, at least 1."
+    raise typer.BadParameter(msg)
+
+
+def _the_batch_size(value: str | None) -> int | Literal["auto"]:
+    """Return the batch size ``--batch-size`` states, ``auto`` where it states none."""
+    return "auto" if value is None or value == "auto" else int(value)
+
+
+def _a_memory_limit(value: str | None) -> str | None:
+    """Refuse a ``--memory-limit`` with no one meaning, before anything runs."""
+    if value is None:
+        return value
+    try:
+        stated_limit(value)
+    except ValueError as refused:
+        raise typer.BadParameter(str(refused)) from refused
+    return value
+
+
+def _a_memory_limit_from_the_environment() -> None:
+    """Refuse a ``GASPATCHIO_MEMORY_LIMIT`` with no one meaning, before anything runs."""
+    try:
+        stated_limit()
+    except ValueError as refused:
+        raise typer.BadParameter(str(refused)) from refused
+
+
+@contextmanager
+def _stating_the_memory_limit(value: str | None) -> Iterator[None]:
+    """State ``--memory-limit`` to the sizer for this run, and take it back after."""
+    if value is None:
+        yield
+        return
+    before = os.environ.get(STATED_LIMIT_VARIABLE)
+    os.environ[STATED_LIMIT_VARIABLE] = value
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(STATED_LIMIT_VARIABLE, None)
+        else:
+            os.environ[STATED_LIMIT_VARIABLE] = before
 
 
 # The names a book's policy column is found under when none is given: the
@@ -388,8 +546,17 @@ _RECORDED_IDENTITY_OPTION = typer.Option(
 
 
 @app.command(
-    name="run-model",
-    help="Execute an actuarial model from a file",
+    name="run",
+    epilog=exits(Status.FINDING, Status.NOTHING_SELECTED),
+    help=(
+        "Run an actuarial model over its policy data.\n\n"
+        "--policies ID shows one policy period by period; where the model "
+        "reads across rows -- a share of the book's sum assured -- the whole "
+        "book runs and the policy is selected from it, and the command says "
+        "so. For a spreadsheet of one policy, every column it computed with "
+        "its formula: gspio audit export model.py data.parquet --policies "
+        "ID --xlsx policy.xlsx"
+    ),
     rich_help_panel="Model Execution",
 )
 def run_model(
@@ -422,7 +589,7 @@ def run_model(
             help=(
                 "Write every value-bearing node's column, by node id, with "
                 "the result manifest in the file's metadata -- the reference "
-                "side of gspio compare"
+                "side of gspio audit compare"
             ),
             rich_help_panel="Output Options",
         ),
@@ -438,138 +605,833 @@ def run_model(
             rich_help_panel="Execution Options",
         ),
     ] = "debug",
+    batch_size: Annotated[
+        str | None,
+        typer.Option(
+            "--batch-size",
+            help=(
+                "With -o, how many policies each batch holds: 'auto' sizes "
+                "batches to this machine's memory, a number fixes it. The "
+                "results are the same at any size."
+            ),
+            callback=_a_batch_size,
+            rich_help_panel="Execution Options",
+        ),
+    ] = None,
+    memory_limit: Annotated[
+        str | None,
+        typer.Option(
+            "--memory-limit",
+            help=(
+                "With -o, the memory this run lives under -- '16G', as "
+                "systemd's MemoryMax reads it -- where the machine cannot "
+                "see it: a jail that hides the cgroup. Automatic batches "
+                "are sized to half of it. Also GASPATCHIO_MEMORY_LIMIT."
+            ),
+            callback=_a_memory_limit,
+            rich_help_panel="Execution Options",
+        ),
+    ] = None,
+    aggregate: Annotated[
+        Path | None,
+        typer.Option(
+            "--aggregate",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help=(
+                "With -o, fold the book into the aggregators this JSON file "
+                "lists -- each one's canonical form, its alias and an "
+                "optional 'over' -- and write their totals, not the rows: for "
+                "a model whose deliverable is a total, a per-period vector or "
+                "a tail metric"
+            ),
+            rich_help_panel="Output Options",
+        ),
+    ] = None,
+    align: Annotated[
+        str | None,
+        typer.Option(
+            "--align",
+            help=(
+                "With --aggregate: 'duration' folds a projection laid from "
+                "each policy's inception by policy duration, as "
+                "run_aggregated's align does"
+            ),
+            rich_help_panel="Output Options",
+        ),
+    ] = None,
     policy_id_column: Annotated[list[str] | None, _RECORDED_IDENTITY_OPTION] = None,
     first_n: Annotated[int, _FIRST_COLUMNS_OPTION] = 5,
     last_n: Annotated[int, _LAST_COLUMNS_OPTION] = 10,
     start_at: Annotated[int, _START_COLUMN_OPTION] = 0,
     rows: Annotated[int, _DISPLAY_ROWS_OPTION] = 15,
     output_file: Annotated[Path | None, _MODEL_RESULTS_OPTION] = None,
+    policies: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--policies",
+            help=(
+                "Show one policy, period by period: its id, or 'id:ID' for an "
+                "id that looks like another form, or any form audit export "
+                "--policies reads that names one policy (':1' is the first "
+                "row). The model runs the whole book where it reads across "
+                "rows"
+            ),
+            rich_help_panel="Execution Options",
+        ),
+    ] = None,
+    json_output: JsonOutput = False,
 ) -> None:
-    """Execute an actuarial model from a file.
+    """Run an actuarial model over its policy data.
 
-    [bold green]Example:[/bold green]
-        gspio run-model model_calculation.py model-points.parquet
+    [bold green]Examples:[/bold green]
+        gspio run model_calculation.py model-points.parquet
+        gspio run model_calculation.py model-points.parquet --policies 1
+
+    [bold]--aggregate AGGS.json -o totals.json[/bold] folds the book into the
+    aggregators the file lists and writes their totals, holding about one
+    batch of values at a time: run this way when the deliverable is a total,
+    a per-period vector or a tail metric, and write the per-policy file only
+    when every policy is needed.
 
     [bold]Column display options:[/bold]
         -s: Start at column index (0-based)
         -f: Show first n columns (from start position if -s specified)
         -l: Show last n columns
     """
-    # The results go into a directory that is there, checked before the model
-    # runs rather than after it has.
-    _refuse_an_output_with_no_place(("--results", output_file))
-    # Show progress spinner
-    with console.status("[bold green]Loading model and data..."):
-        config = ModelRunConfig(
-            directory=code_path.parent,
-            model_file=code_path.name,
-            model_points_file=str(model_points_path),
-            mode=mode,  # type: ignore[arg-type]
-            # The first identity column names a policy a refusal is about.
-            id_column_name=policy_id_column[0] if policy_id_column else None,
+    with answering(json_output=json_output, consoles=(console,)):
+        answer(
+            model=str(code_path),
+            data=str(model_points_path),
+            output=None if output_file is None else str(output_file),
         )
-    # Call the imported run_model directly
-    model_run = run_model_func(config)
+        refuse_one_file_named_twice(
+            [("--output", output_file)],
+            [
+                ("CODE_PATH", code_path),
+                ("MODEL_POINTS_PATH", model_points_path),
+                ("--aggregate", aggregate),
+            ],
+        )
+        if policies:
+            _refuse_beside_one_policy(
+                every_node=every_node,
+                batch_size=batch_size,
+                memory_limit=memory_limit,
+                aggregate=aggregate,
+                align=align,
+            )
+            _show_one_policy(
+                code_path,
+                model_points_path,
+                _the_one_policy(model_points_path, policies, policy_id_column),
+                mode=mode,
+                policy_id_column=policy_id_column[0] if policy_id_column else None,
+                first_n=first_n,
+                last_n=last_n,
+                start_at=start_at,
+                rows=rows,
+                output_file=output_file,
+            )
+            return
+        aggregations = _the_aggregations_asked_for(
+            aggregate, align=align, output_file=output_file, every_node=every_node
+        )
+        # Batches cut the book for a file; the frame shown on screen is the book's.
+        if batch_size is not None and output_file is None:
+            msg = (
+                "--batch-size cuts the book for a results file: give -o FILE as "
+                "well, or leave --batch-size out to show the frame."
+            )
+            raise typer.BadParameter(msg)
+        # --every-node runs the book whole: a size or a limit beside it would be
+        # silently ignored, and a stated limit is there to keep a run alive.
+        for told, value in (
+            ("--batch-size", batch_size),
+            ("--memory-limit", memory_limit),
+        ):
+            if value is not None and every_node:
+                msg = (
+                    f"{told} sizes batches, and --every-node runs the book whole: "
+                    f"leave {told} out, or --every-node."
+                )
+                raise typer.BadParameter(msg)
+        if memory_limit is not None and output_file is None:
+            msg = (
+                "--memory-limit sizes the batches of a results file: give -o FILE "
+                "as well, or leave --memory-limit out to show the frame."
+            )
+            raise typer.BadParameter(msg)
+        # A limit stated in the environment is read before the model runs, so
+        # one with no meaning is refused here rather than after the book is read.
+        if memory_limit is None and output_file is not None:
+            _a_memory_limit_from_the_environment()
+        # The results go into a directory that is there, checked before the model
+        # runs rather than after it has.
+        _refuse_an_output_with_no_place(("--output", output_file))
+        # Show progress spinner
+        with console.status("[bold green]Loading model and data..."):
+            config = ModelRunConfig(
+                directory=code_path.parent,
+                model_file=code_path.name,
+                model_points_file=str(model_points_path),
+                mode=mode,  # type: ignore[arg-type]
+                # The first identity column names a policy a refusal is about.
+                id_column_name=policy_id_column[0] if policy_id_column else None,
+            )
+        # A results file is written from batches of the book, sized to this
+        # machine's memory unless told, each batch going into the file as it
+        # finishes; the values are the whole book's at any size. --every-node
+        # writes every node's column, which needs the book's one completed run,
+        # and the frame shown on screen is the book's.
+        if output_file is not None and aggregations is not None:
+            with _stating_the_memory_limit(memory_limit):
+                _fold_into_totals(
+                    config,
+                    output_file,
+                    aggregations,
+                    batch_size=_the_batch_size(batch_size),
+                    book=model_points_path,
+                )
+            return
+        if output_file is not None and not every_node:
+            with _stating_the_memory_limit(memory_limit):
+                _run_into_a_results_file(
+                    config,
+                    output_file,
+                    batch_size=_the_batch_size(batch_size),
+                    book=model_points_path,
+                    told_id_column=policy_id_column or None,
+                )
+            return
+        model_run = run_model_func(config)
 
-    # Check if the model run failed
-    if model_run.status == "error":
-        # Display the error message
-        print(spelled(str(model_run.error_message), lines=True), file=sys.stderr)
-        sys.exit(1)
+        # Check if the model run failed
+        if model_run.status == "error":
+            # Display the error message
+            print(spelled(str(model_run.error_message), lines=True), file=sys.stderr)
+            raise typer.Exit(Status.FINDING)
 
-    # Apply column selection and display logic
-    result_df = model_run.result
-    metrics = model_run.metrics
+        # Apply column selection and display logic
+        result_df = model_run.result
+        metrics = model_run.metrics
 
-    # Output metrics at TRACE level
-    if metrics is not None:
-        _log_metrics(metrics)
+        # Output metrics at TRACE level
+        if metrics is not None:
+            _log_metrics(metrics)
 
-    # Ensure we have a result dataframe
-    if result_df is None:
-        logger.error("Model run completed but produced no result dataframe")
-        sys.exit(1)
+        # Ensure we have a result dataframe
+        if result_df is None:
+            logger.error("Model run completed but produced no result dataframe")
+            raise typer.Exit(Status.FINDING)
 
-    if every_node:
-        # Every value-bearing node under its node id, rather than the model's
-        # own schema: a column written twice is two columns here, and a
-        # compiled rollforward's balance is one, because that is what the
-        # other side of a comparison needs in order to take a line's scale
-        # from the values it reads.
-        result_df = _every_node_result(model_run, output_file, policy_id_column or None)
+        if every_node:
+            # Every value-bearing node under its node id, rather than the model's
+            # own schema: a column written twice is two columns here, and a
+            # compiled rollforward's balance is one, because that is what the
+            # other side of a comparison needs in order to take a line's scale
+            # from the values it reads.
+            result_df = _every_node_result(
+                model_run, output_file, policy_id_column or None
+            )
+            if output_file is not None:
+                return
+
+        # The results, with the manifest saying which model, which book and
+        # which versions produced them -- or one line saying why there is none.
         if output_file is not None:
+            if model_run.route is not None:
+                err_console.print(f"[yellow]{escape(model_run.route)}[/yellow]")
+            answer(route=model_run.route)
+            _save_results(
+                result_df,
+                output_file,
+                model_run.frame,
+                book=model_points_path,
+                told_id_column=policy_id_column or None,
+            )
+            console.print(
+                f"[bold green]Results saved to {shown(output_file)}[/bold green]"
+            )
             return
 
-    # The results, with the manifest saying which model, which book and
-    # which versions produced them -- or one line saying why there is none.
-    if output_file is not None:
-        _save_results(
-            result_df,
-            output_file,
-            model_run.frame,
-            book=model_points_path,
-            told_id_column=policy_id_column or None,
+        # Determine column order - use tracked order from metrics if available
+        tracked_column_order = (
+            getattr(model_run.metrics, "tracked_column_order", None) or []
         )
-        console.print(f"[bold green]Results saved to {shown(output_file)}[/bold green]")
-        return
+        final_result_columns = result_df.columns
 
-    # Determine column order - use tracked order from metrics if available
-    tracked_column_order = (
-        getattr(model_run.metrics, "tracked_column_order", None) or []
-    )
-    final_result_columns = result_df.columns
+        # Use tracked order, but only columns that actually exist in the final df
+        available_ordered_columns = [
+            col for col in tracked_column_order if col in final_result_columns
+        ]
+        # Add any columns present in final df but not in tracked_order
+        available_ordered_columns.extend(
+            [
+                col
+                for col in final_result_columns
+                if col not in available_ordered_columns
+            ],
+        )
 
-    # Use tracked order, but only columns that actually exist in the final df
-    available_ordered_columns = [
-        col for col in tracked_column_order if col in final_result_columns
-    ]
-    # Add any columns present in final df but not in tracked_order
-    available_ordered_columns.extend(
-        [col for col in final_result_columns if col not in available_ordered_columns],
-    )
+        # Calculate columns to print based on -s, -f and -l
+        # Apply starting position if specified
+        columns_from_start = (
+            available_ordered_columns[start_at:]
+            if start_at > 0
+            else available_ordered_columns
+        )
 
-    # Calculate columns to print based on -s, -f and -l
-    # Apply starting position if specified
-    columns_from_start = (
-        available_ordered_columns[start_at:]
-        if start_at > 0
-        else available_ordered_columns
-    )
+        # Get first n columns from the starting position
+        first_cols = columns_from_start[:first_n]
+        # Get last n columns from the original list (not affected by start_at)
+        last_cols = available_ordered_columns[-last_n:]
 
-    # Get first n columns from the starting position
-    first_cols = columns_from_start[:first_n]
-    # Get last n columns from the original list (not affected by start_at)
-    last_cols = available_ordered_columns[-last_n:]
-
-    # Ensure columns are unique if first_n + last_n > total columns
-    combined_unique_cols_set = set(first_cols)
-    combined_unique_cols = first_cols + [
-        col for col in last_cols if col not in combined_unique_cols_set
-    ]
-
-    # Ensure selected columns actually exist
-    if not combined_unique_cols:
-        final_cols_to_print = available_ordered_columns
-    else:
-        final_cols_to_print = [
-            col for col in combined_unique_cols if col in result_df.columns
+        # Ensure columns are unique if first_n + last_n > total columns
+        combined_unique_cols_set = set(first_cols)
+        combined_unique_cols = first_cols + [
+            col for col in last_cols if col not in combined_unique_cols_set
         ]
 
-    # Configure Polars display and print
-    with pl.Config(
-        tbl_cols=-1,
-        tbl_rows=rows,
-        tbl_width_chars=1500,
-        fmt_str_lengths=30,
-    ):
-        print("\nResult (Columns filtered by -f/-l):")
-        if not final_cols_to_print:
-            logger.warning(
-                "No columns selected or available to display based on -f/-l settings.",
-            )
-            print(spelled(str(result_df), lines=True))
+        # Ensure selected columns actually exist
+        if not combined_unique_cols:
+            final_cols_to_print = available_ordered_columns
         else:
-            print(spelled(str(result_df.select(final_cols_to_print)), lines=True))
+            final_cols_to_print = [
+                col for col in combined_unique_cols if col in result_df.columns
+            ]
+
+        if answering_in_json():
+            shown_columns = final_cols_to_print or available_ordered_columns
+            answer(
+                route=model_run.route,
+                rows=result_df.height,
+                columns=shown_columns,
+                records=result_df.select(shown_columns).head(rows).to_dicts(),
+            )
+            return
+
+        # Configure Polars display and print
+        with pl.Config(
+            tbl_cols=-1,
+            tbl_rows=rows,
+            tbl_width_chars=1500,
+            fmt_str_lengths=30,
+        ):
+            print("\nResult (Columns filtered by -f/-l):")
+            if not final_cols_to_print:
+                logger.warning(
+                    "No columns selected or available to display based on -f/-l settings.",
+                )
+                print(spelled(str(result_df), lines=True))
+            else:
+                print(spelled(str(result_df.select(final_cols_to_print)), lines=True))
+
+
+def _the_aggregations_asked_for(
+    aggregate: Path | None,
+    *,
+    align: str | None,
+    output_file: Path | None,
+    every_node: bool,
+) -> "FoldingTheBatches | None":
+    """Return the fold ``--aggregate`` asks for, read before the model runs.
+
+    ``None`` where none was asked for. A file that does not read as a list of
+    aggregators -- two of one alias, a multi-level quantile split ``over`` a
+    column -- and an option that cannot stand beside it, are refused here
+    rather than after the book has run.
+    """
+    if aggregate is None:
+        if align is not None:
+            msg = (
+                "--align says how --aggregate totals periods across policies, "
+                "and there is no --aggregate here: drop --align, or aggregate."
+            )
+            raise typer.BadParameter(msg)
+        return None
+    if output_file is None:
+        msg = (
+            "--aggregate writes the totals to a file: give -o FILE as well, "
+            "say -o totals.json."
+        )
+        raise typer.BadParameter(msg)
+    if every_node:
+        msg = (
+            "--every-node writes every node's rows and --aggregate writes "
+            "totals and no rows: ask for one of the two."
+        )
+        raise typer.BadParameter(msg)
+    if align not in (None, "calendar", "duration"):
+        msg = f"--align is 'calendar' or 'duration', as run_aggregated's align is; got {align!r}."
+        raise typer.BadParameter(msg)
+    from .scenarios import parse_aggregations  # noqa: PLC0415 -- folding only
+    from .scenarios._aggregated import FoldingTheBatches  # noqa: PLC0415 -- as above
+
+    try:
+        return FoldingTheBatches(
+            parse_aggregations(json.loads(aggregate.read_text())),
+            align=cast("Literal['calendar', 'duration'] | None", align),
+        )
+    # Every way a file can fail to become aggregators is the file's.
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        err_console.print(
+            f"[red]{shown(aggregate)} could not be read as a list of aggregators:[/red] "
+            f"{escape(str(error))}"
+        )
+        raise typer.Exit(Status.NO_ANSWER) from None
+
+
+def _fold_into_totals(
+    config: ModelRunConfig,
+    output_file: Path,
+    folding: "FoldingTheBatches",
+    *,
+    batch_size: int | Literal["auto"],
+    book: Path,
+) -> None:
+    """Fold the book into the aggregators, a batch at a time, and write their record.
+
+    The batches are the ones a results file is written from -- sized to this
+    machine's memory unless told, a read across rows run whole and said so
+    -- and each is folded and let go as it finishes, so nothing of a policy
+    is written or kept. The record is the one ``run_aggregated``'s
+    ``audit=`` writes. A failure exits as a results file's would, and
+    writes no record.
+    """
+    from .scenarios._aggregated import (  # noqa: PLC0415 -- folding only
+        InceptionAlignedError,
+        TheFoldRefused,
+    )
+
+    try:
+        model_run = run_model_in_batches(config, batch_size=batch_size, deliver=folding)
+    except IrreducibleCellError as too_large:
+        err_console.print(f"[red]{escape(str(too_large))}[/red]")
+        raise typer.Exit(Status.FINDING) from None
+    except (InceptionAlignedError, TheFoldRefused) as refused:
+        err_console.print(f"[red]{escape(str(refused))}[/red]")
+        raise typer.Exit(Status.FINDING) from None
+    if model_run.status == "error":
+        print(spelled(str(model_run.error_message), lines=True), file=sys.stderr)
+        raise typer.Exit(Status.FINDING)
+    if model_run.metrics is not None:
+        _log_metrics(model_run.metrics)
+    if model_run.route is not None:
+        err_console.print(f"[yellow]{escape(model_run.route)}[/yellow]")
+    if model_run.cut is not None:
+        err_console.print(escape(model_run.cut))
+    model_points = read_model_points(book).collect()
+    result = folding.finish(
+        model_points=model_points,
+        audit=output_file,
+        batch_size=model_run.batch_size or model_points.height,
+    )
+    answer(
+        route=model_run.route,
+        cut=model_run.cut,
+        aggregations=len(result.aggregations),
+        policies=result.n_policies,
+    )
+    policies = "policy" if result.n_policies == 1 else "policies"
+    console.print(
+        f"[bold green]Aggregates saved to {shown(output_file)}[/bold green] "
+        f"({_counted(len(result.aggregations), 'aggregation')} over "
+        f"{result.n_policies} {policies})"
+    )
+
+
+def _run_into_a_results_file(
+    config: ModelRunConfig,
+    output_file: Path,
+    *,
+    batch_size: int | Literal["auto"],
+    book: Path,
+    told_id_column: Sequence[str] | None,
+) -> None:
+    """Run the model over its book in batches, writing each batch's values as it finishes.
+
+    The file is the whole book's at any batch size, with the manifest written
+    after the last row. A failure anywhere -- a policy the model fails on in
+    a later batch, a key pressed, one policy too large for the budget --
+    exits with the whole-book error and leaves no file at the destination
+    and no temporary beside it.
+    """
+    delivery = _ResultsDelivery(output_file, book=book, told_id_column=told_id_column)
+    try:
+        model_run = run_model_in_batches(
+            config, batch_size=batch_size, deliver=delivery
+        )
+    except IrreducibleCellError as too_large:
+        delivery.abandon()
+        err_console.print(f"[red]{escape(str(too_large))}[/red]")
+        raise typer.Exit(Status.FINDING) from None
+    except BaseException:
+        delivery.abandon()
+        raise
+    if model_run.status == "error":
+        delivery.abandon()
+        print(spelled(str(model_run.error_message), lines=True), file=sys.stderr)
+        raise typer.Exit(Status.FINDING)
+    if model_run.metrics is not None:
+        _log_metrics(model_run.metrics)
+    if model_run.route is not None:
+        err_console.print(f"[yellow]{escape(model_run.route)}[/yellow]")
+    if model_run.cut is not None:
+        err_console.print(escape(model_run.cut))
+    delivery.finish(model_run.frame)
+    answer(route=model_run.route, cut=model_run.cut, batch_size=model_run.batch_size)
+    console.print(f"[bold green]Results saved to {shown(output_file)}[/bold green]")
+
+
+class _ResultsDelivery:
+    """Where a batched run's values go: into the results file as each batch finishes.
+
+    The runner hands each batch over in book order (``run_model_in_batches``'s
+    ``deliver``). The first batch opens the file -- a :class:`ResultsFile`,
+    which keeps nothing of a batch once it is written but the columns that
+    may name each row -- and :meth:`finish` writes the manifest after the
+    last row, read off the first batch's frame, the book and those columns, or says in one
+    line why there is none, as :func:`_save_results` says it.
+
+    **One run cannot be streamed.** A column whose type is named only from
+    its values -- an unsigned 64-bit integer is an i64 exactly where every
+    value fits one -- cannot have its manifest read before the end, and a
+    manifest read off the result's empty schema would name a type the values
+    then contradict. That is found on the judged book and the first batch,
+    before anything is written, and the run takes the route
+    it always took: every batch held, and written once with
+    :func:`_save_results`.
+    """
+
+    def __init__(
+        self, path: Path, *, book: Path, told_id_column: Sequence[str] | None
+    ) -> None:
+        """Name the destination and what the manifest will be told."""
+        self._path = path
+        self._book = book
+        self._told = told_id_column
+        self._begin()
+
+    def _begin(self) -> None:
+        """Start with nothing taken: no file, nothing held, no model stated."""
+        self._axis: tuple[str, ...] = ()
+        self._opened = False
+        self._results: ResultsFile | None = None
+        self._held: list[pl.DataFrame] | None = None
+        # The book as the runner read and judged it, for the manifest's digest.
+        self._whole_book: pl.DataFrame | None = None
+        # The model the first batch stated, and the first batch that stated
+        # another, with its fingerprint: no one manifest then names the run.
+        self._delivered = 0
+        self._fingerprint: str | None = None
+        self._differs: tuple[int, str] | None = None
+        self._unfingerprinted = False
+
+    def open(self, frame: "ActuarialFrame | None") -> None:
+        """Decide, from the first batch and the book, whether the run can be streamed.
+
+        Before anything is written. A book column the judging kept unsigned
+        holds a value no i64 carries, so its type is named from its values;
+        a column the model makes is judged on the first batch's frame.
+        """
+        self._opened = True
+        self._axis = _axis_of(frame)
+        self._whole_book = with_integers_as_i64(read_model_points(self._book).collect())
+        kept_unsigned = any(
+            dtype == pl.UInt64 for dtype in self._whole_book.schema.values()
+        )
+        if kept_unsigned or _a_type_named_only_from_its_values(frame, self._book):
+            self._held = []
+
+    def _note_the_model(self, frame: "ActuarialFrame | None") -> None:
+        """Keep the first batch's fingerprint, and the first batch that states another."""
+        self._delivered += 1
+        if frame is None or self._differs is not None or self._unfingerprinted:
+            return
+        try:
+            stated = frame.graph.fingerprint()
+        except UnmappedDtypeError:
+            # No fingerprint names this run at all; the manifest step says
+            # why in its own line, and there is nothing here to compare.
+            self._unfingerprinted = True
+            return
+        if self._fingerprint is None:
+            self._fingerprint = stated
+        elif stated != self._fingerprint:
+            self._differs = (self._delivered, stated)
+
+    def __call__(self, ran: "ModelRunResult") -> None:
+        """Take one batch's values: into the file, or held where the run cannot stream."""
+        if ran.result is None:
+            return
+        if not self._opened:
+            self.open(ran.frame)
+        self._note_the_model(ran.frame)
+        if self._held is not None:
+            self._held.append(ran.result)
+            return
+        if self._results is None:
+            self._results = ResultsFile(
+                self._path,
+                keep=_identity_candidates(ran.result.columns, self._told, self._axis),
+            )
+        self._results.write(ran.result)
+
+    def rehearse(self, rows: pl.DataFrame) -> None:
+        """Write a seed's rows as the file would, to a scratch file, and remove it.
+
+        :func:`~gaspatchio._results_file.rehearse_a_write` beside the
+        destination; the result, what it keeps and the run's state are as
+        they were.
+        """
+        rehearse_a_write(rows, self._path)
+
+    def finish(self, frame: "ActuarialFrame | None") -> None:
+        """Write the manifest after the last row and publish, or write what was held."""
+        if self._held is not None:
+            held, self._held = self._held, None
+            values = pl.concat(held, rechunk=False)
+            refused = _a_type_no_fingerprint_names(frame, self._book, values)
+            if refused is not None:
+                _save_without_a_manifest(values, self._path, refused)
+                return
+            _save_results(
+                values,
+                self._path,
+                frame,
+                book=self._book,
+                told_id_column=self._told,
+                whole_book=self._whole_book if self._cut else None,
+            )
+            return
+        results = self._results
+        if results is None or results.schema is None:
+            message = (
+                "The run delivered no batch, so there are no values to write to "
+                f"{shown(self._path)}."
+            )
+            raise RuntimeError(message)
+        kept = results.kept if results.kept is not None else pl.DataFrame()
+        if self._differs is not None:
+            number, stated = self._differs
+            manifest = None
+            said: _Said | None = _Said(
+                _withheld_line(
+                    f"batch {number} states another model "
+                    f"({short_fingerprint(stated)}) than batch 1 "
+                    f"({short_fingerprint(self._fingerprint or '')}), so no one "
+                    "fingerprint names the run: the model's calculation depends "
+                    "on the rows it is handed. Run it with --batch-size larger "
+                    "than the book to write a manifest."
+                ),
+                console,
+            )
+        else:
+            manifest, said = _a_manifest_for(
+                frame,
+                results.schema,
+                book=self._book,
+                row_identity=_the_row_identity(kept, self._told, self._axis),
+                whole_book=self._whole_book if self._cut else None,
+            )
+        results.finish({} if manifest is None else manifest.to_metadata())
+        if said is not None:
+            said.console.print(said.line)
+        if manifest is not None and self._told and manifest.row_identity is None:
+            console.print(
+                f"[yellow]{escape(_no_identity_recorded(self._told))}[/yellow]"
+            )
+
+    def abandon(self) -> None:
+        """Remove whatever was written; keep nothing held."""
+        self._held = None
+        if self._results is not None:
+            self._results.abandon()
+
+    def restart(self) -> None:
+        """Forget every batch taken, and the file begun: the whole book follows."""
+        self.abandon()
+        self._begin()
+
+    @property
+    def _cut(self) -> bool:
+        """Whether the book reached the file in more than one batch.
+
+        Only then does the manifest digest the book itself: a book that ran
+        whole keeps the digest the export took, the same as the audit's.
+        """
+        return self._delivered > 1
+
+    @property
+    def held(self) -> bool:
+        """Whether this run holds its batches to write them once, rather than streaming."""
+        return self._held is not None
+
+
+def _a_type_named_only_from_its_values(
+    frame: "ActuarialFrame | None", book: Path
+) -> bool:
+    """Say whether the run's manifest can only be read from the values it wrote.
+
+    The values-free export over the first batch's frame, the reading the
+    manifest is taken from at the end: a refusal naming a type that is named
+    from its values says the end is too late to start. Any other refusal
+    leaves the run streaming, and the manifest step says its line at the end.
+    """
+    try:
+        with logger.contextualize(**{_READING_A_MANIFEST: True}):
+            _exported(_exporter_for_a_manifest(frame, book))
+    except UnmappedDtypeError as refused:
+        # Only a width an i64 may or may not carry is named from its values.
+        # Any other type has no neutral name at all: the manifest is withheld
+        # at the end whatever the values, so the run streams.
+        return _too_wide_for_an_i64(frame, refused.column)
+    except Exception:  # the manifest step reports it, at the end
+        return False
+    return False
+
+
+def _too_wide_for_an_i64(frame: "ActuarialFrame | None", column: str | None) -> bool:
+    """Say whether the frame's ``column`` is an integer width an i64 may not carry."""
+    if frame is None or column is None:
+        return False
+    try:
+        dtype = frame.schema.get(column)
+    except Exception:  # no schema, no width to judge
+        return False
+    return dtype is not None and dtype.base_type() in _TOO_WIDE_FOR_I64
+
+
+def _a_type_no_fingerprint_names(
+    frame: "ActuarialFrame | None", book: Path, values: pl.DataFrame
+) -> str | None:
+    """Return why no fingerprint names a held run, read off every value it wrote.
+
+    A held run's frame is its first batch's, and a batch's values can fit a
+    type the whole run's do not: the reading is taken over every value, so a
+    value no i64 carries is found wherever in the book it sits, and the file
+    says so as a whole-book run's says it.
+    """
+    try:
+        with logger.contextualize(**{_READING_A_MANIFEST: True}):
+            _exported(_exporter_for_a_manifest(frame, book), values)
+    except UnmappedDtypeError as refused:
+        move = f" {refused.move}" if refused.move else ""
+        return (
+            f"the model's fingerprint cannot be taken: {_first_sentence(refused)}{move}"
+        )
+    except Exception:  # the manifest step reports it, as it always has
+        return None
+    return None
+
+
+def _identity_candidates(
+    columns: Sequence[str], told: Sequence[str] | None, axis: Sequence[str]
+) -> tuple[str, ...]:
+    """Return the result columns that may name each row: what the manifest reads at the end.
+
+    The columns the command line named, else every name the runner reads as
+    a policy identifier that the results carry (see
+    :func:`~gaspatchio.runner._resolve_id_column`), and the scenario axis
+    the run records -- resolved as :func:`_the_row_identity` resolves them,
+    so that it reaches the same answer over these columns alone.
+    """
+    by_lower = {column.lower(): column for column in columns}
+    if told:
+        named = [by_lower.get(one.lower(), one) for one in told]
+        found = [one for one in dict.fromkeys(named) if one in columns]
+    else:
+        found = [
+            by_lower[candidate]
+            for candidate in _ID_COLUMN_CANDIDATES
+            if candidate in by_lower
+        ]
+    found.extend(column for column in axis if column in columns and column not in found)
+    return tuple(found)
+
+
+@dataclass(frozen=True, slots=True)
+class _Said:
+    """One line a results writer prints, and the console it goes to."""
+
+    line: str
+    console: "Console"
+
+
+def _a_manifest_for(
+    frame: "ActuarialFrame | None",
+    written: pl.DataFrame,
+    *,
+    book: Path | Sequence[str],
+    row_identity: Sequence[str] | None,
+    whole_book: pl.DataFrame | None = None,
+) -> "tuple[ResultManifest | None, _Said | None]":
+    """Return the results manifest, or None and the one line saying why there is none.
+
+    The same reading, and the same two lines, as :func:`_save_results`: the
+    manifest step's own refusal keeps its plain line, and anything else is a
+    defect whose line is red, names the exception, and sends the traceback to
+    the log.
+    """
+    try:
+        exporter = _exporter_for_a_manifest(frame, book)
+        with logger.contextualize(**{_READING_A_MANIFEST: True}):
+            manifest = _final_schema_manifest(
+                exporter, written, row_identity=row_identity
+            )
+            if whole_book is not None:
+                manifest = _digested_over(manifest, exporter, whole_book)
+    except _ManifestWithheldError as withheld:
+        return None, _Said(_withheld_line(str(withheld)), console)
+    except Exception as failed:  # the values are kept whatever the manifest meets
+        return None, _Said(_failed_line(failed), err_console)
+    return manifest, None
+
+
+def _digested_over(
+    manifest: "ResultManifest",
+    exporter: GraphExporter,
+    whole_book: pl.DataFrame,
+    values: pl.DataFrame | None = None,
+) -> "ResultManifest":
+    """Return the manifest with its book digest taken over the whole book.
+
+    A batched run states its model from the first batch's frame, whose data
+    is that batch: the digest is taken again over every policy, of the
+    columns the document says it digested and by the same grammar, so the
+    file names the book the run was handed and not its first batch.
+    ``values`` are the held run's, where it held them: a type named only
+    from its values is named from them here too.
+    """
+    stated = _exported(exporter, values).get("book")
+    columns = stated.get("columns") if isinstance(stated, dict) else None
+    if not isinstance(columns, list):
+        return manifest
+    named = [str(column) for column in columns if column in whole_book.columns]
+    digest = digest_of_inputs(with_integers_as_i64(whole_book.select(named)), named)
+    return replace(manifest, inputs_digest=digest)
+
+
+def _withheld_line(why: str) -> str:
+    """Return the line saying a file went out without a manifest, and why."""
+    return f"[yellow]Saved without a manifest: {escape(why)}[/yellow]"
+
+
+def _failed_line(failed: Exception) -> str:
+    """Return the red line for a manifest that could not be built, logging the traceback."""
+    said = " ".join(str(failed).split())
+    logger.opt(exception=failed).error(
+        "The results manifest could not be built, and the results were "
+        "written without one. The traceback says where it failed."
+    )
+    return (
+        "[red]Saved without a manifest: building it failed with "
+        f"{type(failed).__name__}: {escape(said)}[/red]"
+    )
 
 
 # Why a results file went out without a manifest, where the run handed back
@@ -589,7 +1451,7 @@ def _columns_the_file_carries(path: Path) -> list[str]:
     The one fact about a run the finished frame cannot supply. A model that
     rebuilds its frame in setup comes back holding names the file never
     carried, and only a caller that read the file can tell those apart from
-    the book's own. ``calc-graph`` hands its exporter the names of the file
+    the book's own. ``audit export`` hands its exporter the names of the file
     it read, so both commands fold a rebuilt frame alike. Both read the file
     through :func:`~gaspatchio.util.read_model_points`, so a CSV book's
     columns are typed alike by both -- inferred from its first 10,000 rows --
@@ -605,6 +1467,7 @@ def _save_results(
     *,
     book: Path | Sequence[str],
     told_id_column: str | Sequence[str] | None = None,
+    whole_book: pl.DataFrame | None = None,
 ) -> GraphExporter | None:
     """Write the results with a manifest saying what produced them, or say why not.
 
@@ -633,6 +1496,9 @@ def _save_results(
         told_id_column: The policy id column the command line named, if it
             named one; otherwise the runner's own resolution decides (see
             :func:`_the_row_identity`).
+        whole_book: The book a batched run was cut from, where it was cut:
+            the frame is the first batch's, so the digest is taken over this
+            instead (:func:`_digested_over`).
 
     Returns:
         The exporter the manifest was read through, for a command that goes
@@ -649,20 +1515,14 @@ def _save_results(
                 values,
                 row_identity=_the_row_identity(values, told_id_column, _axis_of(frame)),
             )
+            if whole_book is not None:
+                manifest = _digested_over(manifest, exporter, whole_book, values)
     except _ManifestWithheldError as withheld:
         _save_without_a_manifest(values, path, str(withheld))
         return exporter
     except Exception as failed:  # the values are kept whatever the manifest meets
         values.write_parquet(path)
-        said = " ".join(str(failed).split())
-        err_console.print(
-            "[red]Saved without a manifest: building it failed with "
-            f"{type(failed).__name__}: {escape(said)}[/red]"
-        )
-        logger.opt(exception=failed).error(
-            "The results manifest could not be built, and the results were "
-            "written without one. The traceback says where it failed."
-        )
+        err_console.print(_failed_line(failed))
         return exporter
     write_with_manifest(values, manifest, path)
     if told_id_column and manifest.row_identity is None:
@@ -775,7 +1635,7 @@ def _axis_of(frame: "ActuarialFrame | None") -> tuple[str, ...]:
 def _save_without_a_manifest(values: pl.DataFrame, path: Path, why: str) -> None:
     """Write the results as plain Parquet, and say in one line why there is no manifest."""
     values.write_parquet(path)
-    console.print(f"[yellow]Saved without a manifest: {escape(why)}[/yellow]")
+    console.print(_withheld_line(why))
 
 
 def _every_node_result(
@@ -798,7 +1658,7 @@ def _every_node_result(
             "[red]This run did not hand back the frame it finished on, so "
             "there is no calculation log to bind node ids to columns.[/red]"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
 
     finished = model_run.result
     identity = (
@@ -813,6 +1673,7 @@ def _every_node_result(
     reference, manifest = _reference_from_collection(
         frame, every_node=True, row_identity=identity
     )
+    answer(nodes=len(manifest.columns))
     if output_file is not None:
         write_with_manifest(reference, manifest, output_file)
         console.print(
@@ -822,82 +1683,131 @@ def _every_node_result(
     return reference
 
 
-@app.command(
-    name="run-single-policy",
-    help=(
-        "Execute an actuarial model for a single policy.\n\n"
-        "The policy runs alone; where the model reads across rows -- a share of "
-        "the book's sum assured, a grid sized from the rows -- the whole book "
-        "runs and the policy is selected from it, and the command says so.\n\n"
-        "For a spreadsheet of one policy -- every column it computed, period "
-        "by period, each with its formula -- run gspio calc-graph model.py "
-        "data.parquet --policies id:ID --xlsx policy.xlsx"
-    ),
-    rich_help_panel="Model Execution",
-)
-def run_single_policy(
-    code_path: Annotated[
-        Path,
-        typer.Argument(
-            help="Path to the model code file",
-            exists=True,
-            file_okay=True,
-            dir_okay=False,
-            readable=True,
-            resolve_path=True,
-        ),
-    ],
-    model_points_path: Annotated[
-        Path,
-        typer.Argument(
-            help="Path to model points file (.parquet or .csv)",
-            exists=True,
-            file_okay=True,
-            dir_okay=False,
-            readable=True,
-            resolve_path=True,
-        ),
-    ],
-    policy_id: Annotated[str, typer.Argument(help="Policy ID to run the model for")],
-    mode: Annotated[
-        str,
-        typer.Option(
-            "--mode",
-            "-m",
-            help=_MODEL_MODE_HELP,
-            autocompletion=mode_complete,
-            callback=_known_mode,
-            rich_help_panel="Execution Options",
-        ),
-    ] = "debug",
-    policy_id_column: Annotated[
-        str | None,
-        typer.Option(
-            "--policy-id-column",
-            help=(
-                f"Name of the policy ID column. Omitted: {_ID_CANDIDATES_HELP}; "
-                "a book keyed by another column is refused, naming these"
-            ),
-            rich_help_panel="Execution Options",
-        ),
-    ] = None,
-    first_n: Annotated[int, _FIRST_COLUMNS_OPTION] = 5,
-    last_n: Annotated[int, _LAST_COLUMNS_OPTION] = 10,
-    start_at: Annotated[int, _START_COLUMN_OPTION] = 0,
-    rows: Annotated[int, _DISPLAY_ROWS_OPTION] = 15,
-    output_file: Annotated[Path | None, _MODEL_RESULTS_OPTION] = None,
+def _refuse_beside_one_policy(
+    *,
+    every_node: bool,
+    batch_size: str | None,
+    memory_limit: str | None,
+    aggregate: Path | None,
+    align: str | None,
 ) -> None:
-    """Execute an actuarial model for a single policy ID.
+    """Refuse an option of a whole-book run told beside ``--policies``."""
+    told = [
+        name
+        for name, value in (
+            ("--every-node", every_node),
+            ("--batch-size", batch_size),
+            ("--memory-limit", memory_limit),
+            ("--aggregate", aggregate),
+            ("--align", align),
+        )
+        if value
+    ]
+    if told:
+        msg = (
+            f"{told[0]} shapes a run of the whole book, and --policies shows "
+            f"one policy: leave {told[0]} out, or --policies."
+        )
+        raise typer.BadParameter(msg)
 
-    [bold green]Example:[/bold green]
-        gspio run-single-policy model_calculation.py model-points.parquet 1
 
-    [bold]Column display options:[/bold]
-        -s: Start at column index (0-based)
-        -f: Show first n columns (from start position if -s specified)
-        -l: Show last n columns
+def _the_one_policy(
+    model_points_path: Path, asked: list[str], told_columns: list[str] | None
+) -> str:
+    """Return the id of the one policy ``--policies`` names, read as audit export reads it.
+
+    A selection that names nothing exits 3, as audit export's does; one that
+    names several is refused, since the per-period view is of one policy.
     """
-    _refuse_an_output_with_no_place(("--results", output_file))
+    book = read_model_points(model_points_path).collect()
+    try:
+        id_column = _resolve_id_column(
+            book.columns, told_columns[0] if told_columns else None
+        )
+        _refuse_an_id_the_book_lacks(
+            asked, book, id_column=id_column, source=model_points_path.name
+        )
+        chosen = select_policies(
+            asked, book=book, id_column=id_column, source=model_points_path.name
+        )
+    except (PolicyNotFoundError, PolicySelectionError) as refusal:
+        err_console.print(f"[red]{escape(str(refusal))}[/red]")
+        raise typer.Exit(_the_status_of(refusal)) from None
+    if len(chosen) > 1:
+        err_console.print(
+            f"[red]--policies names {len(chosen):,} policies, and run shows "
+            "one policy period by period: name one, or write the book with -o "
+            "and read their rows, or take them into an audit file with gspio "
+            "audit export --policies.[/red]"
+        )
+        raise typer.Exit(Status.NO_ANSWER)
+    (one,) = chosen
+    assert one.policy_id is not None  # noqa: S101 -- an id column was resolved
+    return one.policy_id
+
+
+def _ids_asked_for(asked: Sequence[str]) -> list[str]:
+    """Return the policy ids ``--policies`` names, read by audit export's grammar.
+
+    A slice, ``all`` and ``spread:`` name rows rather than ids; ``id:X`` is one
+    id verbatim; anything else is an id, or a comma-separated run of them.
+    """
+    ids: list[str] = []
+    for term in (spec.strip() for spec in asked):
+        if _SLICE.match(term) or term == _ALL or term.startswith(_SPREAD):
+            continue
+        if term.startswith(_LITERAL):
+            ids.append(term.removeprefix(_LITERAL))
+            continue
+        ids.extend(part.strip() for part in term.split(",") if part.strip())
+    return ids
+
+
+def _refuse_an_id_the_book_lacks(
+    asked: Sequence[str], book: pl.DataFrame, *, id_column: str, source: str
+) -> None:
+    """Refuse, exit 3, a policy id ``run --policies`` names that the book does not hold.
+
+    Said as a run says it -- the policy is not in the book, and which column
+    was read -- rather than in the words audit export uses for the policy
+    axis of an audit file, which a plain run does not write.
+    """
+    held = [None if value is None else str(value) for value in book[id_column]]
+    present = {one for one in held if one is not None}
+    for wanted in _ids_asked_for(asked):
+        if wanted in present:
+            continue
+        some = [one for one in held if one is not None][:_IDS_SHOWN]
+        why = (
+            f"Policy {wanted!r} is not in the book: {source} holds "
+            f"{len(held):,} policies, and none has {wanted!r} in column "
+            f"{id_column!r}. Ids it holds include: {some}. Name one of them, "
+            "give --policy-id-column where the id is in another column, or "
+            "count rows instead -- ':1' is the first policy."
+        )
+        err_console.print(f"[red]{escape(why)}[/red]")
+        raise typer.Exit(Status.NOTHING_SELECTED)
+
+
+# How many of the book's ids a refusal of an id it lacks names.
+_IDS_SHOWN: Final = 5
+
+
+def _show_one_policy(
+    code_path: Path,
+    model_points_path: Path,
+    policy_id: str,
+    *,
+    mode: str,
+    policy_id_column: str | None,
+    first_n: int,
+    last_n: int,
+    start_at: int,
+    rows: int,
+    output_file: Path | None,
+) -> None:
+    """Run the model for one policy and show it period by period, or write it to -o."""
+    _refuse_an_output_with_no_place(("--output", output_file))
     with console.status(
         f"[bold green]Loading model for policy {policy_id}...",
     ) as status:
@@ -916,22 +1826,27 @@ def run_single_policy(
         model_run = run_single_policy_func(config, policy_id)
     except PolicyNotFoundError as refusal:
         err_console.print(f"[red]{escape(str(refusal))}[/red]")
-        raise typer.Exit(_EXIT_REFUSED_SELECTION) from None
+        raise typer.Exit(Status.NOTHING_SELECTED) from None
 
     # Check if the model run failed
     if model_run.status == "error":
         # Display the error message
         print(spelled(str(model_run.error_message), lines=True), file=sys.stderr)
-        sys.exit(1)
+        raise typer.Exit(Status.FINDING)
 
     # The model read across rows, so the policy was selected from a run of
     # the whole book rather than run alone, and the command says so.
+    answer(policy=policy_id, route=model_run.route)
     if model_run.route is not None:
         console.print(f"[yellow]{escape(model_run.route)}.[/yellow]")
 
+    # Errors the run returned are a finding, as a model that raised is: the
+    # policy's values are not shown beside them, and the status says so.
     if model_run.errors:
-        logger.error(f"Errors occurred during single policy run: {model_run.errors}")
-    elif model_run.result is not None and not model_run.result.is_empty():
+        for said in model_run.errors:
+            err_console.print(f"[red]{escape(spelled(str(said), lines=True))}[/red]")
+        raise typer.Exit(Status.FINDING)
+    if model_run.result is not None and not model_run.result.is_empty():
         # One policy's results, with the manifest saying which model, which
         # book -- that policy's own rows -- and which versions produced them.
         if output_file is not None:
@@ -986,6 +1901,15 @@ def run_single_policy(
         final_transposed_cols_to_print = first_transposed_cols + [
             col for col in last_transposed_cols if col not in combined_transposed_set
         ]
+
+        if answering_in_json():
+            shown_columns = final_transposed_cols_to_print or transposed_columns
+            answer(
+                periods=transposed_result.height,
+                columns=shown_columns,
+                records=transposed_result.select(shown_columns).head(rows).to_dicts(),
+            )
+            return
 
         # Configure Polars display and print
         with pl.Config(
@@ -1051,8 +1975,8 @@ def main(
         Enable shell completion: [cyan]gspio --install-completion[/cyan]
 
     [bold]Common Usage:[/bold]
-        Run full model: [cyan]gspio run-model model.py data.parquet[/cyan]
-        Run single policy: [cyan]gspio run-single model.py data.parquet 123[/cyan]
+        Run full model: [cyan]gspio run model.py data.parquet[/cyan]
+        Run single policy: [cyan]gspio run model.py data.parquet --policies 123[/cyan]
     """
 
 
@@ -1087,8 +2011,17 @@ def _log_metrics(metrics: RunMetrics) -> None:
     logger.trace("=====================\n")
 
 
+app.command(
+    name="grade",
+    epilog=GRADE_EPILOG,
+    help=GRADE_HELP,
+    rich_help_panel="Model Execution",
+)(grade)
+
+
 @app.command(
     name="describe",
+    epilog=exits(),
     help="Describe the structure of a data file",
     rich_help_panel="Data Inspection",
 )
@@ -1112,15 +2045,8 @@ def describe(
             rich_help_panel="Table Options",
         ),
     ] = None,
-    json_output: Annotated[
-        bool,
-        typer.Option(
-            "--json",
-            "-j",
-            help="Output structured JSON for LLM consumption",
-            rich_help_panel="Output Options",
-        ),
-    ] = False,
+    json_output: JsonOutput = False,
+    output_file: _ReportFile = None,
 ) -> None:
     """Describe the structure of a data file.
 
@@ -1138,6 +2064,8 @@ def describe(
         gspio describe data.csv --value-column custom_rate
         gspio describe data.parquet --json
     """
+    refuse_an_output_with_no_place(output_file)
+    refuse_one_file_named_twice([("--output", output_file)], [("FILE_PATH", file_path)])
     df = _read_or_refuse(file_path)
     file_path = file_path.resolve()
     with console.status("[bold green]Analyzing file..."):
@@ -1146,10 +2074,13 @@ def describe(
         except ValueColumnError as exc:
             raise typer.BadParameter(spelled(str(exc))) from exc
 
-        if json_output:
+        if json_output or output_file is not None:
             response = build_describe_response(description, _code_examples(description))
-            print(response.model_dump_json(indent=2))
-            return
+            report = response.model_dump_json(indent=2)
+            store_report(report, output_file)
+            if json_output:
+                print(report)
+                return
 
         _print_description(description)
 
@@ -1202,7 +2133,7 @@ def _read_or_refuse(file_path: Path) -> pl.DataFrame:
     err_console.print(
         spelled(refusal), style="red", markup=False, highlight=False, soft_wrap=True
     )
-    raise typer.Exit(_EXIT_UNREADABLE)
+    raise typer.Exit(Status.NO_ANSWER)
 
 
 def _why_describe_cannot_read(file_path: Path) -> str | None:
@@ -1723,9 +2654,9 @@ def _named_at(tier: str, node_ids: tuple[str, ...]) -> str:
 def _refuse_an_output_with_no_place(*outputs: tuple[str, Path | None]) -> None:
     """Refuse, before anything is written, an output that has no place to go.
 
-    ``gspio sheet -o report/policy.xlsx`` with no ``report/`` raised a
-    ``FileNotFoundError`` traceback, ``run-model -o`` did so after the whole
-    model had run, and ``calc-graph --xlsx`` did so after the artifact was
+    ``gspio audit sheet -o report/policy.xlsx`` with no ``report/`` raised a
+    ``FileNotFoundError`` traceback, ``run -o`` did so after the whole
+    model had run, and ``audit export --xlsx`` did so after the artifact was
     already on disk, leaving half a run's files behind; an ``-o`` naming a
     directory failed the same ways. No command creates a directory for its
     output, so every output a command was given is checked here, before the
@@ -1739,12 +2670,52 @@ def _refuse_an_output_with_no_place(*outputs: tuple[str, Path | None]) -> None:
         why = no_place_for_a_file(flag, path)
         if why is not None:
             err_console.print(f"[red]{escape(why)}[/red]")
-            raise typer.Exit(_EXIT_UNREADABLE)
+            raise typer.Exit(Status.NO_ANSWER)
 
 
-@app.command(
-    name="calc-graph",
-    help="Generate a calculation graph from a model run",
+def _refuse_results_written_over(
+    results: Path | None, output: Path, *, replace: bool
+) -> None:
+    """Refuse a ``--results`` that would write over a file this export did not write.
+
+    ``audit verify --results`` and ``audit diff --results`` read the file they
+    are given, and ``audit export --results`` writes it: an agent who named its
+    base results there, to be compared with, had them replaced by the run's
+    own and found a disagreement that was never there. So an existing file is
+    written over only where it is the results file the audit file at ``-o``
+    records, read as ``audit verify`` reads it -- this export run again -- or
+    where ``--replace-results`` says to. A file that is not there, or a
+    re-run of the same export, is written as before.
+    """
+    if results is None or replace or not results.exists():
+        return
+    if output.is_file():
+        try:
+            document = json.loads(output.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            document = None
+        if isinstance(document, dict):
+            report = verify_artifact(document, results=results)
+            if any(
+                check.name == "results" and check.outcome == "agree"
+                for check in report.checks
+            ):
+                return
+    refusal = (
+        f"--results {results.name} names a file that is already there, and "
+        "audit export writes its results there: it does not read them. audit "
+        "verify --results and audit diff --results are the commands that read "
+        "a results file. Name a new file, or add --replace-results to write "
+        "over this one."
+    )
+    err_console.print(f"[red]{escape(refusal)}[/red]")
+    raise typer.Exit(Status.NO_ANSWER)
+
+
+@audit_app.command(
+    name="export",
+    epilog=exits(Status.FINDING, Status.NOTHING_SELECTED),
+    help="Run a model and write its audit file: every calculation, what it read, and the values of the policies asked for",
     rich_help_panel="Audit",
 )
 def calc_graph(
@@ -1773,10 +2744,9 @@ def calc_graph(
     output_file: Annotated[
         Path,
         typer.Option(
-            "--artifact",
             "--output",
             "-o",
-            help="Save the calculation graph artifact as JSON",
+            help="Save the audit file as JSON",
             rich_help_panel="Output Options",
         ),
     ] = Path("calc_graph.json"),
@@ -1784,10 +2754,11 @@ def calc_graph(
         Path | None,
         typer.Option(
             "--results",
-            "--output-file",
             help=(
                 "Also save the finished frame to this parquet file, and name "
-                "it in the artifact by path and content hash"
+                "it in the audit file by path and content hash. Written, never "
+                "read: a file already there is written over only where the "
+                "audit file at -o records it, or with --replace-results"
             ),
             # Resolved, for the reason the model-points path is: the envelope
             # writes this file's path against the model's root, and a path
@@ -1797,6 +2768,18 @@ def calc_graph(
             rich_help_panel="Output Options",
         ),
     ] = None,
+    replace_results: Annotated[
+        bool,
+        typer.Option(
+            "--replace-results",
+            help=(
+                "Write the results over a file --results names that is already "
+                "there. Without it, an existing file is written over only where "
+                "it is the results file the audit file at -o records"
+            ),
+            rich_help_panel="Output Options",
+        ),
+    ] = False,
     html: Annotated[
         Path | None,
         typer.Option(
@@ -1822,7 +2805,7 @@ def calc_graph(
         typer.Option(
             "--xlsx",
             help=(
-                "Also lay the policies the artifact carries out as one .xlsx "
+                "Also lay the policies the audit file carries out as one .xlsx "
                 "workbook: each policy's timeline with its formulas, its single "
                 "values, the nodes, the edges and the assumption bases, every "
                 "number the run's own double and nothing recalculating"
@@ -1836,7 +2819,7 @@ def calc_graph(
         typer.Option(
             "--policies",
             help=(
-                "Which model points the artifact carries values for, read by "
+                "Which model points the audit file carries values for, read by "
                 "the term's own shape and first match winning: ':30', "
                 "'3:40', '::10' and '-5:' are row positions, with Python's "
                 "slice semantics; 'all' is every policy; 'spread:5@column' "
@@ -1905,15 +2888,6 @@ def calc_graph(
                 "period takes the fold down its timeline and the entry "
                 "records that it did"
             ),
-            rich_help_panel="Execution Options",
-        ),
-    ] = None,
-    policy_id: Annotated[
-        str | None,
-        typer.Option(
-            "--policy-id",
-            "-p",
-            help="One policy ID, the older spelling of --policies <id>",
             rich_help_panel="Execution Options",
         ),
     ] = None,
@@ -1988,7 +2962,7 @@ def calc_graph(
         typer.Option(
             "--profile",
             help=(
-                "Which conformance profile the artifact claims: 'audit' is the "
+                "Which conformance profile the audit file claims: 'audit' is the "
                 "account of the model, 'executable' adds the calculation itself"
             ),
             rich_help_panel="Output Options",
@@ -1999,7 +2973,7 @@ def calc_graph(
         typer.Option(
             "--source/--no-source",
             help=(
-                "Whether the model's own text travels in the artifact, one "
+                "Whether the model's own text travels in the audit file, one "
                 "entry per file its calculations were written in. Off keeps "
                 "every path and fingerprint and records the text as withheld"
             ),
@@ -2011,7 +2985,7 @@ def calc_graph(
         typer.Option(
             "--versions/--no-versions",
             help=(
-                "Whether the artifact states the library versions that "
+                "Whether the audit file states the library versions that "
                 "produced its values, and the installed packages the model "
                 "imports. Off records them as withheld, for a document "
                 "committed as a golden; with --scenarios, the run's own "
@@ -2027,18 +3001,19 @@ def calc_graph(
             help=(
                 "Whether a column the model wrote over keeps what the replaced "
                 "definition produced: the frame spends the memory to carry "
-                "those values, the artifact writes them under 'retained: true'"
+                "those values, the audit file writes them under 'retained: true'"
             ),
             rich_help_panel="Output Options",
         ),
     ] = True,
+    json_output: JsonOutput = False,
 ) -> None:
-    """Generate a calculation graph from a model run.
+    """Run a model and write its audit file.
 
     This command runs the model in debug mode to capture its calculation log,
-    then exports it as JSON for visualization and analysis.
+    then writes it as the audit file: JSON for review, analysis and the page.
 
-    ``--policies`` says which model points the artifact carries values for
+    ``--policies`` says which model points the audit file carries values for
     and ``--period`` narrows them to one point of the projection timeline.
     Either way the document says which, and a period the projection never
     reaches is refused with the length it actually runs to.
@@ -2063,8 +3038,7 @@ def calc_graph(
     one row is refused rather than resolved to the first.
 
     The option repeats and the results are unioned, keeping the first
-    occurrence of a policy named twice. ``--policy-id 7`` is the older
-    spelling of ``--policies 7`` and still works.
+    occurrence of a policy named twice.
 
     **A selection chooses which policies are sampled, never which are
     computed.** The model runs the whole book whatever is selected, exactly
@@ -2081,7 +3055,7 @@ def calc_graph(
     records it on every entry of the axis; the two are different things and
     the document says them separately.
 
-    Unpinned you always get the first thing: with no selection the artifact
+    Unpinned you always get the first thing: with no selection the audit file
     carries the first row of the file, which is not a representative policy
     but where the data happened to put it. Nothing here picks a policy for
     you -- no ranking column is inferred and no cohorts are built -- because
@@ -2100,7 +3074,7 @@ def calc_graph(
     :1`` -- or narrow to the scenario you mean with ``--filter``, which the
     envelope records on every entry of the axis.
 
-    ``--scenarios run_scenarios.py`` is how a scenario run gets an artifact
+    ``--scenarios run_scenarios.py`` is how a scenario run gets an audit file
     at all. The model reads ``scenario_id`` and dispatches on it, but the
     *plan* is what cross-joins the axis, stacks the shocked bases and folds
     each scenario's total, so a command that ran the model alone would
@@ -2132,7 +3106,7 @@ def calc_graph(
     sweep is read off and what its script prints, and a second fold by a
     second driver would put two answers to one question on one axis.
 
-    The run also writes its own record beside the artifact --
+    The run also writes its own record beside the audit file --
     ``model.run.audit.json`` for ``-o model.audit.json`` or ``-o model.json``:
     which plan was run, which scenarios, what each folded -- and the
     envelope names that file by path and digest the way it names the
@@ -2165,8 +3139,8 @@ def calc_graph(
     the envelope's own ``filter``. The fold reads the whole book whatever
     ``--filter`` narrowed the samples to, and each entry says which it was.
 
-    ``--results`` (also ``--output-file``) writes the finished frame to Parquet the way
-    ``run-model`` does and names it in the artifact by path and content
+    ``--results`` writes the finished frame to Parquet the way
+    ``gspio run -o`` does and names it in the audit file by path and content
     hash, so one run produces both the numbers and the account of them.
     Without it nothing is written and the document names no results.
 
@@ -2180,7 +3154,7 @@ def calc_graph(
     every fingerprint and records the text as withheld, which is a decision
     the file states rather than a gap a reader has to notice.
 
-    The artifact states what produced its values -- the core and its
+    The audit file states what produced its values -- the core and its
     compiled extension, each by version, the extension's sha256, Polars,
     Python and the platform, the six a results file's manifest states -- and
     each installed package the model imports, by version. ``--no-versions``
@@ -2204,463 +3178,515 @@ def calc_graph(
     because it costs an evaluation of both branches of every conditional.
 
     [bold green]Example:[/bold green]
-        gspio calc-graph model.py data.parquet
-        gspio calc-graph model.py data.parquet --artifact graph.json
-        gspio calc-graph model.py data.parquet --branches
-        gspio calc-graph model.py data.parquet --policies id:POL-7 --xlsx policy.xlsx
-        gspio calc-graph model.py data.parquet --results results.parquet
-        gspio calc-graph model.py data.parquet --profile executable
-        gspio calc-graph model.py data.parquet --no-source
-        gspio calc-graph model.py data.parquet --no-versions
-        gspio calc-graph model.py data.parquet --no-retain-superseded
-        gspio calc-graph model.py data.parquet --policies 1,7,42
-        gspio calc-graph model.py data.parquet --policies :30
-        gspio calc-graph model.py data.parquet --policies spread:5@sum_assured
-        gspio calc-graph model.py data.parquet --policies all --max-size 52428800
-        gspio calc-graph model.py data.parquet --portfolio
-        gspio calc-graph model.py data.parquet --portfolio-by sum:pv_net_cf,net_cf
-        gspio calc-graph model.py data.parquet --scenarios run_scenarios.py
-        gspio calc-graph model.py data.parquet --scenarios run_scenarios.py --policies :3
-        gspio calc-graph model.py data.parquet -p "123" -o debug_graph.json
-        gspio calc-graph model.py data.parquet -p "123" --period 37
-        gspio calc-graph model.py data.parquet -p "1" -f "col('year') == 1"
-        gspio calc-graph model.py data.parquet -p "1" -f "(col('year') == 1) & (col('month') == 3)"
+        gspio audit export model.py data.parquet
+        gspio audit export model.py data.parquet -o graph.json
+        gspio audit export model.py data.parquet --branches
+        gspio audit export model.py data.parquet --policies id:POL-7 --xlsx policy.xlsx
+        gspio audit export model.py data.parquet --results results.parquet
+        gspio audit export model.py data.parquet --profile executable
+        gspio audit export model.py data.parquet --no-source
+        gspio audit export model.py data.parquet --no-versions
+        gspio audit export model.py data.parquet --no-retain-superseded
+        gspio audit export model.py data.parquet --policies 1,7,42
+        gspio audit export model.py data.parquet --policies :30
+        gspio audit export model.py data.parquet --policies spread:5@sum_assured
+        gspio audit export model.py data.parquet --policies all --max-size 52428800
+        gspio audit export model.py data.parquet --portfolio
+        gspio audit export model.py data.parquet --portfolio-by sum:pv_net_cf,net_cf
+        gspio audit export model.py data.parquet --scenarios run_scenarios.py
+        gspio audit export model.py data.parquet --scenarios run_scenarios.py --policies :3
+        gspio audit export model.py data.parquet --policies 123 -o debug_graph.json
+        gspio audit export model.py data.parquet --policies 123 --period 37
+        gspio audit export model.py data.parquet --policies 1 -f "col('year') == 1"
+        gspio audit export model.py data.parquet --policies 1 -f "(col('year') == 1) & (col('month') == 3)"
 
     [bold]Output:[/bold]
         The generated JSON contains nodes (inputs and computed columns) and edges
         (dependencies between columns) that can be visualized with graph tools.
     """
-    # Every file this run writes goes into a directory that is there, checked
-    # before the model starts: a workbook refused after the artifact was
-    # written leaves half a run's files behind.
-    _refuse_an_output_with_no_place(
-        ("--artifact", output_file),
-        ("--results", results_file),
-        ("--html", html),
-        ("--xlsx", xlsx),
-    )
-    # The model runs ONCE, here. The graph is an account of the same
-    # execution the values were read off, which is the only way the two can
-    # be filed together: an export ties a superseded definition's values to
-    # the frame its own collect produced, by identity and not by shape, so a
-    # document built from a second run of the same model carries no retained
-    # definition at all -- whatever either lever is set to.
-    config = ModelRunConfig(
-        directory=code_path.parent,
-        model_file=code_path.name,
-        model_points_file=str(model_points_path),
-        mode="debug",  # Must be debug to capture graph
-        # The first identity column names a policy; a second, a scenario's,
-        # is recorded with it in the results file, as run-model records it.
-        id_column_name=policy_id_column[0] if policy_id_column else None,
-    )
-    data_path = config.directory / config.model_points_file
-
-    # ``--policy-id 7`` is the older spelling of ``--policies 7``, so it
-    # joins the list rather than sitting beside it: two ways of naming a
-    # policy that reached the selector by two routes would be two selectors.
-    # It goes first because it is the one a caller typed as the main pin.
-    asked = [policy_id, *(policies or [])] if policy_id else list(policies or [])
-
-    # Two folds of one book would be two answers to one question. A
-    # scenario run folds through the plan's own aggregations -- which is
-    # where a sweep's totals come from and what its script prints -- so a
-    # --portfolio beside it would put a second set of entries on the axis,
-    # taken by a second driver, under names a reader could not tell apart.
-    if scenarios is not None and (portfolio or portfolio_by):
-        err_console.print(
-            "[red]"
-            + escape(
-                "--scenarios already folds the book: the plan's own "
-                "aggregations are the totals a sweep is read off, and they "
-                "become the fold entries on the policy axis. --portfolio "
-                "would fold it a second time with a second set of "
-                "accumulators, and the axis would carry two answers to one "
-                "question. Declare the totals you want in the plan's "
-                "aggregations=, or export without --scenarios to fold the "
-                "book on its own."
-            )
-            + "[/red]"
+    with answering(json_output=json_output, consoles=(console,)):
+        # Every file this run writes goes into a directory that is there, checked
+        # before the model starts: a workbook refused after the artifact was
+        # written leaves half a run's files behind.
+        _refuse_an_output_with_no_place(
+            ("--output", output_file),
+            ("--results", results_file),
+            ("--html", html),
+            ("--xlsx", xlsx),
         )
-        raise typer.Exit(_EXIT_REFUSED_SELECTION)
+        refuse_one_file_named_twice(
+            [
+                ("--output", output_file),
+                ("--results", results_file),
+                ("--html", html),
+                ("--xlsx", xlsx),
+            ],
+            [
+                ("CODE_PATH", code_path),
+                ("MODEL_POINTS_PATH", model_points_path),
+                ("--scenarios", scenarios),
+            ],
+        )
+        _refuse_results_written_over(results_file, output_file, replace=replace_results)
+        # The model runs ONCE, here. The graph is an account of the same
+        # execution the values were read off, which is the only way the two can
+        # be filed together: an export ties a superseded definition's values to
+        # the frame its own collect produced, by identity and not by shape, so a
+        # document built from a second run of the same model carries no retained
+        # definition at all -- whatever either lever is set to.
+        config = ModelRunConfig(
+            directory=code_path.parent,
+            model_file=code_path.name,
+            model_points_file=str(model_points_path),
+            mode="debug",  # Must be debug to capture graph
+            # The first identity column names a policy; a second, a scenario's,
+            # is recorded with it in the results file, as gspio run records it.
+            id_column_name=policy_id_column[0] if policy_id_column else None,
+        )
+        data_path = config.directory / config.model_points_file
 
-    # The exporter the results file's manifest was read through, where one
-    # was written: the document below goes through it too, so both files
-    # state one fingerprint and the book is digested once.
-    exporter: GraphExporter | None = None
-    # A refusal raised by the run names the policy by the column the export
-    # was told, as run-model's does (errors/policy_locator.py).
-    with (
-        console.status(
-            "[bold green]Running model in debug mode to capture graph..."
-        ) as status,
-        telling_the_policy_id_column(config.id_column_name),
-    ):
-        try:
-            # Read as ``gspio run-model`` and ``gspio verify`` read it, by
-            # the one reader all three call: the book's digest is taken over
-            # this frame, and a run over the file, or a reviewer holding it,
-            # has to reach the same frame from it.
-            df = book_from_file(data_path)
+        asked = list(policies or [])
 
-            # The plan, where one was named, read before anything runs: the
-            # selection is made over the rows the run will have, and on a
-            # scenario run those are the cross-join's rather than the
-            # book's. Nothing of the model has started yet, so a script
-            # that declares no plan is refused having spent nothing.
-            declared = open_the_script(scenarios) if scenarios else None
-            model_func = (
-                None
-                if declared is not None
-                else load_model_from_path(
-                    config.directory / config.model_file,
-                    config.model_function_name,
+        # Two folds of one book would be two answers to one question. A
+        # scenario run folds through the plan's own aggregations -- which is
+        # where a sweep's totals come from and what its script prints -- so a
+        # --portfolio beside it would put a second set of entries on the axis,
+        # taken by a second driver, under names a reader could not tell apart.
+        if scenarios is not None and (portfolio or portfolio_by):
+            err_console.print(
+                "[red]"
+                + escape(
+                    "--scenarios already folds the book: the plan's own "
+                    "aggregations are the totals a sweep is read off, and they "
+                    "become the fold entries on the policy axis. --portfolio "
+                    "would fold it a second time with a second set of "
+                    "accumulators, and the axis would carry two answers to one "
+                    "question. Declare the totals you want in the plan's "
+                    "aggregations=, or export without --scenarios to fold the "
+                    "book on its own."
                 )
+                + "[/red]"
             )
+            raise typer.Exit(Status.NO_ANSWER)
 
-            # Resolve the policy-ID column (honour an explicit name, else
-            # auto-detect). A book that names no policy at all can still be
-            # walked by row position, so a failure here is only fatal where
-            # the selection asks about an identity.
-            named_column: str | None
+        # The exporter the results file's manifest was read through, where one
+        # was written: the document below goes through it too, so both files
+        # state one fingerprint and the book is digested once.
+        exporter: GraphExporter | None = None
+        # A refusal raised by the run names the policy by the column the export
+        # was told, as gspio run's does (errors/policy_locator.py).
+        with (
+            console.status(
+                "[bold green]Running model in debug mode to capture graph..."
+            ) as status,
+            telling_the_policy_id_column(config.id_column_name),
+        ):
             try:
-                id_column = _resolve_id_column(df.columns, config.id_column_name)
-                named_column = id_column
-            except ValueError:
-                id_column = config.id_column_name or "Policy number"
-                named_column = None
+                # Read as ``gspio run`` and ``gspio audit verify`` read it, by
+                # the one reader all three call: the book's digest is taken over
+                # this frame, and a run over the file, or a reviewer holding it,
+                # has to reach the same frame from it.
+                df = book_from_file(data_path)
 
-            # What the selector chooses among, and what the sentences call
-            # it. A scenario run's frame is the cross-join, so the rows are
-            # the grid's and the source names the axis that made them --
-            # otherwise a refusal would say "3,000 rows of
-            # model_points.parquet" about a file holding a thousand.
-            #
-            # Stamped, because a selection made over these rows has to be
-            # findable in the frame the model hands back: the stamp is the
-            # only thing that survives a model that sorts, and without it a
-            # row position carried across the run is how one policy's
-            # numbers end up under another policy's name.
-            stamped = stamp_the_book(df)
-            rows = stamped if declared is None else the_grid(declared, df)
-            source_of_rows = (
-                data_path.name
-                if declared is None
-                else f"{data_path.name} x {len(declared.scenario_ids)} scenarios"
-            )
-            # The cut first, then the selection. ``--filter`` says which
-            # rows are behind a value, so an id resolved over rows the
-            # filter has already thrown away answers a question nobody
-            # asked -- which is how the duplicate-id refusal came to
-            # recommend the very filter that resolves it. A cut naming a
-            # column the model has not computed yet cannot be taken here at
-            # all, and then the selection is made over every row and the
-            # filter narrows the finished frame as it always has.
-            kept = rows_the_filter_keeps(rows, filter_expr)
-            selection = select_policies(
-                asked,
-                book=rows,
-                id_column=named_column,
-                source=source_of_rows,
-                kept=kept,
-                cut=None if kept is None else filter_expr,
-            )
-            selection = (
-                each_entry_names_its_scenario(selection, rows)
-                if declared is not None
-                else pin_each_entry(selection, rows)
-            )
-            # **The selection chooses which policies are sampled and never
-            # which are computed.** The model runs the book, exactly as it
-            # does with no selection at all, because this document's whole
-            # claim is that every number on it is a quotation of a real run
-            # -- and a value that is only what it is because the export
-            # narrowed the book is not that quotation. A model with a
-            # cross-row step would give policy 291 one answer in a
-            # two-policy export and another in the run the actuary did.
-            # The member for a narrowed run is ``--filter``, which the
-            # envelope records on every entry of the axis.
-            _announce_the_axis(selection)
+                # The plan, where one was named, read before anything runs: the
+                # selection is made over the rows the run will have, and on a
+                # scenario run those are the cross-join's rather than the
+                # book's. Nothing of the model has started yet, so a script
+                # that declares no plan is refused having spent nothing.
+                declared = open_the_script(scenarios) if scenarios else None
+                model_func = (
+                    None
+                    if declared is not None
+                    else load_model_from_path(
+                        config.directory / config.model_file,
+                        config.model_function_name,
+                    )
+                )
 
-            # The frame this document is an account of, and the only one the
-            # command builds. ``retain_superseded`` here is the memory lever:
-            # off, a replaced definition's values are never carried through
-            # the collect below, so there is nothing for the export to write
-            # however it is asked.
-            folds: tuple[PortfolioFold, ...] = ()
-            audit_file: Path | None = None
-            if declared is not None:
-                status.update("[bold green]Running the scenario plan...")
-                # The plan, run the way the script runs it: the cross-join
-                # of policies against scenarios, once, and then the plan's
-                # own fold. The audit record lands beside the artifact
-                # rather than under a timestamped run id, so the two records
-                # of one run are found together and the envelope can name
-                # the one by the other.
-                audit_file = _the_runs_own_record(output_file)
-                run = run_the_plan(
-                    declared,
-                    book=stamped,
-                    audit_path=audit_file,
-                    retain_superseded=retain_superseded,
-                    source=data_path.name,
+                # Resolve the policy-ID column (honour an explicit name, else
+                # auto-detect). A book that names no policy at all can still be
+                # walked by row position, so a failure here is only fatal where
+                # the selection asks about an identity.
+                named_column: str | None
+                try:
+                    id_column = _resolve_id_column(df.columns, config.id_column_name)
+                    named_column = id_column
+                except ValueError:
+                    id_column = config.id_column_name or "Policy number"
+                    named_column = None
+
+                # What the selector chooses among, and what the sentences call
+                # it. A scenario run's frame is the cross-join, so the rows are
+                # the grid's and the source names the axis that made them --
+                # otherwise a refusal would say "3,000 rows of
+                # model_points.parquet" about a file holding a thousand.
+                #
+                # Stamped, because a selection made over these rows has to be
+                # findable in the frame the model hands back: the stamp is the
+                # only thing that survives a model that sorts, and without it a
+                # row position carried across the run is how one policy's
+                # numbers end up under another policy's name.
+                stamped = stamp_the_book(df)
+                rows = stamped if declared is None else the_grid(declared, df)
+                source_of_rows = (
+                    data_path.name
+                    if declared is None
+                    else f"{data_path.name} x {len(declared.scenario_ids)} scenarios"
+                )
+                # The cut first, then the selection. ``--filter`` says which
+                # rows are behind a value, so an id resolved over rows the
+                # filter has already thrown away answers a question nobody
+                # asked -- which is how the duplicate-id refusal came to
+                # recommend the very filter that resolves it. A cut naming a
+                # column the model has not computed yet cannot be taken here at
+                # all, and then the selection is made over every row and the
+                # filter narrows the finished frame as it always has.
+                kept = rows_the_filter_keeps(rows, filter_expr)
+                selection = select_policies(
+                    asked,
+                    book=rows,
+                    id_column=named_column,
+                    source=source_of_rows,
+                    kept=kept,
+                    cut=None if kept is None else filter_expr,
+                )
+                selection = (
+                    each_entry_names_its_scenario(selection, rows)
+                    if declared is not None
+                    else pin_each_entry(selection, rows)
+                )
+                # **The selection chooses which policies are sampled and never
+                # which are computed.** The model runs the book, exactly as it
+                # does with no selection at all, because this document's whole
+                # claim is that every number on it is a quotation of a real run
+                # -- and a value that is only what it is because the export
+                # narrowed the book is not that quotation. A model with a
+                # cross-row step would give policy 291 one answer in a
+                # two-policy export and another in the run the actuary did.
+                # The member for a narrowed run is ``--filter``, which the
+                # envelope records on every entry of the axis.
+                _announce_the_axis(selection)
+
+                # The frame this document is an account of, and the only one the
+                # command builds. ``retain_superseded`` here is the memory lever:
+                # off, a replaced definition's values are never carried through
+                # the collect below, so there is nothing for the export to write
+                # however it is asked.
+                folds: tuple[PortfolioFold, ...] = ()
+                audit_file: Path | None = None
+                if declared is not None:
+                    status.update("[bold green]Running the scenario plan...")
+                    # The plan, run the way the script runs it: the cross-join
+                    # of policies against scenarios, once, and then the plan's
+                    # own fold. The audit record lands beside the artifact
+                    # rather than under a timestamped run id, so the two records
+                    # of one run are found together and the envelope can name
+                    # the one by the other.
+                    audit_file = _the_runs_own_record(output_file)
+                    run = run_the_plan(
+                        declared,
+                        book=stamped,
+                        audit_path=audit_file,
+                        retain_superseded=retain_superseded,
+                        source=data_path.name,
+                        period=period,
+                        versions="recorded" if include_versions else "withheld",
+                    )
+                    af, result_df, folds = run.frame, run.values, run.folds
+                    audit_file = run.audit_path
+                    _announce_the_folds(folds)
+                else:
+                    assert model_func is not None  # noqa: S101 — the branch above owns the other case
+                    af = _frame_over_the_book(
+                        stamped, mode="debug", retain_superseded=retain_superseded
+                    )
+                    af = frame_run_model(model_func, af)
+                    result_df = af.collect()
+
+                # The numbers, where they were asked for, out of the same
+                # execution the account below is of. Written before the
+                # identity block is built, because that block stamps this file
+                # by its content and cannot stamp a file that is not there yet.
+                # The stamp comes off first: it is this export's scaffolding
+                # for finding a selected row again, and a results file carrying
+                # it would be handing the modeller a column their model never
+                # wrote and their next run would not have. The manifest goes in
+                # with the values, so the block below stamps a file that already
+                # says which model and which book produced it.
+                if results_file is not None:
+                    exporter = _save_results(
+                        without_the_stamp(result_df),
+                        results_file,
+                        af,
+                        book=df.columns,
+                        told_id_column=policy_id_column or None,
+                    )
+
+                # The book's own fold, where one was asked for. After the run
+                # because the accumulators are read against the frame the run
+                # produced -- whether a column exists at all, and whether it
+                # holds one value per policy or one per period -- and a typo
+                # told here has not yet spent a second pass of the model.
+                if (portfolio or portfolio_by) and model_func is not None:
+                    status.update("[bold green]Folding the book...")
+                    folds = fold_the_book(
+                        model_func,
+                        book=df,
+                        finished=without_the_stamp(result_df),
+                        asked=portfolio_by or (),
+                        model_file=code_path.name,
+                        source=data_path.name,
+                        period=period,
+                    )
+                    _announce_the_folds(folds)
+            except PolicySelectionError as refusal:
+                # Ahead of the broad catch below, because a selection that names
+                # no honest set of model points is not a model that failed to
+                # run: the model never started, and a refusal reported as a run
+                # failure sends a reader into the model looking for a defect
+                # that is in the command line.
+                err_console.print(f"[red]{escape(str(refusal))}[/red]")
+                raise typer.Exit(_the_status_of(refusal)) from None
+            except (PortfolioFoldError, ScenarioDoorError) as refusal:
+                # A fold nobody declared, or a run script with no plan to run,
+                # is no answer: something the export needs is missing, which
+                # the policies asked for have nothing to do with.
+                err_console.print(f"[red]{escape(str(refusal))}[/red]")
+                raise typer.Exit(Status.NO_ANSWER)
+            except Exception as error:  # one answer for every way a run can fail
+                logger.debug("Model execution failed with {}", type(error).__name__)
+                err_console.print(
+                    f"[red]Error running model:[/red] "
+                    f"{shown(_model_failure_message(error, mode=config.mode), lines=True)}"
+                )
+                raise typer.Exit(Status.FINDING)
+
+            status.update("[bold green]Building the audit file...")
+            try:
+                # Create export configuration. The model identity travels with it: an
+                # artifact that cannot say which file it is an account of, at which
+                # revision, over which policy data, and — where this run wrote
+                # one — into which results file, is one nobody can place a
+                # quarter later. It is the helper a Python export calls, so the
+                # two routes write one account of one model.
+                identity = ModelIdentity.of(
+                    code_path,
+                    model_points=data_path,
+                    results=results_file,
+                    audit=audit_file,
+                    scenarios=scenarios,
+                )
+                export_config = GraphExportConfig(
+                    model=identity,
+                    policy_id=selection[0].policy_id,
+                    policies=selection,
+                    folds=folds,
+                    policy_id_column=id_column,
                     period=period,
+                    filter_expr=filter_expr,
+                    include_traces=True,
+                    branches=branches,
+                )
+
+                # Export using the new GraphExporter. The profile is spelled out at
+                # the call rather than handed through as a value, so that the two
+                # names the format defines are the two names this file writes.
+                # ``retain_superseded`` is the document lever beside the frame's
+                # memory one, and this command asks both the same question.
+                # The columns the file carried, which is the one thing about
+                # this run the finished frame cannot be asked. A model that
+                # rebuilds its frame from a bare constructor comes back holding
+                # names the data never had and no log to explain them; without
+                # this the export would write every one of them as a field of
+                # the model points, which is a lineage the file cannot support.
+                # No ``source_root``: the identity carries the root its own paths
+                # were written against, and the export writes every node's
+                # location against it, so a node's location and the file the
+                # envelope names it in are two statements a reader resolves the
+                # same way, from wherever they have put the model. The exporter
+                # the results file's manifest was read through is reused, so the
+                # book is digested once for both files.
+                if exporter is None:
+                    exporter = GraphExporter(af, data_columns=df.columns)
+                json_graph = exporter.export(
+                    result_df,
+                    export_config,
+                    profile=(
+                        "executable"
+                        if profile is ConformanceProfile.EXECUTABLE
+                        else "audit"
+                    ),
+                    include_source=include_source,
+                    retain_superseded=retain_superseded,
                     versions="recorded" if include_versions else "withheld",
                 )
-                af, result_df, folds = run.frame, run.values, run.folds
-                audit_file = run.audit_path
-                _announce_the_folds(folds)
-            else:
-                assert model_func is not None  # noqa: S101 — the branch above owns the other case
-                af = _frame_over_the_book(
-                    stamped, mode="debug", retain_superseded=retain_superseded
+
+                # The ceiling, over the assembled document and before it is
+                # written. In bytes rather than in policies, because per-policy
+                # bytes vary by model: a projection over 241 periods costs
+                # several times what one over 83 does, so a count of policies
+                # would be a guard set to the wrong number on every model but
+                # the one it was chosen on.
+                refuse_over_the_ceiling(len(json_graph.encode()), max_size)
+
+                # Save to file
+                output_file.write_text(json_graph)
+
+                # Parse JSON to get statistics
+                artifact = json.loads(json_graph)
+                graph_nodes = artifact.get("nodes", [])
+                computed_nodes = [n for n in graph_nodes if n["kind"] == "computed"]
+                num_edges = len(artifact.get("edges", []))
+                # The two summary lines, read off the document here so that one
+                # they cannot read -- a node of a kind the format does not define,
+                # a calculation with no tier -- is refused by name below rather
+                # than miscounted.
+                node_line = node_accounting(graph_nodes)
+                census = _census_of_document(graph_nodes)
+                unaccounted = _unaccounted_line(artifact.get("holes", []))
+            except OverTheCeilingError as refusal:
+                # No answer rather than nothing selected: the policies are in
+                # the book, and it is the file they make that is over the limit.
+                err_console.print(f"[red]{escape(str(refusal))}[/red]")
+                raise typer.Exit(Status.NO_ANSWER)
+            except PolicySelectionError as refusal:
+                err_console.print(f"[red]{escape(str(refusal))}[/red]")
+                raise typer.Exit(_the_status_of(refusal)) from None
+            except ValueError as e:
+                # Escaped, because a refusal names columns and nodes, and a column
+                # name can hold the square brackets rich reads as markup.
+                err_console.print(f"[red]Error:[/red] {escape(str(e))}")
+                raise typer.Exit(Status.FINDING)
+            except Exception as e:
+                err_console.print(
+                    f"[red]Unexpected error building graph:[/red] {shown(e)}"
                 )
-                af = frame_run_model(model_func, af)
-                result_df = af.collect()
+                logger.exception("Failed to build the audit file")
+                raise typer.Exit(Status.FINDING)
 
-            # The numbers, where they were asked for, out of the same
-            # execution the account below is of. Written before the
-            # identity block is built, because that block stamps this file
-            # by its content and cannot stamp a file that is not there yet.
-            # The stamp comes off first: it is this export's scaffolding
-            # for finding a selected row again, and a results file carrying
-            # it would be handing the modeller a column their model never
-            # wrote and their next run would not have. The manifest goes in
-            # with the values, so the block below stamps a file that already
-            # says which model and which book produced it.
-            if results_file is not None:
-                exporter = _save_results(
-                    without_the_stamp(result_df),
-                    results_file,
-                    af,
-                    book=df.columns,
-                    told_id_column=policy_id_column or None,
-                )
-
-            # The book's own fold, where one was asked for. After the run
-            # because the accumulators are read against the frame the run
-            # produced -- whether a column exists at all, and whether it
-            # holds one value per policy or one per period -- and a typo
-            # told here has not yet spent a second pass of the model.
-            if (portfolio or portfolio_by) and model_func is not None:
-                status.update("[bold green]Folding the book...")
-                folds = fold_the_book(
-                    model_func,
-                    book=df,
-                    finished=without_the_stamp(result_df),
-                    asked=portfolio_by or (),
-                    model_file=code_path.name,
-                    source=data_path.name,
-                    period=period,
-                )
-                _announce_the_folds(folds)
-        except (
-            PolicySelectionError,
-            PortfolioFoldError,
-            ScenarioDoorError,
-        ) as refusal:
-            # Ahead of the broad catch below, because a selection that names
-            # no honest set of model points is not a model that failed to
-            # run: the model never started, and a refusal reported as a run
-            # failure sends a reader into the model looking for a defect
-            # that is in the command line. A fold nobody declared is the
-            # same kind of thing said about the other axis.
-            err_console.print(f"[red]{escape(str(refusal))}[/red]")
-            raise typer.Exit(_EXIT_REFUSED_SELECTION)
-        except Exception as error:  # one answer for every way a run can fail
-            logger.debug("Model execution failed with {}", type(error).__name__)
-            err_console.print(
-                f"[red]Error running model:[/red] "
-                f"{shown(_model_failure_message(error, mode=config.mode), lines=True)}"
-            )
-            raise typer.Exit(1)
-
-        status.update("[bold green]Building calculation graph...")
-        try:
-            # Create export configuration. The model identity travels with it: an
-            # artifact that cannot say which file it is an account of, at which
-            # revision, over which policy data, and — where this run wrote
-            # one — into which results file, is one nobody can place a
-            # quarter later. It is the helper a Python export calls, so the
-            # two routes write one account of one model.
-            identity = ModelIdentity.of(
-                code_path,
-                model_points=data_path,
-                results=results_file,
-                audit=audit_file,
-                scenarios=scenarios,
-            )
-            export_config = GraphExportConfig(
-                model=identity,
-                policy_id=selection[0].policy_id,
-                policies=selection,
-                folds=folds,
-                policy_id_column=id_column,
-                period=period,
-                filter_expr=filter_expr,
-                include_traces=True,
-                branches=branches,
-            )
-
-            # Export using the new GraphExporter. The profile is spelled out at
-            # the call rather than handed through as a value, so that the two
-            # names the format defines are the two names this file writes.
-            # ``retain_superseded`` is the document lever beside the frame's
-            # memory one, and this command asks both the same question.
-            # The columns the file carried, which is the one thing about
-            # this run the finished frame cannot be asked. A model that
-            # rebuilds its frame from a bare constructor comes back holding
-            # names the data never had and no log to explain them; without
-            # this the export would write every one of them as a field of
-            # the model points, which is a lineage the file cannot support.
-            # No ``source_root``: the identity carries the root its own paths
-            # were written against, and the export writes every node's
-            # location against it, so a node's location and the file the
-            # envelope names it in are two statements a reader resolves the
-            # same way, from wherever they have put the model. The exporter
-            # the results file's manifest was read through is reused, so the
-            # book is digested once for both files.
-            if exporter is None:
-                exporter = GraphExporter(af, data_columns=df.columns)
-            json_graph = exporter.export(
-                result_df,
-                export_config,
-                profile=(
-                    "executable"
-                    if profile is ConformanceProfile.EXECUTABLE
-                    else "audit"
-                ),
-                include_source=include_source,
-                retain_superseded=retain_superseded,
-                versions="recorded" if include_versions else "withheld",
-            )
-
-            # The ceiling, over the assembled document and before it is
-            # written. In bytes rather than in policies, because per-policy
-            # bytes vary by model: a projection over 241 periods costs
-            # several times what one over 83 does, so a count of policies
-            # would be a guard set to the wrong number on every model but
-            # the one it was chosen on.
-            refuse_over_the_ceiling(len(json_graph.encode()), max_size)
-
-            # Save to file
-            output_file.write_text(json_graph)
-
-            # Parse JSON to get statistics
-            artifact = json.loads(json_graph)
-            graph_nodes = artifact.get("nodes", [])
-            computed_nodes = [n for n in graph_nodes if n["kind"] == "computed"]
-            num_edges = len(artifact.get("edges", []))
-            # The two summary lines, read off the document here so that one
-            # they cannot read -- a node of a kind the format does not define,
-            # a calculation with no tier -- is refused by name below rather
-            # than miscounted.
-            node_line = node_accounting(graph_nodes)
-            census = _census_of_document(graph_nodes)
-            unaccounted = _unaccounted_line(artifact.get("holes", []))
-        except PolicySelectionError as refusal:
-            err_console.print(f"[red]{escape(str(refusal))}[/red]")
-            raise typer.Exit(_EXIT_REFUSED_SELECTION)
-        except ValueError as e:
-            # Escaped, because a refusal names columns and nodes, and a column
-            # name can hold the square brackets rich reads as markup.
-            err_console.print(f"[red]Error:[/red] {escape(str(e))}")
-            raise typer.Exit(1)
-        except Exception as e:
-            err_console.print(f"[red]Unexpected error building graph:[/red] {shown(e)}")
-            logger.exception("Failed to build calculation graph")
-            raise typer.Exit(1)
-
-    # The page, when one was asked for. Outside the block above for two
-    # reasons: a 2 MB write does not belong under a spinner, and the refusal
-    # below carries an exit code of its own, which the broad ``except
-    # Exception`` up there would otherwise catch -- ``typer.Exit`` is a
-    # ``RuntimeError`` -- and re-report as a failure to build the graph.
-    if html is not None:
-        # UTF-8 whatever the platform's own encoding, because the page says
-        # it is: the licence notices it ends with hold characters that a
-        # Windows code page writes as other bytes, or cannot write at all.
-        try:
-            html.write_text(
-                render_html(json_graph, title=code_path.stem), encoding="utf-8"
-            )
-        except ViewerNotInstalledError as missing:
-            # Escaped before printing: the sentence names the extra as
-            # ``gaspatchio[viewer]``, and rich reads square brackets as markup.
-            # Unescaped, the one thing this message exists to say would reach
-            # the terminal as ``pip install "gaspatchio"``.
-            err_console.print(f"[red]{escape(str(missing) + WROTE_THE_ARTIFACT)}[/red]")
-            raise typer.Exit(2)
-
-    # The workbook, laid out from the document just written rather than from
-    # the frame, so the two cannot disagree; the results file this run wrote
-    # is checked against it on the way, and its README says so.
-    if xlsx is not None:
-        try:
-            xlsx.write_bytes(render_xlsx(json_graph, results=results_file))
-        except ValueError as refused:
-            err_console.print(
-                f"[red]{escape(str(refused))} The JSON artifact was written; the "
-                "workbook was not.[/red]"
-            )
-            raise typer.Exit(1) from None
-
-    console.print(
-        f"\n[bold green]✓[/bold green] Calculation graph saved to: {shown(output_file)}"
-    )
-    if results_file is not None:
-        console.print(
-            f"[bold green]Results saved to {shown(results_file)}[/bold green]"
+        answer(
+            output=str(output_file),
+            results=None if results_file is None else str(results_file),
+            # The page and the workbook are stated once written: a step
+            # refused after the audit file was written leaves the document
+            # saying what is on disk and what is not.
+            html=None,
+            xlsx=None,
+            selection=[
+                {"policy_id": entry.policy_id, "why": entry.why} for entry in selection
+            ],
+            folds=[fold.why for fold in folds],
+            nodes=len(graph_nodes),
+            computed=len(computed_nodes),
+            edges=num_edges,
+            profile=profile.value,
+            tiers={
+                "core": len(census.core),
+                "engine_native": list(census.engine_native),
+                "opaque": list(census.opaque),
+            },
+            unaccounted=[
+                {"column": hole.get("column"), "reason": hole.get("reason")}
+                for hole in artifact.get("holes", [])
+                if isinstance(hole, dict)
+            ],
         )
-    if html is not None:
-        console.print(f"[bold green]Page saved to {shown(html)}[/bold green]")
-    if xlsx is not None:
-        console.print(f"[bold green]Workbook saved to {shown(xlsx)}[/bold green]")
-    # Every node, under every kind the document writes, so the parts add up
-    # to the total. A model holding columns it cannot account for is the one
-    # thing here nobody should have to find by subtracting the other counts.
-    console.print(f"  {node_line}")
-    # And every calculation at the tier the file gives it. Nothing
-    # unaccounted for does not mean every line is in the format's own
-    # vocabulary: a line written in an engine's own expression language is
-    # accounted for, and still runs on that engine alone. Read off the
-    # document's nodes, as the line above is, so both lines say what the file
-    # says. Escaped, since a node id carries a column name and a column name
-    # can hold the square brackets rich reads as markup.
-    console.print(f"  {escape(_tier_line(census))}")
-    # And which columns are unaccounted for, by name and with what the frame
-    # saw of each, where there are any: the count above says how many, and
-    # this says which line of the model to open. Escaped, as the line above.
-    if unaccounted:
-        console.print(f"  {escape(unaccounted)}")
-    console.print(f"  Edges: {num_edges}")
-    console.print(f"  Profile: {profile.value}")
+        # The page, when one was asked for. Outside the block above for two
+        # reasons: a 2 MB write does not belong under a spinner, and the refusal
+        # below carries an exit code of its own, which the broad ``except
+        # Exception`` up there would otherwise catch -- ``typer.Exit`` is a
+        # ``RuntimeError`` -- and re-report as a failure to build the graph.
+        if html is not None:
+            # UTF-8 whatever the platform's own encoding, because the page says
+            # it is: the licence notices it ends with hold characters that a
+            # Windows code page writes as other bytes, or cannot write at all.
+            try:
+                html.write_text(
+                    render_html(json_graph, title=code_path.stem), encoding="utf-8"
+                )
+                answer(html=str(html))
+            except ViewerNotInstalledError as missing:
+                # Escaped before printing: the sentence names the extra as
+                # ``gaspatchio[viewer]``, and rich reads square brackets as markup.
+                # Unescaped, the one thing this message exists to say would reach
+                # the terminal as ``pip install "gaspatchio"``.
+                err_console.print(
+                    f"[red]{escape(str(missing) + WROTE_THE_ARTIFACT)}[/red]"
+                )
+                raise typer.Exit(Status.NO_ANSWER)
 
-    # Show sample of the graph structure. Filtered before it is sliced:
-    # taking the first three nodes and then keeping the computed ones
-    # prints this header with nothing under it on any model whose first
-    # three nodes all happen to be columns its data arrived with.
-    #
-    # What each one reads is the node's own ``reads``, the member the
-    # document writes: the summary says what the file says, and a line that
-    # reads no column says so in a word rather than trailing off.
-    if computed_nodes:
-        console.print("\n[bold]Sample computed nodes:[/bold]")
-        for node in computed_nodes[:3]:
-            reads = ", ".join(node.get("reads", [])) or "nothing"
-            console.print(f"  • {escape(node['id'])} ← {escape(reads)}")
+        # The workbook, laid out from the document just written rather than from
+        # the frame, so the two cannot disagree; the results file this run wrote
+        # is checked against it on the way, and its README says so.
+        if xlsx is not None:
+            try:
+                xlsx.write_bytes(render_xlsx(json_graph, results=results_file))
+                answer(xlsx=str(xlsx))
+            except ValueError as refused:
+                err_console.print(
+                    f"[red]{escape(str(refused))} The audit file was written; the "
+                    "workbook was not.[/red]"
+                )
+                raise typer.Exit(Status.FINDING) from None
+
+        console.print(
+            f"\n[bold green]✓[/bold green] Audit file saved to: {shown(output_file)}"
+        )
+        if results_file is not None:
+            console.print(
+                f"[bold green]Results saved to {shown(results_file)}[/bold green]"
+            )
+        if html is not None:
+            console.print(f"[bold green]Page saved to {shown(html)}[/bold green]")
+        if xlsx is not None:
+            console.print(f"[bold green]Workbook saved to {shown(xlsx)}[/bold green]")
+        # Every node, under every kind the document writes, so the parts add up
+        # to the total. A model holding columns it cannot account for is the one
+        # thing here nobody should have to find by subtracting the other counts.
+        console.print(f"  {node_line}")
+        # And every calculation at the tier the file gives it. Nothing
+        # unaccounted for does not mean every line is in the format's own
+        # vocabulary: a line written in an engine's own expression language is
+        # accounted for, and still runs on that engine alone. Read off the
+        # document's nodes, as the line above is, so both lines say what the file
+        # says. Escaped, since a node id carries a column name and a column name
+        # can hold the square brackets rich reads as markup.
+        console.print(f"  {escape(_tier_line(census))}")
+        # And which columns are unaccounted for, by name and with what the frame
+        # saw of each, where there are any: the count above says how many, and
+        # this says which line of the model to open. Escaped, as the line above.
+        if unaccounted:
+            console.print(f"  {escape(unaccounted)}")
+        console.print(f"  Edges: {num_edges}")
+        console.print(f"  Profile: {profile.value}")
+
+        # Show sample of the graph structure. Filtered before it is sliced:
+        # taking the first three nodes and then keeping the computed ones
+        # prints this header with nothing under it on any model whose first
+        # three nodes all happen to be columns its data arrived with.
+        #
+        # What each one reads is the node's own ``reads``, the member the
+        # document writes: the summary says what the file says, and a line that
+        # reads no column says so in a word rather than trailing off.
+        if computed_nodes:
+            console.print("\n[bold]Sample computed nodes:[/bold]")
+            for node in computed_nodes[:3]:
+                reads = ", ".join(node.get("reads", [])) or "nothing"
+                console.print(f"  • {escape(node['id'])} ← {escape(reads)}")
 
 
-@app.command(
-    name="run-artifact",
-    help="Run an executable artifact on a discovered engine and write the result",
-    rich_help_panel="Model Execution",
+@audit_app.command(
+    name="run",
+    epilog=exits(Status.FINDING),
+    help="Run an executable audit file on a discovered engine and write the result",
+    rich_help_panel="Audit",
 )
 def run_artifact(
     artifact_path: Annotated[
         Path,
         typer.Argument(
-            help="Path to the executable artifact JSON file",
+            metavar="AUDIT_FILE",
+            help="Path to the executable audit file (audit export --profile executable)",
             exists=True,
             file_okay=True,
             dir_okay=False,
@@ -2688,7 +3714,7 @@ def run_artifact(
         typer.Option(
             "--engine",
             help=(
-                "An installed artifact engine, for example jax. "
+                "An installed engine, for example jax. "
                 "JAX device selection follows JAX configuration."
             ),
         ),
@@ -2696,7 +3722,6 @@ def run_artifact(
     output_file: Annotated[
         Path | None,
         typer.Option(
-            "--results",
             "--output",
             "-o",
             resolve_path=True,
@@ -2739,11 +3764,12 @@ def run_artifact(
             "--align",
             help=(
                 "With --aggregate: 'duration' folds an inception-aligned "
-                "artifact by policy duration, as run_aggregated's align does"
+                "audit file by policy duration, as run_aggregated's align does"
             ),
         ),
     ] = None,
     policy_id_column: Annotated[list[str] | None, _RECORDED_IDENTITY_OPTION] = None,
+    json_output: JsonOutput = False,
 ) -> None:
     """Run one artifact over one book on a second engine.
 
@@ -2774,99 +3800,115 @@ def run_artifact(
     each alias's value, what each value is, the artifact's fingerprint, the
     book's digest and the engine with every version it ran under.
 
-    The exit status is the answer: [bold]0[/bold] where the run published,
-    [bold]1[/bold] where the engine refused and printed its report, and
-    [bold]2[/bold] where there was no engine to run on, or no place to write
-    the result -- a directory that does not exist, or a path that is one --
-    which is refused before the engine starts.
+    The exit status is the answer, in the one table every command shares
+    and its help lists: an engine that refused is a finding; no engine to run
+    on, or no place to write the result, is no answer, refused before the
+    engine starts.
 
     [bold green]Example:[/bold green]
-        gspio run-artifact artifact.json book.parquet --engine jax
-        gspio run-artifact artifact.json book.parquet --engine jax -o q1.parquet
-        gspio run-artifact artifact.json book.parquet --engine jax --every-node
-        gspio run-artifact artifact.json book.parquet --engine jax --aggregate spec.json
+        gspio audit run model.audit.json book.parquet --engine jax
+        gspio audit run model.audit.json book.parquet --engine jax -o q1.parquet
+        gspio audit run model.audit.json book.parquet --engine jax --every-node
+        gspio audit run model.audit.json book.parquet --engine jax --aggregate spec.json
     """
-    if align is not None and aggregate is None:
-        err_console.print(
-            "[red]--align says how --aggregate totals periods across policies, "
-            "and there is no --aggregate here; drop --align, or aggregate.[/red]"
+    with answering(json_output=json_output, consoles=(console,)):
+        if align is not None and aggregate is None:
+            err_console.print(
+                "[red]--align says how --aggregate totals periods across policies, "
+                "and there is no --aggregate here; drop --align, or aggregate.[/red]"
+            )
+            raise typer.Exit(Status.NO_ANSWER)
+        # The file this run writes, the default included, goes into a directory
+        # that is there: checked before the engine spends anything, and never
+        # created for it.
+        output_file = (
+            output_file
+            or Path(
+                "results.parquet" if aggregate is None else "results.json"
+            ).resolve()
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
-    # The file this run writes, the default included, goes into a directory
-    # that is there: checked before the engine spends anything, and never
-    # created for it.
-    output_file = (
-        output_file
-        or Path("results.parquet" if aggregate is None else "results.json").resolve()
-    )
-    _refuse_an_output_with_no_place(("--results", output_file))
-
-    document = _artifact_document(artifact_path)
-
-    try:
-        inputs = pl.read_parquet(inputs_path)
-    except Exception as error:
-        err_console.print(
-            f"[red]{shown(inputs_path)} could not be read as a book:[/red] "
-            f"{shown(error)}"
+        _refuse_an_output_with_no_place(("--output", output_file))
+        refuse_one_file_named_twice(
+            [("--output", output_file)],
+            [
+                ("AUDIT_FILE", artifact_path),
+                ("INPUTS_PATH", inputs_path),
+                ("--aggregate", aggregate),
+            ],
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        answer(output=str(output_file), engine=engine)
 
-    try:
-        found = engine_named(engine)
-    except (EngineNotInstalledError, EngineBrokenError) as missing:
-        # Escaped before printing, for the viewer's reason: the sentence names
-        # the extra as ``gaspatchio[jax]`` and rich reads square brackets as
-        # markup of its own.
-        err_console.print(f"[red]{escape(str(missing))}[/red]")
-        raise typer.Exit(_EXIT_UNREADABLE)
+        document = _artifact_document(artifact_path)
 
-    if aggregate is not None:
-        _aggregate_artifact(
-            document,
-            inputs,
-            found,
-            engine=engine,
-            spec_path=aggregate,
-            output_file=output_file,
-            every_node=every_node,
-            align=align,
+        try:
+            inputs = pl.read_parquet(inputs_path)
+        except Exception as error:
+            err_console.print(
+                f"[red]{shown(inputs_path)} could not be read as a book:[/red] "
+                f"{shown(error)}"
+            )
+            raise typer.Exit(Status.NO_ANSWER)
+
+        try:
+            found = engine_named(engine)
+        except (EngineNotInstalledError, EngineBrokenError) as missing:
+            # Escaped before printing, for the viewer's reason: the sentence names
+            # the extra as ``gaspatchio[jax]`` and rich reads square brackets as
+            # markup of its own.
+            err_console.print(f"[red]{escape(str(missing))}[/red]")
+            raise typer.Exit(Status.NO_ANSWER)
+
+        if aggregate is not None:
+            _aggregate_artifact(
+                document,
+                inputs,
+                found,
+                engine=engine,
+                spec_path=aggregate,
+                output_file=output_file,
+                every_node=every_node,
+                align=align,
+            )
+            return
+
+        # The engine is handed the artifact and the book, and neither names a
+        # policy's identity column; the book this command read does, resolved as
+        # every other results writer resolves it, and the sink states it in the
+        # manifest wherever the engine's columns carry it. The scenario half is
+        # what the artifact records as handed to the model -- an injected input.
+        # Columns named on the command line that name no row once are refused
+        # here, before the engine has spent anything.
+        identity = _the_row_identity(
+            inputs, policy_id_column or None, _injected_inputs(document)
         )
-        return
+        if policy_id_column and identity is None:
+            err_console.print(
+                f"[red]{escape(_no_identity_recorded(policy_id_column))}[/red]"
+            )
+            raise typer.Exit(Status.NO_ANSWER)
+        sink = ParquetSink(output_file, row_identity=identity)
+        try:
+            result = found.run(document, inputs, sink, every_node=every_node)
+        except EngineRefusal as refused:
+            # The engine abandons its own sink; this is the backstop, because
+            # "nothing partial is left on disk" is a promise this command makes
+            # to the reader and not one it delegates.
+            sink.abandon()
+            console.print(refused.report.render(), markup=False)
+            raise typer.Exit(Status.FINDING)
 
-    # The engine is handed the artifact and the book, and neither names a
-    # policy's identity column; the book this command read does, resolved as
-    # every other results writer resolves it, and the sink states it in the
-    # manifest wherever the engine's columns carry it. The scenario half is
-    # what the artifact records as handed to the model -- an injected input.
-    # Columns named on the command line that name no row once are refused
-    # here, before the engine has spent anything.
-    identity = _the_row_identity(
-        inputs, policy_id_column or None, _injected_inputs(document)
-    )
-    if policy_id_column and identity is None:
-        err_console.print(
-            f"[red]{escape(_no_identity_recorded(policy_id_column))}[/red]"
+        answer(
+            columns=len(result.manifest.columns),
+            scope=result.manifest.scope,
+            notes=list(result.report.notes),
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
-    sink = ParquetSink(output_file, row_identity=identity)
-    try:
-        result = found.run(document, inputs, sink, every_node=every_node)
-    except EngineRefusal as refused:
-        # The engine abandons its own sink; this is the backstop, because
-        # "nothing partial is left on disk" is a promise this command makes
-        # to the reader and not one it delegates.
-        sink.abandon()
-        console.print(refused.report.render(), markup=False)
-        raise typer.Exit(_EXIT_REPORTED)
-
-    for note in result.report.notes:
-        console.print(f"  {note}", markup=False)
-    console.print(
-        f"[bold green]Results saved to {shown(output_file)}[/bold green] "
-        f"({_counted(len(result.manifest.columns), 'column')}, "
-        f"{shown(result.manifest.scope)})"
-    )
+        for note in result.report.notes:
+            console.print(f"  {note}", markup=False)
+        console.print(
+            f"[bold green]Results saved to {shown(output_file)}[/bold green] "
+            f"({_counted(len(result.manifest.columns), 'column')}, "
+            f"{shown(result.manifest.scope)})"
+        )
 
 
 def _aggregate_artifact(
@@ -2908,13 +3950,13 @@ def _aggregate_artifact(
             "[red]--every-node writes every node's rows and --aggregate writes "
             "totals and no rows; ask for one of the two.[/red]"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     if align not in (None, "calendar", "duration"):
         err_console.print(
             f"[red]--align is 'calendar' or 'duration', as run_aggregated's align "
             f"is; got {shown(repr(align))}.[/red]"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     try:
         spec = json.loads(spec_path.read_text())
         aggregations = parse_aggregations(spec)
@@ -2926,18 +3968,18 @@ def _aggregate_artifact(
             f"[red]{shown(spec_path)} could not be read as a list of aggregators:[/red] "
             f"{escape(str(error))}"
         )
-        raise typer.Exit(_EXIT_UNREADABLE) from None
+        raise typer.Exit(Status.NO_ANSWER) from None
     try:
         _check_document_origin(document, align)
     except ValueError as refused:
         err_console.print(f"[red]{escape(str(refused))}[/red]")
-        raise typer.Exit(_EXIT_REPORTED) from None
+        raise typer.Exit(Status.FINDING) from None
 
     try:
         result = aggregating(found, engine).aggregate(document, inputs, aggregations)
     except EngineRefusal as refused:
         console.print(refused.report.render(), markup=False)
-        raise typer.Exit(_EXIT_REPORTED) from None
+        raise typer.Exit(Status.FINDING) from None
 
     stamp = result.produced_by.graph_fingerprint if result.produced_by else None
     _with_audit_record(
@@ -2949,6 +3991,11 @@ def _aggregate_artifact(
         stamps={stamp},
     )
     notes = result.produced_by.notes if result.produced_by else ()
+    answer(
+        aggregations=len(aggregations),
+        policies=result.n_policies,
+        notes=list(notes),
+    )
     for note in notes:
         console.print(f"  {note}", markup=False)
     policies = "policy" if result.n_policies == 1 else "policies"
@@ -3016,7 +4063,7 @@ def _artifact_text(path: Path) -> str:
         data = path.read_bytes()
     except OSError as error:
         err_console.print(f"[red]{shown(path)} could not be read:[/red] {shown(error)}")
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     # Newlines as a text-mode read gives them, which is how a file on disk has
     # always been read here.
     return _text_in(data, named=str(path)).replace("\r\n", "\n").replace("\r", "\n")
@@ -3035,7 +4082,7 @@ def _text_in(data: bytes, *, named: str, committed: CommittedFile | None = None)
     pointer = parse_lfs_pointer(data)
     if pointer is not None:
         err_console.print(f"[red]{escape(_lfs_said(named, pointer, committed))}[/red]")
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError as error:
@@ -3046,7 +4093,7 @@ def _lfs_said(named: str, pointer: LfsPointer, committed: CommittedFile | None) 
     """Return the sentence for a Git LFS pointer where an artifact was expected.
 
     Worded for every command that reads an artifact -- validate, verify,
-    compare, run-artifact and diff -- so it names the file the pointer stands
+    compare, audit run and diff -- so it names the file the pointer stands
     for rather than calling it an audit file.
     """
     stored = f"sha256 {pointer.oid}, {pointer.size} bytes"
@@ -3066,9 +4113,9 @@ def _refuse_bytes(named: str, error: UnicodeDecodeError) -> NoReturn:
     """Say that ``named`` holds bytes rather than the text an artifact is, and stop."""
     err_console.print(
         f"[red]{shown(named)} holds bytes rather than text, so there is no "
-        f"artifact here to read:[/red] {shown(error)}"
+        f"audit file here to read:[/red] {shown(error)}"
     )
-    raise typer.Exit(_EXIT_UNREADABLE)
+    raise typer.Exit(Status.NO_ANSWER)
 
 
 def _artifact_in(text: str, *, named: str) -> dict[str, Any]:
@@ -3089,17 +4136,17 @@ def _artifact_in(text: str, *, named: str) -> dict[str, Any]:
         document = json.loads(text)
     except Exception as error:  # every way of not getting a document, not three
         err_console.print(
-            f"[red]{shown(named)} could not be read as an artifact document, so "
-            f"there is no artifact here to read:[/red] {shown(error)}"
+            f"[red]{shown(named)} could not be read as an audit file, so "
+            f"there is no audit file here to read:[/red] {shown(error)}"
         )
-        raise typer.Exit(_EXIT_UNREADABLE) from None
+        raise typer.Exit(Status.NO_ANSWER) from None
 
     if not isinstance(document, dict):
         err_console.print(
-            f"[red]{shown(named)} holds {_what_it_is(document)}, and an artifact "
-            f"is a JSON object, so there is no artifact here to read.[/red]"
+            f"[red]{shown(named)} holds {_what_it_is(document)}, and an audit file "
+            f"is a JSON object, so there is no audit file here to read.[/red]"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     return cast("dict[str, Any]", document)
 
 
@@ -3124,12 +4171,12 @@ def _store_report(
         print(json.dumps(payload, indent=2))
     if output_file is None:
         return
-    why = no_place_for_a_file("--output-file", output_file)
+    why = no_place_for_a_file("--output", output_file)
     if why is not None:
         err_console.print(
             f"[red]The report was reached but not stored: {escape(why)}[/red]"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     try:
         output_file.write_text(json.dumps(payload, indent=2))
     except OSError as error:
@@ -3137,7 +4184,7 @@ def _store_report(
             f"[red]The report was reached but not stored at "
             f"{shown(output_file)}:[/red] {shown(error)}"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
 
 
 def _print_validation_report(path: Path, report: "ValidationReport") -> None:
@@ -3279,7 +4326,7 @@ def _a_fault_is_no_finding() -> Iterator[None]:
     except (typer.Exit, typer.Abort):
         raise
     except Exception as fault:  # every fault, because none of them is a finding
-        logger.debug("gspio diff failed with {}", type(fault).__name__)
+        logger.debug("gspio audit diff failed with {}", type(fault).__name__)
         err_console.print(
             "[red]The comparison failed before it reached an answer, which says "
             "nothing about either model:[/red] "
@@ -3287,7 +4334,7 @@ def _a_fault_is_no_finding() -> Iterator[None]:
             "--no-results; this is a fault in gspio, worth reporting with the two "
             "audit files."
         )
-        raise typer.Exit(_EXIT_UNREADABLE) from None
+        raise typer.Exit(Status.NO_ANSWER) from None
 
 
 def _the_values(
@@ -3320,7 +4367,7 @@ def _the_values(
                 "[red]These results cannot be read beside these audit files:[/red] "
                 f"{escape(str(error))}"
             )
-            raise typer.Exit(_EXIT_UNREADABLE) from None
+            raise typer.Exit(Status.NO_ANSWER) from None
     if any(results_file_recorded(document)[1] is None for document in documents):
         return report, None
     found = [
@@ -3501,7 +4548,7 @@ def _print_values(report: "DiffReport", *, floor: float) -> None:
                     "not, beyond the band, over the same book and the same producer: "
                     "nothing in the record explains it. A column written over around "
                     "the frame's own account of it does this. To find the line, run "
-                    "the model again from its audit file with gspio run-artifact … "
+                    "the model again from its audit file with gspio audit run … "
                     "--every-node and compare that with the model's own run."
                 ),
                 (1, 0, 0, 2),
@@ -3695,16 +4742,18 @@ def _print_node_status(engine: str, statuses: "Sequence[NodeStatus]") -> None:
     )
 
 
-@app.command(
+@audit_app.command(
     name="validate",
-    help="Check a calculation-graph artifact against its schema and its own structure",
+    epilog=exits(Status.FINDING),
+    help="Check an audit file against its schema and its own structure",
     rich_help_panel="Audit",
 )
 def validate(
     artifact_path: Annotated[
         Path,
         typer.Argument(
-            help="Path to the artifact JSON file",
+            metavar="AUDIT_FILE",
+            help="Path to the audit file",
             exists=True,
             file_okay=True,
             dir_okay=False,
@@ -3716,7 +4765,7 @@ def validate(
         bool,
         typer.Option(
             "--deep",
-            help="Recompute the artifact's own digests instead of reading them",
+            help="Recompute the audit file's own digests instead of reading them",
             rich_help_panel="Reading Options",
         ),
     ] = False,
@@ -3732,44 +4781,30 @@ def validate(
             rich_help_panel="Reading Options",
         ),
     ] = None,
-    json_output: Annotated[
-        bool,
-        typer.Option(
-            "--json",
-            "-j",
-            help="Output structured JSON for LLM consumption",
-            rich_help_panel="Output Options",
-        ),
-    ] = False,
-    output_file: Annotated[
-        Path | None,
-        typer.Option(
-            "--output-file",
-            "-o",
-            help="Save the report as JSON to this path",
-            rich_help_panel="Output Options",
-        ),
-    ] = None,
+    json_output: JsonOutput = False,
+    output_file: _ReportFile = None,
 ) -> None:
-    """Check an artifact against its schema and against its own structure.
+    """Check an audit file against its schema and against its own structure.
 
-    The exit status is the answer, so a pipeline step can branch on it
-    without reading anything: [bold]0[/bold] where the artifact may be read,
-    [bold]1[/bold] where a finding refuses it, and [bold]2[/bold] where the
-    file could not be read at all -- which is a different situation from an
-    invalid artifact and is kept apart from it.
+    The exit status is the answer, in the one table every command shares and
+    its help lists, so a pipeline step can branch on it without reading
+    anything: a file refused is a finding, and a file that could not be read
+    at all is no answer -- a different situation, kept apart from it.
 
     A warning is not a refusal. Something the producer left in a state worth
-    mentioning is still a document that means what it says, and the exit
-    status stays 0.
+    mentioning is still a document that means what it says, and the command
+    answers with nothing to report.
 
     [bold green]Example:[/bold green]
-        gspio validate artifact.json
-        gspio validate artifact.json --deep
-        gspio validate artifact.json --engine duckdb
-        gspio validate artifact.json --json
-        gspio validate artifact.json --output-file validation.json
+        gspio audit validate audit.json
+        gspio audit validate audit.json --deep
+        gspio audit validate audit.json --engine duckdb
+        gspio audit validate audit.json --json
+        gspio audit validate audit.json -o validation.json
     """
+    refuse_one_file_named_twice(
+        [("--output", output_file)], [("AUDIT_FILE", artifact_path)]
+    )
     document = _artifact_document(artifact_path)
     report = validate_artifact(document, deep=deep, engine=engine)
 
@@ -3791,7 +4826,7 @@ def validate(
     _store_report(payload, json_output=json_output, output_file=output_file)
 
     if refused:
-        raise typer.Exit(_EXIT_REPORTED)
+        raise typer.Exit(Status.FINDING)
 
 
 def _read_against_the_engine(
@@ -3848,30 +4883,6 @@ def _read_against_the_engine(
     }
 
 
-# The two output options a reading of artifacts offers, declared once and
-# named. Typer reads an annotation, so a named one is the same declaration in
-# one place rather than two -- which is what a second command offering the
-# same two options should cost.
-_JsonOutput = Annotated[
-    bool,
-    typer.Option(
-        "--json",
-        "-j",
-        help="Output structured JSON for LLM consumption",
-        rich_help_panel="Output Options",
-    ),
-]
-_ReportFile = Annotated[
-    Path | None,
-    typer.Option(
-        "--output-file",
-        "-o",
-        help="Save the report as JSON to this path",
-        rich_help_panel="Output Options",
-    ),
-]
-
-
 @dataclass(frozen=True, slots=True)
 class _DiffSide:
     """One side of ``diff``, read: what the report calls it, its text, its document.
@@ -3921,7 +4932,7 @@ def _diff_side(operand: str) -> _DiffSide:
         committed = read_committed(operand, Path.cwd())
     except CommittedFileError as refused:
         err_console.print(f"[red]{escape(str(refused))}[/red]")
-        raise typer.Exit(_EXIT_UNREADABLE) from None
+        raise typer.Exit(Status.NO_ANSWER) from None
     text = _text_in(committed.data, named=committed.named, committed=committed)
     # A revision's audit file names its results file against the repository's
     # root, and the file itself is on disk if anywhere: a results file is not
@@ -3937,15 +4948,16 @@ def _diff_side(operand: str) -> _DiffSide:
     )
 
 
-@app.command(
+@audit_app.command(
     name="diff",
-    short_help="Compare two calculation-graph artifacts and report what moved",
+    epilog=exits(Status.FINDING),
+    short_help="Compare two audit files and report what moved",
     help=(
-        "Compare two calculation-graph artifacts and report what moved.\n\n"
-        "Each artifact is a path, or git:REV:path for the audit file as revision "
+        "Compare two audit files and report what moved.\n\n"
+        "Each audit file is a path, or git:REV:path for the audit file as revision "
         "REV committed it, read from the repository without a checkout or a "
         "second run of the model:\n\n"
-        "  gspio diff git:v2026.Q2:model.audit.json model.audit.json\n\n"
+        "  gspio audit diff git:v2026.Q2:model.audit.json model.audit.json\n\n"
         "The path after the revision is read from the repository's root, as git "
         "show reads it; begin it with ./ to read it from the current directory. "
         "From a subdirectory, a path that names a file both ways is refused, with "
@@ -3957,30 +4969,30 @@ def diff(
     before: Annotated[
         str,
         typer.Argument(
-            help="The earlier artifact: a path, or git:REV:path",
+            help="The earlier audit file: a path, or git:REV:path",
             show_default=False,
         ),
     ],
     after: Annotated[
         str,
         typer.Argument(
-            help="The later artifact: a path, or git:REV:path",
+            help="The later audit file: a path, or git:REV:path",
             show_default=False,
         ),
     ],
-    json_output: _JsonOutput = False,
+    json_output: JsonOutput = False,
     output_file: _ReportFile = None,
     html: Annotated[
         Path | None,
         typer.Option(
             "--html",
-            # Escaped for the reason calc-graph's --html help is.
+            # Escaped for the reason audit export's --html help is.
             help=(
                 "Also write one self-contained HTML page carrying both "
-                "artifacts, which derives the difference in the page; "
+                "audit files, which derives the difference in the page; "
                 "needs the gaspatchio\\[viewer] extra"
             ),
-            # Resolved for the reason calc-graph's is: the path is written
+            # Resolved for the reason audit export's is: the path is written
             # down and printed back, and one that names whichever directory
             # the command happened to run in resolves on nobody else's machine.
             resolve_path=True,
@@ -4087,7 +5099,7 @@ def diff(
     and the path. A Git LFS pointer, at a revision or on disk, is refused as
     one, with the command that fetches the file it stands for. Running an old
     revision's model is another matter: it needs the revision's whole tree,
-    which git worktree add gives it, and then [bold]gspio calc-graph[/bold]
+    which git worktree add gives it, and then [bold]gspio audit export[/bold]
     exports it.
 
     The exit status is the answer: [bold]0[/bold] where nothing the report
@@ -4105,22 +5117,30 @@ def diff(
     has changed shape: every policy's value on it is reported as moved.
 
     [bold green]Example:[/bold green]
-        gspio diff q1_artifact.json q2_artifact.json
-        gspio diff q1_artifact.json q2_artifact.json --results q1.parquet q2.parquet
-        gspio diff q1_artifact.json q2_artifact.json --json
-        gspio diff q1_artifact.json q2_artifact.json --output-file drift.json
-        gspio diff q1_artifact.json q2_artifact.json --html drift.html
-        gspio diff git:v2026.Q2:model.audit.json model.audit.json
+        gspio audit diff q1.audit.json q2.audit.json
+        gspio audit diff q1.audit.json q2.audit.json --results q1.parquet q2.parquet
+        gspio audit diff q1.audit.json q2.audit.json --json
+        gspio audit diff q1.audit.json q2.audit.json -o drift.json
+        gspio audit diff q1.audit.json q2.audit.json --html drift.html
+        gspio audit diff git:v2026.Q2:model.audit.json model.audit.json
     """
     if results is not None and no_results:
         err_console.print(
             "[red]--results and --no-results ask for opposite things:[/red] name "
             "the two results files to read, or say to read none."
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
     # The page goes into a directory that is there, checked before the report
     # is stored, so a page refused never leaves the report written without it.
     _refuse_an_output_with_no_place(("--html", html))
+    refuse_one_file_named_twice(
+        [("--output", output_file), ("--html", html)],
+        [
+            ("BEFORE", before),
+            ("AFTER", after),
+            *(("--results", one) for one in results or ()),
+        ],
+    )
     earlier = _diff_side(before)
     later = _diff_side(after)
 
@@ -4130,9 +5150,9 @@ def diff(
             report = diff_artifacts(earlier.document, later.document)
         except ValueError as error:
             err_console.print(
-                f"[red]These two artifacts cannot be compared:[/red] {shown(error)}"
+                f"[red]These two audit files cannot be compared:[/red] {shown(error)}"
             )
-            raise typer.Exit(_EXIT_UNREADABLE)
+            raise typer.Exit(Status.NO_ANSWER)
 
         report, unread = _the_values(
             report,
@@ -4186,24 +5206,25 @@ def diff(
                         else json.dumps(report.values.to_dict(), separators=(",", ":"))
                     ),
                 ),
-                encoding="utf-8",  # as calc-graph writes its page, and why
+                encoding="utf-8",  # as audit export writes its page, and why
             )
         except ViewerNotInstalledError as missing:
-            # Escaped before printing, for calc-graph's reason: the sentence
+            # Escaped before printing, for audit export's reason: the sentence
             # names the extra as ``gaspatchio[viewer]`` and rich reads square
             # brackets as markup.
             err_console.print(f"[red]{escape(str(missing) + WROTE_THE_REPORT)}[/red]")
-            raise typer.Exit(_EXIT_UNREADABLE)
+            raise typer.Exit(Status.NO_ANSWER)
         # Beside --json, stdout is the report alone, so the notice is stderr's.
         notice = err_console if json_output else console
         notice.print(f"[bold green]Page saved to {shown(html)}[/bold green]")
 
     if report.drift:
-        raise typer.Exit(_EXIT_REPORTED)
+        raise typer.Exit(Status.FINDING)
 
 
-@app.command(
+@audit_app.command(
     name="sheet",
+    epilog=exits(Status.FINDING, Status.NOTHING_SELECTED),
     short_help="Lay an audit file's policies out as an .xlsx workbook",
     help=(
         "Lay an audit file's policies out as an .xlsx workbook a reviewer "
@@ -4218,12 +5239,7 @@ def diff(
         "spreadsheet formula.\n\n"
         "The audit file is a path, or git:REV:path for the file as revision "
         "REV committed it. --results checks the results file the run wrote "
-        "against the audit file, and the README says whether it agrees.\n\n"
-        "Exit status: 0 written, 1 the audit file's seal does not hold or a "
-        "sheet would pass Excel's limits, 2 the audit file could not be read "
-        "or -o has no place to write the workbook (its directory does not "
-        "exist, or -o names a directory), 3 --policy names no entry of the "
-        "file's policy axis."
+        "against the audit file, and the README says whether it agrees."
     ),
     rich_help_panel="Audit",
 )
@@ -4231,7 +5247,9 @@ def sheet(
     artifact: Annotated[
         str,
         typer.Argument(
-            help="The audit file: a path, or git:REV:path", show_default=False
+            help="The audit file: a path, or git:REV:path",
+            metavar="AUDIT_FILE",
+            show_default=False,
         ),
     ],
     output_file: Annotated[
@@ -4265,39 +5283,62 @@ def sheet(
             readable=True,
         ),
     ] = None,
+    json_output: JsonOutput = False,
 ) -> None:
     """Lay an audit file's policies out as an .xlsx workbook.
 
     [bold green]Example:[/bold green]
-        gspio sheet model.audit.json -o policy.xlsx
-        gspio sheet model.audit.json --policy POL-000343 --results results.parquet
-        gspio sheet git:v2026.Q2:model.audit.json -o q2_policy.xlsx
+        gspio audit sheet model.audit.json -o policy.xlsx
+        gspio audit sheet model.audit.json --policy POL-000343 --results results.parquet
+        gspio audit sheet git:v2026.Q2:model.audit.json -o q2_policy.xlsx
     """
-    side = _diff_side(artifact)
-    target = output_file if output_file is not None else Path(f"{side.stem}.xlsx")
-    _refuse_an_output_with_no_place(("--output", target))
-    try:
-        workbook = render_xlsx(side.document, policy=policy, results=results)
-    except _NotOnTheAxisError as refused:
-        err_console.print(f"[red]{escape(str(refused))}[/red]")
-        raise typer.Exit(_EXIT_REFUSED_SELECTION) from None
-    except ValueError as refused:
-        err_console.print(f"[red]{escape(str(refused))}[/red]")
-        raise typer.Exit(_EXIT_REPORTED) from None
-    target.write_bytes(workbook)
-    console.print(f"[bold green]Workbook saved to {shown(target)}[/bold green]")
+    with answering(json_output=json_output, consoles=(console,)):
+        refuse_one_file_named_twice(
+            [("--output", output_file)],
+            [("AUDIT_FILE", artifact), ("--results", results)],
+        )
+        side = _diff_side(artifact)
+        target = output_file if output_file is not None else Path(f"{side.stem}.xlsx")
+        _refuse_an_output_with_no_place(("--output", target))
+        try:
+            workbook = render_xlsx(side.document, policy=policy, results=results)
+        except _NotOnTheAxisError as refused:
+            err_console.print(f"[red]{escape(str(refused))}[/red]")
+            raise typer.Exit(Status.NOTHING_SELECTED) from None
+        except ValueError as refused:
+            err_console.print(f"[red]{escape(str(refused))}[/red]")
+            raise typer.Exit(Status.FINDING) from None
+        target.write_bytes(workbook)
+        answer(
+            output=str(target),
+            audit_file=artifact,
+            policy=policy,
+            sheets=_sheets_in(workbook),
+        )
+        console.print(f"[bold green]Workbook saved to {shown(target)}[/bold green]")
 
 
-@app.command(
+def _sheets_in(workbook: bytes) -> list[str]:
+    """Return the names of a workbook's sheets, in their order, read off its index."""
+    with zipfile.ZipFile(io.BytesIO(workbook)) as archive:
+        index = archive.read("xl/workbook.xml").decode("utf-8")
+    return [
+        html_unescape(name) for name in re.findall(r'<sheet [^>]*name="([^"]*)"', index)
+    ]
+
+
+@audit_app.command(
     name="compare",
-    help="Compare two runs of one artifact and report whether they agree",
+    epilog=exits(Status.FINDING, Status.UNDECIDED),
+    help="Compare two runs of one audit file and report whether they agree",
     rich_help_panel="Audit",
 )
 def compare(
     artifact_path: Annotated[
         Path,
         typer.Argument(
-            help="Path to the artifact both results are of",
+            metavar="AUDIT_FILE",
+            help="Path to the audit file both results are of",
             exists=True,
             file_okay=True,
             dir_okay=False,
@@ -4339,7 +5380,7 @@ def compare(
             ),
         ),
     ] = None,
-    json_output: _JsonOutput = False,
+    json_output: JsonOutput = False,
     output_file: _ReportFile = None,
 ) -> None:
     """Report whether two engines agree on one model, line by line.
@@ -4373,10 +5414,18 @@ def compare(
     pairing by position that is wrong still gives a verdict.
 
     [bold green]Example:[/bold green]
-        gspio compare artifact.json polars.parquet jax.parquet
-        gspio compare artifact.json polars.parquet jax.parquet --json
-        gspio compare artifact.json q1.parquet q1-resorted.parquet --policy-id-column point_id
+        gspio audit compare audit.json polars.parquet jax.parquet
+        gspio audit compare audit.json polars.parquet jax.parquet --json
+        gspio audit compare audit.json q1.parquet q1-resorted.parquet --policy-id-column point_id
     """
+    refuse_one_file_named_twice(
+        [("--output", output_file)],
+        [
+            ("AUDIT_FILE", artifact_path),
+            ("BEFORE_PATH", before_path),
+            ("AFTER_PATH", after_path),
+        ],
+    )
     document = _artifact_document(artifact_path)
 
     frames: dict[str, pl.DataFrame] = {}
@@ -4390,7 +5439,7 @@ def compare(
                 f"[red]{shown(path)} is not a result this can read:[/red] "
                 f"{shown(error)}"
             )
-            raise typer.Exit(_EXIT_UNREADABLE)
+            raise typer.Exit(Status.NO_ANSWER)
 
     try:
         report = compare_results(
@@ -4405,16 +5454,16 @@ def compare(
         err_console.print(
             f"[red]These two results cannot be compared:[/red] {escape(str(error))}"
         )
-        raise typer.Exit(_EXIT_UNREADABLE)
+        raise typer.Exit(Status.NO_ANSWER)
 
     if not json_output:
         _print_compare_report(before_path, after_path, report)
     _store_report(report.to_dict(), json_output=json_output, output_file=output_file)
 
     if report.verdict == "disagree":
-        raise typer.Exit(_EXIT_REPORTED)
+        raise typer.Exit(Status.FINDING)
     if report.verdict == "indeterminate":
-        raise typer.Exit(_EXIT_INDETERMINATE)
+        raise typer.Exit(Status.UNDECIDED)
 
 
 # How each outcome is marked on a terminal, beside the word that says it.
@@ -4495,8 +5544,9 @@ def _why_not_asked(detail: str) -> tuple[str, str]:
 _FILES_TO_CHECK = "Files to Check"
 
 
-@app.command(
+@audit_app.command(
     name="verify",
+    epilog=exits(Status.FINDING, Status.UNDECIDED),
     short_help=(
         "Check results, policy data, a model source and assumption tables "
         "against the audit file that records them"
@@ -4519,7 +5569,7 @@ _FILES_TO_CHECK = "Files to Check"
         "  graph: given --model, the graph rebuilt from the files in hand "
         "against graph_fingerprint. The model is imported and run over "
         "--model-points (through --scenarios for a scenario plan's record) "
-        "in a fresh interpreter, uncollected, as calc-graph builds it. A "
+        "in a fresh interpreter, uncollected, as audit export builds it. A "
         "differing graph disagrees whatever the other lines say, naming each "
         "line whose own calculation moved, with its formula and line: a value "
         "read from a parameter file, a config, an environment variable or a "
@@ -4562,9 +5612,9 @@ _FILES_TO_CHECK = "Files to Check"
         "revision, it is indeterminate, naming why, and holds nothing open.\n"
         "  versions: the library versions producer.versions records, against "
         "this process's and, given --results, the results file's manifest. "
-        "It needs no file, and moves no exit status whatever it says: a "
+        "It needs no file, and changes no verdict whatever it says: a "
         "library that moved is stated, and the files are decided above.\n\n"
-        "A recorded dirty tree moves no exit status. git counts untracked "
+        "A recorded dirty tree changes no verdict. git counts untracked "
         "files, so a results file written into the repository makes most "
         "exports dirty; the git line says so, and source_sha pins the model "
         "file itself.\n\n"
@@ -4573,10 +5623,11 @@ _FILES_TO_CHECK = "Files to Check"
         "it was read from, else by its own name (NAME.parquet, NAME.csv); "
         "NAME=FILE names the file for table NAME, or for a join under its "
         "recorded name.\n\n"
-        "Exit status, the first that applies: 2 a file could not be read, 1 a "
-        "check other than versions disagrees, 4 a check that decides is "
-        "indeterminate, 0 every check asked for agrees. --json writes each check as its name, what "
-        "it is held against, its outcome and its detail."
+        "Where more than one of the statuses below applies, the first of 2 "
+        "(a file could not be read), 1 (a check other than versions "
+        "disagrees) and 4 (a check that decides is indeterminate) wins. "
+        "--json writes each check as its name, what it is held against, its "
+        "outcome and its detail."
     ),
     rich_help_panel="Audit",
 )
@@ -4584,7 +5635,8 @@ def verify(
     artifact_path: Annotated[
         Path,
         typer.Argument(
-            help="Path to the audit file, the artifact JSON an export wrote",
+            metavar="AUDIT_FILE",
+            help="Path to the audit file, the JSON gspio audit export wrote",
             exists=True,
             file_okay=True,
             dir_okay=False,
@@ -4677,7 +5729,7 @@ def verify(
             rich_help_panel=_FILES_TO_CHECK,
         ),
     ] = None,
-    json_output: _JsonOutput = False,
+    json_output: JsonOutput = False,
     output_file: _ReportFile = None,
 ) -> None:
     """Check that the files in hand are the ones an audit file records.
@@ -4707,7 +5759,7 @@ def verify(
     each moves a formula while every recorded stamp agrees. So the model is
     imported and run over --model-points -- through the plan --scenarios
     names, for a scenario plan's record -- in a fresh interpreter, without
-    collecting, as calc-graph builds it, and its graph fingerprinted. A graph
+    collecting, as audit export builds it, and its graph fingerprinted. A graph
     that differs disagrees, whatever the other lines say, naming each line
     whose own calculation moved, with its formula and where it was written.
     The verdict is relative to this environment: the model's own code runs,
@@ -4764,7 +5816,7 @@ def verify(
     the results file's own manifest states, where it carries one.
     [bold]git[/bold]: the HEAD of the checkout the model sits in, where
     model.git records a revision, with the recorded dirty state said. A
-    recorded dirty tree moves no exit status: git counts untracked files,
+    recorded dirty tree changes no verdict: git counts untracked files,
     so a results file written into the repository makes most exports dirty,
     and source_sha pins the model file itself. Where the audit file says
     git could not state the revision -- no git, a refused directory, no
@@ -4776,7 +5828,7 @@ def verify(
     against what this process runs, and, given --results, against the
     results file's own manifest, since one run states one set. It tells you
     whether re-running here would use the same library. It needs no file
-    and moves no exit status, whatever it finds.
+    and changes no verdict, whatever it finds.
 
     Each check is agree, or disagree with both values named -- the words
     compare uses, and the same exit statuses. A check that decides and has
@@ -4786,23 +5838,31 @@ def verify(
     directory you name, or a module beside the model file you name: a path
     the audit file records is printed and never opened.
 
-    The exit status is the answer, and the first that applies wins:
-    [bold]2[/bold] where a file could not be read, [bold]1[/bold] where a
-    check other than versions disagrees, [bold]4[/bold] where a check that
-    decides is indeterminate, and [bold]0[/bold] where every check asked for
-    agrees. A check not asked moves nothing.
+    The exit status is the answer, in the one table every command shares and
+    its help lists; where more than one applies, the first of 2, 1 and 4
+    wins. A check not asked moves nothing.
 
     [bold green]Example:[/bold green]
-        gspio verify model.audit.json --results results.parquet
-        gspio verify model.audit.json --model-points model_points.parquet
-        gspio verify model.audit.json --model model.py --json
-        gspio verify model.audit.json --model model.py --model-points model_points.parquet
-        gspio verify sweep.audit.json --model model.py --model-points model_points.parquet --scenarios run_scenarios.py
-        gspio verify model.audit.json --results results.parquet --model model.py
-        gspio verify model.audit.json --assumptions assumptions/
-        gspio verify model.audit.json --assumptions lapse=data/lapse_2026.csv
-        gspio verify model.audit.json --results results.parquet -o verification.json
+        gspio audit verify model.audit.json --results results.parquet
+        gspio audit verify model.audit.json --model-points model_points.parquet
+        gspio audit verify model.audit.json --model model.py --json
+        gspio audit verify model.audit.json --model model.py --model-points model_points.parquet
+        gspio audit verify sweep.audit.json --model model.py --model-points model_points.parquet --scenarios run_scenarios.py
+        gspio audit verify model.audit.json --results results.parquet --model model.py
+        gspio audit verify model.audit.json --assumptions assumptions/
+        gspio audit verify model.audit.json --assumptions lapse=data/lapse_2026.csv
+        gspio audit verify model.audit.json --results results.parquet -o verification.json
     """
+    refuse_one_file_named_twice(
+        [("--output", output_file)],
+        [
+            ("AUDIT_FILE", artifact_path),
+            ("--results", results),
+            ("--model-points", model_points),
+            ("--model", model),
+            ("--scenarios", scenarios),
+        ],
+    )
     document = _artifact_document(artifact_path)
     try:
         report = verify_artifact(
@@ -4817,16 +5877,16 @@ def verify(
         # Before any check is printed: a verdict reached over a file that
         # could not be read is not a verdict, and 1 would say it was.
         err_console.print(f"[red]{escape(str(unread))}[/red]")
-        raise typer.Exit(_EXIT_UNREADABLE) from None
+        raise typer.Exit(Status.NO_ANSWER) from None
 
     if not json_output:
         _print_verification_report(artifact_path, report)
     _store_report(report.to_dict(), json_output=json_output, output_file=output_file)
 
     if report.verdict == "disagree":
-        raise typer.Exit(_EXIT_REPORTED)
+        raise typer.Exit(Status.FINDING)
     if report.verdict == "indeterminate":
-        raise typer.Exit(_EXIT_INDETERMINATE)
+        raise typer.Exit(Status.UNDECIDED)
 
 
 # The two options docs and knowledge share for how much of each result to print.
@@ -4877,6 +5937,8 @@ def _print_search(
     max_chars: int,
     fallback_status: int | None,
     unmatched_note: str | None = None,
+    output_file: Path | None = None,
+    json_output: bool = False,
 ) -> None:
     """Print a search's results as the JSON the two search commands answer with.
 
@@ -4898,12 +5960,89 @@ def _print_search(
         err_console.print(f"[yellow]{escape(unmatched_note)}[/yellow]")
         notes = [note for note in (search.note, unmatched_note) if note]
         search = search.model_copy(update={"note": " ".join(notes)})
-    # Output JSON directly for LLM consumption
-    print(search.model_dump_json(indent=2))
+    report = search.model_dump_json(indent=2)
+    store_report(report, output_file)
+    if json_output:
+        print(report)
+        return
+    _print_search_text(search)
+
+
+# How a search result reads on a terminal: what it is, where it is from, and
+# its text, set in from the line naming it.
+_TEXT_INDENT: Final = (0, 0, 0, 3)
+
+
+def _print_search_text(
+    search: "postprocess.SearchResponse",
+) -> None:
+    """Print a search's results as text a person reads, the default (G4).
+
+    The same results ``--json`` prints, in order: one heading naming what was
+    searched, then each result's source, kind and score above its text. A
+    note the response carries is already on stderr.
+    """
+    took = f"{search.search_type}, {search.took_ms:.0f} ms"
+    version = getattr(search, "version", None)
+    if version:
+        took = f"{took}, the {version} docs"
+    console.print(
+        Text(f"{_counted(search.count, 'result')} for {search.query!r} ({took})")
+    )
+    for number, result in enumerate(search.results, start=1):
+        console.print(Text(f"\n{number}. {_result_heading(result)}", style="bold"))
+        console.print(Padding(Text(result.text), _TEXT_INDENT))
+        if result.truncated:
+            console.print(
+                Padding(
+                    Text(
+                        f"(cut from {result.full_chars:,} characters; --full "
+                        "prints the whole text)",
+                        style="dim",
+                    ),
+                    _TEXT_INDENT,
+                )
+            )
+
+
+def _result_heading(result: "DocResult | KnowledgeResult") -> str:
+    """Return the line naming one result: its source, its kind and its score."""
+    if isinstance(result, DocResult):
+        where = result.source_file
+        if result.object_path:
+            where = f"{where} ({result.object_path})"
+        return f"{where} -- {result.content_type}, score {result.score:.2f}"
+    kinds = [kind for kind in (result.doc_type, result.jurisdiction) if kind]
+    if result.tags:
+        kinds.append("tags " + ", ".join(result.tags))
+    where = result.title or result.doc_id
+    if result.page_number is not None:
+        where = f"{where}, page {result.page_number}"
+    return f"{where} -- {'; '.join([*kinds, f'score {result.score:.2f}'])}"
+
+
+def _say_the_answer(
+    result: "DocsAnswerResponse | KnowledgeAnswerResponse",
+    report: str,
+    *,
+    json_output: bool,
+) -> None:
+    """Print an answer: its JSON under --json, else the answer and its sources."""
+    if json_output:
+        print(report)
+        return
+    console.print(Text(result.answer))
+    if not result.sources:
+        console.print(Text("\nNo source was drawn on.", style="dim"))
+        return
+    console.print(Text("\nSources:", style="bold"))
+    for number, source in enumerate(result.sources, start=1):
+        console.print(Text(f"  {number}. {_result_heading(source)}"))
 
 
 @app.command(
     name="docs",
+    epilog=exits(),
     help="Search Gaspatchio framework documentation (API, accessors, examples). "
     "Use filters to narrow results. Run multiple searches to explore different angles.",
     rich_help_panel="Knowledge Discovery",
@@ -4968,11 +6107,13 @@ def docs(
         typer.Option(
             "--docs-version",
             help="Search the docs of this gaspatchio version instead of the "
-            "installed one, e.g. 0.9.0. The JSON's 'version' says which docs "
-            "were searched.",
+            "installed one, e.g. 0.9.0. The --json document's 'version' says which "
+            "docs were searched.",
             rich_help_panel="Filters",
         ),
     ] = None,
+    output_file: _ReportFile = None,
+    json_output: JsonOutput = False,
 ) -> None:
     """Search Gaspatchio framework documentation.
 
@@ -5020,6 +6161,7 @@ def docs(
       [dim]# Generate a summary answer (use sparingly)[/dim]
       gspio docs "how do I discount cash flows?" --answer
     """
+    refuse_an_output_with_no_place(output_file)
     try:
         client = KnowledgeAPIClient()
         fallback_status: int | None = None
@@ -5041,7 +6183,9 @@ def docs(
                 fallback_status = e.status_code
             else:
                 _say_version_note(result.version_note)
-                print(result.model_dump_json(indent=2))
+                report = result.model_dump_json(indent=2)
+                store_report(report, output_file)
+                _say_the_answer(result, report, json_output=json_output)
                 return
         search = client.search_docs(
             query,
@@ -5057,14 +6201,18 @@ def docs(
             full=full,
             max_chars=max_chars,
             fallback_status=fallback_status,
+            output_file=output_file,
+            json_output=json_output,
         )
     except APIConnectionError as e:
+        # The service out of reach is no answer, not a finding about the query.
         err_console.print(f"[red]Error:[/red] {shown(e)}")
-        raise typer.Exit(1)
+        raise typer.Exit(Status.NO_ANSWER) from None
 
 
 @app.command(
     name="knowledge",
+    epilog=exits(),
     help="Search actuarial knowledge base (IFRS 17, Solvency II, mortality, regulations). "
     "Use filters to search by jurisdiction, document type, or tags.",
     rich_help_panel="Knowledge Discovery",
@@ -5137,7 +6285,6 @@ def knowledge(
         str | None,
         typer.Option(
             "--jurisdiction",
-            "-j",
             help="Filter by jurisdiction: 'international', 'eu', 'us', 'uk', "
             "'au'. Case does not matter.",
             rich_help_panel="Filters",
@@ -5156,6 +6303,8 @@ def knowledge(
     ] = None,
     max_chars: _MaxChars = 1500,
     full: _FullTexts = False,
+    output_file: _ReportFile = None,
+    json_output: JsonOutput = False,
 ) -> None:
     """Search the actuarial knowledge base.
 
@@ -5181,7 +6330,7 @@ def knowledge(
     Topics such as mortality, lapse, CSM or risk adjustment are not tags:
     put them in the query.
 
-    [bold cyan]JURISDICTIONS (-j filter, any case):[/bold cyan]
+    [bold cyan]JURISDICTIONS (--jurisdiction filter, any case):[/bold cyan]
     • [yellow]international[/yellow] - IASB/IAA standards
     • [yellow]eu[/yellow] - European Union (EIOPA, Solvency II)
     • [yellow]us[/yellow] - United States (NAIC, FASB, state regulations)
@@ -5205,7 +6354,7 @@ def knowledge(
       gspio knowledge "CSM amortization" -T ifrs17
 
       [dim]# Find EU-specific Solvency II requirements[/dim]
-      gspio knowledge "technical provisions" -j eu -T solvency
+      gspio knowledge "technical provisions" --jurisdiction eu -T solvency
 
       [dim]# Search life mortality tables and improvement factors[/dim]
       gspio knowledge "mortality improvement" -T life -n 15
@@ -5214,8 +6363,8 @@ def knowledge(
       gspio knowledge "risk adjustment" -d standard -T ifrs17
 
       [dim]# Compare jurisdictions with multiple searches[/dim]
-      gspio knowledge "discount rates" -j eu     # EU approach
-      gspio knowledge "discount rates" -j us     # US approach
+      gspio knowledge "discount rates" --jurisdiction eu   # EU approach
+      gspio knowledge "discount rates" --jurisdiction us   # US approach
 
       [dim]# Get document summaries for broad understanding[/dim]
       gspio knowledge "IFRS 17 overview" -r summaries
@@ -5223,6 +6372,7 @@ def knowledge(
       [dim]# Generate a summary answer (use sparingly)[/dim]
       gspio knowledge "what is the difference between BBA and PAA?" --answer
     """
+    refuse_an_output_with_no_place(output_file)
     unmatched_note = postprocess.unmatched_filters_note(
         tags=tags, jurisdiction=jurisdiction, doc_type=doc_type
     )
@@ -5253,7 +6403,9 @@ def knowledge(
                     # knowledge, not the index's: say which filter emptied it.
                     err_console.print(f"[yellow]{escape(unmatched_note)}[/yellow]")
                     result = result.model_copy(update={"note": unmatched_note})
-                print(result.model_dump_json(indent=2))
+                report = result.model_dump_json(indent=2)
+                store_report(report, output_file)
+                _say_the_answer(result, report, json_output=json_output)
                 return
         search = client.search_knowledge(
             query,
@@ -5271,10 +6423,13 @@ def knowledge(
             max_chars=max_chars,
             fallback_status=fallback_status,
             unmatched_note=unmatched_note,
+            output_file=output_file,
+            json_output=json_output,
         )
     except APIConnectionError as e:
+        # The service out of reach is no answer, not a finding about the query.
         err_console.print(f"[red]Error:[/red] {shown(e)}")
-        raise typer.Exit(1)
+        raise typer.Exit(Status.NO_ANSWER) from None
 
 
 if __name__ == "__main__":

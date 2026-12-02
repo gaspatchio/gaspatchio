@@ -9,7 +9,7 @@ document carries two definitions of it: the column as it arrived, which the
 finished frame no longer holds (``in_final_schema: false``), and the shocked
 definition that replaced it. The export used to read a value sample and a
 walk-through onto the arriving definition as well -- the number that replaced
-it, against the wrong formula -- and ``gspio validate`` refused the file the
+it, against the wrong formula -- and ``gspio audit validate`` refused the file the
 export had just written. Every model that shocks a rate or an expense column
 through ``column=`` could not produce an audit file that conforms.
 
@@ -75,7 +75,8 @@ def _export(tmp_path: Path, *extra: str) -> tuple[Path, Any]:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "-o",
@@ -97,7 +98,7 @@ def test_a_column_shocked_scenario_export_validates(
     out, document = _export(tmp_path, *extra)
     report = validate_artifact(document)
     assert report.ok, [f.message for f in report.findings if f.severity == "error"]
-    validated = runner.invoke(app, ["validate", str(out)])
+    validated = runner.invoke(app, ["audit", "validate", str(out)])
     assert validated.exit_code == 0, validated.output
 
 
@@ -135,7 +136,8 @@ def test_a_multi_policy_export_of_an_overwritten_input_validates(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "-o",

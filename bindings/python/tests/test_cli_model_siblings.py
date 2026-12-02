@@ -76,20 +76,21 @@ def _book(path: Path) -> Path:
 @pytest.mark.parametrize(
     ("command", "extra"),
     [
-        ("run-model", []),
-        ("run-single-policy", ["1"]),
-        ("calc-graph", ["--artifact", "{tmp}/graph.json"]),
+        (("run",), []),
+        (("run",), ["--policies", "1"]),
+        (("audit", "export"), ["--output", "{tmp}/graph.json"]),
     ],
+    ids=["run", "run --policies", "audit export"],
 )
 def test_a_command_finds_the_helper_beside_the_model(
-    tmp_path: Path, command: str, extra: list[str]
+    tmp_path: Path, command: tuple[str, ...], extra: list[str]
 ) -> None:
     """``import helper`` at the top of the model resolves, as it does when run."""
     model = _model_beside_a_helper(tmp_path / "model", 2.0)
     book = _book(tmp_path / "book.parquet")
     arguments = [a.replace("{tmp}", str(tmp_path)) for a in extra]
 
-    result = runner.invoke(app, [command, str(model), str(book), *arguments])
+    result = runner.invoke(app, [*command, str(model), str(book), *arguments])
 
     assert result.exit_code == 0, result.output
     assert f"No module named '{SIBLING}'" not in result.output
@@ -143,7 +144,7 @@ def test_a_model_loaded_again_runs_its_helper_again(tmp_path: Path) -> None:
 def test_a_run_script_gets_the_model_beside_it_not_another_rooms(
     tmp_path: Path,
 ) -> None:
-    """``calc-graph --scenarios`` loads each run script with its own siblings."""
+    """``audit export --scenarios`` loads each run script with its own siblings."""
     scripts = []
     for room, factor in (("a", 2.0), ("b", 3.0)):
         _model_beside_a_helper(tmp_path / room, factor)

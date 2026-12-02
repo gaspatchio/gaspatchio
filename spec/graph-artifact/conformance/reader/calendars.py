@@ -298,9 +298,18 @@ def schedule_months(recipe: dict) -> int:
     months = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12}.get(recipe["frequency"])
     if months is None:
         raise DomainRefusal("schedule-frequency-capability")
+    return months
+
+
+def check_boundary_dates(recipe: dict) -> None:
+    """Refuse a shared calendar grid's boundary dates on another anchor (11.1.37).
+
+    The entry states ``exact_date``, and other anchors are outside its
+    boundary-date domain only: times, fractions and masks are counted in
+    periods of m months and read no date, so they are read on any anchor.
+    """
     if recipe["kind"] == "from_calendar_grid" and recipe.get("anchor") != "exact_date":
         raise DomainRefusal("schedule-anchor-capability")
-    return months
 
 
 def schedule_periods(
@@ -308,38 +317,65 @@ def schedule_periods(
 ) -> int:
     if recipe["kind"] != "per_policy_grid":
         return recipe["n_periods"]
-    return max(0, (schedule_horizon_months(recipe, inputs, row) or 0) // months)
-
-
-def schedule_horizon_months(
-    recipe: dict, inputs: dict[str, Column], row: int
-) -> int | None:
-    """Return a policy's horizon in months, or None where it has none."""
     if recipe["until_kind"] == "maximum_age":
-        return maximum_age_horizon_months(recipe, inputs, row)
-    term = inputs[recipe["until_value_column"]].values[row]
-    if term is None:
-        return None
-    return term * (12 if recipe["until_kind"] == "term_years" else 1)
+        years = years_to_age(recipe, inputs, row)
+        return 0 if years is None else max(0, math.trunc(years) * (12 // months))
+    term = whole_term(inputs[recipe["until_value_column"]].values[row] or 0)
+    return max(0, term * (12 if recipe["until_kind"] == "term_years" else 1) // months)
 
 
-def maximum_age_horizon_months(
-    recipe: dict, inputs: dict[str, Column], row: int
-) -> int | None:
-    # 11.1.37: the age is an integer in the recipe or a column the call reads;
-    # an expression's rendering is outside this entry's count domain.
+def whole_term(term: float) -> int:
+    """Return a term as the whole number 11.1.37 takes, a whole double included.
+
+    A term carried in a column of doubles is the same term. One that is not
+    whole, NaN or infinity included, is outside what the entry states a count
+    for.
+    """
+    if isinstance(term, float) and not term.is_integer():
+        raise DomainRefusal("schedule-horizon-capability")
+    return int(term)
+
+
+def recipe_column(recipe: dict, key: str, inputs: dict[str, Column], row: int):
+    """Return this policy's value of the column a recipe's ``key`` names."""
+    column = inputs.get(recipe[key])
+    if column is None:
+        raise DomainRefusal("schedule-horizon-capability")
+    return column.values[row]
+
+
+def years_to_age(recipe: dict, inputs: dict[str, Column], row: int) -> float | None:
+    """Return A_i - x_i, the years to a policy's maximum age; None for a null.
+
+    11.1.37: the age is a whole number or a column. An age the recipe carries
+    only as an expression's rendering is outside what the entry states a count
+    for. A null age or issue age is read as a null term is.
+    """
     if "maximum_age" in recipe:
         age = recipe["maximum_age"]
     elif "until_value_column" in recipe:
-        age = inputs[recipe["until_value_column"]].values[row]
+        age = recipe_column(recipe, "until_value_column", inputs, row)
     else:
-        raise DomainRefusal("schedule-maximum-age-expression")
-    issue_age = inputs[recipe["issue_age_column"]].values[row]
+        raise DomainRefusal("schedule-horizon-capability")
+    issue_age = recipe_column(recipe, "issue_age_column", inputs, row)
     if age is None or issue_age is None:
         return None
     if not math.isfinite(age - issue_age):
-        raise DomainRefusal("schedule-maximum-age-domain")
-    return math.trunc(age - issue_age) * 12
+        raise DomainRefusal("schedule-horizon-capability")
+    return age - issue_age
+
+
+def has_boundary_dates(recipe: dict, inputs: dict[str, Column], row: int) -> bool:
+    """Say whether a per-policy horizon is one boundary dates can be laid to.
+
+    A null or negative term, or a policy with no age or past its age, has a
+    count of zero and no boundary date (11.1.37).
+    """
+    if recipe["until_kind"] == "maximum_age":
+        horizon = years_to_age(recipe, inputs, row)
+    else:
+        horizon = recipe_column(recipe, "until_value_column", inputs, row)
+    return horizon is not None and horizon >= 0
 
 
 def schedule_start(recipe: dict, inputs: dict[str, Column], row: int) -> date:
@@ -394,10 +430,10 @@ def schedule_row(
 def schedule_boundaries(
     recipe: dict, inputs: dict[str, Column], row: int, periods: int, months: int
 ) -> list[str]:
-    if recipe["kind"] == "per_policy_grid":
-        term = schedule_horizon_months(recipe, inputs, row)
-        if term is None or term < 0:
-            raise DomainRefusal("schedule-boundary-term-domain")
+    if recipe["kind"] == "per_policy_grid" and not has_boundary_dates(
+        recipe, inputs, row
+    ):
+        raise DomainRefusal("schedule-boundary-term-domain")
     start = schedule_start(recipe, inputs, row)
     if recipe["kind"] != "from_calendar_grid":
         return [month_offset(start, t * months).isoformat() for t in range(periods + 1)]
@@ -448,8 +484,10 @@ def schedule_value(
             inner, [fixed_step_row(suffix, recipe, attrs) for _ in range(count)]
         )
     months = schedule_months(recipe)
-    count = len(next(iter(inputs.values())).values)
     suffix = name.split(".")[1]
+    if suffix.endswith("period_dates"):
+        check_boundary_dates(recipe)
+    count = len(next(iter(inputs.values())).values)
     inner = {
         "per_policy_period_count": "i64",
         "period_dates": "list[date]",

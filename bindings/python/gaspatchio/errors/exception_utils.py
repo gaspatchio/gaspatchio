@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Utilities for enhancing exceptions with source location."""
+"""Utilities for enhancing exceptions with source location, and re-raising them."""
 
 from __future__ import annotations
 
@@ -32,6 +32,36 @@ def attach(exc: BaseException, **attributes: object) -> None:
     """
     for name, value in attributes.items():
         setattr(exc, name, value)
+
+
+def rewrapped(error: Exception, message: str) -> Exception:
+    """Return ``error`` again, of its own type, saying ``message``.
+
+    The frame's column assignment and select, and a declared method on a
+    column proxy, each put a sentence of their own in front of the error a
+    model's line raised. Most errors take their message alone. One that
+    takes more -- a ``LoweringError`` is built from the refusing node and the
+    reason -- is rebuilt without its constructor, so the sentence reaches the
+    user rather than a ``TypeError`` about the constructor's arguments. On
+    either path every field the error carries is copied across, so what a
+    ``ValidationError`` was built with -- its context, the line it points at
+    -- survives the new message too.
+
+    Args:
+        error: The exception in flight.
+        message: The message the rebuilt exception says.
+
+    Returns:
+        A new exception of ``error``'s type, for ``raise ... from error``.
+
+    """
+    try:
+        rebuilt = type(error)(message)
+    except TypeError:
+        rebuilt = type(error).__new__(type(error))
+        rebuilt.args = (message,)
+    rebuilt.__dict__.update(error.__dict__)
+    return rebuilt
 
 
 def extract_user_frame_from_exception(exc: Exception) -> SourceLocation | None:

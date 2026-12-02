@@ -540,23 +540,23 @@ def test_a_facet_is_recorded_in_used_and_only_in_required_when_it_changes_meanin
     ledger = FacetLedger(used=set(), required=set())
 
     ledger.record("gaspatchio_lowered")
-    ledger.record("gaspatchio_rollforward_ir", required=True)
+    ledger.record("vendor_overlay", required=True)
     used, required = ledger.as_lists()
 
-    assert used == ["gaspatchio_lowered", "gaspatchio_rollforward_ir"]
-    assert required == ["gaspatchio_rollforward_ir"]
+    assert used == ["gaspatchio_lowered", "vendor_overlay"]
+    assert required == ["vendor_overlay"]
 
 
 def test_a_required_facet_is_still_one_a_consumer_is_told_it_will_meet() -> None:
     """Required is a subset of used, however the two were recorded."""
     ledger = FacetLedger(used=set(), required=set())
 
-    ledger.record("gaspatchio_rollforward_ir", required=True)
-    ledger.record("gaspatchio_rollforward_ir")
+    ledger.record("vendor_overlay", required=True)
+    ledger.record("vendor_overlay")
     used, required = ledger.as_lists()
 
-    assert used == ["gaspatchio_rollforward_ir"]
-    assert required == ["gaspatchio_rollforward_ir"]
+    assert used == ["vendor_overlay"]
+    assert required == ["vendor_overlay"]
 
 
 def test_a_facet_carries_who_produced_it_and_which_schema_reads_it() -> None:

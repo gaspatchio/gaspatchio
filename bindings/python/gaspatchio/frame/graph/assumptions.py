@@ -119,7 +119,7 @@ from gaspatchio._dtypes import neutral_dtype
 from gaspatchio._identity import SHA256_PREFIX
 from gaspatchio._semantic.ir import Call, walk
 
-from .graph_models import ROLLFORWARD_CALL
+from .graph_models import ROLLFORWARD_CALL, STATE_GRAPH_CALL
 from .value_extractor import _a_count_past_the_calendar
 
 if TYPE_CHECKING:
@@ -205,8 +205,9 @@ def artefacts_read(graph: CalcGraph) -> tuple[ArtefactReference, ...]:
 
     Args:
         graph: The folded calculation graph. Its operation trees and the
-            schedules of compilations those trees name are read. Two things
-            therefore reach no entry: a column that merely holds
+            schedules of compilations those trees name are read. So are a
+            declared product's trees, which no node's own tree holds. Two
+            things therefore reach no entry: a column that merely holds
             assumption values, which has no tree behind it at all, and a
             tree that collapsed to one engine-native fragment, whose read
             is inside the fragment's text and carries neither a name nor a
@@ -230,8 +231,11 @@ def artefacts_read(graph: CalcGraph) -> tuple[ArtefactReference, ...]:
         the run, so two artifacts of one model compare as written.
 
     """
-    trees = [*graph.op_trees.values(), *(step.tree for step in graph.selection)]
-    found = {reference for tree in trees for reference in _references_in(tree)}
+    found = {
+        reference
+        for tree in graph.trees_reading_bases()
+        for reference in _references_in(tree)
+    }
     return tuple(sorted(found, key=_in_order))
 
 
@@ -250,7 +254,11 @@ def assumptions_read_by_node(graph: CalcGraph) -> dict[NodeId, tuple[str, ...]]:
         default over them. A base a tree names contributes wherever the
         node's own formula is what read it: a curve is named after its own
         contents, so a node reading one names the same string the entry
-        carries and the join resolves for it as it does for a table.
+        carries and the join resolves for it as it does for a table. A
+        declared product's node also names every base its product's trees
+        read: the node's own tree names the product, not its rates, and a
+        product with no entry here would claim to read no table its rates
+        look up (section 17).
 
         **A join's right side is the one that does not**, and the omission
         is the reading rather than a gap in it. This field is what a node's
@@ -270,7 +278,8 @@ def assumptions_read_by_node(graph: CalcGraph) -> dict[NodeId, tuple[str, ...]]:
             sorted(
                 {
                     entry.name
-                    for entry in _references_in(tree)
+                    for read in (tree, *graph.state_graph_trees.get(node_id, ()))
+                    for entry in _references_in(read)
                     if entry.kind not in _ABSENT_FROM_THE_NODE
                 }
             )
@@ -715,16 +724,18 @@ def _references_in(tree: OpNode) -> Iterator[ArtefactReference]:
 
 
 def _reads_through_its_compilation(node: Call) -> bool:
-    """Return whether ``node`` reads its schedule through a compilation it names.
+    """Return whether ``node`` reads its schedule through a node it names.
 
     Every rollforward call carries the ``schedule`` its machine runs on, by
     that schedule's ``source_sha()``, beside the machine's fingerprint, which
-    leaves the schedule out. The schedule is the compilation's
-    read: the bare ``rollforward`` call is the compilation's own node and names
-    it, and a call reading a state, an increment or the whole struct back out
-    is a read of that compilation and names it there, not a second time.
+    leaves the schedule out. The schedule is the compilation's read: the
+    bare ``rollforward`` call is the compilation's own node and names it,
+    and a call reading a state, an increment or the whole struct back out is
+    a read of that compilation and names it there, not a second time. A
+    declared product's calls are the same: the bare ``state_graph`` call is
+    the product's node, and a read of its lives names it there.
     """
-    return node.name.startswith(f"{ROLLFORWARD_CALL}.")
+    return node.name.startswith((f"{ROLLFORWARD_CALL}.", f"{STATE_GRAPH_CALL}."))
 
 
 def _after_its_contents(kind: ArtefactKind, fingerprint: str) -> str:

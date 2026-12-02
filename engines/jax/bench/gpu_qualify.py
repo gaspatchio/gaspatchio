@@ -80,7 +80,7 @@ def _reference(model: str, out: Path) -> None:
     finished = subprocess.run(  # noqa: S603 -- the core's venv and the tree's tutorials
         [
             str(CORE_GSPIO),
-            "run-model",
+            "run",
             "--every-node",
             str(folder / "model.py"),
             str(folder / BOOK),

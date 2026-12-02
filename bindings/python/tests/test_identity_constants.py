@@ -19,6 +19,7 @@ import ast
 from pathlib import Path
 
 from gaspatchio._identity import SHA256_PREFIX
+from gaspatchio.frame.lowering.state_graph_spec import STATE_GRAPH_PREFIX
 from gaspatchio.rollforward._registry import HIDDEN_PREFIX
 
 PACKAGE = Path(__file__).resolve().parents[1] / "gaspatchio"
@@ -97,3 +98,10 @@ def test_the_scratch_prefix_is_spelled_once() -> None:
     assert HIDDEN_PREFIX == "__rollforward_"
 
     assert _offenders(HIDDEN_PREFIX, defined_in="_registry.py") == []
+
+
+def test_the_state_graph_prefix_is_spelled_once() -> None:
+    """Only the module spelling a state graph's working columns writes their prefix."""
+    assert STATE_GRAPH_PREFIX == "__state_graph_"
+
+    assert _offenders(STATE_GRAPH_PREFIX, defined_in="state_graph_spec.py") == []

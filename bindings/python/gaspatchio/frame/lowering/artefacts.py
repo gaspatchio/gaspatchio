@@ -147,23 +147,75 @@ the hash was taken over, because the artifact must inline the very frame its
 declared fingerprint was taken over and a second sort at export would be a
 second derivation of it.
 
+**A declared state graph is the sixth entry, and each valuation of it a
+seventh.** A call reading a product carries the product's fingerprint, which
+masks the content of every table its trees read, beside the projection's
+schedule and a digest of those tables, and the product is filed under all
+three (:func:`register_state_graph`). Each valuation is filed under its name
+(:func:`register_state_graph_fold`), which every column its fold writes begins
+with: the frame materialises the fold by that name, and the calculation graph
+reads a fold column's name back to its product. Both keep their first writer,
+and refuse a second that is not the same: a run or a valuation's name that
+resolved to the first of two different products would value the second with
+the first one's rates.
+
 Entries live for the process. One entry per distinct schedule, compiled
-rollforward, curve, assumption table or join right side in a model -- units,
-not thousands -- and a scenario worker process repopulates naturally when the
-model function rebuilds them.
+rollforward, curve, assumption table, join right side, state graph or
+valuation of one in a model -- units, not thousands -- and a scenario worker
+process repopulates naturally when the model function rebuilds them.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Final
+
+from gaspatchio._shape import register_struct_type
+from gaspatchio.frame.lowering.state_graph_spec import (
+    STATE_GRAPH_DOORS,
+    fold_columns,
+    valuation_of,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     import polars as pl
 
     from gaspatchio.assumptions._data import TableData
     from gaspatchio.curves._data import CurveData
+    from gaspatchio.frame.lowering.state_graph_spec import FoldSpec, StateGraphProduct
     from gaspatchio.rollforward._data import CompiledData
     from gaspatchio.schedule._data import ScheduleData
+
+# Whether the plan running now is one batch of a batch runner's book. Set on
+# the thread that collects the batch, which is the thread the fold's step runs
+# on under the streaming engine; unset wherever else the fold runs.
+_FOLDING_A_BATCH: ContextVar[bool] = ContextVar(
+    "gaspatchio_state_graph_folding_a_batch", default=False
+)
+
+
+@contextmanager
+def folding_a_batch() -> Iterator[None]:
+    """Run, inside this block, the collect of one batch of a batch runner's book."""
+    token = _FOLDING_A_BATCH.set(True)
+    try:
+        yield
+    finally:
+        _FOLDING_A_BATCH.reset(token)
+
+
+def in_a_batch() -> bool:
+    """Return True while a batch runner collects one batch of its book."""
+    return _FOLDING_A_BATCH.get()
+
+
+# Every line that values a product, as a refusal lists the doors a product is
+# read through: a record built in another process could have come from any.
+_DOORS: Final = [f"g.{door}" for door in STATE_GRAPH_DOORS.values()]
+_VALUED_BY: Final = f"{', '.join(_DOORS[:-1])} or {_DOORS[-1]}"
 
 _SCHEDULES: dict[str, ScheduleData] = {}
 # A compilation is filed under its run: the machine's fingerprint and the
@@ -181,6 +233,22 @@ _JOIN_RIGHTS: dict[str, pl.DataFrame] = {}
 # Pin that meaning once per published identity pair. A second interpretation
 # of the same pair is ambiguous and must use another public name.
 _TABLE_SCHEMAS: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {}
+# A declared state graph, filed under its run: the product's fingerprint, the
+# source_sha() of the schedule it is valued on and the digest of the bases its
+# trees read (register_state_graph says why all three).
+_STATE_GRAPHS: dict[tuple[str, str, str], StateGraphProduct] = {}
+# One valuation of a product as the fold reads it, with the run it values,
+# under the valuation's name, which every column its fold writes begins with.
+_STATE_GRAPH_FOLDS: dict[str, tuple[FoldSpec, tuple[str, str, str]]] = {}
+
+
+class StateGraphConflictError(RuntimeError):
+    """Two different state graphs, or two valuations of them, resolve to one name.
+
+    The run a product is filed under and the name of a valuation are each
+    meant to name exactly one thing. A second, different one under a
+    name already filed would be valued as the first, so it is refused.
+    """
 
 
 def register_schedule(schedule: ScheduleData) -> str:
@@ -288,6 +356,145 @@ def rollforward_named_by(column: str) -> tuple[str, str] | None:
         (run for run in _ROLLFORWARDS if hidden_column_name(*run) == column),
         None,
     )
+
+
+def register_state_graph(
+    product: StateGraphProduct, schedule: ScheduleData
+) -> tuple[str, str, str]:
+    """Record ``product`` under its run on ``schedule``; return the run's identities.
+
+    The product's fingerprint is its logic and masks the content of every
+    table its trees read (section 12.6). On its own it cannot resolve: one
+    product declared over this quarter's tables and over last quarter's
+    shares it, and the two are not interchangeable. The bases digest beside
+    it names those contents, and the schedule names the axis the product is
+    valued on, whose period an annual force converts on. A call reading the
+    product carries all three, as a rollforward call carries its fingerprint
+    and its schedule.
+
+    The run names one product: the fingerprint fixes its logic, and the
+    bases digest which basis each of its trees reads, and where
+    (``bases_of`` in ``frame/lowering/state_graph_fold.py``). So a second
+    product filed under a run already held reads the same trees, and the
+    first is kept. One whose trees differ cannot come from a declaration,
+    since the digests are positional over trees laid out in one order; it is
+    refused as an internal fault rather than valued as the first.
+
+    Returns:
+        ``(fingerprint, schedule, bases)``, the three attributes every call
+        reading the product carries.
+
+    Raises:
+        StateGraphConflictError: If a product with other trees is already
+            filed under the run.
+
+    """
+    run = (product.fingerprint, register_schedule(schedule), product.bases)
+    held = _STATE_GRAPHS.setdefault(run, product)
+    if held.trees != product.trees:
+        msg = (
+            f"internal invariant violation: StateGraph '{product.name}' was filed "
+            f"twice under one run -- one fingerprint, one projection and one bases "
+            f"digest -- with trees that differ. The fingerprint fixes the "
+            f"product's logic and the bases digest which table, curve or schedule "
+            f"each tree reads, and where, so two declarations under one run lay "
+            f"their trees out alike; the second would be valued with the first "
+            f"one's rates, so it is refused."
+        )
+        raise StateGraphConflictError(msg)
+    return run
+
+
+def state_graph_for(fingerprint: str, schedule: str, bases: str) -> StateGraphProduct:
+    """Return the declared product a call's three attributes name.
+
+    Raises:
+        KeyError: If no product with that fingerprint was valued on that
+            schedule over those bases in this process.
+
+    """
+    try:
+        return _STATE_GRAPHS[fingerprint, schedule, bases]
+    except KeyError:
+        msg = (
+            f"no state graph registered for {fingerprint!r} on the schedule "
+            f"{schedule!r} over the bases {bases!r}: this formula reads a "
+            "product that was never valued in this process. Value it, with the "
+            f"line that reads it -- {_VALUED_BY} -- in the same process that "
+            "runs the frame."
+        )
+        raise KeyError(msg) from None
+
+
+def register_state_graph_fold(spec: FoldSpec, run: tuple[str, str, str]) -> str:
+    """File one valuation's fold under its name, and return the name.
+
+    The first writer is kept, for the reason ``rollforward/_registry.py``
+    gives. The name embeds the run and the valuation, and the run names one
+    product (:func:`register_state_graph`), so two folds under one name value
+    one product on one axis, over one set of bases, from the same seeds. They
+    fold to the same bits: ``materialise`` folds the edges in the
+    fingerprint's order, whatever order they were declared in. A different
+    fold arriving under a name already filed is refused. The type of each
+    column the fold writes is filed for typing too (``gaspatchio._shape``),
+    so a method chained on a read before it is assigned finds its period
+    axis.
+
+    Raises:
+        StateGraphConflictError: If a different valuation is already filed
+            under ``spec.column``.
+
+    """
+    held = _STATE_GRAPH_FOLDS.setdefault(spec.column, (spec, run))
+    if held != (spec, run):
+        msg = (
+            f"StateGraph '{spec.name}' was valued twice in this process, from "
+            f"lives starting in '{spec.given}', by two declarations that read "
+            f"their tables, curves and schedules differently, and the second "
+            f"valuation would be read as the first. Give one of the two products "
+            f"another name, or value them in separate processes."
+        )
+        raise StateGraphConflictError(msg)
+    for name, dtype in fold_columns(spec).items():
+        register_struct_type(name, dtype)
+    return spec.column
+
+
+def state_graph_fold_for(column: str) -> FoldSpec:
+    """Return the valuation named ``column``, or whose fold writes ``column``.
+
+    Raises:
+        KeyError: If no valuation filed in this process writes it: the read
+            was built in another process.
+
+    """
+    try:
+        return _STATE_GRAPH_FOLDS[valuation_of(column) or column][0]
+    except KeyError:
+        msg = (
+            "no state graph fold registered under this column: the line reads a "
+            "valuation of a state graph that was never laid out in this process. "
+            f"Read the product, with the line that reads it -- {_VALUED_BY} -- in "
+            "the same process that runs the frame."
+        )
+        raise KeyError(msg) from None
+
+
+def state_graph_named_by(column: str) -> tuple[str, str, str] | None:
+    """Return the run of the product a valuation's name, or its fold's column, names.
+
+    The other way a formula can name a product. A model that chains raw
+    Polars on an occupancy read hands the engine the name of the column the
+    fold writes and nothing else of which product was read. None for any
+    other column, and for a valuation laid out in another process.
+    """
+    held = _STATE_GRAPH_FOLDS.get(valuation_of(column) or column)
+    return None if held is None else held[1]
+
+
+def has_state_graph_folds() -> bool:
+    """Return True once any valuation of a state graph is filed: a cheap guard."""
+    return bool(_STATE_GRAPH_FOLDS)
 
 
 def register_curve(curve: CurveData) -> str:
@@ -642,16 +849,23 @@ def table_named(name: str, fingerprint: str) -> TableData:
 
 
 __all__ = [
+    "StateGraphConflictError",
     "curve_for",
+    "has_state_graph_folds",
     "join_right_for",
     "register_curve",
     "register_join_right",
     "register_rollforward",
     "register_schedule",
+    "register_state_graph",
+    "register_state_graph_fold",
     "register_table",
     "rollforward_for",
     "rollforward_named_by",
     "schedule_for",
+    "state_graph_fold_for",
+    "state_graph_for",
+    "state_graph_named_by",
     "table_by_name",
     "table_for",
     "table_named",

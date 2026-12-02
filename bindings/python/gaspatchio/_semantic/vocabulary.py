@@ -70,6 +70,19 @@ class Operation:
             recur along a projection's periods.
         node_kind: Whether an identifier names a callable operation, binary
             syntax or a structural record. Only calls are authorable as Call nodes.
+        one_value: Whether the operation acts on one value: whether, given
+            list operands, each element of its result is a function of the
+            elements at the same position of its operands, of any operand
+            that is one sequence for the whole call and of its attributes,
+            and of nothing else -- not of where the element sits, and not of
+            any other element. Section 17's cell-domain trees admit exactly
+            the rows that carry it, so it defaults to False: a row added
+            without a decision is refused there rather than admitted.
+        sequence_operands: Whether the operation's operands after the first
+            hold values written into the call -- a band's breakpoints, a
+            set's members, a substitution's two sides -- which section
+            11.1.11 writes as sequence literals. A list written anywhere
+            else is a value, read period by period.
 
     """
 
@@ -79,24 +92,28 @@ class Operation:
     voice: str | None
     rule: str | None
     node_kind: Literal["call", "binary", "structural"] = "call"
+    one_value: bool = False
+    sequence_operands: bool = False
 
 
 VOCABULARY: Final[tuple[Operation, ...]] = (
-    Operation("add", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("sub", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("mul", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("div", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("floordiv", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("mod", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("pow", "core", "11.1.25", None, None, node_kind="binary"),
-    Operation("lt", "core", "11.1.26", None, None, node_kind="binary"),
-    Operation("le", "core", "11.1.26", None, None, node_kind="binary"),
-    Operation("gt", "core", "11.1.26", None, None, node_kind="binary"),
-    Operation("ge", "core", "11.1.26", None, None, node_kind="binary"),
-    Operation("eq", "core", "11.1.26", None, None, node_kind="binary"),
-    Operation("ne", "core", "11.1.26", None, None, node_kind="binary"),
-    Operation("and", "core", "11.1.27", None, None, node_kind="binary"),
-    Operation("or", "core", "11.1.27", None, None, node_kind="binary"),
+    Operation("add", "core", "11.1.25", None, None, node_kind="binary", one_value=True),
+    Operation("sub", "core", "11.1.25", None, None, node_kind="binary", one_value=True),
+    Operation("mul", "core", "11.1.25", None, None, node_kind="binary", one_value=True),
+    Operation("div", "core", "11.1.25", None, None, node_kind="binary", one_value=True),
+    Operation(
+        "floordiv", "core", "11.1.25", None, None, node_kind="binary", one_value=True
+    ),
+    Operation("mod", "core", "11.1.25", None, None, node_kind="binary", one_value=True),
+    Operation("pow", "core", "11.1.25", None, None, node_kind="binary", one_value=True),
+    Operation("lt", "core", "11.1.26", None, None, node_kind="binary", one_value=True),
+    Operation("le", "core", "11.1.26", None, None, node_kind="binary", one_value=True),
+    Operation("gt", "core", "11.1.26", None, None, node_kind="binary", one_value=True),
+    Operation("ge", "core", "11.1.26", None, None, node_kind="binary", one_value=True),
+    Operation("eq", "core", "11.1.26", None, None, node_kind="binary", one_value=True),
+    Operation("ne", "core", "11.1.26", None, None, node_kind="binary", one_value=True),
+    Operation("and", "core", "11.1.27", None, None, node_kind="binary", one_value=True),
+    Operation("or", "core", "11.1.27", None, None, node_kind="binary", one_value=True),
     # The ten plain maths a projection is written with, spread through the
     # table below in the alphabetical order it takes: "abs", "cbrt", "exp",
     # "log", "log10", "log1p", "norm_cdf", "round_sig_figs", "sign" and
@@ -104,8 +121,17 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
     # transcendental and carry a stated relative tolerance rather than a
     # bitwise contract (11.1.12); the other three are decided by the value's
     # own digits and are exact.
-    Operation("abs", "core", "11.1.12", "{operand} with its sign dropped", None),
-    Operation("cbrt", "core", "11.1.12", "the cube root of {operand}", None),
+    Operation(
+        "abs",
+        "core",
+        "11.1.12",
+        "{operand} with its sign dropped",
+        None,
+        one_value=True,
+    ),
+    Operation(
+        "cbrt", "core", "11.1.12", "the cube root of {operand}", None, one_value=True
+    ),
     # Three ways of moving a value to a whole step: up, down, and to the
     # nearest one of a size the call names. A rounding carries both the
     # number of places and the tie rule, because both move the money.
@@ -115,6 +141,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.8",
         "the smallest whole number not below {operand}",
         None,
+        one_value=True,
     ),
     # A value held between a floor and a cap, one value at a time. The
     # bounds are operands like anything else, so a bound that reads a
@@ -126,6 +153,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.3",
         "{operand} held between its bounds -- {bounds} -- so that a value outside one becomes that bound",  # noqa: E501
         None,
+        one_value=True,
     ),
     # The two closed-form folds along a projection's period axis, within
     # one policy: a cumulative product is a fund's growth from the start
@@ -156,6 +184,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.31",
         "each time in {operand} discounted at its own spot rate off the {curve} curve",
         None,
+        one_value=True,
     ),
     Operation(
         "curve.spot_rate",
@@ -163,6 +192,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.31",
         "the spot rate the {curve} curve gives at each time in {operand}",
         None,
+        one_value=True,
     ),
     # Three ways of sorting values into named groups: placement in one of a
     # band's intervals ("cut"), membership of a set ("is_in"), substitution
@@ -175,6 +205,8 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.4",
         "{operand} placed in the interval the breakpoints {second} divide the line into, {left_closed}",  # noqa: E501
         None,
+        one_value=True,
+        sequence_operands=True,
     ),
     Operation(
         "date.date_ranges",
@@ -189,6 +221,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "whole calendar months from {operand} to {second}, the day of the month playing no part",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "date.offset_by",
@@ -196,6 +229,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "{operand} shifted by {duration} on the calendar",
         None,
+        one_value=True,
     ),
     Operation(
         "date.to_period",
@@ -203,6 +237,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "{operand} snapped back to the start of the {freq} period holding it",
         None,
+        one_value=True,
     ),
     Operation(
         "excel.days",
@@ -210,6 +245,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "whole days from {second} to {operand}, Excel's DAYS",
         None,
+        one_value=True,
     ),
     Operation(
         "excel.edate",
@@ -217,6 +253,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "{operand} moved {second} whole months, keeping the day of the month, Excel's EDATE",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "excel.eomonth",
@@ -224,6 +261,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "{operand} moved {second} whole months and then taken to that month's last day, Excel's EOMONTH",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "excel.from_excel_serial",
@@ -231,6 +269,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.33",
         "{operand} read as an Excel serial day number on the {epoch} epoch",
         None,
+        one_value=True,
     ),
     Operation(
         "excel.irr",
@@ -245,6 +284,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.35",
         "the present value of a level payment of {third} over {second} periods at {operand}, Excel's PV",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "excel.round",
@@ -252,6 +292,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.35",
         "{operand} rounded to {num_digits} places, a tie going to the neighbour further from zero as Excel rounds",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "excel.yearfrac",
@@ -259,8 +300,16 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.34",
         "the year fraction from {operand} to {second} on day-count basis {basis}",
         None,
+        one_value=True,
     ),
-    Operation("exp", "core", "11.1.12", "e raised to the power of {operand}", None),
+    Operation(
+        "exp",
+        "core",
+        "11.1.12",
+        "e raised to the power of {operand}",
+        None,
+        one_value=True,
+    ),
     # A stated value put where an arithmetic left a NaN. A null is a
     # different absence and is left as it is, which is why this is its own
     # identifier rather than fill_null carrying a flag.
@@ -270,6 +319,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "{operand}, with {second} wherever a value is NaN",
         None,
+        one_value=True,
     ),
     # A stated value put where one is missing. The fill is an operand and
     # never an attribute, because what fills a gap is as often a column as
@@ -280,6 +330,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "{operand}, with {second} wherever a value is missing",
         None,
+        one_value=True,
     ),
     Operation(
         "finance.compound",
@@ -287,6 +338,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.29",
         "a growth factor of one plus {rate} raised to {operand} over {periods_per_year} periods a year",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "finance.discount",
@@ -294,6 +346,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.29",
         "{operand} divided by one plus {second}, raised to {third}",
         None,
+        one_value=True,
     ),
     Operation(
         "finance.discount_factor",
@@ -308,6 +361,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.29",
         "{operand} discounted at {second} over {third} periods",
         None,
+        one_value=True,
     ),
     Operation(
         "finance.to_monthly",
@@ -315,6 +369,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.29",
         "{operand} converted from an annual rate to the monthly equivalent, on the {method} method",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "floor",
@@ -322,6 +377,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.8",
         "the largest whole number not above {operand}",
         None,
+        one_value=True,
     ),
     # The six tests of a value that is not there. A null is a value that
     # was never present and a NaN one an arithmetic produced and cannot
@@ -335,6 +391,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "whether {operand} is a finite number, neither infinite nor NaN",
         None,
+        one_value=True,
     ),
     Operation(
         "is_in",
@@ -342,6 +399,8 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.5",
         "whether {operand} is one of {second}, {nulls_equal}",
         None,
+        one_value=True,
+        sequence_operands=True,
     ),
     Operation(
         "is_infinite",
@@ -349,6 +408,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "whether {operand} is an infinity, of either sign",
         None,
+        one_value=True,
     ),
     Operation(
         "is_nan",
@@ -356,6 +416,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "whether {operand} is NaN: a value an arithmetic could not name",
         None,
+        one_value=True,
     ),
     Operation(
         "is_not_nan",
@@ -363,6 +424,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "whether {operand} is anything other than NaN",
         None,
+        one_value=True,
     ),
     Operation(
         "is_not_null",
@@ -370,6 +432,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "whether {operand} is present at all",
         None,
+        one_value=True,
     ),
     Operation(
         "is_null",
@@ -377,6 +440,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.13",
         "whether {operand} is missing -- a value that was never there",
         None,
+        one_value=True,
     ),
     # The relational join, over the keys, the join type and the right
     # side's content identity the node already carries. Its right side is
@@ -416,6 +480,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.12",
         "the natural logarithm of {operand}, to base e",
         None,
+        one_value=True,
     ),
     Operation(
         "log10",
@@ -423,6 +488,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.12",
         "the logarithm of {operand} to base ten",
         None,
+        one_value=True,
     ),
     Operation(
         "log1p",
@@ -430,6 +496,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.12",
         "the natural logarithm of one plus {operand}, kept accurate near zero",
         None,
+        one_value=True,
     ),
     Operation(
         "lookup",
@@ -437,6 +504,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.24",
         "one value per row read out of the {table} base at {operands}, {on_missing}",
         None,
+        one_value=True,
     ),
     # Three of the four folds that reduce a policy's own periods to one
     # number; "sum", the present value that adds a whole discounted
@@ -476,6 +544,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.10",
         "one rate per row read out of the {table} mortality base at {operands} -- {structure} -- with ages taken as {age_basis} and not converted",  # noqa: E501
         None,
+        one_value=True,
     ),
     # The standard normal distribution function, the N(d1) and N(d2) of a
     # guarantee priced as an option. Excel's NORM.S.DIST(z, TRUE) is a second
@@ -487,6 +556,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.12",
         "the standard normal distribution function at {operand}: the chance a standard normal value is at most it",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "not_",
@@ -494,6 +564,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.27",
         "the negation of {operand}: true wherever it is false",
         None,
+        one_value=True,
     ),
     Operation(
         "projection.accumulate",
@@ -604,6 +675,8 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.6",
         "each value of {operand} standing in {second} swapped for the one opposite it in {third}, every other value kept",  # noqa: E501
         None,
+        one_value=True,
+        sequence_operands=True,
     ),
     # One whole compiled rollforward, standing as the node every
     # extraction from it reads. The identifier is the format's own; what
@@ -644,6 +717,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.8",
         "{operand} moved to the nearest multiple of ten to the power of minus {decimals}, a tie {mode}",  # noqa: E501
         None,
+        one_value=True,
     ),
     # Significant figures are not decimal places, so this is its own
     # identifier and not "round" carrying a different attribute.
@@ -653,6 +727,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.12",
         "{operand} kept to its leading {digits} significant figures",
         None,
+        one_value=True,
     ),
     Operation(
         "schedule.anniversary_mask",
@@ -709,8 +784,57 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.12",
         "which way {operand} points: minus one, zero, or one",
         None,
+        one_value=True,
     ),
-    Operation("sqrt", "core", "11.1.12", "the square root of {operand}", None),
+    Operation(
+        "sqrt", "core", "11.1.12", "the square root of {operand}", None, one_value=True
+    ),
+    # One whole declared product of states, standing as the node every line
+    # valuing it reads. Minted by the calculation graph at the first line that
+    # reads the product, never written on a column, as the bare rollforward is.
+    Operation(
+        "state_graph",
+        "core",
+        "17.1",
+        "one whole state graph ({fingerprint}) -- the product every line valuing it folds",  # noqa: E501
+        None,
+        node_kind="structural",
+    ),
+    # One payment stream of a declared product, at an amount of 1, read off
+    # the valuation's fold: its cash for each period, and the reserve held in
+    # a state for it at each boundary. The line valuing the product multiplies
+    # each by the stream's amount, in its own tree.
+    Operation(
+        "state_graph.cashflow",
+        "core",
+        "17.2",
+        "the cash of the stream {payment} at a unit amount for each period of the projection, every life starting in {given}, folded through {product} ({fingerprint})",  # noqa: E501
+        None,
+    ),
+    Operation(
+        "state_graph.held",
+        "core",
+        "17.2",
+        "the reserve held in {state} at each boundary of the projection for the stream {payment} at a unit amount, every life starting in {given}, discounted and folded through {product} ({fingerprint})",  # noqa: E501
+        None,
+    ),
+    Operation(
+        "state_graph.occupancy",
+        "core",
+        "17.1",
+        "the expected lives in {state} at each boundary of the projection, every life starting in {given}, folded through {product} ({fingerprint})",  # noqa: E501
+        None,
+    ),
+    # One payment stream's value at the projection's start, per life, at an
+    # amount of 1: what the line valuing a reserve at the valuation date
+    # multiplies by the stream's amount.
+    Operation(
+        "state_graph.value0",
+        "core",
+        "17.2",
+        "the value at the projection's start of the stream {payment} at a unit amount, per life starting in {given}, discounted and folded through {product} ({fingerprint})",  # noqa: E501
+        None,
+    ),
     # Text read as a calendar date. The format string is the whole of what
     # makes one parse different from another, and the engine's own
     # rendering of the expression drops it, so the call carries it.
@@ -720,6 +844,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.7",
         "{operand} read as a calendar date under the format {format}, {strict}",
         None,
+        one_value=True,
     ),
     Operation(
         "sum",
@@ -739,6 +864,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.38",
         "{operand} carried to floating point, exact out to the largest whole number a double names",  # noqa: E501
         None,
+        one_value=True,
     ),
     Operation(
         "to_integer",
@@ -746,6 +872,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.23",
         "{operand} checked to be whole and in signed 64-bit range",
         None,
+        one_value=True,
     ),
     Operation(
         "to_list",
@@ -760,5 +887,6 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "11.1.39",
         "{operand} carried to text, every digit kept",
         None,
+        one_value=True,
     ),
 )

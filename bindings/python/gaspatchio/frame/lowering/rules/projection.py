@@ -34,11 +34,15 @@ from gaspatchio.frame.lowering._polars.plugins import (
 )
 from gaspatchio.frame.lowering._polars.validation import (
     REMAINING_SUM_PAST_I64_RULE,
+    SHIFT_FILL_PERIODS_RULE,
     WIDE_REMAINING_SUM_RULE,
+    require_valid_rows,
+    tagged_refusal,
 )
 from gaspatchio.frame.lowering.polars import (
     lower_arg,
     lower_arg_read_as_i64,
+    lower_value_arg,
     register_lowering,
     whole_numbers_folded_exactly,
 )
@@ -249,13 +253,24 @@ def _shift_by(
     Polars' shift convention is the opposite sign of the actuarial ``t``
     notation, and the caller has already applied that flip: ``t-1`` (the
     prior period) arrives here as ``periods=1``.
+
+    A number fill shifts inside ``list.eval``. (``fill_value=None`` reaches
+    here as engine text, not a number, and takes the column path below, with
+    the same values.) A fill that is a column or an expression cannot:
+    ``list.eval`` sees one list's elements and no other column, so Polars
+    refused the line at ``collect()`` with "named columns are not allowed in
+    ``eval`` functions". Section 11.1.19's operand is a fill, not a number,
+    so such a fill builds the moved run around itself instead -- see
+    :func:`_shifted_around_a_fill`.
     """
     base_expr, shape = lower_arg(node.args[0], ctx)
-    fill_expr, _ = lower_arg(node.args[1], ctx)
+    fill_expr, fill_shape = lower_value_arg(node.args[1], ctx)
     if shape != "list":
         _needs_periods_on_a_timeline(method, shape, ctx)
     else:
-        _refuse_a_number_filling_a_flag(method, node.args[1], base_expr, fill_expr, ctx)
+        _refuse_a_number_filling_a_flag(
+            method, node.args[1], fill_expr, fill_shape, base_expr=base_expr, ctx=ctx
+        )
     _refuse_a_fill_value_of_another_kind(
         method=method,
         value=node.args[0],
@@ -264,21 +279,120 @@ def _shift_by(
         fill_expr=fill_expr,
         ctx=ctx,
     )
-    if periods == 0:
+    a_per_period_fill = (
+        shape == "list" and fill_shape == "list" and not isinstance(node.args[1], Lit)
+    )
+    if periods == 0 and not a_per_period_fill:
         return base_expr
+    if not isinstance(node.args[1], Lit):
+        # A shift of no periods exposes none, so a per-period fill is never
+        # used -- yet one of another length is refused here too, as on JAX
+        # and in the kit's reader: the move keeps the whole run and checks
+        # the fill against it.
+        return _shifted_around_a_fill(
+            base_expr,
+            periods,
+            fill_expr,
+            per_period_run=shape == "list",
+            per_period_fill=fill_shape == "list",
+            fill_column=node.args[1].name if isinstance(node.args[1], Col) else None,
+        )
     if shape == "list":
         return base_expr.list.eval(pl.element().shift(periods, fill_value=fill_expr))
     return base_expr.shift(periods, fill_value=fill_expr)
 
 
-def _refuse_a_number_filling_a_flag(
+def _shifted_around_a_fill(  # noqa: PLR0913 -- the run, the move and the fill as lowered
+    base_expr: pl.Expr,
+    periods: int,
+    fill_expr: pl.Expr,
+    *,
+    per_period_run: bool,
+    per_period_fill: bool,
+    fill_column: str | None,
+) -> pl.Expr:
+    """Shift a run under a fill that is a column or an expression.
+
+    Section 11.1.19's rule, built without ``list.eval``: position ``t``
+    holds ``x[t+k]`` where that period exists and the fill elsewhere. A
+    per-policy fill stands in every exposed period; a per-period fill stands
+    there with its own value for that period, which is what the same line
+    written ``when(exists).then(x[t+k]).otherwise(fill)`` would mean.
+
+    Over a per-period run the answer is two pieces joined end to end: the
+    part of the run that survives the move, and the fill for the
+    ``min(|k|, length)`` periods the move exposes -- before it for a prior
+    period, after it for a later one. Each piece's length is the policy's
+    own, so a jagged timeline keeps every policy's periods, and a shift
+    longer than the timeline is the fill throughout. A missing fill is
+    missing only where it lands.
+
+    On a frame whose rows are the periods (no timeline), the exposed rows
+    are the first or last ``|k|`` rows, and each takes its own row's fill.
+
+    A per-period fill holds one value for each period of the run it fills.
+    The slices above would cut a longer fill and read a shorter one short --
+    a run that came back a period shy -- so a policy whose fill has another
+    number of periods is refused, naming ``fill_column`` where the fill is a
+    column. The refusal used to be the one ``x + fill`` gets, raised from
+    list arithmetic over the fill's working copy, so it came back as a raw
+    ``ShapeError`` quoting Polars' ``__POLARS_CSER_...`` internals.
+    """
+    exposed_count = abs(periods)
+    if not per_period_run:
+        position = pl.int_range(pl.len())
+        exposed = (
+            position < exposed_count
+            if periods > 0
+            else position >= pl.len().cast(pl.Int64) - exposed_count
+        )
+        return pl.when(exposed).then(fill_expr).otherwise(base_expr.shift(periods))
+
+    length = base_expr.list.len()
+    if per_period_fill:
+        # A policy whose fill run is missing altogether has a missing fill in
+        # each of its periods, so it is missing only where it lands, as a
+        # missing per-policy fill is -- not across the periods it never fills.
+        fill_expr = (
+            pl.when(fill_expr.is_null())
+            .then(fill_expr.list.first().repeat_by(length))
+            .otherwise(fill_expr)
+        )
+    exposed_len = pl.min_horizontal(length, pl.lit(exposed_count, dtype=pl.UInt32))
+    kept_len = length - exposed_len
+    if periods > 0:
+        fill_run = (
+            fill_expr.list.slice(0, exposed_len)
+            if per_period_fill
+            else fill_expr.repeat_by(exposed_len)
+        )
+        shifted = pl.concat_list([fill_run, base_expr.list.slice(0, kept_len)])
+    else:
+        fill_run = (
+            fill_expr.list.slice(kept_len, exposed_len)
+            if per_period_fill
+            else fill_expr.repeat_by(exposed_len)
+        )
+        shifted = pl.concat_list([base_expr.list.slice(exposed_count, None), fill_run])
+    if not per_period_fill:
+        return shifted
+    refused = require_valid_rows(
+        fill_expr.list.len() == length,
+        message=tagged_refusal(SHIFT_FILL_PERIODS_RULE, fill_column),
+    )
+    return pl.when(refused == 0).then(shifted)
+
+
+def _refuse_a_number_filling_a_flag(  # noqa: PLR0913 -- the fill as written, lowered and shaped
     method: str,
     fill: OpNode,
-    base_expr: pl.Expr,
     fill_expr: pl.Expr,
+    fill_shape: str,
+    *,
+    base_expr: pl.Expr,
     ctx: LoweringContext | None,
 ) -> None:
-    """Refuse a number filling a per-period Boolean run, naming the flag to pass.
+    """Refuse a fill that is not a flag over a per-period Boolean run, naming the move.
 
     A shift fills the period it runs off the timeline with ``fill_value``,
     whose default is ``0.0`` -- right for an amount and meaningless for a
@@ -286,26 +400,60 @@ def _refuse_a_number_filling_a_flag(
     inside ``list.eval`` and failed with "failed to materialize unknown
     type", which names neither the column nor the move. Reading ``0.0`` as
     ``False`` would be a meaning nobody wrote, so the shift says what it
-    needs: a Boolean fill, or null. A fill this lowering cannot type is left
-    to the engine.
+    needs: a Boolean fill -- a literal, one flag per policy, or a flag for
+    each period -- or null. A fill this lowering cannot type is left to the
+    engine.
     """
     if ctx is None or ctx.dtype_of_expr(base_expr) != pl.List(pl.Boolean):
         return
     if isinstance(fill, Lit):
         if fill.value is None or isinstance(fill.value, bool):
             return
-    elif ctx.dtype_of_expr(fill_expr) in (pl.Boolean, pl.Null, None):
+    elif ctx.dtype_of_expr(fill_expr) in (
+        pl.Boolean,
+        pl.List(pl.Boolean),
+        pl.Null,
+        None,
+    ):
         return
-    shown = fill.value if isinstance(fill, Lit) else "a number"
     msg = (
         f"{method} shifts a run of flags (True/False per period), and its "
-        f"fill_value -- {shown!r} -- is a number. The fill stands in the "
-        "period the shift runs off the projection, so it has to be a flag "
-        "too: pass fill_value=False (or True, or None for no value there). "
-        "If the flag is meant as an amount, make it one first -- "
-        "when(af.flag).then(1.0).otherwise(0.0) -- and shift that."
+        f"fill_value, {_the_fill_as_written(fill, fill_expr, fill_shape, ctx)}, "
+        "is not a flag. The fill stands in the period the shift runs off "
+        "the projection, so it has to be a flag too: pass fill_value=False "
+        "(or True, or None for no value there), or a column of flags the "
+        "data carries -- one per policy, or one for each period. A "
+        "comparison the model stores per period is held as 1.0/0.0, not as "
+        "flags, so it cannot fill a run of flags: to fill from one, or to "
+        "read the flag as an amount, shift the run as numbers instead -- "
+        "af.flag_amount = when(af.flag).then(1.0).otherwise(0.0) -- and fill "
+        "that."
     )
     raise TypeError(msg)
+
+
+def _the_fill_as_written(
+    fill: OpNode, fill_expr: pl.Expr, fill_shape: str, ctx: LoweringContext
+) -> str:
+    """Name a shift's fill as the model wrote it, by what it holds, for its refusal.
+
+    The default ``fill_value`` reaches the tree as the literal ``0.0``, the
+    same node an explicit ``0.0`` makes, so a ``0.0`` is named as the
+    default it most often is.
+    """
+    dtype = kinds.operand_dtype(fill, fill_expr, ctx)
+    holds = kinds.describe(dtype) if dtype is not None else "a value of another kind"
+    if isinstance(fill, Lit):
+        # -0.0 == 0.0, but only a positive zero is the default a reader left unwritten.
+        if isinstance(fill.value, float) and repr(fill.value) == "0.0":
+            return (
+                f"{fill.value!r} ({holds}: the default fill_value when none is written)"
+            )
+        return f"{fill.value!r} ({holds})"
+    per = "per period" if fill_shape == "list" else "per policy"
+    if isinstance(fill, Col):
+        return f"the column {fill.name!r}, which holds {holds} {per}"
+    return f"an expression answering {holds} {per}"
 
 
 def _refuse_a_fill_value_of_another_kind(  # noqa: PLR0913 -- the value and the fill, each as written and as lowered

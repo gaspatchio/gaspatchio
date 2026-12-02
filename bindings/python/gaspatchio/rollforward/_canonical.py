@@ -5,12 +5,13 @@
 """The compiled machine's two forms: its identity, and the kernel's payload.
 
 **The identity form** (:func:`identity_form`, :func:`compiled_identity`) is the
-compilation body the ``gaspatchio_rollforward_ir`` facet publishes, less its
-``schedule`` member, hashed under the section 12.3 recipe grammar (spec 12.1). It is
-taken over what the file holds -- the operand trees, the settings, the
-operation names -- and not over any engine's rendering of an expression, so a
-reader holding the facet recomputes the identity of the machine it is about to
-run, and a second producer reaches the same string from the same machine.
+compilation body the machine's ``rollforward:`` node carries as its
+``rollforward`` member in every profile, less its ``schedule`` member, hashed
+under the section 12.3 recipe grammar (spec 12.1). It is taken over what the
+file holds -- the operand trees, the settings, the operation names -- and not
+over any engine's rendering of an expression, so a reader holding the node
+recomputes the identity of the machine it is about to run, and a second
+producer reaches the same string from the same machine.
 
 **The kernel form** (:func:`canonical_form`) is the dict the Rust kernel is
 handed as its ``ir`` argument. It names no identity and is never hashed.
@@ -58,7 +59,7 @@ SCHEDULE_MEMBER: Final[str] = "schedule"
 def identity_form(ir: IR) -> dict[str, Any]:
     """Return what the compiled fingerprint is taken over: the body, less schedule.
 
-    Built by the facet's own projection (``machine_body``), so the identity
+    Built by the node's own projection (``machine_body``), so the identity
     and the body a file carries are one structure and cannot disagree.
     """
     # The graph package imports the lowering rules, which import this one.
@@ -76,8 +77,8 @@ def compiled_identity(body: Mapping[str, Any]) -> str:
 
     The section 12.3 recipe-grammar hash of the body exactly as published,
     less its ``schedule`` member: what the producer stamps as the compiled
-    fingerprint, and what ``validate --deep`` and ``run-artifact`` recompute
-    from a file and hold to the body's key.
+    fingerprint, and what ``audit validate --deep`` and ``audit run`` recompute
+    from a file and hold to what the body's node states.
 
     Raises:
         TypeError: If the body holds a value the recipe grammar cannot write.

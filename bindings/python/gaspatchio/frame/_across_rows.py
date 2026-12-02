@@ -100,7 +100,12 @@ from polars.exceptions import PanicException
 from gaspatchio._semantic.ir import EngineNative, walk
 from gaspatchio.column.proxy_aware_expr import ProxyAwareExpr
 from gaspatchio.frame._row_operations import _rebuilt, _row_operations, _walk
+from gaspatchio.frame.lowering.artefacts import state_graph_named_by
 from gaspatchio.frame.lowering.ingress import NATIVE_REFS
+from gaspatchio.frame.lowering.state_graph_spec import (
+    COHORT_COUNT,
+    is_state_graph_column,
+)
 from gaspatchio.frame.plan_writes import root_table, scanned_tables
 
 if TYPE_CHECKING:
@@ -132,7 +137,7 @@ class ReadAcrossRowsError(ValueError):
     A ``ValueError``, as every refusal here always was, carrying ``read``:
     the read the refusal names, in the words it names it -- ``sum on
     col("sa")``, a grid sized from the rows, an injected column -- so that a
-    door which can run the whole book instead (``run-single-policy``) can
+    door which can run the whole book instead (``gspio run --policies``) can
     say which read sent it there.
     """
 
@@ -149,7 +154,7 @@ _NOT_THE_BOOK: ContextVar[NotTheBook | None] = ContextVar(
 # The columns of the book a batch runner or a scenario plan was handed, set
 # while it runs the model. A frame built inside that block keeps them
 # (``ActuarialFrame._book_columns``), so the record it writes is told which
-# columns the policy data carried, as ``gspio calc-graph`` tells it -- and a
+# columns the policy data carried, as ``gspio audit export`` tells it -- and a
 # column the setup made in Polars is a hole there, as it is on the command
 # line, rather than a field of the book.
 _THE_RUN_S_BOOK: ContextVar[frozenset[str] | None] = ContextVar(
@@ -981,6 +986,12 @@ def _steps_across_rows(node: object) -> Iterator[str]:
     ((kind, body),) = node.items()
     if not isinstance(body, dict):
         return
+    if kind == "MapFunction" and _a_state_graph_s_fold(body):
+        # The frame's own fold of one valuation: each cohort of policies is
+        # folded from its own values and joined back onto its own rows. Its
+        # input is the cohorts of the plan the join beside it already holds,
+        # which is read there.
+        return
     whole = _what_the_step_does(kind, body)
     if whole is not None:
         yield whole
@@ -994,6 +1005,66 @@ def _steps_across_rows(node: object) -> Iterator[str]:
     # ``dsl``, beside the resolution, and that is what is read.
     for name in ("input", "input_left", "input_right", "dsl"):
         yield from _steps_across_rows(body.get(name))
+
+
+def _a_state_graph_s_fold(body: dict[str, object]) -> bool:
+    """Return whether a map step is the fold of a state graph's valuation.
+
+    The fold groups the policies on everything it reads, folds each group
+    once, and joins the answer back by those values. So each policy's lives
+    are its own whatever batch it is in: a step that keeps each policy on
+    its own rows, though Polars writes it as a Python function this reader
+    cannot read.
+
+    It is told apart by its shape, which only the fold's own step has. It
+    maps the cohorts -- the distinct values of exactly the columns it reads,
+    selected from the plan beside the plan's height and nothing else -- to
+    those same columns and then, last, one or more columns only a fold writes:
+    under a prefix every door a model's column comes through refuses, each of
+    a valuation filed in this process, all of one product's run. A step laid
+    above the fold carries those columns among the plan's too, but it does not
+    read the cohorts, so it is read as any other step is.
+    """
+    function = body.get("function")
+    opaque = function.get("OpaquePython") if isinstance(function, dict) else None
+    schema = opaque.get("schema") if isinstance(opaque, dict) else None
+    fields = schema.get("fields") if isinstance(schema, dict) else None
+    if not isinstance(fields, dict) or not fields:
+        return False
+    names = [str(name) for name in fields]
+    first = next(
+        (at for at, name in enumerate(names) if is_state_graph_column(name)), None
+    )
+    if first is None:
+        return False
+    keys, written = names[:first], names[first:]
+    runs = {state_graph_named_by(name) for name in written}
+    if not all(map(is_state_graph_column, written)) or None in runs or len(runs) != 1:
+        return False
+    distinct = _written(body.get("input"), "Distinct")
+    select = _written(distinct.get("input"), "Select") if distinct else None
+    if distinct is None or select is None:
+        return False
+    options = distinct.get("options")
+    read = [{"Column": key} for key in keys]
+    return (
+        isinstance(options, dict)
+        and options.get("subset") == read
+        and options.get("keep_strategy") == "Any"
+        and options.get("maintain_order") is True
+        and select.get("expr") == [*read, {"Alias": ["Len", COHORT_COUNT]}]
+    )
+
+
+def _written(node: object, kind: str) -> dict[str, object] | None:
+    """Return the body of a step of ``kind`` as written, past any resolution."""
+    while isinstance(node, dict) and len(node) == 1 and "IR" in node:
+        resolved = node["IR"]
+        node = resolved.get("dsl") if isinstance(resolved, dict) else None
+    if not isinstance(node, dict) or len(node) != 1 or kind not in node:
+        return None
+    body = node[kind]
+    return body if isinstance(body, dict) else None
 
 
 def _what_the_step_does(kind: str, body: dict[str, object]) -> str | None:

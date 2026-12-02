@@ -4,8 +4,9 @@
 
 """spec_fingerprint — the compiled machine's identity, as a reader recomputes it.
 
-The section 12.3 recipe-grammar hash of the compilation body the
-``gaspatchio_rollforward_ir`` facet publishes, less its schedule (spec 12.1). Two
+The section 12.3 recipe-grammar hash of the compilation body the machine's
+``rollforward:`` node carries as its ``rollforward`` member, in every profile,
+less its schedule (spec 12.1). Two
 IRs with the same spec_fingerprint publish the same machine, and so produce
 identical numerical output for identical inputs on any engine that implements
 the closed semantic subset correctly.

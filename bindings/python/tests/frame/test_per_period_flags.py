@@ -199,3 +199,170 @@ def test_a_flag_fill_shifts_a_run_of_flags() -> None:
 
     assert held.schema["before"] == pl.List(pl.Boolean)
     assert held["before"].to_list() == [[False, True, False, True]]
+
+
+def _a_book_with_fills() -> ActuarialFrame:
+    """Return the four-period book with a flag and an amount for each period."""
+    af = _a_book()
+    af.default_flags = pl.Series([[False, False, True, True]])
+    af.amounts = pl.Series([[0.5, 1.0, 2.0, 4.0]])
+    return af
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        # flags = [T, F, T, T]; the flag run's own default at the exposed cells.
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=af.default_flags),
+            [False, True, False, True],
+        ),
+        (
+            lambda af: af.flags.projection.next_period(fill_value=af.default_flags),
+            [False, True, True, True],
+        ),
+        (
+            lambda af: af.flags.projection.at_period(-2, fill_value=af.default_flags),
+            [False, False, True, False],
+        ),
+        # One flag per policy stands in every exposed cell: rider is True.
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=af.rider),
+            [True, True, False, True],
+        ),
+    ],
+    ids=["previous-per-period", "next-per-period", "at-per-period", "per-policy"],
+)
+def test_a_flag_column_fills_a_run_of_flags(
+    line: Callable[[ActuarialFrame], ExpressionProxy], expected: list[bool]
+) -> None:
+    """A flag per period is a flag fill, as False is: the run stays flags.
+
+    Position ``t`` holds ``flags[t+k]`` where that period exists and the fill
+    there elsewhere -- the fill's own value for that period when it has one.
+    """
+    af = _a_book_with_fills()
+    af.shifted = line(af)
+
+    held = af.collect()
+
+    assert held.schema["shifted"] == pl.List(pl.Boolean)
+    assert held["shifted"].to_list() == [expected]
+
+
+def _a_book_with_other_fills() -> ActuarialFrame:
+    """Return the book with a label per policy and a label for each period."""
+    af = _a_book_with_fills()
+    af.label = pl.Series(["gold"])
+    af.labels = pl.Series([["a", "b", "c", "d"]])
+    af.lives = pl.Series([3])
+    return af
+
+
+@pytest.mark.parametrize(
+    ("line", "written"),
+    [
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=af.x),
+            "the column 'x', which holds a decimal per policy",
+        ),
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=af.lives),
+            "the column 'lives', which holds a whole number per policy",
+        ),
+        (
+            lambda af: af.flags.projection.next_period(fill_value=af.amounts),
+            "the column 'amounts', which holds a decimal per period",
+        ),
+        (
+            lambda af: af.flags.projection.at_period(-1, fill_value=af.x * 2.0),
+            "an expression answering a decimal per policy",
+        ),
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=af.label),
+            "the column 'label', which holds text per policy",
+        ),
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=af.labels),
+            "the column 'labels', which holds text per period",
+        ),
+        (
+            lambda af: af.flags.projection.previous_period(fill_value="a"),
+            "'a' (text)",
+        ),
+        (
+            lambda af: af.flags.projection.previous_period(fill_value=1.5),
+            "1.5 (a decimal)",
+        ),
+    ],
+    ids=[
+        "per-policy-decimal",
+        "per-policy-whole",
+        "per-period-decimal",
+        "expression",
+        "per-policy-text",
+        "per-period-text",
+        "text-literal",
+        "decimal-literal",
+    ],
+)
+def test_a_fill_of_another_kind_filling_a_run_of_flags_is_named_as_written(
+    line: Callable[[ActuarialFrame], ExpressionProxy], written: str
+) -> None:
+    """The refusal names the fill it was handed by what it holds, never 'a number'."""
+    af = _a_book_with_other_fills()
+
+    with pytest.raises(TypeError) as refused:
+        af.shifted = line(af)
+
+    message = str(refused.value)
+    assert written in message
+    assert "'a number'" not in message
+    assert "a column of flags the data carries" in message
+
+
+def test_the_default_fill_is_named_as_the_default() -> None:
+    """Nobody wrote 0.0 into a shift left at its default; the refusal says so."""
+    af = _a_book()
+
+    with pytest.raises(TypeError) as refused:
+        af.shifted = af.flags.projection.previous_period()
+
+    assert "0.0 (a decimal: the default fill_value when none is written)" in str(
+        refused.value
+    )
+
+
+def test_a_negative_zero_fill_is_not_named_as_the_default() -> None:
+    """-0.0 equals 0.0 but is not the default, so the refusal names it as written."""
+    af = _a_book()
+
+    with pytest.raises(TypeError) as refused:
+        af.shifted = af.flags.projection.previous_period(fill_value=-0.0)
+
+    message = str(refused.value)
+    assert "-0.0 (a decimal)" in message
+    assert "the default fill_value" not in message
+
+
+def test_the_move_for_a_stored_comparison_is_one_that_runs() -> None:
+    """A comparison the model stores per period is 1.0/0.0, so the move is numbers.
+
+    Filling the run of flags from it is refused again -- it is not a run of
+    flags -- so the refusal says to shift the run as amounts and fill from
+    the stored comparison, and that line runs: flags [T, F, T, T] as 1.0/0.0
+    shifted one back, with ``month > 1`` (0.0 at period 0) standing at the
+    exposed period.
+    """
+    af = _a_book()
+    af.after_first = af.month > 1
+
+    with pytest.raises(TypeError) as refused:
+        af.shifted = af.flags.projection.previous_period(fill_value=af.after_first)
+    message = str(refused.value)
+    assert "held as 1.0/0.0" in message
+    assert "when(af.flag).then(1.0).otherwise(0.0)" in message
+
+    af.flag_amount = when(af.flags).then(1.0).otherwise(0.0)
+    af.shifted = af.flag_amount.projection.previous_period(fill_value=af.after_first)
+    assert af.collect()["shifted"].to_list() == [[0.0, 1.0, 0.0, 1.0]]

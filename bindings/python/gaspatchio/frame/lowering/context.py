@@ -29,18 +29,55 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     import polars as pl
 
+    from gaspatchio._semantic.ir import AtEntry, TimeIn
     from gaspatchio._shape import Shape
 
 
 @dataclass(frozen=True, slots=True)
+class Bound:
+    """A value a cell binding gives one name a tree reads: its expression and shape."""
+
+    expr: pl.Expr
+    shape: Shape
+
+
+@dataclass(frozen=True, slots=True)
+class CellBinding:
+    """What each name a cell-domain tree reads holds, on one layout of cells.
+
+    A rate out of a clocked state is evaluated once per cell of the state's
+    months-in-state grid (section 17). Lowered per policy over one list of
+    cells, each per-period frame column the tree reads is that column at the
+    cells' periods, ``TimeIn`` is the cells' months in the state, and an
+    ``AtEntry`` is its value at the cells' entry periods. ``columns`` and
+    ``leaves`` say so; a name bound in neither lowers as it always does.
+    """
+
+    columns: Mapping[str, Bound]
+    leaves: Mapping[TimeIn | AtEntry, Bound]
+
+
+@dataclass(frozen=True, slots=True)
 class LoweringContext:
-    """The frame whose schema types the formula being lowered."""
+    """The frame whose schema types the formula being lowered.
+
+    ``cells``, when set, binds a state graph's clock leaves and per-period
+    columns to their values on one layout of cells (see ``CellBinding``).
+
+    ``never_run`` says the formula is lowered and not evaluated: a state graph
+    lowers a tree for every transition and payment it declares, and one read in
+    a state no life reaches is replaced before the plan holds it. A refusal of
+    what the formula is still stands there. A refusal of what running it would
+    do does not, since the model answers.
+    """
 
     frame: object
+    cells: CellBinding | None = None
+    never_run: bool = False
 
     def shape_of_column(self, name: str) -> Shape:
         """Return the shape of column ``name`` on this context's frame."""

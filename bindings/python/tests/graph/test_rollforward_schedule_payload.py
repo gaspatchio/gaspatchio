@@ -88,8 +88,8 @@ def test_an_unavailable_compilation_still_names_the_schedule_its_node_carries(
 
     The compiled fingerprint is the machine alone, and the schedule it runs
     on is an attribute of the compilation's own call. A process that cannot
-    reach the compiled artefact loses the machine -- no IR facet -- and
-    still names the basis the node says it ran on, with its payload where
+    reach the compiled artefact loses the machine -- no ``rollforward``
+    member on the node -- and still names the basis the node says it ran on, with its payload where
     the schedule itself is in reach.
     """
     frame, schedule = _model(monkeypatch)
@@ -98,7 +98,9 @@ def test_an_unavailable_compilation_still_names_the_schedule_its_node_carries(
     (entry,) = artifact["assumptions"]
     assert entry["fingerprint"] == schedule.source_sha()
     assert entry["payload"] == schedule.canonical_form()
-    assert "gaspatchio_rollforward_ir" not in artifact["facets"]
+    compilations = [n for n in artifact["nodes"] if n["kind"] == "rollforward"]
+    assert compilations
+    assert all("rollforward" not in node for node in compilations)
 
 
 def test_unread_compilations_do_not_add_assumptions(

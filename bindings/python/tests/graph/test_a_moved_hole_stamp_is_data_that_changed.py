@@ -8,7 +8,7 @@ The 0.9 setup step collects the frame, joins a side file in plain Polars and
 builds a fresh frame over the result. The joined column is a hole, and since
 holes carry a stamp of what they held an edit to that file moves the
 document's ``graph_fingerprint``. It moves no node digest -- the hole's node
-carries no stamp -- so ``gspio diff`` read the two documents node by node,
+carries no stamp -- so ``gspio audit diff`` read the two documents node by node,
 found nothing, and printed "nothing moved" over two different fingerprints.
 The change report now reads the holes section too: a hole both documents list
 whose stamp moved is a ``data`` entry of kind ``hole``, and it is drift.
@@ -162,7 +162,7 @@ def test_the_command_says_something_moved_and_names_the_hole(tmp_path: Path) -> 
     earlier.write_text(json.dumps(_exported(_unrecorded(1.0))))
     later.write_text(json.dumps(_exported(_unrecorded(1.1))))
 
-    result = CliRunner().invoke(app, ["diff", str(earlier), str(later)])
+    result = CliRunner().invoke(app, ["audit", "diff", str(earlier), str(later)])
 
     assert result.exit_code == 1, result.output
     text = " ".join(result.output.split())

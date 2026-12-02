@@ -91,14 +91,17 @@ envelope's `profile` field says which one an artifact claims.
 what a reviewer or a supervisor reads: what each column is, what it was derived from, what
 assumption data it read, and what the identity of each of those things is. It is also the
 profile a third party exporting from its own modelling stack can emit cheaply, because
-nothing in it requires reproducing an operation tree but one: a step that chose which rows the
-model values carries its predicate's tree in both profiles (section 7.6), because a step
-defines no column and the tree is the whole account of it.
+nothing in it requires reproducing an operation tree except where the tree is the whole
+account of the thing: a step that chose which rows the model values carries its predicate's
+tree in both profiles (section 7.6), because a step defines no column. A compiled product's
+own recipe is the same case: a compiled rollforward's state machine (section 16) and a state
+graph's payload (section 17) each ride on their own node in both profiles, because the
+product's identity is a hash of that recipe and a reader holding either profile takes it again.
 
-`executable` is `audit` plus the per-node operation tree and the compiled-rollforward
-payload — everything a consumer would need to evaluate the model rather than only read it.
-Each node with an operation tree carries it under `expr` (section 8); a compiled
-rollforward's own state machine rides in the envelope's facets (section 16). Hashing a tree
+`executable` is `audit` plus the per-node operation tree — everything a consumer would need
+to evaluate the model rather than only read it. Each node with an operation tree carries it
+under `expr` (section 8); a compiled rollforward's own state machine is not that tree, and
+`audit` already carries it as the node's `rollforward` member (section 16). Hashing a tree
 read back out of an `executable` artifact under section 12.1's byte grammar reaches the
 `local_fingerprint` the same node already carries, which is what makes such an artifact
 self-authenticating rather than merely readable.
@@ -785,7 +788,7 @@ dispatches on it, while the plan is what cross-joins the axis, shocks the bases 
 scenario. A producer that ran the model alone would write a document with no scenario anywhere on
 it — one assumption entry where the run read three curves, and a lookup proof naming a base the
 selected scenario never discounted with. So a producer exporting a scenario run **runs the plan**,
-and the reference producer takes it from the modeller's own run script: `gspio calc-graph
+and the reference producer takes it from the modeller's own run script: `gspio audit export
 --scenarios run_scenarios.py`, reading a plan declared at module level under a name it publishes,
 refusing by name where the script declares none. What this format requires is not the mechanism
 but its consequences: the values are quotations of the cross-joined run, every entry states its
@@ -1041,8 +1044,8 @@ from a field's absence would get it wrong eventually; an explicit null never lie
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | string | yes | §8.1. |
-| `column` | string or null | yes | The column this node defines or supplies. Null only in a reserved id namespace; §8.1 lists the two this preview defines and §17 may add its own. |
-| `version` | integer or null | yes | Which definition of `column` this is, counting from 1. **Null on a node nothing defined** — an arriving column, an `unrecorded` or `rebuilt` hole, a running state. An `overwritten` hole is a definition the producer saw written and could not read, and carries its ordinal (§7.1). |
+| `column` | string or null | yes | The column this node defines or supplies. Null only on a node that is not a column of the model: in a reserved id namespace — `state:`, `rollforward:` or `state_graph:` (§8.1) — or on a `nested_valuation` node, whose namespace §17 has not reserved yet. |
+| `version` | integer or null | yes | Which definition of `column` this is, counting from 1. **Null on a node nothing defined, and on one that is no column of the model** — an arriving column, an `unrecorded` or `rebuilt` hole, a running state, a compiled rollforward, a declared product (`state:`, `rollforward:` and `state_graph:`, §8.1). An `overwritten` hole is a definition the producer saw written and could not read, and carries its ordinal (§7.1). |
 | `kind` | enum | yes | What account this node gives of its column. |
 | `dtype` | string | yes | §10. |
 | `shape` | `scalar` \| `list` \| `unknown` | yes | One value per policy, or one per projection period. |
@@ -1050,7 +1053,7 @@ from a field's absence would get it wrong eventually; an explicit null never lie
 | `formula` | string or null | yes | §8.2. |
 | `reads` | array of node id | yes | What this node read, in the order its formula names them. |
 | `reads_assumptions` | array of string | yes | Names of entries in the envelope's `assumptions` section this node's own formula reads. Usually empty. |
-| `extracts` | object, or array of them | **no** | The compilation this column materialises a running balance of, and which balance; §16. Carried by a column whose formula extracts a state, in both profiles. |
+| `extracts` | object, or array of them | **no** | What this column holds of a node it reads back out: a compilation's running balance — `compilation` and `state` (§16) — or one quantity of a declared state graph — `compilation` and `quantity`, with `state` and `payment` as the quantity takes them (§17). Carried by a column whose formula reads one back out, in both profiles. |
 | `settings` | object | **no** | The timing convention the operation at the **root** of this node's calculation ran under, as that operation's own §11 attributes. Two identifiers state one: `projection.cumulative_survival` and `projection.prospective_value`. Absent on every other node, and on a node whose accumulation is nested inside a larger formula. `audit` profile, and so both. §8 below. |
 | `engines` | array of string | **no** | §8.3. |
 | `tier` | enum or null | yes | §11.2. Null on a leaf, which has nothing to execute. |
@@ -1064,6 +1067,7 @@ from a field's absence would get it wrong eventually; an explicit null never lie
 | `facets` | object | yes | May be empty. |
 | `expr` | operation tree | no | `executable` profile only, marked unstable. |
 | `states` | array of string | no | `rollforward` nodes only, `audit` profile (§16). |
+| `rollforward` | object | no | `rollforward` nodes only, `audit` profile and so both: the compiled state machine itself — its states and the value each opens at, every operation in the order it applies with its operands and settings, its stopping conditions, the axes it runs across, its engine binding and its schedule — closed at those nine members. The compilation's identity is a hash of it less its schedule (§12.1). Absent on a node whose compilation was out of the exporting process's reach, which then carries an identity no reader can check; refused on a node of any other kind. §16. |
 | `value_sample`, `trace` | any | no | Enrichment, interpreted only under the envelope's `policies` axis (§7.4). A `value_sample` on a per-period column carries the declared context's **every period**, in order, where that context pinned none. Where the axis carries one policy each field is that value itself; where it carries several each is an array of them, positionally aligned to `policies`. |
 | `movements` | object | no | Enrichment, `rollforward` nodes only: what each step of the chain moved, keyed by the kernel's own name for the step — the author's label, or the reserved `{kind}@{ordinal}` on a structural one (§16.2). Every step of the chain is a key. Each value is that step's signed per-period amount in the shape `value_sample` takes, so the axis goes *inside* the member rather than around it. §16. |
 | `branches` | object | **no** | Enrichment, and **opt-in**: what each branch of this node's conditional would have held under that same context, and which of the two the condition chose. Absent unless the producer was asked to evaluate them, absent on every node whose whole calculation is not a conditional, and absent where a branch could not be evaluated. It rides the axis with the two fields above: an array of these objects where the axis carries several policies, carrying a null at the position of one whose branches could not be evaluated. §8 below. |
@@ -1287,7 +1291,7 @@ type this record already carries.
 | `hole` | Nothing in the model accounts for the name: a column on the frame with no account of itself, or a name a record reads that no frame ever held (§7.1). A versioned hole is one definition of a column, written past the producer's interfaces, that nothing accounts for. |
 | `rollforward` | One compiled rollforward, in the `rollforward:` namespace (§8.1, §16). |
 | `state` | One running state of a rollforward, in the `state:` namespace (§8.1, §16). It is not a column of the model. |
-| `state_graph` | The states of one rollforward taken together, as the entry a reader follows to reach them (§17). |
+| `state_graph` | One product whose states are the product — its states and the moves between them, the clocks some states keep, the values fixed on entry and what it pays — as the node every line valuing it reads, in the `state_graph:` namespace (§8.1, §17). |
 | `nested_valuation` | A valuation evaluated inside the projection — a reserve struck period by period by an inner model — carried as one node rather than inlined into the graph around it (§17). |
 
 **`provenance` — where this node's values came from, or which recording door defined them.**
@@ -1381,16 +1385,18 @@ that meets a genuine collision — a column literally named `policies_in_force@1
 id another column's first definition needs — **must refuse to produce the artifact**, and
 must name both columns in its refusal.
 
-Three reserved namespaces exist, and a column name may not be produced into any of them.
+Four reserved namespaces exist, and a column name may not be produced into any of them.
 `state:` names a running rollforward state (`state:account_value@eop`), which is not a column
-of the model. `rollforward:` names one compiled rollforward (`rollforward:7be2aa108f31`). A
-node in either of those carries `column: null` and `version: null`. `selection:` names one
-step that chose which rows the model values (`selection:1`), which is an entry of section
-7.6's list and no node at all; it is reserved so that a change report naming a step by its id
-(section 14.2) names nothing else.
+of the model. `rollforward:` names one compiled rollforward (`rollforward:7be2aa108f31`).
+`selection:` names one step that chose which rows the model values (`selection:1`), which is
+an entry of section 7.6's list and no node at all; it is reserved so that a change report
+naming a step by its id (section 14.2) names nothing else. `state_graph:` names one product
+declared as states and the moves between them (`state_graph:4f0c9d2e81ab`, §17), which is not
+a column of the model either. A node in `state:`, `rollforward:` or `state_graph:` carries
+`column: null` and `version: null`.
 
 **That rule is about the name, not about a collision.** A producer meeting a column named into
-either namespace **must refuse to produce the artifact**, and must name the column in its
+any of them **must refuse to produce the artifact**, and must name the column in its
 refusal — whether or not anything else in the model claims the id. The point of reserving a
 namespace is that a consumer reading ids by namespace can trust what it finds there, and a
 column sitting in one is a wrong answer to a question this document says may be asked, whether
@@ -1679,9 +1685,10 @@ names. Borrowing the outer shape as well would be borrowing a shape that does no
 A `transformations` array holds one entry per way the read was made. This specification's
 reference implementation writes one entry for a read made one way, and for a name read more
 than once in one formula it writes the single strongest claim its reads support — except
-that a direct read made through two windows (below) writes one entry per window, and a value
-read at two distances (below) one entry per distance, the strongest narrowing first, so a
-consumer that reads only the first entry reads the edge's own narrowing. A consumer must not read the count as a promise. A node that reads nothing
+that a direct read made through two windows (below) writes one entry per window, and a name
+read at two periods writes one entry per period (below), the strongest narrowing first in
+both cases, so a consumer that reads only the first entry reads the edge's own narrowing. A
+consumer must not read the count as a promise. A node that reads nothing
 carries no facet at all, rather than a facet holding an empty array — its empty `reads` has
 already said it.
 
@@ -1709,7 +1716,7 @@ an audit profile that needed it would not be an audit profile.
 **Present only where there is a period to state.** A read of the period being computed — which
 is nearly every read in any model — carries **no `offset` at all**: never `0`, never `null`.
 The absence is the statement, and a second spelling of it would leave a consumer with two
-shapes to recognise for one fact. Three further reads carry none. A read whose narrowing is
+shapes to recognise for one fact. Two further reads carry none. A read whose narrowing is
 not `TRANSFORMATION` carries none, because an offset says which period a *value* came from and
 a lookup key, a conditional's test or an operand folded across the whole run is not a value
 narrowed by a distance — an accumulating read (`projection.cumulative_survival`,
@@ -1717,21 +1724,38 @@ narrowed by a distance — an accumulating read (`projection.cumulative_survival
 run in `periods` below. And a `relative_period` that is not a whole number is not a distance
 to quote.
 
-**A value read at two distances in one formula writes one entry per distance.** `prev(x) +
-next(x)` writes two `TRANSFORMATION` entries, `offset` `-1` and `offset` `1`; `prev(x) + x`
-writes one with no `offset` and one with `-1`. The entry for the period being computed comes
-first, then the distances in ascending order. A single entry with no `offset` would state a
-read of the period being computed, which neither formula makes, and a file that points a
-reviewer at the wrong period is worse than one that says nothing. Only the value reads count:
-in `when(x > 0).then(prev(x))` the test reads `x` now, but the one value read of `x` is a
-period back, so the entry says `-1`. Where every value read of a name agrees on its distance
-the read writes one entry, as above.
+**A name read at two periods writes one entry per period.** `reserve -
+reserve.projection.previous_period()` reads the reserve at the period being computed and one
+period back, and its read writes two `TRANSFORMATION` entries: one with no `offset`, one with
+`-1`. Every distinct period is one entry, and a second read at a period already stated adds
+none. The entries run **this period first, then each `offset` ascending** — `a.next_period()
++ a.at_period(-2) - a + a.previous_period()` writes no offset, `-2`, `-1`, `+1` in that order,
+whatever order the formula named them in — so two formulas reading the same periods write the
+same entries. An entry with no `offset` is written only where the formula read the period being
+computed: `a.next_period() - a.previous_period()` writes `-1` and `+1` and nothing else. So an
+absent `offset` means "the period being computed" and nothing else, and moving a lag from
+`previous_period` to `next_period` moves the record with it.
+
+```json
+"reads": [
+  {"source": "reserve@1",
+   "transformations": [{"type": "DIRECT", "subtype": "TRANSFORMATION"},
+                       {"type": "DIRECT", "subtype": "TRANSFORMATION", "offset": -1}]}
+]
+```
 
 Why it matters: "this month's reserve reads last month's — show me which cell" is the question
 a same-period answer gets wrong rather than leaves open, and a wrong proof is worse than an
 absent one. The fill value a shift takes at the boundary is read at the period being computed
 and carries no offset: it is what stands where the shift runs off the projection, not a value
 from another period.
+
+**Except where the reading node's periods cannot be seen.** A fragment in one engine's own
+expression language (§11.2) is text no producer can read, so the names it declares are claimed
+at the period being computed — with no `offset` and no window — whatever periods the text
+reaches. On a node whose `tier` is `engine_native` or `opaque`, an absent `offset` therefore
+states nothing about the period: a consumer reads it as unstated, never as a read of this
+period only.
 
 **`periods` and `position` — which periods an aggregation, or a selection, read.** An offset
 says which period a value came from; an operand folded across a run comes from many, and a
@@ -1770,6 +1794,7 @@ expression's lowered text. The table is this:
 | `projection.cumulative_survival`, `start_at` stated | `{first, -1}` |
 | `projection.accumulate` (11.1.20), multiplier and addend | `{first, 0}`; under `reverse: true`, `{0, last}` |
 | `rollforward` (§16), every column a compilation reads as an operation's operand | `{first, 0}` |
+| `state_graph` (§17.1), every column the product's trees read that holds a value per period | `{first, last}` |
 | `projection.remaining_sum` (11.1.20) | `{0, last}` |
 | `projection.prospective_value` (11.1.21), cashflows, and a list rate under `discount_kind: "rate"` | `{0, last}` |
 | `sum`, `mean`, `min`, `max` (11.1.14–11.1.17), and `excel.irr`'s cashflows (11.1.36) | `{first, last}` |
@@ -1805,7 +1830,9 @@ rate, which `{0, last}` still includes.
 `position` on each, in the order the ladder above names them and then the order the formula
 first made them. `cum_sum(x) - x` writes `TRANSFORMATION` and then `AGGREGATION` with
 `{first, 0}`, where a single strongest claim would have told a reviewer the cumulative read was
-a read of this period. `offset` stays on the entry that states no window, under the rule above.
+a read of this period. `offset` stays on the entries that state no window, one per period under
+the rule above: `cum_sum(x) - x.previous_period()` writes `TRANSFORMATION` with `-1` and then
+`AGGREGATION` with `{first, 0}`.
 
 Why it matters: "does this reserve read the same periods as the workbook's column?" is the
 timing half of reconciling a model to a workbook, and without these members the only way to
@@ -2038,11 +2065,11 @@ vocabulary does not supply a portable default.
 An operation identifier is a dotted name. The prefix before the first dot is the domain:
 `projection.cumulative_survival` is in the `projection` domain, `excel.yearfrac` in the
 `excel` domain. An identifier with no dot is in the unnamed domain, which holds the binary
-operators and the forty operations that take no domain.
+operators and the forty-one operations that take no domain.
 
 **The core vocabulary is this specification's own: the unnamed domain together with the
 domains this document names** — `curve`, `date`, `excel`, `finance`, `list`, `mortality`,
-`projection`, `projection_frame`, `rollforward`, `schedule`, `str` — and its members are
+`projection`, `projection_frame`, `rollforward`, `schedule`, `state_graph`, `str` — and its members are
 listed in section 11.1. A domain is a grouping of related operations, not a statement
 about how well they are accounted for; that is the tier (section 11.2), which is stated per
 identifier and is independent of the domain it sits in. **Any domain this document does not
@@ -2062,113 +2089,133 @@ addition takes a change-log entry (section 14) recording what was added and when
 
 ### 11.1 The core vocabulary
 
-Every identifier this specification owns, with the tier it carries in this preview. The
-table is the whole vocabulary: an identifier not in it is either in an extension domain or
-is not an operation.
+Every identifier this specification owns, with the tier it carries in this preview and whether
+it acts on one value. The table is the whole vocabulary: an identifier not in it is either in
+an extension domain or is not an operation.
 
-| Identifier | Tier |
-|---|---|
-| `add` | `core` |
-| `sub` | `core` |
-| `mul` | `core` |
-| `div` | `core` |
-| `floordiv` | `core` |
-| `mod` | `core` |
-| `pow` | `core` |
-| `lt` | `core` |
-| `le` | `core` |
-| `gt` | `core` |
-| `ge` | `core` |
-| `eq` | `core` |
-| `ne` | `core` |
-| `and` | `core` |
-| `or` | `core` |
-| `abs` | `core` |
-| `cbrt` | `core` |
-| `ceil` | `core` |
-| `clip` | `core` |
-| `cum_prod` | `core` |
-| `cum_sum` | `core` |
-| `curve.discount_factor` | `core` |
-| `curve.spot_rate` | `core` |
-| `cut` | `core` |
-| `date.date_ranges` | `core` |
-| `date.months_between` | `core` |
-| `date.offset_by` | `core` |
-| `date.to_period` | `core` |
-| `excel.days` | `core` |
-| `excel.edate` | `core` |
-| `excel.eomonth` | `core` |
-| `excel.from_excel_serial` | `core` |
-| `excel.irr` | `core` |
-| `excel.pv` | `core` |
-| `excel.round` | `core` |
-| `excel.yearfrac` | `core` |
-| `exp` | `core` |
-| `fill_nan` | `core` |
-| `fill_null` | `core` |
-| `finance.compound` | `core` |
-| `finance.discount` | `core` |
-| `finance.discount_factor` | `core` |
-| `finance.present_value` | `core` |
-| `finance.to_monthly` | `core` |
-| `floor` | `core` |
-| `is_finite` | `core` |
-| `is_in` | `core` |
-| `is_infinite` | `core` |
-| `is_nan` | `core` |
-| `is_not_nan` | `core` |
-| `is_not_null` | `core` |
-| `is_null` | `core` |
-| `join` | `core` |
-| `list.get` | `core` |
-| `list.reverse` | `core` |
-| `log` | `core` |
-| `log10` | `core` |
-| `log1p` | `core` |
-| `lookup` | `core` |
-| `max` | `core` |
-| `mean` | `core` |
-| `min` | `core` |
-| `mortality.at` | `core` |
-| `norm_cdf` | `core` |
-| `not_` | `core` |
-| `projection.accumulate` | `core` |
-| `projection.at_period` | `core` |
-| `projection.broadcast_to_periods` | `core` |
-| `projection.cumulative_survival` | `core` |
-| `projection.next_period` | `core` |
-| `projection.previous_period` | `core` |
-| `projection.prospective_value` | `core` |
-| `projection.remaining_sum` | `core` |
-| `projection.with_period` | `core` |
-| `projection_frame.anniversary_mask` | `core` |
-| `projection_frame.period_dates` | `core` |
-| `projection_frame.t_years` | `core` |
-| `projection_frame.year_fractions` | `core` |
-| `projection_set` | `core` |
-| `replace` | `core` |
-| `rollforward` | `core` |
-| `rollforward.increment` | `core` |
-| `rollforward.state` | `core` |
-| `rollforward.struct` | `core` |
-| `round` | `core` |
-| `round_sig_figs` | `core` |
-| `schedule.anniversary_mask` | `core` |
-| `schedule.contract_boundary` | `core` |
-| `schedule.is_in_force` | `core` |
-| `schedule.per_policy_period_count` | `core` |
-| `schedule.per_policy_period_dates` | `core` |
-| `schedule.period_dates` | `core` |
-| `schedule.year_fractions` | `core` |
-| `sign` | `core` |
-| `sqrt` | `core` |
-| `str.to_date` | `core` |
-| `sum` | `core` |
-| `to_float` | `core` |
-| `to_integer` | `core` |
-| `to_list` | `core` |
-| `to_text` | `core` |
+| Identifier | Tier | One value |
+|---|---|---|
+| `add` | `core` | yes |
+| `sub` | `core` | yes |
+| `mul` | `core` | yes |
+| `div` | `core` | yes |
+| `floordiv` | `core` | yes |
+| `mod` | `core` | yes |
+| `pow` | `core` | yes |
+| `lt` | `core` | yes |
+| `le` | `core` | yes |
+| `gt` | `core` | yes |
+| `ge` | `core` | yes |
+| `eq` | `core` | yes |
+| `ne` | `core` | yes |
+| `and` | `core` | yes |
+| `or` | `core` | yes |
+| `abs` | `core` | yes |
+| `cbrt` | `core` | yes |
+| `ceil` | `core` | yes |
+| `clip` | `core` | yes |
+| `cum_prod` | `core` | no |
+| `cum_sum` | `core` | no |
+| `curve.discount_factor` | `core` | yes |
+| `curve.spot_rate` | `core` | yes |
+| `cut` | `core` | yes |
+| `date.date_ranges` | `core` | no |
+| `date.months_between` | `core` | yes |
+| `date.offset_by` | `core` | yes |
+| `date.to_period` | `core` | yes |
+| `excel.days` | `core` | yes |
+| `excel.edate` | `core` | yes |
+| `excel.eomonth` | `core` | yes |
+| `excel.from_excel_serial` | `core` | yes |
+| `excel.irr` | `core` | no |
+| `excel.pv` | `core` | yes |
+| `excel.round` | `core` | yes |
+| `excel.yearfrac` | `core` | yes |
+| `exp` | `core` | yes |
+| `fill_nan` | `core` | yes |
+| `fill_null` | `core` | yes |
+| `finance.compound` | `core` | yes |
+| `finance.discount` | `core` | yes |
+| `finance.discount_factor` | `core` | no |
+| `finance.present_value` | `core` | yes |
+| `finance.to_monthly` | `core` | yes |
+| `floor` | `core` | yes |
+| `is_finite` | `core` | yes |
+| `is_in` | `core` | yes |
+| `is_infinite` | `core` | yes |
+| `is_nan` | `core` | yes |
+| `is_not_nan` | `core` | yes |
+| `is_not_null` | `core` | yes |
+| `is_null` | `core` | yes |
+| `join` | `core` | no |
+| `list.get` | `core` | no |
+| `list.reverse` | `core` | no |
+| `log` | `core` | yes |
+| `log10` | `core` | yes |
+| `log1p` | `core` | yes |
+| `lookup` | `core` | yes |
+| `max` | `core` | no |
+| `mean` | `core` | no |
+| `min` | `core` | no |
+| `mortality.at` | `core` | yes |
+| `norm_cdf` | `core` | yes |
+| `not_` | `core` | yes |
+| `projection.accumulate` | `core` | no |
+| `projection.at_period` | `core` | no |
+| `projection.broadcast_to_periods` | `core` | no |
+| `projection.cumulative_survival` | `core` | no |
+| `projection.next_period` | `core` | no |
+| `projection.previous_period` | `core` | no |
+| `projection.prospective_value` | `core` | no |
+| `projection.remaining_sum` | `core` | no |
+| `projection.with_period` | `core` | no |
+| `projection_frame.anniversary_mask` | `core` | no |
+| `projection_frame.period_dates` | `core` | no |
+| `projection_frame.t_years` | `core` | no |
+| `projection_frame.year_fractions` | `core` | no |
+| `projection_set` | `core` | no |
+| `replace` | `core` | yes |
+| `rollforward` | `core` | no |
+| `rollforward.increment` | `core` | no |
+| `rollforward.state` | `core` | no |
+| `rollforward.struct` | `core` | no |
+| `round` | `core` | yes |
+| `round_sig_figs` | `core` | yes |
+| `schedule.anniversary_mask` | `core` | no |
+| `schedule.contract_boundary` | `core` | no |
+| `schedule.is_in_force` | `core` | no |
+| `schedule.per_policy_period_count` | `core` | no |
+| `schedule.per_policy_period_dates` | `core` | no |
+| `schedule.period_dates` | `core` | no |
+| `schedule.year_fractions` | `core` | no |
+| `sign` | `core` | yes |
+| `sqrt` | `core` | yes |
+| `state_graph` | `core` | no |
+| `state_graph.cashflow` | `core` | no |
+| `state_graph.held` | `core` | no |
+| `state_graph.occupancy` | `core` | no |
+| `state_graph.value0` | `core` | no |
+| `str.to_date` | `core` | yes |
+| `sum` | `core` | no |
+| `to_float` | `core` | yes |
+| `to_integer` | `core` | yes |
+| `to_list` | `core` | no |
+| `to_text` | `core` | yes |
+
+**The third column says whether an operation acts on one value**: whether, given list operands,
+each element of its result is a function of the elements at the same position of its operands,
+of any operand that is one sequence for the whole call and of its attributes, and of nothing
+else — not of where the element sits, and not of any other element. Arithmetic, a comparison, a
+lookup, a conversion, a date's arithmetic and a cast act on one value; a running product, a
+period shift, a policy's total, a list's own positions and the schedule's axis do not, and nor
+does `finance.discount_factor`, whose forward form reads the rates of the periods before. It is
+a statement about what an operation means, and not about the operands a bounded execution of it
+admits: a formula this section states for scalars acts on one value, and an engine that cannot
+run it on a grid refuses it by name. It is stated per row because section 17's cell-domain
+trees admit exactly the rows marked `yes`: on a state's months-in-state grid a value has no
+single neighbour, so an operation that reads one has no meaning there. `when_then` (§11.1.28),
+which composes rather than computes, acts on one value too. An operation in an extension domain
+carries no mark, and a cell-domain tree refuses it.
 
 **The tier is not the whole of what an identifier needs to be reproducible, and 11.1.11 is
 the rest of it.** A tier says how well this specification can account for an operation; it
@@ -2183,9 +2230,9 @@ table above**, and it is normative for that reason.
 `opaque` are properties a node acquires from its *tree* — an escape-hatch fragment written in
 an engine's own expression language, or an identifier this table does not list — and never
 from this table. An identifier without a value clause must not be assumed to have
-semantics this document has defined. **Ninety-nine are stated here**, in §§11.1.1–11.1.10,
-§§11.1.12–11.1.41 and §§16.1–16.2, and a consumer may rely on those ninety-nine only
-within each section's stated domain.
+semantics this document has defined. **One hundred and three are stated here**, in §§11.1.1–11.1.10,
+§§11.1.12–11.1.41, §§16.1–16.2 and §§17.1–17.2, and a consumer may rely on those hundred and
+three only within each section's stated domain.
 
 The first two are `projection_set` and `join`, and they were the last two operations a real
 model reached that this table did not list. Both compute a column no formula in the model
@@ -3120,8 +3167,8 @@ they encode under the binary-operation tag `0x03` with two operands and no attri
 **The schedule.** "Receiver" means the column or expression the operation was reached on.
 Where an operation has one it is **operand 0**, and `projection.accumulate` is the single
 row where that does not hold. Several operations have no receiver at all — `join`,
-`projection_set` and the bare `rollforward` are minted by a recording door rather than
-written on a column, while `finance.present_value`, `finance.discount_factor`,
+`projection_set`, the bare `rollforward` and the bare `state_graph` are minted by a
+recording door rather than written on a column, while `finance.present_value`, `finance.discount_factor`,
 `date.date_ranges` and `date.offset_by` are written on the frame and take every operand
 from the columns the call names.
 
@@ -3170,7 +3217,7 @@ from the columns the call names.
 | `log` | **1 always** — the value. The base is no part of this identifier: it is the natural logarithm, and a call naming any other base is not this operation (11.1.12) | none |
 | `log10` | 1 — the value | none |
 | `log1p` | 1 — the value | none |
-| `lookup` | **one per key column of the processed table, in that table's own key-column order** — which is the payload's `columns` order with the `value` column removed, never its `dimensions`, which is a set of names rather than a sequence (11.1.24), and never the order the call's keywords were written — each a column reference, or a literal where a bare dimension value was written | `table` (text) always; `table_fingerprint` (text) always; `on_missing` (text) always: `raise`, `nan` or `fill`; `fill_value` (decimal, nullable) always — null under `raise` and `nan`, which makes a null here the ordinary case |
+| `lookup` | **one per key column of the processed table, in that table's own key-column order** — which is the payload's `columns` order with the `value` column removed, never its `dimensions`, which is a set of names rather than a sequence (11.1.24), and never the order the call's keywords were written — each a column reference, or a literal where a bare dimension value was written; inside a section 17 cell-domain tree a key may instead be any tree section 17 admits there, since a cell's months in state and its values at entry are not columns the frame holds | `table` (text) always; `table_fingerprint` (text) always; `on_missing` (text) always: `raise`, `nan` or `fill`; `fill_value` (decimal, nullable) always — null under `raise` and `nan`, which makes a null here the ordinary case |
 | `max` | 1 — the per-period value | none |
 | `mean` | 1 — the per-period value | none |
 | `min` | 1 — the per-period value | none |
@@ -3207,6 +3254,11 @@ from the columns the call names.
 | `schedule.year_fractions` | 0 or more | `schedule` (text) always |
 | `sign` | 1 — the value | none |
 | `sqrt` | 1 — the value | none |
+| `state_graph` | **none, always** | `fingerprint` (text) always: the product's own published identity, its logic alone (§17.1); `schedule` (text) always: the `source_sha` of the schedule the projection it is valued on runs on; `bases` (text) always: a digest of the identity of every table, curve, schedule and join its trees read, which the fingerprint masks |
+| `state_graph.cashflow` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always, written even where the line left it to the product's first state; `payment` (text) always: the stream's `name` in the product's `payments` |
+| `state_graph.held` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always; `state` (text) always: the state the reserve is held in; `payment` (text) always |
+| `state_graph.occupancy` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `state` (text) always; `given` (text) always, written even where the line left it to the product's first state |
+| `state_graph.value0` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always; `payment` (text) always |
 | `sum` | 1 — the per-period value | none |
 | `str.to_date` | 1 — the text | `format` (text, nullable) always — null says the producer inferred it and the parse is unreproducible (11.1.7); `strict` (flag) always; `exact` (flag) always |
 | `to_float` | **1 — the value** | none |
@@ -3227,6 +3279,20 @@ beside `fingerprint`**, because the fingerprint is the machine alone and leaves 
 schedule the machine runs on (§16): one machine run on two schedules is one fingerprint and
 two runs, and the pair is what names the run.
 
+**`state_graph.occupancy`'s operand run is the valuation's seeds.** A life starting in a clocked
+`given` starts some periods into it: the periods each life has already spent there come first,
+then each value `given` fixes on entry, in the order the product's `entries` list them. A life
+starting in a state with no clock has no seed, and the run is empty. The valuation those seeds
+and `given` make is never written beside them as an attribute of its own (§17.1).
+
+**A payment stream's three reads carry occupancy's run, and two of them the discount after
+it.** `state_graph.cashflow`'s operand run is the valuation's seeds, exactly as
+`state_graph.occupancy`'s is: a stream's cash reads no discount. `state_graph.held` and
+`state_graph.value0` carry the same seeds and then one operand more, the discount (§17.2): a
+number or a tree holding one annual effective rate per policy, or a tree of
+`curve.discount_factor` calls standing for a curve taken whole. `payment` names the stream by
+its `name` in the product's `payments`, and a stream paid on several moves is named once.
+
 **`fill_value` has two homes, and a producer must not unify them.** On
 `projection.at_period`, `projection.previous_period` and `projection.next_period` it is a
 **positional operand** — the second one — because a fill may be a column or an expression as
@@ -3239,8 +3305,8 @@ reproduces neither node.
 stated rather than made silently.
 
 1. **The schedule is a shape, not a semantics.** It says where each value sits and what
-   scalar it is; what these operations *compute* is stated only for the ninety-nine
-   of §§11.1.1–11.1.10, §§11.1.12–11.1.41 and §§16.1–16.2, and section 11.1 says a consumer
+   scalar it is; what these operations *compute* is stated only for the hundred and three of
+   §§11.1.1–11.1.10, §§11.1.12–11.1.41, §§16.1–16.2 and §§17.1–17.2, and section 11.1 says a consumer
    must not rely on the rest
    having semantics this document has defined. Reproducing a digest and reproducing an answer
    are two different claims, and this section supports the first.
@@ -3482,6 +3548,14 @@ and *agrees*; a line that fails it with a read absent is *indeterminate*, stated
 scale those reads would have to supply, and never a disagreement; *disagree* is reserved
 for the full rule. A result the scope requires and a file does not carry is recorded as
 missing, and neither a missing result nor a comparison that compared nothing is agreement.
+
+**A line that cancels to near nothing is a known limit of this rule.** A compiled rollforward's
+line reads only the compilation, which holds no value a result file carries, so its scale is
+its own values, and a balance whose operands cancel to near zero carries a scale near zero: any
+gap between two engines on it larger than 1e-12 of that near-zero scale — a few units in the
+last place of operands many decades larger included — reads *indeterminate* rather than
+*agrees*. That
+verdict is a limit of the comparison, not a disagreement of the engines.
 
 **Between two versions of a model the rule is a label.** Two runs of two artifacts do
 not agree or disagree: one model was edited, and a reader asks what moved. Section
@@ -3845,15 +3919,29 @@ and fills the last position. `projection.at_period(x, fill)` with `relative_peri
 returns `x[t+k]` where that position exists and `fill` elsewhere; negative `k` therefore
 means a prior period. All three return an empty sequence for an empty input.
 
-The stated shift form has a list Float64 value and a finite numeric literal fill. A scalar
-value, an expression or column as fill, null and non-finite values in the shifts,
-non-finite values in the survival fold, and the `from_survival=true` form remain outside
-this entry. Their operation identifiers and signatures remain in 11.1.11; this subsection
-makes no claim about their result. A shifted run of Booleans is among them, and the reference
-producer meets one only where the run arrived as data, since a comparison it stores is
-`list[f64]` (11.1.26): it shifts one under a Boolean fill or a null, and refuses a numeric
-fill — the `0.0` default included — where the line is written rather than converting either
-side into the other's type.
+The stated shift form has a list Float64 value and a fill that is a finite numeric literal,
+a per-policy Float64 operand — a column or an expression — or a per-period list Float64
+operand of the value's own length. A literal or per-policy fill stands in every position the
+shift exposes; a per-period fill stands at each exposed position `t` with its own `fill[t]`,
+so `projection.previous_period(x, fill)` with a per-period `fill` is
+`[fill[0], x[0], ..., x[T-2]]`. A per-period fill of another length is refused, as two
+per-period operands of different lengths are (11.1.18): it is neither cut nor padded. A
+scalar value, null and non-finite values in the shifts or
+their fill, non-finite values in the survival fold, and the `from_survival=true` form remain
+outside this entry. Their operation identifiers and signatures remain in 11.1.11; this
+subsection makes no claim about their result. A shifted run of Booleans is among them, and
+the reference producer meets one only where the run arrived as data, since a comparison it
+stores is `list[f64]` (11.1.26): it shifts one under a Boolean fill — a literal, one flag
+per policy, or a run of flags of the value's own length, each standing as the stated form's
+fill stands — or a null, and the run stays Boolean; it refuses a numeric fill — the `0.0`
+default, a column of numbers or an expression answering one — where the line is written,
+naming the fill as written, rather than converting either side into the other's type. A
+comparison it stores per period is a run of 1.0/0.0, not of flags, so it fills a run shifted
+as numbers and not a run of flags; so is a comparison per period written as the fill itself,
+and a run of flags refuses it as it refuses the stored one. The other way round, a flag fill
+over a run of numbers — a literal, one flag per policy or a run of flags — is read by the
+reference producer as 11.1.25 reads a flag in arithmetic, true 1.0 and false 0.0, and the run
+stays `list[f64]`; that form too is outside this entry.
 
 **A whole-number operand is widened on the record, as 11.1.20 states for `accumulate`.** Where a
 model hands `projection.cumulative_survival` whole-number decrements, or shifts an `i64` run under
@@ -4157,7 +4245,9 @@ replay; it does not redefine the lifetime of a producer's live lazy plan.
 These are binary operations, with left and right operands in written order, not
 calls. The policy/period broadcast rule in §11.1.18 applies, including empty
 lists and different period counts between policies. List lengths must agree
-within one policy; no list is truncated to its neighbour's length.
+within one policy; no list is truncated to its neighbour's length. A `mul` with a
+`state_graph.cashflow`, `state_graph.held` or `state_graph.value0` call as an operand is read
+by §17.2's rule, in place of this entry, where the call answers 0.
 
 **The stated numeric domain.** Operands are `i64` or `f64`, scalar or list,
 with finite present elements or nulls, and a Boolean, per policy or per period, read as the
@@ -5019,9 +5109,10 @@ node was more accountable than it is.
 A `rollforward` node carries a tier like any other node with a tree, and its tree is the
 single call `rollforward` (§16), which section 11.1 lists at `core`. **That is a statement
 about the vocabulary and not about the payload.** The compiled state machine itself is what a
-second implementation would need to *run* the node, it is no part of the `audit` profile, and
-the profile is where that question is answered — the same separation as any other operation
-whose data sits out of band, such as a lookup and its table.
+second implementation would need to *run* the node; it rides on the node as its `rollforward`
+member, and whether an engine can run it is answered against that member — §16.1 states the
+portable subset — and not by the tier: the same separation as any other operation whose data
+sits outside its tree, such as a lookup and its table.
 
 The `audit` profile carries the tier without the operation tree it was computed from
 (section 3), so a consumer holding only `audit` reads it as the producer's statement about
@@ -5082,10 +5173,20 @@ producer's digest of its right side, which the producer check holds the
 recorded step to.
 
 Assumption-backed cases supply canonical recipes or typed table payloads in
-`assumptions`. Rollforward cases carry the compilation facet in
-`compilations`; `producer_build` is a public builder recipe for producer
-replay, not the independent reader's calculation oracle. Literal, recipe
-and payload encodings remain those of their respective artifact contracts.
+`assumptions`. Rollforward cases carry the machine an artifact writes as its
+`rollforward:` node's `rollforward` member (§16) in `compilations`, under its fingerprint,
+and the reader takes its identity again under §12.1 before it reads anything the machine
+says, and holds the machine's `schedule` to the one the call names; `producer_build` is a public builder recipe for producer
+replay, not the independent reader's calculation oracle. State-graph cases
+carry the product's payload, with its `time_axis` and `basis`, in
+`compilations` under the product's fingerprint, and the projection the
+producer replays the case on in `producer_setup`; the reader folds the
+product from the payload alone, and reads each policy's horizon from the
+column `time_axis.periods` names. A case reading one of a product's payment streams publishes
+the call at an amount of 1, or a model's whole line over such calls, each stream's amount read
+from its inputs under §17.2's rule; a curve its discount is taken from travels in `assumptions`,
+as every curve a case reads does. Literal, recipe and payload encodings remain
+those of their respective artifact contracts.
 
 **A perturbation vector holds an engine to the window an edge states** (§9). A
 `value` case may carry `perturbation`: `of`, the id of the case it departs from,
@@ -5099,15 +5200,15 @@ that knows nothing of the member checks its numbers as it checks any other.
 `vectors/windows.json` carries one base and at least one moved case for every
 row of §9's table — both scan directions, the survival fold with and without an
 opening value, the recurrence in both directions and on both step operands, a
-compiled rollforward, the suffix sum, a prospective value's cashflows and list
+compiled rollforward, a state graph's product, the suffix sum, a prospective value's cashflows and list
 rate under both timings, the four reductions, the internal rate, a reversal, a
 forward discount factor, a literal position counted from either end, and one
 composition — over two policies of unequal length, in halves and powers of two
 so that every cell compares exactly.
 
-The adjacent `gaspatchio/schemas/conformance/index.json` maps all 101
-identifiers to clauses and case ids: 99 have bounded value examples, bare
-`rollforward` has structural evidence, and `rollforward.struct` has an explicit
+The adjacent `gaspatchio/schemas/conformance/index.json` maps all 106
+identifiers to clauses and case ids: 103 have bounded value examples, bare
+`rollforward` and bare `state_graph` have structural evidence, and `rollforward.struct` has an explicit
 portable-output exclusion with a producer export-refusal fixture (§16.3). `when_then` has separate composition examples.
 These are examples of the stated domains, not exhaustive coverage of every
 boundary or a full-backend conformance certificate.
@@ -5404,8 +5505,9 @@ an ISO date, and stays text, because the signature says so and moving it would m
 projection's digest to say something the schedule already says. A signature that wants a real
 date can take one additively.
 
-**A tree node carries the keys its own kind declares and no others.** The seven branches of
-the published schema are closed, and the reason is that a node's keys are closed while its
+**A tree node carries the keys its own kind declares and no others.** The nine branches of the
+published schema are closed — the seven a node's tree is written in and the two section 17 adds
+for a state graph's grid — and the reason is that a node's keys are closed while its
 identity is not. This grammar reads the kind off `op` and encodes what that kind carries, so
 a node relabelled to a kind that carries less keeps every key it had and loses them from its
 digest. A `call` relabelled to `state`, with its arguments and its configuration left in
@@ -5415,10 +5517,10 @@ That is a file in which one node's whole calculation has been struck out passing
 and carrying a digest that no longer covers what it dropped.
 
 A refusal under `oneOf` reports itself as *"is not valid under any of the given schemas"*,
-which names no key and leaves a producer comparing its document against seven branches by
+which names no key and leaves a producer comparing its document against nine branches by
 eye. **The schema is what refuses; a validator is what says why**, naming the `op`, the key
 and the JSON pointer. The envelope's stated openness (section 6) is untouched: the closure is
-of the seven trees and of nothing above them, and a document carrying an unknown envelope
+of the nine trees and of nothing above them, and a document carrying an unknown envelope
 member or an unknown node member validates exactly as it did.
 
 **The nodes.**
@@ -5432,6 +5534,11 @@ member or an unknown node member validates exactly as it did.
 | conditional | `0x05`, the test, the then-branch, the otherwise-branch |
 | state reference | `0x06`, the state name as text |
 | engine-native | `0x07`, the engine name as text, the fragment as text, the counted run of the names it declares it reads |
+
+**`time_in` and `at_entry` have no bytes here.** They stand only inside a state-graph payload's
+trees (§17), and no node's tree may carry one — `gspio audit validate` refuses a document where one
+does — so no digest this grammar takes ever meets either. The payload is identified by the
+declaration's own identity, the `fingerprint` §17.1 states, as a compilation's is (§16). The grammar, and with it `fingerprint_algorithm`, is unchanged by them.
 
 **A call's attributes** are a counted run of key-then-value pairs — the key as text, the
 value as a scalar — **sorted by the key text, with the encoded value breaking a tie.**
@@ -5512,23 +5619,44 @@ runs on. That identity is already a hash over the whole state machine — every 
 operation, in order — so restating the machine here would hash one structure twice under two
 grammars. **The identity is defined, and a consumer recomputes it.** It is the section 12.3
 recipe-grammar hash, `sha256:` and sixty-four lowercase hex digits, of the compilation body
-exactly as the `gaspatchio_rollforward_ir` facet publishes it under that identity (section 16)
-— `points`, `states`, `increments`, `track_increments`, `lapse_when_all_non_positive`,
-`contract_boundary`, `engine_binding` and `batch_axes`, every operand as the operation tree the
-body carries and every setting as written — with the body's `schedule` member left out. It is
+exactly as the compilation's own node carries it, as its `rollforward` member, in either
+profile (section 16) — over its eight named members `points`, `states`, `increments`,
+`track_increments`, `lapse_when_all_non_positive`, `contract_boundary`, `engine_binding` and
+`batch_axes`, every operand as the operation tree the body carries and every setting as
+written, with the body's ninth member, `schedule`, left out. The node schema closes the body
+at those nine members, so nothing rides inside it that the identity does not cover, and a
+reader refuses a body holding any other member as it refuses one that hashes elsewhere. It is
 taken over what the file holds and over no engine's rendering of an expression, so a reader
-holding the facet takes it again with the standard library, and a second producer compiling
+holding the node takes it again with the standard library, and a second producer compiling
 the same machine reaches the same string. A consumer that reads a body **must** take its
-identity again and refuse a body that does not hash to the key it is published under: such a
+identity again and refuse a body that does not hash to the key its node states: such a
 body is a machine nobody compiled under that name, whatever the seal says. It also holds the
 node's `increments` summary to the body (section 16), and refuses a summary that names an
-operation, label, target, running-balance read or ordinal the body does not apply. A
-compilation the file does not carry — every one, in the `audit` profile — has its identity read
-as published (section 13). **It is
+operation, label, target, running-balance read or ordinal the body does not apply. **A
+`rollforward:` node without its `rollforward` member carries an identity no reader can
+check.** A producer leaves the member out only where the compilation was out of the
+exporting process's reach (section 16), and a file written before the machine rode on its node
+carries none either; then nothing in the file hashes to the identity the node's id and call
+state. A deep reading has nothing to recompute for it, reads it as published and names each
+such node, and an engine asked to run it refuses it, naming the rollforward (section 16.1).
+**A document still carrying the `gaspatchio_rollforward_ir` facet** — the envelope facet an
+earlier producer wrote every machine into, retired at `v0-preview.3` (section 14.1) — is
+refused by a deep reading, naming the facet: no reader looks there any more, so a machine
+edited there and the document resealed would read as conforming. The move is to export the
+model again with a producer that writes the machine on its node. **It is
 taken over the machine and not over its schedule**, which is why the schedule is stated
 beside it: a schedule is data the machine runs over, as a table is data a lookup reads, and
 it reaches the node's digests through its own digest exactly as a table does through
 `table_fingerprint`.
+**Standing outside the identity, the body's `schedule` is held to the node instead.** An
+edit to it moves no digest, so a deep reading holds it to the schedule the node names — the
+schedule entry its `reads_assumptions` names, in either profile, and its call's `schedule`
+attribute wherever it has one — comparing the digests exactly as written, and refuses a machine
+run on another schedule, naming the node, the member, the digest the member holds and the one
+the node names: such a machine has another period count, and every line reading it would be
+valued over periods the model was not. A node with no call — every `audit` file's — has the
+entry as its only anchor, so it must name exactly one schedule entry; a deep reading refuses
+one naming none or several, since a producer names the one schedule a compilation runs on.
 
 **An injected column is not a leaf either, and this is the fourth kind of bytes.** A whole
 column of values handed to the model at a line carries `kind: "input"`,
@@ -6411,6 +6539,7 @@ identifier that carries them:
 | every `curve.*` | `curve` |
 | every `schedule.*` and every `projection_frame.*` | `schedule` |
 | `rollforward` and every `rollforward.*` | `schedule` |
+| `state_graph` and every `state_graph.*` | `schedule`, `bases` |
 | `projection_set` | `schedule_source_sha`; and, on a call carrying it, `start` and `frequency` |
 | `injected` | `content`, `origin` |
 
@@ -6533,7 +6662,15 @@ running state, its `id` less the `state:` prefix) and the type from `dtype`. A c
 holding either profile may therefore recompute every leaf's `local_fingerprint` and check it,
 and one that does reports a leaf whose digest does not follow from its own name and type as it
 would a tree that does not. What no profile lets a consumer recompute is the injected column,
-and, beside it, a compiled rollforward whose machine the file does not carry.
+and, beside it, a compiled rollforward whose node was written without its machine. A compiled
+rollforward's fingerprint is recomputed from the machine its node carries in either profile
+(§12.1), and a state graph's product fingerprint from its payload in either profile (§17.1).
+A state graph's `bases`, a
+digest of what its trees read from outside the file, is read as published in the `executable`
+profile, and a deep reading recomputes nothing for it; the `audit` profile writes no call, so it
+carries no `bases`, and the value stands only inside the node's `local_fingerprint`. A deep
+reading does not hold a state graph's `basis`, or its `time_axis` beyond `intensity_basis`:
+they stand outside the identity, and a reader's own use of them is unprotected by it.
 
 **The injected column is a node kind rather than a corner case, and it is the one worth
 stating.** The `executable` profile writes no
@@ -6544,10 +6681,14 @@ rule while the values are still in front of it; a consumer cannot *recompute* th
 file. So an injected column's `local_fingerprint` is reproducible by its producer and not
 recomputable by its reader, and a consumer meeting one reads that stamp as published rather
 than checking it. **A compilation the file does not carry is read the same way.** A compiled
-rollforward's identity is the hash of its published machine (section 12.1), so where the
-`gaspatchio_rollforward_ir` facet carries the body a consumer recomputes it, and where it does
-not — every compilation in the `audit` profile, or one the exporting process could not reach —
-the identity is read as published, and a deep reading names each such node. **And the chain
+rollforward's identity is the hash of its published machine (section 12.1), and the machine
+rides on the compilation's node in both profiles, so a consumer holding either recomputes it.
+Where the node carries no `rollforward` member — a compilation the exporting process could not
+reach (section 16) — the identity is one no reader can check: a deep reading has nothing to
+recompute for it, so it reads it as published and names each such node, and the execution
+reading refuses the node, naming it, with the move to export the model again in a process that
+compiled it. A document still carrying the retired `gaspatchio_rollforward_ir` facet is refused
+by a deep reading, naming the facet (section 12.1). **And the chain
 being checked is the identity chain and nothing wider**:
 `formula` is no part of any node's canonical bytes (section 8.2), so a quotation edited after
 the artifact was written recomputes clean, and what a full recomputation establishes is that
@@ -6706,8 +6847,8 @@ plugin; section 11.2's `engine_native`) is fingerprinted by what it calls and no
 function computes, so a value read inside one moves figures with the graph unmoved: a verifier
 names such a node and reports the check as one that could not be made, never as agreement, even
 where the fingerprint agrees. **A compiled rollforward enters the graph only by its identity**,
-so a body its facet publishes that was edited after export and resealed rebuilds the same
-graph: before the rebuild decides, the verifier takes each published body's identity again
+so a machine its node carries that was edited after export and resealed rebuilds the same
+graph: before the rebuild decides, the verifier takes each carried machine's identity again
 under section 12.1 and holds the node's movement summary to it, and a body that is not the
 machine its identity names is a model that differs, naming the compilation, whatever the
 rebuild says. This check departs from the rest of this section, which reads only
@@ -6764,10 +6905,10 @@ duplication §12.3 exists to avoid.
 **It reaches the document a supervisor reads, and the example that shows it is one this
 format ships.** An `audit` artifact carrying no value samples and no inlined assumption
 payload is the narrowest document written here, and it is not thereby a document of whole
-numbers: §17's `state_graph` payload states each transition's intensity as an operation
-tree, and a `lit` node inside one carries whatever number the product was quoted with.
+numbers: §17's `state_graph` payload states each transition's rate as an operation tree,
+and a `lit` node inside one carries whatever number the product was quoted with.
 `state_graph_example.json` — the artifact §17 stands behind, declaring `"profile":
-"audit"` — carries no value sample anywhere in the file, and with its two inlined table
+"audit"` — carries no value sample anywhere in the file, and with its inlined assumption
 payloads removed it still holds the literal `3.4`, a loading on a mortality intensity,
 inside the bytes this seal is taken over. `nested_valuation` (§17) will carry numbers the
 same way. So what bounds the residual is the numbers a document holds rather than the
@@ -6997,7 +7138,7 @@ own name; section 12.6's formulas digest of that composition, which keeps the na
 the content, is BASE's. `graph_fingerprint` is the one figure every scenario agreed on — on the policy
 axis, every batch — and null where they differ, as they do wherever a shock reached the
 calculation; a value inside the map is null where the producer could not take a stamp. **Each
-figure is taken told the book's columns**, as `gspio calc-graph` is told them, so a record a
+figure is taken told the book's columns**, as `gspio audit export` is told them, so a record a
 batch runner or a scenario plan writes names the holes an export of the same model names, each
 stamped (section 7.1). A stamp is of the values the frame held, so on the policy axis batches
 that hold different rows of an arriving hole fold different figures, and `graph_fingerprint`
@@ -7068,7 +7209,7 @@ none: the citation pins its bytes, and a reader holding both checks one against 
 **Where it is written is the producer's business.** The reference producer writes
 `<run_id>.audit.json` — the UTC time to the second, and the first eight hex digits of
 `source_sha` — into the run's output directory, or into `./gaspatchio_audit/` under the working
-directory where the run has none, or exactly at a path the caller names; `gspio calc-graph …
+directory where the run has none, or exactly at a path the caller names; `gspio audit export …
 --scenarios` writes it beside the export as `<name>.run.audit.json`. It is written whole, so a
 reader never finds half a record under the name. A record under a default name is never written
 over — two runs of one plan in one second share that name, and the second run's record is
@@ -7113,9 +7254,9 @@ new token is the only honest way to say so.
 The preview closes — and the format becomes one a consumer may hold still — when all of the
 following hold:
 
-1. the rollforward, state-graph and nested-valuation payload sections have each been
-   exercised — the first against a live emission, the other two against a hand-built example
-   the published validator accepts;
+1. the rollforward and state-graph payload sections have each been exercised against a live
+   emission, and the nested-valuation section against a hand-built example the published
+   validator accepts;
 2. artifacts from real models have been read end to end through the viewer, the validator
    and the change report;
 3. an independent implementation has reproduced the conformance corpus digests of section
@@ -8874,7 +9015,7 @@ across a change by a shim that was never written.
   number it replaces nothing and does not fail; over a Boolean, text, a date or a decimal this
   document states no answer for it, as it states none for the NaN tests. Until this line the
   commonest clean-up of a table read, `lookup(...).fill_nan(0.0)`, was refused under the
-  2026-10-13 line above for hiding the table inside an engine fragment, and the same fill on a
+  W3-ID line above for hiding the table inside an engine fragment, and the same fill on a
   stored column was refused as a name the vocabulary did not hold; it is now one core node
   over the read, and its digest moves with the table. **No identifier moves**: no member,
   canonical byte or fold changes, so a document written before this line validates and reads
@@ -9269,7 +9410,7 @@ across a change by a shim that was never written.
   up the answer is the fifteen-digit value; that a whole number keeps every digit it has; and
   that the figures are exact from `10^(digits − 23)` (`10^−8` at fifteen figures or more) to
   below `10^37`, where a finite value outside is refused by name on both engines while the
-  reference reader answers it. The exact-value reading that a 2026-10-29 line above records
+  reference reader answers it. The exact-value reading that the line for W5-BUG14 above records
   is withdrawn. Behaviour changes of the reference producer, its JAX engine and the reference
   reader: 0.15 to one figure answers 0.2 where it answered 0.1; 0.285 to two answers 0.29,
   2.675 to three 2.68 and 1.005 to three 1.01, where they answered 0.28, 2.67 and 1.0;
@@ -9643,11 +9784,204 @@ across a change by a shim that was never written.
   moves**: the token stays `gspv0-preview-3`, the schema identifier is unmoved, no published
   vector's expected value changes, and the corpus of section 12.5 is unchanged. Landed
   2026-11-01.
+- `v0-preview.3` — **Section 17's state graph carries the product whole: the clocks its states
+  keep, the values fixed on entry, what it pays, and rates a second engine can run on a
+  months-in-state grid.** The payload gains `clocks`, `entries` and `payments`, and a move's
+  rate may sit in `probability` as well as `intensity`, the member saying which; each is
+  optional, so the example written before this line is accepted still. The operation tree gains
+  two leaves, `time_in` and `at_entry`, that stand only in the trees of a clocked state's moves
+  and payments, and those trees may use only the operations section 11.1's new third column
+  marks as acting on one value; `gspio validate` refuses a tree that breaks either rule, by
+  name. A lookup in such a tree may key on a tree rather than a column (§11.1.11). Section 17
+  states how a force becomes a period's probability, when a clock starts, that a payment's
+  amount and the valuation both belong to the line valuing the product, that `basis` is written
+  from the trees rather than declared, and that the `audit` profile carries the payload while
+  the `executable` profile adds the facet `gaspatchio_state_graph_ir`. Section 8's row for the
+  kind, which described it as the states of one rollforward, now describes a product. The
+  example is rebuilt as a clocked disability product. **No identifier of the format moves**:
+  the two leaves are never in a node's tree, so section 12.1's grammar never meets one and the
+  token stays `gspv0-preview-3`; every member added is optional and nothing a producer writes
+  is refused, so the schema identifier is unmoved; no published vector's expected value changes
+  and the corpus of section 12.5 is unchanged. The section is still designed and not emitted.
+  Landed 2026-10-29, StateGraph format slice.
+- `v0-preview.3` — **A state graph is emitted, and the expected lives in a state are an
+  operation.** The vocabulary gains `state_graph`, the product a line reads, minted at the first
+  line that reads it as the bare `rollforward` is, and `state_graph.occupancy`, the expected
+  lives in one state at each boundary of a policy's projection; §17.1 states both, and section
+  11's unnamed domain holds forty-one operations. The occupancy call carries the product's
+  `fingerprint`, the projection's `schedule` and the product's `bases`, as a rollforward call
+  carries its machine and its schedule, the `state` it counts and the `given` state every life
+  starts in, and the seeds of a claim open at valuation
+  as its operands. The conformance kit publishes five value cases, a refusal and a perturbation
+  pair for the second and structural evidence for the first; its index maps 103 identifiers,
+  100 with bounded values. Behaviour changes, in the reference producer: `StateGraph.occupancy`
+  values a product on a frame, and the record carries its `state_graph` node with the payload
+  whole. The JAX engine refuses both identifiers by name. **No identifier of the format
+  moves**: the two identifiers are additions and their calls carry no node section 12.1 does
+  not tag, so the token stays `gspv0-preview-3`; the schema identifier is unmoved; no published
+  vector's expected value changes, eight are added, and the corpus of section 12.5 is
+  unchanged. Landed 2026-10-31, StateGraph occupancy slice.
+- `v0-preview.3` — **A reserve is emitted: a payment stream's cash, its reserve held in a
+  state and its value at the start are operations.** The vocabulary gains
+  `state_graph.cashflow`, `state_graph.held` and `state_graph.value0`, each one payment stream
+  of a product at an amount of 1, which §17.2 states: the cash for each period whatever its
+  timing, the reserve held in a state at each boundary, and the value at the projection's
+  start, the last two discounted at an annual effective rate, a rate per policy or a curve
+  taken whole. Each call carries the product's `fingerprint`, `schedule` and `bases`, `given`
+  and `payment`, `held` its `state`, and the valuation's seeds as its operands, `held` and
+  `value0` with the discount after them. §17.1's sentence on payments now points to §17.2,
+  and §17's stream member is the call's `payment`. A `mul` with one of these calls as an
+  operand reads the amount only where the call does not answer 0, which departs from §11.1.25
+  on that `mul` alone (§17.2). The conformance kit publishes ten value cases, three of them a
+  model's whole line, a book of no policies for each call and four refusals; its index maps 106
+  identifiers, 103 with bounded values. Behaviour changes, in the reference producer:
+  `StateGraph.cashflow`, `StateGraph.held_reserve` and `StateGraph.reserve` value a product's
+  payments on a frame,
+  each stream's amount multiplying its call in the line's own tree and the collected streams
+  subtracted, and a stream that pays a policy nothing adds exactly 0.0 to the line whatever
+  its amount holds. The JAX engine refuses the three identifiers by name. **No identifier of the
+  format moves**: the three identifiers are additions and their calls carry no node section
+  12.1 does not tag, so the token stays `gspv0-preview-3`; the schema identifier is
+  unmoved; no published vector's expected value changes, eighteen are added — the reserve's
+  seventeen, and `state_graph-occupancy-flag-keys-written-as-their-numbers` — and the corpus of
+  section 12.5 is unchanged. One more behaviour change, in the reference producer: a flag key
+  a state graph's rate reads off the clock, `T.lookup(after=g.time_in('disabled') >= 2)`,
+  is now written into the payload as its number, `binop mul(key, 1.0)`, as §11.1.24 states,
+  and the product's fingerprint is taken over the payload as written, so the fingerprint of a
+  product holding such a key moves; that eighteenth case holds one. The record widens with
+  them, which no token names: an entry of
+  `extracts` on a product gains `quantity` and `payment`, its `state` becomes optional, and
+  an entry naming a product with no `quantity`, as this preview's occupancy line wrote one
+  before this change, is now refused. Section 17 states the order a payload's members are
+  written in, and its state graph example is an emission rather than hand-built: its node is
+  `state_graph:` and twelve hexadecimal digits, its axis names `num_proj_months`, and its moves
+  and payments stand in that order. A deep validation recomputes each state graph's product
+  fingerprint from its payload, in either profile, and §17.1 states the canonical form it is
+  taken over. Landed 2026-11-07, StateGraph reserve slice.
+- **No facet is written for a state graph.** Section 17 said the executable profile would add
+  the facet `gaspatchio_state_graph_ir`; the first engine folds a product from its payload, the
+  parent node's reads and the call's attributes, so sections 17, 17.1 and 17.2 now say that
+  instead and no facet is announced. Landed 2026-11-09, StateGraph JAX slice.
+- `v0-preview.3` — **A compiled rollforward's machine rides on its node, in both profiles.**
+  The compilation body the `gaspatchio_rollforward_ir` facet carried, in the `executable`
+  profile alone, is now the `rollforward:` node's own `rollforward` member, in `audit` and
+  `executable` alike, byte for byte the body that facet held but for an opening number, below;
+  the facet and its schema,
+  `https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json`, are
+  retired, and no facet restates the machine. The node schema closes the member at its nine
+  members and refuses it on a node of any other kind. Sections 3, 8, 11.2, 11.3, 12.1, 13 and
+  16 say where the machine is: an `audit` file's compilation is recomputed rather than read as
+  published, and a node written without the member — its compilation out of the exporting
+  process's reach — carries an identity no reader can check, which section 16.1 refuses by
+  name. A state's opening value is a `col` or a `lit` holding one number, and section 16.1
+  admits exactly those: a number opens a state for every policy and its machine is portable,
+  where it was written as `engine_native` text. Behaviour changes, in the reference producer:
+  any other opening value is refused when the model is compiled, under the state's name, with
+  the move that fixes it — another state's running value among them, which compiled and then
+  failed when the model collected, naming a column that was not there; an expression is
+  refused with the move to assign it to a column first — it was recorded as an engine's display text, which
+  drops arguments, so `round(2)` and `round(0)` openings shared one identity and the second
+  compiled in a process ran the first's numbers; `validate --deep`, `verify`, the execution
+  reading and `compare` read the machine off the node in either profile, and an edited machine
+  in an `audit` file is refused as one in an `executable` file is; the conformance kit's reader
+  recomputes a compilation's identity before reading its machine and refuses a body that does
+  not reach its key, or holds a member the schema does not (`rollforward-payload-identity`),
+  and opens a state at a number; the JAX engine reads the member. A document written before
+  this line is read as follows: one still carrying the facet — every `executable` file — is
+  refused by a deep reading, naming the facet, since nothing reads it and nothing in it is
+  checked, and the move is to export the model again; one without it — an `audit` file — still
+  validates, a deep reading naming each compilation node it read as published. **What moves,
+  once**: the document
+  seal of every artifact holding a rollforward; and the compiled fingerprint, the
+  `rollforward:` id and every digest downstream of a machine that opened at a number, its
+  opening no longer display text. A machine that opens at a column keeps its fingerprint, its
+  id, every digest and its model's `graph_fingerprint`. No byte grammar moves, so the token
+  stays `gspv0-preview-3`; the schema identifier is unmoved, the member being optional and the
+  facet unstable; no published vector's expected value changes, but one case's expected
+  refusal does: `compilation-extra-body-field` is an `integrity-mutation` refused as
+  `rollforward-payload-identity`, where it was a `portable-domain-refusal` refused as
+  `rollforward-capability`, so a consumer matching the earlier code fails it. Two cases are
+  added, and the corpus of section 12.5 is unchanged. Landed 2026-11-14, rollforward recipe slice.
 
 - `v0-preview.2` — section 11.1.8 states that an infinity or a NaN is its own answer under `floor`
   and `ceil`, as both engines already answered; section 11.1.21's literal-rate form admits
   both timings, as all three implementations already agreed. No field, value or encoding
   moved, and the token did not.
+- `v0-preview.3` — **A name read at two periods writes one narrowing per period** (section 9).
+  `x - x.projection.previous_period()` wrote one `transformations` entry with no `offset`, which
+  section 9 reads everywhere else as "the period being computed", so the record said the
+  formula read this period only and a lag moved from `previous_period` to `next_period` left
+  it unchanged. It now writes one `TRANSFORMATION` entry per distinct period — no `offset` for
+  the period being computed, first, then each `offset` ascending — and an entry with no
+  `offset` only where that period was read; an absent `offset` now means "the period being
+  computed" and nothing else, on every node but one whose `tier` is `engine_native` or `opaque`,
+  where the periods cannot be seen and an absent `offset` states none (section 9). A shifted
+  read beside a windowed one keeps its `offset`. No
+  field is added and the schema identifier is unmoved: the array was already one entry per way
+  and its count no promise. **What moves**: the document seal of every artifact holding a read
+  of one name at two periods, or a shifted read beside a windowed read of the same name. No
+  fingerprint moves — the facet is no part of any node's canonical bytes (section 12.1) and a
+  node's `reads` still names each source once — so `graph_fingerprint`, `formulas_fingerprint`,
+  every node digest and the token `gspv0-preview-3` are unchanged, and the corpus of section
+  12.5 is unchanged. Landed 2026-11-14.
+- `v0-preview.3` — **A machine's `schedule` is held to the schedule its node names** (sections
+  12.1, 16). The member stands outside the compiled identity, so a body moved onto another
+  schedule and resealed kept every digest and passed a deep reading in either profile; only
+  the execution reading compared it, and only with the call, which an `audit` file does not
+  write. Behaviour changes, in the reference producer: `validate --deep` refuses a body whose
+  `schedule` is not the entry the node's `reads_assumptions` names, or the call's `schedule`
+  where there is one, naming the node, the member and both digests, and refuses a node with no
+  call whose `reads_assumptions` names no one schedule entry; `run-artifact` refuses both
+  through that reading; the conformance kit's reader refuses a machine whose `schedule` is
+  not the call's (`rollforward-schedule-disagrees`), and one `integrity-mutation` case is added,
+  `rollforward-schedule-change`. No member, value or encoding moved, no fingerprint or seal
+  moves, the token stays `gspv0-preview-3`, no published vector's expected value or refusal
+  changes, and the corpus of section 12.5 is unchanged. Landed 2026-11-14.
+- `v0-preview.3` — **A shift's fill can be a column or an expression** (section 11.1.19). The
+  stated shift form took a finite numeric literal fill only, and the reference producer accepted a
+  column there and then failed when the model ran. The form now also takes a per-policy Float64
+  operand, which stands in every position the shift exposes, and a per-period list Float64
+  operand of the value's own length, which stands at each exposed position `t` with its own
+  `fill[t]`. A per-period fill of another length is refused as two per-period operands of
+  different lengths are (section 11.1.18), at every distance including `0`, never cut or
+  padded. A whole-number value shifted under a decimal fill is widened on the record with
+  `to_float`, as the section already stated, and the reference producer now does so whatever
+  the decimal's spelling. No identifier, attribute or encoding moved: the fill was already the
+  shift's second operand. **What moves**: the node digest, and so
+  `graph_fingerprint`, of a line shifting a whole-number run under a decimal fill that was not a
+  Python decimal literal — an engine literal or a numpy decimal — whose record named the run
+  `list[i64]` while the frame computed it in doubles. The token `gspv0-preview-3`, the schema
+  identifier and the corpus of section 12.5 are unchanged, and no published vector's expected
+  value changes; the kit carries no case with a column or per-period fill yet. Landed
+  2026-11-14.
+- `v0-preview.3` — **The kit carries a shift's column and per-period fills** (sections 11.1.19,
+  11.3). `vectors/shift-fills.json` holds `projection.previous_period`, `projection.next_period`
+  and `projection.at_period` over a jagged book under a per-policy column or expression fill
+  and under a per-period fill of the run's own length, a distance past the run and one of none
+  among them, and three refusals of a per-period fill of another length
+  (`period-count-mismatch`), one at a distance of none. The reference producer, the JAX engine
+  and the kit's reader answer and refuse each as the section states. No identifier, value or
+  encoding moved, and no published vector's expected value changes. Landed 2026-11-14.
+- `v0-preview.3` — **A run of flags shifts under a flag for each period** (section 11.1.19).
+  The reference producer shifted a run of flags, one per period, under a Boolean literal or
+  one flag per policy, and refused a run of flags as the fill, calling it "a number". It now
+  shifts one under a run of flags of the value's own length too, the run staying Boolean, and
+  its refusal of a fill that is not a flag names what was written by what it holds — the
+  literal, the default `0.0` as the default, the column and whether it holds a decimal, a whole
+  number or text per policy or per period, or an expression — and says that a comparison the
+  model stores per period is held as 1.0/0.0, so the run is shifted as numbers to fill from one.
+  The JAX engine shifts a run of
+  flags under any of the three flag fills, where it refused every one. A shifted run of
+  Booleans stays outside the stated form: no identifier, value or encoding moved, no digest
+  moves, and the token and the corpus of section 12.5 are unchanged. Landed 2026-11-14.
+- `v0-preview.3` — **A product need not have an absorbing state** (section 17). The reference
+  producer refused a state graph in which some life could never reach a state no move leaves,
+  though a finite projection of any chain is well defined. Section 17 now says a chain with no
+  absorbing state — a recurrent pair, or moves out of `dead` declared at a rate of zero — is
+  folded and valued as any other, by a producer and a reader alike, and that a declared move out
+  of a state at any rate, zero included, makes it a state lives can leave, so a payment while in
+  it is valued as declared. No member, value or encoding moved, no product's fingerprint moves,
+  and the token and the corpus of section 12.5 are unchanged. Landed 2026-11-14.
 
 ### 14.2 The change report
 
@@ -10028,6 +10362,42 @@ two attributes: `fingerprint`, carrying the compilation's own published identity
 `schedule`, the `source_sha` of the schedule the machine runs on — and §12.1 says why the
 machine is not restated inside those bytes.
 
+**The machine rides on the node, in both profiles, once.** A `rollforward` node carries the
+compiled state machine whole as its `rollforward` member, and no facet restates it. The member
+holds nine members and the node schema admits no others: `points`; `states`, each state's
+`name` and the value it opens at, `init`; `increments`, each operation's `label`,
+`operation`, `target`, `reads_running_balance`, `operands` and `settings`, in the order the
+machine applies them; `track_increments`; `lapse_when_all_non_positive`, written in sorted
+order, a set having no order of its own; `contract_boundary`; `engine_binding`; `batch_axes`;
+and `schedule`. Every operand, opening value and contract boundary is an operation tree. The
+compilation's identity is the hash of the first eight (§12.1), so a reader holding the
+`audit` profile recomputes it exactly as one holding `executable` does. The member is carried
+by `rollforward` nodes and no others, and the schema refuses it on a node of any other kind:
+a machine on a node whose kind does not claim one is a state machine declared where nothing
+says one was compiled. **A state opens at a column or at one number**: its `init` is a `col`,
+or a `lit` whose `value` is one finite number, and nothing else. Another state's running value
+has no column until the machine has run, so it opens nothing. A number opens
+the state at that one value for every policy, and a machine opening at one is portable. Any
+other opening value — an expression, another state's running value, a flag, a value that is
+not finite — has no form the record can state as what it is, and the reference producer refuses it when the model is
+compiled, under the state's name and with the move; for an expression its refusal reads
+
+> The opening value of state 'av' is the expression 'col("av_init").round()', and a compiled
+> rollforward opens each state at one column of the frame or at one number. A compiled machine
+> is identified by what it reads, and an expression can only be recorded as its display text,
+> which drops arguments -- .round(2) and .round(0) print alike -- so two different openings
+> would share one identity and one would run the other's numbers. Assign it to a column first
+> -- af.av_open = <the expression> -- and open the state at that column: states={'av':
+> af.av_open}.
+
+**A producer that cannot reach the compiled artefact omits the member**, as it omits `states`
+and `increments` (below), rather than writing an empty machine, which would claim a state
+machine that does nothing. Such a node still carries its id and its call's `fingerprint`, and
+**that identity is one no reader can check**: nothing in the file hashes to it. A deep reading
+recomputes nothing for it and names it (§13); the execution reading refuses it by name, with the move to
+export the model again in a process that compiled it; and an engine asked to run it refuses
+it under §16.1, naming the rollforward.
+
 **The compiled identity is the machine, and the schedule is data.** The fingerprint is taken
 over every state and its opening value, every operation in declared order with its operands,
 its label, its rounding and its timing, the stopping conditions, the batch axes, the increment
@@ -10036,9 +10406,12 @@ machine runs over: how many periods, on what calendar or fixed step. Re-sourcing
 change, as re-sourcing a table is, so it leaves the fingerprint and the node's id where they
 were; it moves `graph_fingerprint` through the `schedule` attribute the compilation's node and
 every line reading it carry, and leaves `formulas_fingerprint` where it was (§12.6). An edit to
-the machine moves the fingerprint, the id and both figures. The `gaspatchio_rollforward_ir`
-facet's body states the same schedule as its own `schedule`, and a document whose node and
-body name two schedules has no single period count; the execution reading refuses it.
+the machine moves the fingerprint, the id and both figures. The machine on the node states the
+same schedule as its own `schedule` member, and a node whose call and machine name two
+schedules has no single period count; a deep reading refuses it (§12.1), holding the member
+to the schedule entry the node's `reads_assumptions` names as well, so an `audit` file, which
+writes no call, is held too, and the execution reading, which reads deeply first, refuses it
+through that reading.
 
 **One model runs one machine on one schedule.** Two runs of one machine on two schedules are
 one fingerprint and two kernel runs, and the `rollforward:` namespace names a compilation by
@@ -10262,19 +10635,18 @@ Stated as four so that no one has to discover the fourth by having a document re
 **This is a summary and not the machine.** What it carries is the movements, in order, with
 the name each was given and which balance each lands on. What it deliberately does **not**
 carry is the expression behind a movement, its rounding, its stopping conditions, its
-schedule, or the opening value of any state. Those are the compiled state machine; they travel
-in the `gaspatchio_rollforward_ir` facet, which the `executable` profile carries and this one
-does not, **that facet is unstable and will change without a compatibility path while this
-preview is open**, and a consumer must not read this summary as a stable projection of it. A
-reader who wants to re-run the machine asks for the `executable` profile, fetches the facet,
-takes the body's identity again under section 12.1 and holds it to the key the body is
-published under, and holds this summary to the body's operations; a disagreement in either is
-refused rather than run. A reader who wants to know what moved, in what
-order, and under what name reads this, and this is what the `audit` profile promises. So what
-the `audit` profile carries of a compilation is its identity, what it reads, what it declares,
-the movements it applies, what each of them came to, and every line that read it; §11.2 says
-why the node's `tier` is a statement about the vocabulary rather than about the payload the
-profile does not carry.
+schedule, or the opening value of any state. Those are the compiled state machine, and the
+same node carries it whole as its `rollforward` member, in both profiles (above); this summary
+restates four things of each of its operations — label, operation, target and running-balance
+read — and its order, and a reader must not read the summary as a stand-in for the machine. A
+reader who wants to re-run the machine reads that member, takes its identity again under
+section 12.1 and holds it to the key the node states, and holds this summary to the machine's
+operations; a disagreement in either is refused rather than run. A reader who wants to know
+what moved, in what order, and under what name reads this. So what the `audit` profile
+carries of a compilation is its identity and the machine that identity is taken over, what it
+reads, what it declares, the movements it applies, what each of them came to, and every line
+that read it; §11.2 says why the node's `tier` is a statement about the vocabulary rather than
+about whether an engine can run the machine.
 
 **`movements` is what each of those steps actually moved**, and it is the one thing a
 rollforward is audited by. It is enrichment (§8) — read only under the envelope's evaluation
@@ -10361,7 +10733,9 @@ column, so it is not asked to declare `retained`.
 
 **The opening balance is an address and not a member.** What a period opened at is what the
 period before it closed at, and the first period's opening is the state's own initial value,
-which this profile does not carry. So a consumer states the identity §16.2 gives it — a
+which no enrichment member carries: the machine on the node says what a state opens at — a
+column, or one number — and not the value each policy opened at under the evaluation context.
+So a consumer states the identity §16.2 gives it — a
 period's movements sum to that period's change in the state — from period 1, where every term
 of it is on the file, and says at period 0 that the opening is the initial state rather than
 deriving a number for it. Deriving one is always available and is always wrong: it would be
@@ -10381,17 +10755,25 @@ there and no amount here. Neither record is the other's shape and neither should
 
 ### 16.1 Bounded portable BOP/EOP execution
 
-This subsection states one executable subset of the unstable
-`gaspatchio_rollforward_ir` facet. It applies only where the facet's `_schemaURL` is
-`https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json`,
-its `compilations` member contains exactly one body for
-the fingerprint on the compilation node, and that body has
+This subsection states one executable subset of the compiled state machine a
+`rollforward` node carries as its `rollforward` member (§16). It applies only where the
+compilation node carries that member, the member's identity, taken again under §12.1, is
+the fingerprint on the node's call, and the member has
 `points: ["bop", "eop"]`, `engine_binding: "portable"`,
 `batch_axes: ["policy"]`, `track_increments: false`,
 `lapse_when_all_non_positive: []`, and `contract_boundary: null`. Unknown or
-missing fields, another schema identifier, another point or batch-axis form,
+missing fields, another point or batch-axis form,
 tracking, lapse, a contract boundary, or a non-portable binding are outside
 this subset and refuse by name.
+
+A node without the member is outside this subset however simple its machine was: its recipe
+is not in the file — the compilation was out of reach of the process that wrote it, or the
+file was written before the machine rode on its node — and its identity is one no reader can
+check (§12.1). An engine refuses it naming the rollforward, and the states it declares where
+the node lists them, and gives both moves — the reference JAX engine's reads "export the
+artifact again with this gaspatchio, from a process where the rollforward is compiled, so its
+node carries the machine, or run this model on Polars". A running state such a machine
+declares is refused naming that rollforward, with the same moves.
 
 The body's `schedule` identifies exactly one schedule assumption entry whose
 payload verifies under §§12.3 and 13. This form uses `from_calendar_grid`,
@@ -10409,7 +10791,9 @@ and extracted state arrays have `T` entries.
 
 State names are non-empty and unique. Every state initializer is one `Col`
 operand bound by the compilation node's versioned reads to a scalar finite,
-non-null `f64` column. Every ordinary `Col` operation operand is bound through
+non-null `f64` column, or one `Lit` holding one finite number — not a Boolean —
+which every policy opens at. Another state's running value is no opening value
+at all (§16). Every ordinary `Col` operation operand is bound through
 those same versioned reads and is either scalar finite `f64`, broadcast for
 every period, or `list[f64]` with exactly `T` finite, non-null elements for
 every policy. One operand of one operation is a test rather than an amount —
@@ -10554,15 +10938,18 @@ nested typing, value encoding and validation rules before it can be emitted.
 
 ## 17. Reserved payload sections
 
-Two of the accounts a node may give (§8) are ones this preview does not produce. Both are
-**designed and not emitted**: the schema defines the payload each carries, and nothing in the
-reference implementation writes one. A seat that has never been filled is a claim rather than
-a fact, so each section has one hand-built example artifact standing behind it — travelling
-with the reference implementation, at
+Two of the accounts a node may give (§8) are ones this preview introduces. **`state_graph` is
+emitted**: the reference implementation writes one for every product a model values (§17.1).
+**`nested_valuation` is designed and not emitted**: the schema defines the payload it carries,
+and nothing in the reference implementation writes one. A seat that has never been filled is a
+claim rather than a fact, so each section has one example artifact standing behind
+it — travelling with the reference implementation, at
 `bindings/python/tests/graph/goldens/state_graph_example.json` and
 `bindings/python/tests/graph/goldens/nested_valuation_example.json` — which the published
-schema accepts whole. **That is the evidence, and it is what these sections cost**: two
-example artifacts, in exchange for knowing that the payload each is written for can be
+schema accepts whole. The state graph's is written by the reference implementation from a model
+that values a reserve beside its occupancy (`bindings/python/tests/graph/test_state_graph_example.py`);
+the nested valuation's is hand-built. **That is the evidence, and it is what these sections cost**:
+two example artifacts, in exchange for knowing that the payload each is written for can be
 carried the day a producer holds one, without a change that breaks anything already written.
 
 What that acceptance is, and what it is not. The schema holds the *shape* of a payload: which
@@ -10571,71 +10958,188 @@ least two states, and that at least one transition runs between them — a set o
 moves between is a list rather than a product. It does not hold that a transition names a state
 the same payload declared, and this document does not claim it does: reference within one
 document is outside what a schema of this kind reaches. That check is held by a test over the
-example beside the section, and, the day either section is emitted, by the producer that writes
-it — which is where the schema's own field descriptions say it lives.
+example beside each section, and by the producer that writes `state_graph`, which names in a
+transition only states the product declares — which is where the schema's own field
+descriptions say it lives.
 
-Neither section belongs to a conformance profile (§3). A profile says what a producer must
-write and what a consumer may rely on, and nothing writes either of these; which profile
-carries them is settled by the producer that first does. Neither kind has an id namespace
-reserved for it either: §8.1 reserves `state:` and `rollforward:` and nothing else. The two
-example artifacts write ids prefixed by the kind's own name, following the shape of the two
-that are reserved, and **a consumer must not read either prefix as reserved today** —
-reserving them is part of emitting these sections rather than of designing them. That gap has a
-second consequence a reader should not have to find for themselves: both example artifacts
-carry a null `column` and a null `version` on those ids, because neither node is a column of the
-model — and §8's row for `column` says null *only* in a reserved id namespace, leaving room for
-this section to add its own, which this section has not done. So **a null `column` is not by
-itself a reserved prefix today**, and it is a node that is not a column of the model rather than
-a node whose prefix a consumer may trust. Reserving the prefixes closes both halves at once.
+`nested_valuation` belongs to no conformance profile (§3) yet: a profile says what a producer
+must write and what a consumer may rely on, and nothing writes it. Where `state_graph` sits is
+settled below; where `nested_valuation` will sit is settled by the producer that
+first writes it. **`state_graph` has its id namespace**: §8.1 reserves `state_graph:` for one
+product declared as states, so a node there carries a null `column` and a null `version`, as
+the state graph's example artifact writes it, and a consumer may read an id there as one
+product. **`nested_valuation` has none yet**: its example artifact writes an id prefixed by
+the kind's own name, following the shape of the reserved ones, and **a consumer must not read
+that prefix as reserved today** — reserving it is part of emitting the section rather than of
+designing it. That gap has a second consequence a reader should not have to find for
+themselves: the example carries a null `column` and a null `version` on that id, because the
+node is not a column of the model, and §8's row for `column` allows the null on this one kind
+outside a reserved namespace. So **a null `column` is not by itself a reserved prefix today**:
+on a `nested_valuation` node it is a node that is not a column of the model rather than a node
+whose prefix a consumer may trust. Reserving that prefix closes both halves at once.
 
 **`state_graph`.** Section 16 is about a model that escalates to a state machine for one
 running balance, and its `increments` record the movements that balance takes, in order, one
 landing on what the last one left. This is the case where the *product* is the states, whose
 transitions are declared and simultaneous rather than ordered and applied — the sibling
-distinction §16 draws, read from this side: an income benefit that
-runs while a life is disabled and stops when it recovers, a long-term-care benefit that steps
-between levels of care, a joint-life annuity that changes on the first death. The calculation
-is then a solve over the transitions rather than a recurrence written column by column, and
-flattening it into the columns that read it would lose the one thing a reviewer wants to see.
-The payload carries the states in declaration order, one entry per declared transition — the
-state left, the state entered, and the intensity governing the move as an operation tree —
-the axis a rate is quoted against, and the columns the intensities were fitted on. Two things
-it deliberately does not carry are both derivable, and written down twice would be free to
-disagree with what they were derived from: a state's chance of staying put, which is what is
-left after the exits it declares, and the absorbing set, which is the states no transition
-leaves. The axis carries the length of a
-period **and** the period an intensity is quoted per, because with a constant intensity an
-annual rate and a per-period one reach the same answer, so an axis left unsaid is a valuation
-error that survives testing and appears the first time the rates vary. **The length of a
-period is written in 11.1.1's own vocabulary, including its fixed step**: on a calendar axis
-`frequency` names the cadence; on a fixed-step axis — the teaching workbooks and numerical
-solutions of Thiele's and Kolmogorov's equations a product of states is most often checked
-against — `frequency` is null and exactly one of `step_years` or `steps_per_year` states the
-step, written as the axis was declared, so an annual intensity is converted on the step the
-model laid and not on a calendar month it does not have. A `state_graph` node
-has no `formula` — no statement in the model's source defines the product, and the lines that
-*read* it carry their own locations — so the bases its intensities look up are named in the
-node's `reads_assumptions`: the payload is where that node's reading happens, and an empty
-array beside a payload that plainly reads a table would be a positive claim (§8) that is
-false.
+distinction §16 draws, read from this side: an income benefit that runs while a life is
+disabled and stops when it recovers, a long-term-care benefit that steps between levels of
+care, a joint-life annuity that changes on the first death. The calculation is then a solve
+over the transitions rather than a recurrence written column by column, and flattening it into
+the columns that read it would lose the one thing a reviewer wants to see.
 
-**What a `state_graph` payload can and cannot be read for.** The two omissions above are
-derivable, and naming them is a courtesy. Three that are **not** derivable are a boundary, and
-a reader who took the courtesy for the whole story would take the wrong inference from it. What
-a reader can reconstruct from this payload is the product's topology and the rate governing
-every move in it: the states, the transitions between them, each intensity as something a
-second implementation evaluates rather than reads, the axis those rates are quoted against, and
-the columns they vary over. What a reader **cannot** reconstruct from it is a reserve. What the
-product *pays* is not in this section — the benefits and the premiums, the amount of each, the
-pattern it follows over time, and whether it attaches to a sojourn in a state or to a move
-between two. The state a reserve is **struck from** is not in it either, and the same graph
-gives one answer conditioned on a life that is active and a different one conditioned on a life
-that is disabled. Nor is the **discount input** the resulting payment stream is valued at. Each
-of the three has more than one defensible shape, and a shape published before anything holds
-one would be a guess a reader could not tell apart from a decision; each arrives with the
-producer that first emits this section, which is the same moment the profile question above is
-settled. Until then a `state_graph` node is a record of a product's transitions, and **a
-consumer must not read it as a record of a valuation.**
+**The payload is the product, whole.** It carries the `states` in declaration order; one entry
+per declared move, in `transitions` — the state left, the state entered, and the rate governing
+the move as an operation tree; the `clocks` some states keep; the `entries` a clocked state
+fixes when a life enters it; the `payments` the product makes and collects; the `time_axis` a
+rate is quoted against; and the `basis`, the columns its trees read. Two things it deliberately
+does not carry are both derivable, and written down twice would be free to disagree with what
+they were derived from: a state's chance of staying put, which is what is left after the exits
+it declares, and the absorbing set, which is the states no move leaves. **A product need not
+have an absorbing state.** A projection is finite, so a chain whose lives never leave for good
+— a recurrent pair, or moves out of `dead` declared at a rate of zero — is folded and valued as
+any other, a life staying where the rates leave it, and neither a producer nor a reader refuses
+it. A producer may still refuse, at declaration, a clock on a state no declared move leaves or a
+payment made while in one; a declared move out of the state at any rate, zero included, makes it
+a state lives can leave, and a payment while in it is then valued as declared. The `name` is
+the one the model gave the product, and is what a reader quotes rather than the node's id
+(§8.1).
+
+**Its members are written in one order, so two declarations of one product write one payload.**
+The `states` stand in declaration order: a state's place is part of the product, since a life
+whose valuation names no starting state starts in the first. Every other member a declaration
+builds line by line is written in an order the lines cannot move, and that order reads names,
+never a state's place in `states`: `transitions` by the name of the state left and then the name
+of the state entered; `clocks` by the state's name; `entries` and `payments` by `name`; and each
+payment's `on` as `transitions` are. Names compare by code point (§11.1.26). It is the order the
+product's fingerprint is taken in (§17.1), and the order a valuation's seeds follow, so a second
+producer, writing calls another implementation reads, writes its members in this order.
+
+**A move's rate is an intensity or a probability, and the member it sits in says which.** A
+rate in `intensity` is a force; a rate in `probability` is the chance of making the move in one
+period, as a basis publishes a monthly inception rate. A state's exits are dependent rates read
+together, so they are all of one kind, and a producer refuses a state whose exits mix them,
+naming the state. Staying put is one less the state's exit probabilities. A force is read as
+constant through a period: with *H* the total force out of a state and *h* the length of a
+period in the unit `intensity_basis` names — a twelfth of a year for an annual intensity on a
+monthly axis, the step itself on a fixed-step axis, one period for a per-period intensity —
+staying put is exp(−*H*·*h*), and an exit at force *λ* takes (1 − exp(−*H*·*h*))·*λ*/*H* of the
+lives in the state, none where *H* is zero. A weekly or daily axis has no length in years this
+section states, so an annual intensity on one is outside the section, and a producer refuses it
+by name. **The axis carries the length of a period and the period an intensity is quoted per**,
+because with a constant intensity an annual rate and a per-period one reach the same answer, so
+an axis left unsaid is a valuation error that survives testing and appears the first time the
+rates vary. `time_axis.intensity_basis` does not bear on a rate in `probability`, which is
+always per period of the axis. **The length of a period is written in 11.1.1's own vocabulary,
+including its fixed step**: on a calendar axis `frequency` names the cadence; on a fixed-step
+axis — the teaching workbooks and numerical solutions of Thiele's and Kolmogorov's equations a
+product of states is most often checked against — `frequency` is null and exactly one of
+`step_years` or `steps_per_year` states the step, written as the axis was declared, so an
+annual intensity is converted on the step the model laid and not on a calendar month it does
+not have.
+
+**A clock counts the periods a life has spent in a state.** A life that moves into a clocked
+state during period *t* is in it from the start of period *t* + 1; its count is 0 in that first
+period in the state and rises by one each period it stays, and a life that leaves and comes
+back starts again at 0. `ultimate_after` null keeps every count on its own; a whole number *K*
+pools every life *K* or more periods in, which is exact only where nothing the state's rates
+and payments read — its count or its values at entry — changes from count *K* on, and a
+producer checks that before it pools. An entry is a value a clocked state fixes on entry — age
+at claim, the benefit level when a claim began — written as a name, the state, and a tree over
+the frame's columns; its value for a life is that tree in the life's first period in the state,
+the period after the move.
+
+**The trees of a clocked state are read on its grid**, one cell per projection period and
+count. The rate of a move out of a clocked state and the pattern of a payment made while in one
+are *cell-domain trees*, and three rules hold in them and nowhere else:
+
+- The leaf `time_in`, written `{"op": "time_in", "state": s}`, is the cell's count, and the
+  leaf `at_entry`, written `{"op": "at_entry", "name": e}`, is the value of entry *e*. Each
+  names the tree's own state — the state the move leaves, or the state the payment is made in —
+  and an entry that state declares. A node's own tree never carries either, and nor does any
+  tree of the payload that is not a cell-domain tree: those are evaluated per period of the
+  projection, where no count exists.
+- A frame column inside a cell-domain tree is its value at the cell's own period.
+- **Only operations that act on one value may appear** — the rows section 11.1 marks `yes`,
+  together with `when_then` (§11.1.28), column references and literals. An operation that reads
+  another value — the previous period, a running product, a policy's total, a rank — has no
+  single meaning on the grid, where "the previous period" might be the same count a month
+  earlier or the same life a month earlier on the same claim, so it is refused rather than
+  given one. The remedy is a line: build the per-period part as its own column and read the
+  column in the rate. A rollforward state and an engine-native fragment are refused here as
+  well, since neither is a value of one cell. A lookup's key in a cell-domain tree may be any
+  such tree rather than a column reference, because a cell's count and its values at entry are
+  not columns the frame holds (§11.1.11). A literal list is a value per period here and is
+  refused, except as the operand an operation's own entry writes as a literal — the set of
+  `is_in` (§11.1.5), the two sides of `replace` (§11.1.6), and the breakpoints and labels of
+  `cut` (§11.1.4), with one more label than breakpoints — which is one wording for every cell.
+  The mark says what an operation does to one value and widens no entry:
+  `finance.discount` and `finance.present_value` state scalar operands (§11.1.29), and so does
+  every calendar operation of §11.1.33 but `excel.yearfrac`, so each is refused over an
+  operand holding a value per period in a cell-domain tree. An ordinary line holding such an
+  operand is outside the portable domain too, since the entry states no per-period operand;
+  §11.1.18 and §11.1.33 say what the reference producer does with one.
+
+The first rule and the third's mark are static, and `gspio audit validate` reads them off the
+document: no data can satisfy either by coincidence. **An operand held per period under
+§11.1.29 or §11.1.33 is refused only where a life reaches the tree.** A producer lowers a rate
+for every move a product declares and a pattern for every stream, and the rates out of a state
+no life enters, and the patterns of the streams paid in it or on its moves, are never
+evaluated: that refusal is not raised in them, whether the state keeps a clock or not, since it
+would refuse a model that answers. Where a life does reach the tree, the refusal names the rate
+or the stream.
+
+**What the product pays is part of the product.** Each entry of `payments` is one stream, named
+once: whether the product pays it (`sign` 1) or collects it (`sign` −1); where — `while_in` a
+state, each period a life is in it, or `on` a list of moves, as a life makes one; when —
+`timing`, the start or the end of the period, and always the end on a move; and `pattern`, a
+tree multiplying the stream period by period, or null. A stream paid while in a state is paid
+on the lives in the state at the start of the period, whichever its timing: at the start for
+`beginning_of_period`, and at the end — the lives exposed during the period, one period's
+discount later — for `end_of_period`. A stream on a move is paid at the end of the period, on
+the lives that made the move. A pattern on a clocked state is a cell-domain tree, so a benefit
+that stops at the end of its benefit period reads the clock. **The amount is not in the
+payload**: it is a policy's own column, so one payload is one product for every policy holding
+it, whatever each insures. The line valuing the product is where each stream meets its amount:
+a call reading one stream names it by `payment`, and carries the valuation as occupancy's does
+(§§17.1–17.2).
+
+**What values the product belongs to the line that reads it.** The state a value is struck
+from, the rate it is discounted at, and where on its clock a life already in a clocked state
+starts are not features of the product. One product is valued many ways, and two valuations on
+one frame are two readings of one node rather than two products free to disagree. A line
+valuing the product is an ordinary `computed` node reading this one, and §17.1 states the members
+carrying its valuation, §17.2 the discount.
+
+**The `basis` is written, not declared.** It is the columns at the roots of what the payload's
+trees read — the rates, the patterns and the entries, each column followed back through the
+columns it was derived from to the ones the model was given — less the horizon, which
+`time_axis.periods` names, in the order the trees first read them. Two policies agreeing on
+every one of them hold the same product, which is what lets an engine value many policies with
+one solve, and because the list is read off the trees it can never be narrower than the rates.
+A rate that reads a column varying by policy puts every policy in a group of its own: slower,
+never wrong.
+
+A `state_graph` node has no `formula` — no statement in the model's source defines the product,
+and the lines that *read* it carry their own locations — so the bases its trees look up are
+named in the node's `reads_assumptions`: the payload is where that node's reading happens, and
+an empty array beside a payload that plainly reads a table would be a positive claim (§8) that
+is false.
+
+**Which profile carries it is settled.** The `audit` profile carries the payload, and so does
+the `executable` profile, and that is all either writes: an engine folds a product from the
+payload, the parent node's versioned reads and the attributes of the call reading it, and no
+facet stands beside them to say it twice. What an engine needs that is not on the payload is
+derived from it — the edges and payments in the order §17 writes them, whatever order a payload holds, the clocks and
+their pooling, the reach of every cell, the rates and patterns on their grids.
+
+**What a `state_graph` payload can and cannot be read for.** A reader can reconstruct the whole
+product from the payload: its states and moves, every rate as something a second implementation
+evaluates rather than reads, the clocks and values at entry those rates turn on, what it pays
+and collects and when, the axis, and the columns it varies over. What a reader **cannot**
+reconstruct from the payload alone is a reserve: the amounts are the policies' own columns, and
+the state a value is struck from and the discount input are the valuing line's. **A consumer
+must not read the payload as a record of a valuation**.
 
 **`nested_valuation`.** A valuation evaluated inside the projection — a guarantee reserve
 struck period by period by an inner stochastic model, each of the outer model's periods
@@ -10653,6 +11157,227 @@ record held elsewhere, and a reader who wants the calculation behind that figure
 artifact — which is the honest account of where this artifact's reach ends, and the reason
 the interface is named at all: a dependency drawn through this node reaches the interface and
 no further.
+
+### 17.1 `state_graph` and `state_graph.occupancy`
+
+**A product is a node once a line reads it.** The producer writes one `state_graph` node per
+product a model values, at the first line that reads it, as the bare `rollforward` is written at
+the first line that reads a compilation (§16.1). No line of the model is the product's own, so
+the node has no `formula`, a null `column` and a null `version`, and its id is `state_graph:`
+followed by the first twelve hexadecimal digits of the product's fingerprint (§8.1). Its tree is
+a call to `state_graph` with no operands and three attributes: `fingerprint`, the product's own
+identity — its logic, with the content of every table, curve and schedule its trees read masked
+(§12.6); `schedule`, the `source_sha` of the projection it is valued on, which the fingerprint
+leaves out; and `bases`, a digest of the identity of everything its trees read, which the
+fingerprint masks. The three name the run: a model reading one product on two projections, or
+over two versions of a table it reads, values two runs, and a producer refuses by name to write
+both as one node.
+Its payload is this section's, whole, with `time_axis.periods` naming `num_proj_months`, the
+count of a policy's boundaries, one more than its periods. It reads every column its trees read,
+bound to the definitions live at that first line (§8), and the horizon. Each read of a column
+holding a value per period states the window `{first, last}` (§9); the horizon, and any column
+holding one value per policy, state none.
+
+**`state_graph.occupancy` is the expected lives in one state.** A line reading it is an ordinary
+`computed` node reading the product's node, and its `extracts` names that node, the state and the
+quantity, `occupancy`.
+The call carries the product's `fingerprint`, `schedule` and `bases`; `state`, the state whose
+lives it counts; and `given`, the state every life starts in, written even where the line left it to the
+product's first state. A life starting in a clocked state starts some periods into it, with the
+values it fixed on entry — a claim already open at valuation — and those seeds are the call's
+operands: the periods each life has already spent in `given` first, then each value `given`
+fixes on entry, in the order `entries` lists them. A life starting in a state with no clock has
+none. The valuation is these members, never written beside them, and every line reading one
+product with one valuation reads one fold.
+
+**The value.** For a policy whose projection lays *T* periods, the call answers *T* + 1 numbers,
+a `list[f64]`: at boundary *t*, the expected number of lives in `state`, from one life in
+`given` at boundary 0 — 1 in `given` there, and 0 in every other state. Over period *t* < *T*
+the lives in a state leave by its exits, a `probability` as it stands and an `intensity`
+converted on the length of a period as this section states above, and stay with what is left;
+a rate is read only at the periods a life is in its state, so a table a rate looks up need
+cover only those — a state with no clock reads a rate built of operations that act on one value
+at the periods its lives are in, and one that reads across periods over the whole run;
+a life that moves into a clocked state is counted in it from boundary *t* + 1, at count 0, and
+a seeded life keeps a lane of its own, so a claim open at valuation never shares a count with
+one the projection opened. The lives in a state are the sum over its counts and lanes, and a
+state no life has reached holds 0, written `0.0`, never `-0.0`. A policy whose projection lays
+no period answers its boundary 0 alone; a policy with no boundary at all, its term being
+null, answers an empty list, as §17.2's `cashflow` and `held` do (a null term lays a horizon of
+0, not a null one). A clock pooled at *K* answers
+what the full grid answers: a producer pools only where it has shown the state's rates the
+same from count *K* on, from their trees or their values, and refuses the line naming the
+state and the move where they are not. A book of no policies answers no rows.
+
+**What is outside it.** Every policy's run is laid by its projection: a policy whose horizon is
+null, which no projection lays, is outside this clause, and a producer refuses the line rather
+than answer it — as it refuses a rate that is not a number, a probability outside [0, 1], exits
+from one state summing past 1, and an annual intensity on a weekly or daily axis, each by the
+move and the state the model declared. Payments, a discount and a reserve are not this
+operation's: §17.2 states the three operations that value them. An engine folds a product from
+its payload, which always carries its time axis, the parent node's reads and the call's
+attributes; a consumer reproduces the value the same way, as the conformance kit's reader does,
+and an engine that does not fold one refuses both identifiers by name.
+
+**The product's identity is recomputed from its payload.** The `fingerprint` is section 12.3's
+recipe digest of one object: `kind` (`"state_graph"`), the payload's `name`, its `states` in
+declaration order, `intensity_basis` from its `time_axis`, its `clocks`, its `transitions`, its
+`entries` and its `payments` — each move's rate, each entry's `expr` and each payment's
+`pattern` with the content of every table, curve and schedule it reads masked as §12.6 masks
+the formulas fingerprint's trees, and every member a declaration builds line by line taken in
+the order §17 writes it, whatever order a payload holds. The rest of `time_axis`, and `basis`,
+are not in it: they are what a frame decides. So a deep reading does not hold them, an edit to
+either leaves the identity where it was, and a reader's own use of them is unprotected by it: a
+reader taking a period's length from `frequency` takes it as published. The identity reads the
+members named here and no others, and a member it does not name is not held. Both profiles
+carry the payload, so a deep validation recomputes the fingerprint in either and refuses a node
+whose payload does not take it to every identity the node states — the twelve hexadecimal
+digits of its id in either profile, and the `fingerprint` of its call wherever it has one. The
+`executable` profile writes that call on every state graph, so a node there with none is
+refused. `bases` digests what the trees read from outside the file; it is read as published in
+the `executable` profile, and in `audit`, which writes no call, it stands only inside the
+node's `local_fingerprint` (§13).
+
+### 17.2 `state_graph.cashflow`, `state_graph.held` and `state_graph.value0`
+
+**A reserve is read off the product a stream at a time.** Each of these three calls values one
+payment stream of the product's `payments`, named by the call's `payment` — the stream's
+`name` — at an amount of 1, for one life starting in `given` at the projection's start, as
+§17.1's occupancy does. A line reading one is an ordinary `computed` node reading the
+product's node, and its `extracts` names that node, the quantity it reads (`cashflow`,
+`held` or `value0`), the stream, and for `held` the state; a line reading several streams
+names each. As of a compilation (§16), `extracts` says what the formula *reached*, not what the
+column holds at an amount of one: a line `benefit * held - premium * held` carries `quantity`
+`held` twice, and the column is that arithmetic. Each call carries the product's
+`fingerprint`, `schedule` and `bases`, and `given`, written even where the line left it to the
+product's first state; `held` carries `state`, the state the reserve is held in; every call
+carries `payment`. Their operands are the valuation's seeds, as occupancy's are — the periods
+each life has already spent in a clocked `given`, then each value `given` fixes on entry, in
+the order `entries` lists them — and `held` and `value0` carry the discount after them;
+`cashflow` reads none. A stream paid on several moves is one stream: the call answers its
+moves together.
+
+**The amount and the sign are the line's.** The payload carries no amount (§17), and a call
+carries none: what a policy is paid is its own column, multiplied where the line writes it.
+Nor does a call apply the stream's `sign`: a stream the product collects is valued as one it
+pays. A line valuing a reserve is ordinary arithmetic over these calls — the reference
+producer writes each stream's amount times its call, the paid streams summed in the order
+`payments` lists them and the collected ones subtracted after, from 0 where nothing is paid —
+and the record carries that arithmetic as the line's own tree, the amounts read by the line.
+A producer refuses an amount that is not one value per policy: a value per period times a
+value that already gathers every later period is no reserve. It refuses an amount that is no
+number, such as a duration, whatever the policy: read as one, a duration is a count in a unit
+nobody chose, and looks like a reserve.
+
+**A stream adds nothing where it pays nothing.** A `mul` with one of these three calls as an
+operand reads its other operand, the amount, only where the stream pays. At a position where
+the call answers 0 the stream pays nothing there and the term is exactly `0.0`, whatever the
+amount is: a number, a negative number, a null, a NaN or an infinity. So where no life returns
+from a claim to the state a premium is collected in, a paid-up policy holding no premium keeps
+the reserve on its claim: its `benefit * held - premium * held` is the benefit's reserve, and
+the policy stays in every total over the book, where a null would have taken the whole line
+out of it. So too a negative amount at a position with nothing to pay
+writes `0.0`, not `-0.0`. **This departs from the ordinary arithmetic of §11.1.25, and a
+consumer applies it in place of that arithmetic, on this `mul` alone.** IEEE 754 makes a NaN or
+an infinity times 0 a NaN and a negative number times 0 `-0.0`, and §11.1.25 makes a null times
+anything a null; none of the three holds here. Arithmetic the line writes over the term, such
+as `2.0 * (amount * call)`, is ordinary, and so is a `mul` over any other call. A consumer
+therefore recognises the rule from the tree: the call is a direct operand of the `mul`, on
+either side.
+
+At a position where the call answers anything else, the term is the ordinary product, a zero
+in it written `0.0`, and the amount must be a finite number. A policy the stream pays at any
+position with an amount that is null, NaN or infinite is refused, by the stream's name: a
+producer refuses the run, whichever of its routes runs it, and the conformance kit's reader
+refuses `state-graph-amount`. Nothing is refused for a policy the stream pays nothing, so a
+missing amount there is no defect.
+
+**`state_graph.cashflow` is a stream's cash, period by period.** For a policy whose
+projection lays *T* periods the call answers *T* + 1 numbers, a `list[f64]`. Position *t* <
+*T* holds the stream's cash **for period *t***, undiscounted, whatever its timing: a stream
+paid while in a state, on the expected lives in that state at boundary *t*, times its pattern
+on each of their cells — paid at boundary *t* for `beginning_of_period` and at boundary *t* +
+1 for `end_of_period`, and written at position *t* for both; a stream on a move, on the
+expected lives making the move during period *t*, times its pattern at period *t*, paid at
+boundary *t* + 1 and written at position *t*. Position *T* holds 0. The position is the
+period the cash is for, not the boundary it is paid at, so a consumer discounting a cash line
+itself discounts each stream on its own timing: an `end_of_period` stream's position *t* is
+one period's discount further out than a `beginning_of_period` stream's.
+
+**`state_graph.held` is the reserve held in a state.** It answers *T* + 1 numbers, a
+`list[f64]`: at boundary *t*, the expected value at boundary *t* of the stream's payments from
+period *t* on — that period's `beginning_of_period` payment included — of the lives in
+`state` there, per life starting in `given`. On the cells §17.1's occupancy keeps — counts,
+lanes and the pooled rung — each cell's value folds backward from 0 at boundary *T*:
+
+    V(t, c) = bop(t, c) + v(t) · ( eop(t, c)
+              + Σₑ pₑ(t, c) · ( bₑ(t) + V(t + 1, entry(e)) )
+              + p_stay(t, c) · V(t + 1, next(c)) )
+
+where bop and eop are the stream's pattern on cell *c* where it is paid in *c*'s state at
+that timing and 0 elsewhere, bₑ the pattern of a stream paid on move *e*, pₑ the move's chance
+at *c* as §17.1 reads it, p_stay what the exits leave, entry(*e*) the cell a life making *e*
+enters, and next(*c*) the cell a life staying moves to. The held value is the sum over
+`state`'s cells of the expected lives in the cell times its value. Position *T* holds 0.
+
+**`state_graph.value0` is a stream's value at the start.** It answers one number per policy,
+an `f64`: V(0, start), the value at boundary 0 of every payment of the stream, of the one life
+starting in `given`, on its own lane where it starts seeded.
+
+**A policy with nothing to value.** A policy whose projection lays no period has one boundary:
+`cashflow` and `held` answer one number, 0.0, and `value0` answers 0.0, the value of no payment.
+A policy with no boundary at all, its term being null, answers an empty list from `cashflow`
+and `held`, and 0.0 from `value0`. Each is a call answering 0 at every position it has, so a
+line over it answers the same whatever the policy's amount holds.
+
+**The discount.** *v*(*t*) discounts boundary *t* + 1 to boundary *t*, and the call's last
+operand says how. A number, or a tree holding one value per policy, is an annual effective rate
+*i*, converted on the length of a period in years as an intensity is (§17): *v* = (1 +
+*i*)^(−*h*) at every period. A tree of `curve.discount_factor` calls is a curve taken whole:
+with *t*ₖ the projection's boundaries in years from its start — `projection_frame.t_years`, the
+axis's own year fractions summed — *v*(*k*) = DF(*t*ₖ₊₁)/DF(*t*ₖ), DF(*t*₀) taken as 1, so the
+factors up to *t*ₖ multiply to DF(*t*ₖ) itself. A producer reads any curve it holds this way,
+one that leaves DF at 0 unstated included; a log-linear or Smith–Wilson form is the producer's to
+answer, since the conformance kit's reader evaluates a linear curve with flat extrapolation and
+refuses any other (`curve-interpolation-capability`). A rate and a curve flat at that rate agree
+where the axis's year fractions are its period length, and on a day-counted calendar they differ
+by those fractions. A producer refuses, by name, a discount
+that it can show is a `curve.discount_factor` read another way: in the tree handed over, or by following a
+column back through the definitions the frame logged, each read at that column's own line, through
+any number of aliases and renames and the value-preserving steps `round`, `to_float`, a cast to a
+floating type, `fill_null`, `fill_nan`, `clip`, and multiplication or division by a literal of exactly one,
+whether the step is written with the frame's operations or as a raw engine expression.
+The list is closed. Anything else the producer cannot trace is read as an annual effective rate:
+a column of discount factors that arrived as data, a plain number, which is a rate whatever it holds, a
+factor carried past any step off that list, such as a scale or `1 -` it, and a raw expression of any
+other shape; pass the curve the factors came from.
+A rate that differs by period is outside
+the clause: whether it is a spot rate or a forward one decides the factor, and a spot rate taken as each period's rate overstates a
+thirty-year factor by 9.4% on a curve rising from 3% to 4.2%, so a producer refuses it and
+names the curve as the form to write. A rate at or below −1 or not a finite number, and any
+discount on a weekly or daily axis, which states no length in years, are refused by name. A
+policy whose projection lays no period reads no rate, so a rate out of the domain on that policy
+alone is not refused.
+
+**What a stream's pattern is read at.** A pattern on a clocked state is a cell-domain tree,
+read on that state's cells as its rates are (§17). A pattern on a state with no clock, or on a
+move, is read only at the periods a life is in the state the stream is paid in or moves out
+of, as §17.1 reads a rate there: a table it looks up need cover only those. A clock pooled at
+*K* pools a stream only where the producer has shown its pattern the same from count *K* on,
+as it shows the state's rates, and the producer refuses the line naming the stream and the
+state where it is not.
+
+**The cells are summed, and the sum is banded.** A cash or held value sums the lives — and for
+`held` their values — over a state's cells, counts and lanes. A consumer and a producer may sum
+the cells in different orders, so their values agree within the published comparison (`atol`
+10⁻¹², `rtol` 0 on the conformance kit's cases) rather than to the bit. Every value starts
+from 0, written `0.0`, never `-0.0`. A book of no policies answers no rows.
+
+**What is outside it.** Everything §17.1 places outside occupancy is outside these three, and
+a producer refuses it by the move and the state the model declared. An engine values a stream
+from the payload, the parent node's reads and the call, as occupancy's fold is read; a consumer
+reproduces each value from them too, as the conformance kit's reader does, and an engine that
+does not fold one refuses all three identifiers by name.
 
 ## Annex A. Solvency II
 

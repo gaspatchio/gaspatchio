@@ -77,25 +77,29 @@ def _reseal(artifact: dict[str, Any]) -> None:
 def _reseal_an_edited_machine(artifact: dict[str, Any]) -> list[ExecutionFinding]:
     """Reseal a document whose compiled machine was edited, and read the machine.
 
-    The body is published under the identity the producer compiled, so the
+    The body stands on the node whose identity the producer compiled, so the
     deep reading refuses it before anything is inspected (spec 12.1): an edited
     machine is never run. What the execution reading would also say of such a
     body -- which a second producer could publish under its own identity --
     is read off the compilation inspection directly.
     """
     artifact["document_digest"] = document_digest_of(artifact)
-    (fingerprint,) = artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"]
     report = inspect_execution(artifact)
     assert not report.validation.ok
     assert any(
-        finding.severity == "error" and finding.where.endswith(fingerprint)
+        finding.severity == "error" and "rollforward" in finding.where
         for finding in report.validation.findings
     )
     by_id = {node["id"]: node for node in artifact["nodes"]}
     (node,) = [node for node in artifact["nodes"] if node["kind"] == "rollforward"]
-    return list(
-        _inspect_compilation(node, artifact, artifact["assumptions"], {}, by_id)
-    )
+    return list(_inspect_compilation(node, artifact["assumptions"], {}, by_id))
+
+
+def _the_machine(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Return the machine the one compilation's node carries."""
+    (node,) = [node for node in artifact["nodes"] if node["kind"] == "rollforward"]
+    machine: dict[str, Any] = node["rollforward"]
+    return machine
 
 
 def test_complete_artifact_leaves_consumer_claims_unchecked() -> None:
@@ -278,11 +282,16 @@ def test_missing_compilation_cannot_borrow_from_the_producer_registry(
     monkeypatch.setattr(artefacts, "_ROLLFORWARDS", {})
     monkeypatch.setattr(artefacts, "_SCHEDULES", {})
     assert inspect_execution(artifact).checks["declared_payloads"] == "passed"
-    artifact["facets"].pop("gaspatchio_rollforward_ir")
-    artifact["facets_used"].remove("gaspatchio_rollforward_ir")
+    (node,) = [node for node in artifact["nodes"] if node["kind"] == "rollforward"]
+    node.pop("rollforward")
     _reseal(artifact)
     report = inspect_execution(artifact)
-    assert any(item.code == "missing_compilation_facet" for item in report.findings)
+    assert any(
+        item.code == "missing_compilation"
+        and item.where == f"/nodes/{node['id']}/rollforward"
+        for item in report.findings
+    )
+    assert report.checks["declared_payloads"] == "failed"
 
 
 def test_whole_rollforward_struct_binds_to_its_compilation() -> None:
@@ -309,9 +318,7 @@ def test_native_trees_inside_compilation_are_not_hidden_by_its_core_label(
     field: str,
 ) -> None:
     artifact = _machine()
-    body = next(
-        iter(artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"].values())
-    )
+    body = _the_machine(artifact)
     native = {"op": "engine_native", "engine": "polars", "text": "opaque", "deps": []}
     if field == "init":
         body["states"][0]["init"] = native
@@ -321,7 +328,7 @@ def test_native_trees_inside_compilation_are_not_hidden_by_its_core_label(
         body[field] = native
     findings = _reseal_an_edited_machine(artifact)
     assert any(
-        item.code == "nonportable_expression" and "/facets/" in item.where
+        item.code == "nonportable_expression" and "/rollforward/" in item.where
         for item in findings
     )
 
@@ -333,8 +340,8 @@ def test_incomplete_optional_compilation_is_not_treated_as_an_empty_machine(
     body: dict[str, Any],
 ) -> None:
     artifact = _machine()
-    compilations = artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"]
-    compilations[next(iter(compilations))] = body
+    (node,) = [node for node in artifact["nodes"] if node["kind"] == "rollforward"]
+    node["rollforward"] = body
     findings = _reseal_an_edited_machine(artifact)
     assert any(item.check == "portable_structure" for item in findings)
 
@@ -350,27 +357,19 @@ def test_declared_only_assumption_still_requires_values() -> None:
     assert any(item.code == "missing_payload" for item in report.findings)
 
 
-def test_facet_cannot_smuggle_a_read_outside_the_versioned_dependency_graph() -> None:
+def test_a_machine_cannot_smuggle_a_read_outside_its_dependency_graph() -> None:
     artifact = _machine()
-    body = next(
-        iter(artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"].values())
-    )
+    body = _the_machine(artifact)
     body["states"][0]["init"] = {"op": "col", "name": "undeclared_input"}
     findings = _reseal_an_edited_machine(artifact)
     assert any(item.code == "read_binding_mismatch" for item in findings)
 
 
-def test_foreign_facet_version_and_internal_state_root_are_explicit_refusals() -> None:
+def test_an_internal_state_root_is_an_explicit_refusal() -> None:
     artifact = _machine()
     state_id = next(node["id"] for node in artifact["nodes"] if node["kind"] == "state")
     report = inspect_execution(artifact, roots=[state_id])
     assert any(item.code == "internal_state_root" for item in report.findings)
-    facet = artifact["facets"]["gaspatchio_rollforward_ir"]
-    facet["_schemaURL"] = "https://example.org/another-schema.json"
-    _reseal(artifact)
-    report = inspect_execution(artifact)
-    assert any(item.code == "unknown_compilation_format" for item in report.findings)
-    assert report.checks["declared_payloads"] == "failed"
 
 
 def test_a_core_call_is_not_a_signature_or_domain_certificate() -> None:
@@ -536,9 +535,7 @@ def test_a_floored_machine_is_complete_though_its_floor_carries_no_label() -> No
     frame.fund = compile_rollforward(builder).expr_for("fund")
     artifact = _export(frame)
 
-    body = next(
-        iter(artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"].values())
-    )
+    body = _the_machine(artifact)
     assert body["increments"][1]["label"] is None
 
     report = inspect_execution(artifact)

@@ -15,10 +15,10 @@ run that wrote it.
 
 The entry names the file and not the numbers. A results file also records the
 library versions and platform that wrote it, so two runs on two versions or two
-machines differ in bytes where every number agrees, and ``gspio compare`` is the
+machines differ in bytes where every number agrees, and ``gspio audit compare`` is the
 step that says whether the two results agree. Where only one run recorded a
 results file's checksum there is nothing to compare and nothing is reported;
-``gspio diff`` says so in a line and the comparison page in a sentence, and both
+``gspio audit diff`` says so in a line and the comparison page in a sentence, and both
 are held here to one text.
 """
 
@@ -174,14 +174,14 @@ def test_a_results_file_only_one_run_named_is_not_compared_and_says_which() -> N
     assert _results_not_compared(unnamed, named) == (
         "The results files were not compared: the earlier run recorded no "
         "checksum of a results file. If a results file from each run is to hand, "
-        "run gspio compare on the later audit file and both of them to see whether "
-        "the two results agree."
+        "run gspio audit compare on the later audit file and both of them to see "
+        "whether the two results agree."
     )
     assert _results_not_compared(named, unnamed) == (
         "The results files were not compared: the later run recorded no "
         "checksum of a results file. If a results file from each run is to hand, "
-        "run gspio compare on the later audit file and both of them to see whether "
-        "the two results agree."
+        "run gspio audit compare on the later audit file and both of them to see "
+        "whether the two results agree."
     )
 
 
@@ -229,14 +229,14 @@ def test_the_two_newer_sentences_are_the_words_the_page_uses() -> None:
         "two audit files state different graph fingerprints, so the files hold the "
         "numbers of two different calculations. The calculations listed above are "
         "the ones whose numbers can have moved. To see which did, and by how much, "
-        "run gspio diff on the two audit files with --results and the two results "
-        "files, earlier first."
+        "run gspio audit diff on the two audit files with --results and the two "
+        "results files, earlier first."
     )
     assert _RESULTS_OVER_TWO_BOOKS == (
         "The results file differs between the two runs, and so does the book the "
         "model ran over, so the numbers can have moved with the data. To see which "
-        "did, and by how much, run gspio diff on the two audit files with --results "
-        "and the two results files, earlier first: it pairs the two books' policies "
+        "did, and by how much, run gspio audit diff on the two audit files with "
+        "--results and the two results files, earlier first: it pairs the two books' policies "
         "and counts those only one of them holds."
     )
     assert _RESULTS_READ == (
@@ -251,7 +251,7 @@ def test_the_entry_says_the_file_moved_in_the_words_the_page_uses() -> None:
         "The results file differs between the two runs. A results file also "
         "records the library versions and platform that wrote it, so this says "
         "the file moved, not that any number did. To see whether the two results "
-        "agree, run gspio compare on the later audit file and the two results "
+        "agree, run gspio audit compare on the later audit file and the two results "
         "files."
     )
 
@@ -265,7 +265,7 @@ def _a_quarter(
     """Run ``af``, write its results, and export it naming every file it used.
 
     ``ModelIdentity.of`` is how a Python export names the model file, the
-    policy data and the results file, so the block is the one ``calc-graph``
+    policy data and the results file, so the block is the one ``audit export``
     writes. ``compression`` is how the results file is written out, which
     moves its bytes and none of its numbers.
     """
@@ -373,7 +373,8 @@ def _a_run(folder: Path, *, factor: str, book: pl.DataFrame) -> tuple[Path, Path
     ran = CliRunner().invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",
@@ -389,7 +390,7 @@ def _a_run(folder: Path, *, factor: str, book: pl.DataFrame) -> tuple[Path, Path
 def test_after_an_edit_the_entry_does_not_send_the_reader_to_a_refusal(
     tmp_path: Path,
 ) -> None:
-    """Every room followed the old sentence to ``gspio compare``, and it refused.
+    """Every room followed the old sentence to ``gspio audit compare``, and it refused.
 
     The model was edited, so the two results files are of two calculations,
     and compare binds a results file to one artifact's graph fingerprint.
@@ -405,18 +406,20 @@ def test_after_an_edit_the_entry_does_not_send_the_reader_to_a_refusal(
     earlier, later = json.loads(before.read_text()), json.loads(after.read_text())
 
     said = _results_file_moved(earlier, later)
-    diffed = CliRunner().invoke(app, ["diff", str(before), str(after), "--no-results"])
+    diffed = CliRunner().invoke(
+        app, ["audit", "diff", str(before), str(after), "--no-results"]
+    )
     compared = CliRunner().invoke(
-        app, ["compare", str(after), str(before_results), str(after_results)]
+        app, ["audit", "compare", str(after), str(before_results), str(after_results)]
     )
 
     refused = " ".join(compared.output.split())
-    assert "run gspio diff on the two audit files with --results" in said
+    assert "run gspio audit diff on the two audit files with --results" in said
     assert "pl.read_parquet" not in said
-    assert "run gspio compare on" not in said
-    assert "run gspio compare on" not in " ".join(diffed.output.split())
+    assert "run gspio audit compare on" not in said
+    assert "run gspio audit compare on" not in " ".join(diffed.output.split())
     assert "not of this artifact" in refused
-    assert "gspio diff on the two versions' audit files with --results" in refused
+    assert "gspio audit diff on the two versions' audit files with --results" in refused
 
 
 def test_over_a_moved_book_the_entry_says_what_compare_will_and_will_not_do(
@@ -458,8 +461,8 @@ def test_an_unrecorded_checksum_after_an_edit_does_not_point_at_compare() -> Non
     said = _results_not_compared(named, unnamed)
 
     assert said is not None
-    assert "gspio diff on the two audit files with --results" in said
-    assert "run gspio compare on" not in said
+    assert "gspio audit diff on the two audit files with --results" in said
+    assert "run gspio audit compare on" not in said
 
 
 # --- the answer the comparison page is held to --------------------------------

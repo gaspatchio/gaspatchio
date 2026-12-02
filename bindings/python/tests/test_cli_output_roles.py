@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Output-role aliases write the same files without changing historical meanings."""
+"""-o/--output writes what each command makes; export's second output is --results."""
 
 from __future__ import annotations
 
@@ -33,63 +33,66 @@ def model_and_book(tmp_path: Path) -> tuple[Path, Path]:
     return model, book
 
 
-@pytest.mark.parametrize("command", ["run-model", "run-single-policy"])
-@pytest.mark.parametrize("flag", ["--results", "--output-file", "-o"])
+# ``run`` over the whole book, and ``run --policies ID`` over one policy.
+_ONE_POLICY = pytest.mark.parametrize(
+    "one_policy", [False, True], ids=["run", "run --policies"]
+)
+
+
+@_ONE_POLICY
+@pytest.mark.parametrize("flag", ["--output", "-o"])
 def test_model_commands_write_result_values(
-    tmp_path: Path, model_and_book: tuple[Path, Path], command: str, flag: str
+    tmp_path: Path, model_and_book: tuple[Path, Path], flag: str, *, one_policy: bool
 ) -> None:
     model, book = model_and_book
     output = tmp_path / "results.parquet"
-    arguments = [command, str(model), str(book)]
-    if command == "run-single-policy":
-        arguments += ["P-2", "--policy-id-column", "policy_id"]
+    arguments = ["run", str(model), str(book)]
+    if one_policy:
+        arguments += ["--policies", "P-2", "--policy-id-column", "policy_id"]
     result = runner.invoke(app, [*arguments, "--mode", "optimize", flag, str(output)])
     assert result.exit_code == 0, result.output
     values = pl.read_parquet(output).sort("policy_id")
-    assert values["result"].to_list() == (
-        [6.0] if command == "run-single-policy" else [4.0, 6.0]
-    )
+    assert values["result"].to_list() == ([6.0] if one_policy else [4.0, 6.0])
 
 
-@pytest.mark.parametrize("command", ["run-model", "run-single-policy"])
+@_ONE_POLICY
 @pytest.mark.parametrize(
     ("flag", "value"),
     [("--first-n", "0"), ("--last-n", "0"), ("--rows", "0"), ("--start-at", "-1")],
 )
 def test_shared_display_options_preserve_their_bounds(
-    model_and_book: tuple[Path, Path], command: str, flag: str, value: str
+    model_and_book: tuple[Path, Path], flag: str, value: str, *, one_policy: bool
 ) -> None:
     model, book = model_and_book
-    arguments = [command, str(model), str(book)]
-    if command == "run-single-policy":
-        arguments.append("P-1")
+    arguments = ["run", str(model), str(book)]
+    if one_policy:
+        arguments += ["--policies", "P-1"]
     result = runner.invoke(app, [*arguments, flag, value])
     assert result.exit_code == 2, result.output
     assert flag in result.output
     assert "Invalid value" in result.output
 
 
-@pytest.mark.parametrize("artifact_flag", ["--artifact", "--output", "-o"])
-@pytest.mark.parametrize("results_flag", ["--results", "--output-file"])
+@pytest.mark.parametrize("artifact_flag", ["--output", "-o"])
 def test_export_keeps_artifact_and_results_distinct_and_linked(
     tmp_path: Path,
     model_and_book: tuple[Path, Path],
     artifact_flag: str,
-    results_flag: str,
 ) -> None:
     model, book = model_and_book
     artifact, output = tmp_path / "audit.json", tmp_path / "results.parquet"
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "--policies",
             "all",
             artifact_flag,
             str(artifact),
-            results_flag,
+            "--results",
             str(output),
         ],
     )
@@ -102,17 +105,19 @@ def test_export_keeps_artifact_and_results_distinct_and_linked(
 
 
 @pytest.mark.parametrize(
-    "command", ["run-model", "run-single-policy", "calc-graph", "run-artifact"]
+    "command",
+    [("run",), ("audit", "export"), ("audit", "run")],
+    ids=["run", "audit export", "audit run"],
 )
-def test_help_names_result_role_and_execution_choice(command: str) -> None:
-    result = runner.invoke(app, [command, "--help"])
+def test_help_names_result_role_and_execution_choice(command: tuple[str, ...]) -> None:
+    result = runner.invoke(app, [*command, "--help"])
     assert result.exit_code == 0
-    assert "--results" in result.output
-    words = " ".join(result.output.split())
-    if command in {"run-model", "run-single-policy"}:
+    assert "--output" in result.output
+    words = " ".join(result.output.replace("\u2502", " ").split())
+    if command == ("run",):
         assert "Diagnostics:" in words
         assert "Polars" in words
-    elif command == "calc-graph":
-        assert "--artifact" in words
+    elif command == ("audit", "export"):
+        assert "--results" in words
     else:
         assert "JAX device selection" in words

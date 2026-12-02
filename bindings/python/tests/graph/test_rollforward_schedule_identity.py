@@ -366,20 +366,23 @@ def test_a_wrapped_extraction_kept_as_engine_text_names_the_run() -> None:
 
 
 def test_a_machine_running_on_another_schedule_than_its_node_states_is_caught() -> None:
-    """The node's call and the facet's body state one schedule, read twice.
+    """The node's call and the machine it carries state one schedule, read twice.
 
     A document whose compilation node names one schedule while the machine it
-    carries runs on another has no single period count, and the execution
-    reading says so rather than picking one.
+    carries runs on another has no single period count. The deep reading
+    refuses it rather than picking one, and the execution reading, which
+    validates deeply first, inspects nothing past that refusal.
     """
     document = _document(_model(_SCHEDULES["calendar, January"]))
-    (compilation,) = document["facets"]["gaspatchio_rollforward_ir"][
-        "compilations"
-    ].values()
+    (node,) = [node for node in document["nodes"] if node["kind"] == "rollforward"]
+    compilation = node["rollforward"]
     assert inspect_execution(document).checks["declared_payloads"] == "passed"
 
     compilation["schedule"] = _SCHEDULES["calendar, April"].source_sha()
     document["document_digest"] = document_digest_of(document)
 
-    codes = {finding.code for finding in inspect_execution(document).findings}
-    assert "compilation_schedule_disagrees" in codes
+    where = f"/nodes/{node['id']}/rollforward/schedule"
+    inspection = inspect_execution(document)
+    assert not inspection.validation.ok
+    assert where in [finding.where for finding in inspection.validation.findings]
+    assert inspection.findings == ()

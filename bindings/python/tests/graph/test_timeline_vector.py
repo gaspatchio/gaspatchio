@@ -165,13 +165,21 @@ def _model_and_points(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _exported_from_the_command_line(tmp_path: Path, *options: str) -> dict[str, Any]:
-    """Run ``calc-graph`` over the model above and read the artifact back."""
+    """Run ``audit export`` over the model above and read the artifact back."""
     model_path, points_path = _model_and_points(tmp_path)
     out = tmp_path / "graph.json"
 
     result = runner.invoke(
         app,
-        ["calc-graph", str(model_path), str(points_path), "-o", str(out), *options],
+        [
+            "audit",
+            "export",
+            str(model_path),
+            str(points_path),
+            "-o",
+            str(out),
+            *options,
+        ],
     )
 
     assert result.exit_code == 0, result.output
@@ -182,7 +190,7 @@ def test_an_output_file_asked_for_is_written_as_parquet(tmp_path: Path) -> None:
     """One run produces both the account and the numbers it is an account of."""
     results_path = tmp_path / "results.parquet"
 
-    _exported_from_the_command_line(tmp_path, "--output-file", str(results_path))
+    _exported_from_the_command_line(tmp_path, "--results", str(results_path))
 
     assert results_path.is_file()
     assert "claims" in pl.read_parquet(results_path).columns
@@ -205,9 +213,7 @@ def test_the_envelope_names_the_results_file_by_path_and_digest(
     """
     results_path = tmp_path / "results.parquet"
 
-    document = _exported_from_the_command_line(
-        tmp_path, "--output-file", str(results_path)
-    )
+    document = _exported_from_the_command_line(tmp_path, "--results", str(results_path))
 
     results = document["model"]["results"]
     stamp = hashlib.sha256(results_path.read_bytes()).hexdigest()
@@ -236,7 +242,7 @@ def test_the_artifact_that_names_its_results_is_held_to_every_reading(
 ) -> None:
     """A new envelope member has to pass the schema it is published under."""
     document = _exported_from_the_command_line(
-        tmp_path, "--output-file", str(tmp_path / "results.parquet")
+        tmp_path, "--results", str(tmp_path / "results.parquet")
     )
 
     verdict = validate_artifact(document, deep=True)

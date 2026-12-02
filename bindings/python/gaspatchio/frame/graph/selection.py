@@ -5,7 +5,7 @@
 """Which book columns a recorded selection step reads, and what no replay can make.
 
 A replay of an artifact applies the model's recorded selection to the book
-before it projects (section 7.6): ``gspio run-artifact`` on any engine, and the
+before it projects (section 7.6): ``gspio audit run`` on any engine, and the
 frame's own engine door, value exactly the policies the model valued. That is
 only possible where a step decides on what the book holds. This module reads a
 step's ``reads`` back through the document's nodes to the book columns they
@@ -23,12 +23,13 @@ from typing import TYPE_CHECKING, Any, Final
 from .graph_models import NodeType, Provenance
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
 __all__ = [
     "SelectionRefusedError",
     "book_reads",
     "selection_no_replay_can_make",
+    "stream_read",
 ]
 
 # The one tier a replay applies a predicate under.
@@ -84,7 +85,8 @@ def book_reads(
         arrived = _arriving_column(node, nodes)
         if not isinstance(name, str) or arrived is None:
             msg = (
-                f"{_named(step)} chooses rows on {_read_named(step, str(read))}, "
+                f"{_named(step)} chooses rows on "
+                f"{_read_named(step, str(read), nodes)}, "
                 "which the model calculates rather than reads from the book. "
                 "A replay applies "
                 "the recorded selection to the book before it projects, so the "
@@ -97,18 +99,50 @@ def book_reads(
     return mapping
 
 
-def _read_named(step: Mapping[str, Any], read: str) -> str:
-    """Return how a refusal names one read, a rollforward by the states it reads.
+def _read_named(
+    step: Mapping[str, Any], read: str, nodes: Mapping[str, Mapping[str, Any]]
+) -> str:
+    """Return how a refusal names one read, in the words the author wrote it in.
 
-    A compiled rollforward's node id is its fingerprint, which is not a word
-    the author wrote. The step's tree names the state it reads from that run
-    (a ``rollforward.state`` call whose fingerprint the id abbreviates), so
-    the refusal leads with ``'av'`` and keeps the id beside it.
+    A compiled rollforward's node id is its fingerprint, and so is a declared
+    product's: neither is a word the author wrote. The step's tree names the
+    state it reads from that run -- a ``rollforward.state`` call, or a call
+    reading a product -- its lives, a stream's cash, a reserve held, a value
+    at the start -- whose fingerprint the id abbreviates -- and a product's
+    node carries the name it was declared under. So the refusal leads with
+    ``'av'``, or with the lives in ``'disabled'``, or the reserve held there
+    for ``'benefit'``, of StateGraph ``'ip'``, and keeps the id beside it.
     """
     kind, _, short = read.partition(":")
-    if kind != "rollforward" or not short:
+    if not short:
         return repr(read)
-    states: list[str] = []
+    if kind == "rollforward":
+        states = _states_read(step, "rollforward.state", short)
+        if not states:
+            return repr(read)
+        noun = "state" if len(states) == 1 else "states"
+        return f"the rollforward {noun} {_listed(states)} ({read})"
+    if kind == "state_graph":
+        payload = (nodes.get(read) or {}).get("state_graph")
+        name = payload.get("name") if isinstance(payload, dict) else None
+        if not isinstance(name, str):
+            return repr(read)
+        said = _quantities_read(step, short)
+        # A raw Polars chain on a read leaves only a column the fold wrote, which
+        # says nothing the model wrote; the valuation is what holds of any of them.
+        named = _joined(said) if said else "the valuation"
+        return f"{named} of StateGraph {name!r} ({read})"
+    return repr(read)
+
+
+def _calls_read(
+    step: Mapping[str, Any], short: str
+) -> Iterator[tuple[str, Mapping[str, Any]]]:
+    """Yield the name and attributes of each call the step's tree reads from one run.
+
+    ``short`` is the start of the run's fingerprint, as its node id carries
+    it; the calls come in the order the tree first reads them.
+    """
     pending: list[object] = [step.get("expr")]
     while pending:
         part = pending.pop()
@@ -118,24 +152,71 @@ def _read_named(step: Mapping[str, Any], read: str) -> str:
         if not isinstance(part, dict):
             continue
         attrs = part.get("attrs")
-        if part.get("name") == "rollforward.state" and isinstance(attrs, dict):
+        if isinstance(attrs, dict):
             fingerprint = str(attrs.get("fingerprint", "")).rpartition(":")[2]
-            state = attrs.get("state")
-            if (
-                fingerprint.startswith(short)
-                and isinstance(state, str)
-                and state not in states
-            ):
-                states.append(state)
+            if fingerprint.startswith(short):
+                yield str(part.get("name")), attrs
         pending.extend(reversed([v for k, v in part.items() if k != "attrs"]))
-    if not states:
-        return repr(read)
+
+
+def _states_read(step: Mapping[str, Any], call: str, short: str) -> list[str]:
+    """Return the states the step's tree reads through ``call`` from one run.
+
+    Each state is listed once, in the order the tree first reads it.
+    """
+    states: list[str] = []
+    for name, attrs in _calls_read(step, short):
+        state = attrs.get("state")
+        if name == call and isinstance(state, str) and state not in states:
+            states.append(state)
+    return states
+
+
+def _quantities_read(step: Mapping[str, Any], short: str) -> list[str]:
+    """Return what the step's tree reads of one product, as the model wrote it.
+
+    The lives in the states it reads, together, first; then each stream a
+    line values -- its cash, a reserve held in a state, its value at the start
+    -- once each, in the order the tree first reads them.
+    """
+    states = _states_read(step, "state_graph.occupancy", short)
+    said = [f"the lives in {_listed(states)}"] if states else []
+    for name, attrs in _calls_read(step, short):
+        stream = stream_read(name, attrs)
+        if stream is not None and stream not in said:
+            said.append(stream)
+    return said
+
+
+def stream_read(name: str, attrs: Mapping[str, Any]) -> str | None:
+    """Say which value of a stream a call reads, or None for any other call."""
+    payment, state = attrs.get("payment"), attrs.get("state")
+    if not isinstance(payment, str):
+        return None
+    if name == "state_graph.cashflow":
+        return f"the cash of {payment!r}"
+    if name == "state_graph.value0":
+        return f"the value at the start of {payment!r}"
+    if name == "state_graph.held" and isinstance(state, str):
+        return f"the reserve held in {state!r} for {payment!r}"
+    return None
+
+
+def _joined(phrases: Sequence[str]) -> str:
+    """Return ``phrases`` joined as a sentence lists them, unquoted."""
+    return (
+        phrases[0]
+        if len(phrases) == 1
+        else ", ".join(phrases[:-1]) + f" and {phrases[-1]}"
+    )
+
+
+def _listed(states: Sequence[str]) -> str:
+    """Return ``states`` quoted and joined as a sentence lists them."""
     quoted = [repr(state) for state in states]
-    listed = (
+    return (
         quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + f" and {quoted[-1]}"
     )
-    noun = "state" if len(states) == 1 else "states"
-    return f"the rollforward {noun} {listed} ({read})"
 
 
 def _arriving_column(

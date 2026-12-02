@@ -56,9 +56,10 @@ runner = CliRunner()
 # `band` for the grouped folds to cut on.
 _BOOK = Path(__file__).resolve().parents[1] / "fixtures" / "policy-axis-book.parquet"
 
-# The exit code a refused command line carries. A fold nobody declared is the
-# same kind of thing as a selection that names no honest set of model points.
-_REFUSED = 3
+# The exit code a refused fold carries: no answer, since the fold names
+# something the model does not have (GSP-264). 3 is kept for policies that
+# name nothing in the book.
+_REFUSED = 2
 
 # The model, less its accumulators, which each test supplies. `reserve` holds
 # one value per period and `pv_reserve` one per policy, so both shapes of fold
@@ -127,10 +128,10 @@ def _written(tmp_path: Path, declaration: str) -> Path:
 
 
 def _export(model: Path, out: Path, *extra: str) -> Any:  # noqa: ANN401 -- the runner's own result
-    """Run ``calc-graph`` over the awkward book and return the runner result."""
+    """Run ``audit export`` over the awkward book and return the runner result."""
     return runner.invoke(
         app,
-        ["calc-graph", str(model), str(_BOOK), "-o", str(out), *extra],
+        ["audit", "export", str(model), str(_BOOK), "-o", str(out), *extra],
     )
 
 
@@ -168,12 +169,13 @@ def _results(model: Path, out: Path) -> pl.DataFrame:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(_BOOK),
             "-o",
             str(out),
-            "--output-file",
+            "--results",
             str(written),
         ],
     )

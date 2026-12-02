@@ -1,0 +1,83 @@
+{
+ "about": "Policy 102's claims are null at period 5. The total at period 5 is missing, not summed as zero.",
+ "design_row": "a null in the output, seen on a book total",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on book totals only, no policy compared",
+  "within 1%",
+  "91.6%"
+ ],
+ "report_has": [],
+ "finding": "N4",
+ "required": [
+  "N4"
+ ],
+ "absent": [
+  "N8"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {
+  "N4": 1
+ },
+ "first_line": {
+  "policies_phrase": "on book totals only, no policy compared",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "91.6%",
+  "deciding": "N4",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N4"
+  ],
+  "match_share": 0.9166666666666666,
+  "policies": {
+   "compared": 0,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 0,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 12
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": true,
+  "totals": {
+   "compared": 12,
+   "match": 11,
+   "within_tolerance": 0,
+   "over_tolerance": 1,
+   "of_which_missing": 1,
+   "values_over": [],
+   "sums_over": []
+  }
+ }
+}

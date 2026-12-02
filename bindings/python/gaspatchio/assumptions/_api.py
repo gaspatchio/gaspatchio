@@ -15,13 +15,15 @@ modular system that separates concerns and improves composability.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, overload
 
 import polars as pl
 
+from gaspatchio._authoring.emit import deferred
 from gaspatchio._dtypes import with_signed_zeros_as_zero
 from gaspatchio._identity import source_sha_of
 from gaspatchio._scenario_reads import rebound_read
+from gaspatchio._semantic.ir import cell_leaves
 from gaspatchio._table_lifecycle import registering_framework_owned
 from gaspatchio._warning import warn
 from gaspatchio.assumptions._data import (
@@ -46,6 +48,7 @@ if TYPE_CHECKING:
     # the frame already holds. Both arrive here and both have always worked;
     # only the annotation said otherwise.
     from gaspatchio.column.expression_proxy import ExpressionProxy
+    from gaspatchio.frame.base import ActuarialFrame
 from loguru import logger
 
 from .._internal import PyAssumptionTableRegistry
@@ -735,7 +738,7 @@ class Table(TableData):
         | None = None,
         on_missing: str | float | None = None,
         **kwargs: str | pl.Expr | ColumnProxy | ExpressionProxy,
-    ) -> pl.Expr:
+    ) -> pl.Expr | ExpressionProxy:
         """Create a lookup expression using dimension names.
 
         Generates a high-performance lookup expression that retrieves assumption values
@@ -783,7 +786,12 @@ class Table(TableData):
             **kwargs: Dimension name to column/expression mapping
 
         Returns:
-            Polars expression for the lookup
+            Polars expression for the lookup. A key read off a state graph's
+            months-in-state grid -- ``g.time_in(...)`` or ``g.at_entry(...)``,
+            alone or inside a key's own expression -- has a value only cell by
+            cell inside the state graph's rates and payment patterns, so that
+            lookup is returned unlowered, as an expression proxy carrying the
+            read; assigning it as a column is refused by name.
 
         Examples:
         --------
@@ -904,6 +912,12 @@ class Table(TableData):
         # Bound to the frame the keys came from, so a method chained on the
         # lookup means what it means on the column it would be assigned to.
         parent = None if ctx is None else ctx.frame
+        if cell_leaves(node):
+            # A key read off a clocked state's months-in-state grid has a value
+            # only cell by cell, inside a state graph's rates and payment
+            # patterns, so the read stays a tree until something assigns it,
+            # where the lowering refuses the leaf by name.
+            return deferred(node, cast("ActuarialFrame | None", parent))
         return ProxyAwareExpr.wrap(lower_polars(node, ctx), node=node, parent=parent)
 
     def extend(
@@ -1519,8 +1533,8 @@ class Table(TableData):
         specification (section 12.3). It is the `fingerprint` of this
         table's entry in a calculation graph's `assumptions` section and the
         `table_fingerprint` every lookup node reading it carries, so it is
-        the hash `gspio diff` and the viewer compare, and it feeds the graph
-        fingerprint `gspio verify` checks.
+        the hash `gspio audit diff` and the viewer compare, and it feeds the graph
+        fingerprint `gspio audit verify` checks.
 
         **It depends on the values and nothing else.** Reordering the
         source's rows or columns, re-encoding the file (parquet to CSV, a

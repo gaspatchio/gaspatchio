@@ -1,0 +1,80 @@
+{
+ "about": "the base with its table in tables/, read there with pl.read_parquet and handed to Table as a frame: the record names no file for the table, and audit verify reports its assumptions line as not asked.",
+ "design_row": "added for the grade: a check verify reports as not asked (design, Audit, \"The tables\")",
+ "expected": "expected.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "audit": true,
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "on 3 of 3 policies",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N6",
+  "N7"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "idiom": [],
+ "audit_status": "passed",
+ "audit_findings": [],
+ "audit_also": [],
+ "audit_note": "The numbers reconcile in every case, so any NO is the audit's. audit_findings are the checks the design's row names, each deciding the first line; code is the grade's (A3 for check 3). audit_also lists checks the installed audit commands showed failing too: hold them loosely.",
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 24,
+   "match": 24,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "av",
+    "fee"
+   ],
+   "produced": [
+    "av",
+    "fee"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

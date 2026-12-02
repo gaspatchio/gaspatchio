@@ -22,7 +22,12 @@ from gaspatchio._shape import Shape
 from gaspatchio._source import SourceSpan
 from gaspatchio.frame.calculations import SelectionKind
 from gaspatchio.frame.graph._model_files import file_sha, revision_of, stamped_file
-from gaspatchio.frame.graph.edges import EdgeSubtype, EdgeType, ReadWay
+from gaspatchio.frame.graph.edges import (
+    EdgeSubtype,
+    EdgeType,
+    ExtractedQuantity,
+    ReadWay,
+)
 from gaspatchio.frame.graph.graph_utils import relative_to_root
 from gaspatchio.frame.graph.policies import SelectedPolicy
 from gaspatchio.frame.graph.portfolio import PortfolioFold
@@ -57,6 +62,13 @@ ROLLFORWARD_NAMESPACE: str = "rollforward:"
 # one artifact, as a node's ordinal is.
 SELECTION_NAMESPACE: str = "selection:"
 
+# The fourth reserved namespace: one product declared as states and the moves
+# between them (section 17), ``state_graph:4f0c9d2e81ab``, named as a
+# compilation is by the first twelve hex characters of its declaration's
+# fingerprint. A product is not a column of the model, so a node in it
+# carries ``column: None`` and ``version: None``.
+STATE_GRAPH_NAMESPACE: str = "state_graph:"
+
 # The one call a compilation's operation tree is, and the attribute on it
 # carrying the compiled artefact's own published identity. Written here for
 # the same reason as the namespaces above: whatever mints the call and
@@ -79,6 +91,20 @@ ROLLFORWARD_SCHEDULE_ATTR: str = "schedule"
 # everywhere it is not an id, an increment's ``target`` included.
 ROLLFORWARD_STATE_ATTR: str = "state"
 ROLLFORWARD_POINT_ATTR: str = "point"
+
+# The one call a declared state graph's operation tree is, and the attribute
+# beside its fingerprint and schedule naming the bases its trees read: the
+# fingerprint masks the content of every table the product reads, so a
+# re-sourced table moves the node through this. The fingerprint and the
+# schedule ride under the names a rollforward call gives them.
+STATE_GRAPH_CALL: str = "state_graph"
+STATE_GRAPH_BASES_ATTR: str = "bases"
+
+# The attribute a read of a product's lives names its state by.
+STATE_GRAPH_STATE_ATTR: str = "state"
+
+# The attribute a read valuing one of a product's payment streams names it by.
+STATE_GRAPH_PAYMENT_ATTR: str = "payment"
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,15 +140,17 @@ class NodeType(str, Enum):
     tells the three apart by the same field, without having to know which
     combination of absent fields means "unexplained".
 
-    Two members are not accounts of a column at all, and they are here
-    because a compiled rollforward is not one either. ``ROLLFORWARD`` is
+    Three members are not accounts of a column at all. ``ROLLFORWARD`` is
     one whole compilation -- the state machine the framework escalates to
     when a within-period charge depends on the running balance -- standing
     as one node that every extraction from it reads. ``STATE`` is one of
     that compilation's running states: the account value the charge is
     struck against, which no column of the model holds and which the
-    artifact could not otherwise point at. Both live in reserved id
-    namespaces and carry ``column: None``, because neither is a column.
+    artifact could not otherwise point at. ``STATE_GRAPH`` is one product
+    declared as states and the moves between them -- a disability income
+    cover's active, disabled and dead (section 17) -- standing as one node
+    that every line reading it reads. None of the three is a column, so
+    each carries ``column: None`` and lives in a reserved id namespace.
     """
 
     INPUT = "input"
@@ -130,6 +158,7 @@ class NodeType(str, Enum):
     HOLE = "hole"
     ROLLFORWARD = "rollforward"
     STATE = "state"
+    STATE_GRAPH = "state_graph"
 
 
 # What the frame saw of a column it cannot account for. Each value names
@@ -184,7 +213,7 @@ What each cannot see:
   the model then dropped the input.
 - ``"unrecorded"`` sees names the frame holds that nothing accounts for. A
   frame told which columns the policy data carried
-  (``GraphExporter(af, data_columns=...)``, which ``gspio calc-graph``
+  (``GraphExporter(af, data_columns=...)``, which ``gspio audit export``
   does, and every frame a batch runner or a scenario plan built while it
   ran the model) also reports a name the frame arrived holding that the
   data never had.
@@ -366,37 +395,60 @@ class Increment(BaseModel):
 
 
 class Extraction(BaseModel):
-    """One running balance of a compilation, as the column that materialises it.
+    """What a column holds of the node it reads: a balance, or a product's quantity.
 
     A line assigning ``compiled.expr_for("fund")`` writes the fund's running
-    balance onto the frame. The two are one quantity asked about twice --
-    the compilation carries the balance, the column is where the model reads
-    it back out -- and until this record existed the only thing tying them
+    balance onto the frame. A line reading a declared state graph's lives
+    writes the expected lives in one state. Each is one quantity asked about
+    twice -- the node carries it, the column is where the model reads it
+    back out -- and until this record existed the only thing tying them
     together was the formula's own text, which no consumer may parse.
 
     It is the *column* that carries this and never the state. A state is not
-    a column: nothing on the frame holds it, and a compilation's balance may
-    be materialised by no column at all or by two, so a field on the state
-    naming its column would have a cardinality the state cannot honour.
+    a column: nothing on the frame holds it, and a node's balance or lives
+    may be materialised by no column at all or by two, so a field on the
+    state naming its column would have a cardinality the state cannot honour.
     """
 
     compilation: NodeId = Field(
         description=(
-            "The id of the compiled rollforward node this column extracts "
-            "from. It is also one of this node's `reads`, and the validator "
-            "holds the two records to each other: a column naming a "
-            "compilation it does not read has an account of itself that its "
-            "own edges do not support."
+            "The id of the node this column reads back out: a compiled "
+            "rollforward, or a declared state graph. It is also one of this "
+            "node's `reads`, and the validator holds the two records to each "
+            "other: a column naming a node it does not read has an account of "
+            "itself that its own edges do not support."
         )
     )
-    state: str = Field(
+    state: str | None = Field(
+        default=None,
         description=(
-            "Which running balance this column materialises, as the state "
-            "reference ('fund@eop') and not the reserved id built around "
-            "it -- the same spelling an increment's `target` carries, for "
-            "the same reason. The state before the '@' is one the named "
-            "compilation declares, which is the validator's second reading."
-        )
+            "Which state the quantity is of. Of a compiled rollforward, the "
+            "running balance as the state reference ('fund@eop') and not the "
+            "reserved id built around it -- the spelling an increment's "
+            "`target` carries -- whose state before the '@' the compilation "
+            "declares. Of a state graph, the state whose lives the column "
+            "holds, or the state a reserve is held in ('disabled'), one the "
+            "product declares; None for a stream's cash and its value at the "
+            "start, held in no one state. Either is the validator's second "
+            "reading."
+        ),
+    )
+    payment: str | None = Field(
+        default=None,
+        description=(
+            "Of a state graph, the stream the column values, by the name the "
+            "product's payload gives it; None for its lives, and for every "
+            "rollforward balance."
+        ),
+    )
+    quantity: ExtractedQuantity | None = Field(
+        default=None,
+        description=(
+            "Of a state graph, which of its quantities the column holds: its "
+            "lives in a state, a stream's cash, the reserve held in a state, or "
+            "a stream's value at the start, each at an amount of one. Written "
+            "on every state graph extraction and on no rollforward balance."
+        ),
     )
 
 
@@ -410,8 +462,8 @@ class NodeData(BaseModel):
         description=(
             "The column this node defines or supplies. None only in a "
             "reserved id namespace, where the node is not an account of a "
-            "column at all: one compiled rollforward, or one of its running "
-            "states."
+            "column at all: one compiled rollforward, one of its running "
+            "states, or one product declared as states."
         ),
     )
     version: int | None = Field(
@@ -604,6 +656,16 @@ class NodeData(BaseModel):
             "that moves nothing."
         ),
     )
+    state_graph: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "On a declared state graph's node, the members of section 17's "
+            "payload the declaration fixes: its name, states, clocks, moves "
+            "and their rates, the values fixed on entry and what it pays. The "
+            "export adds the axis the product was valued on and the columns at "
+            "the roots of what its trees read. None on every other node."
+        ),
+    )
     movements: dict[str, Any] | None = Field(
         default=None,
         description=(
@@ -710,17 +772,19 @@ class GraphEdge(BaseModel):
             "Which period the value was read at, as a distance from the row "
             "being computed: negative a prior period, positive a later one. "
             "None wherever the read is of the period being computed, and the "
-            "facet writes that absence rather than a zero. It travels beside "
-            "`subtype`, for the same reason and to the same place"
+            "facet writes that absence rather than a zero; None too where "
+            "`ways` is not empty, each way then carrying its own. It travels "
+            "beside `subtype`, for the same reason and to the same place"
         ),
     )
     ways: tuple[ReadWay, ...] = Field(
         default=(),
         description=(
             "One entry per way a direct read was made -- its narrowing and "
-            "the periods or the literal position it read -- strongest "
-            "narrowing first. Empty where the read is one way stating no "
-            "window, which `subtype` and `offset` already say in full; the "
+            "the periods, the literal position or the offset it read -- "
+            "strongest narrowing first. Empty where the read is one way "
+            "stating no window, which `subtype` and `offset` already say in "
+            "full; the "
             "facet writes one transformation per entry"
         ),
     )
@@ -747,7 +811,7 @@ class ModelIdentity(BaseModel):
     not the same statement.
 
     :meth:`of` reads every member off the files themselves, which is how both
-    ``gspio calc-graph`` and a Python export fill the block in: the same
+    ``gspio audit export`` and a Python export fill the block in: the same
     helper on both routes, so the two write the same account of one model.
     """
 
@@ -775,7 +839,7 @@ class ModelIdentity(BaseModel):
             "name is resolved against the model's own directory, as running "
             "the model resolves it. A helper is as much the model as the file "
             "is -- an edited accessor moves every figure it computes and no "
-            "byte of the model file -- so 'gspio verify --model' holds each "
+            "byte of the model file -- so 'gspio audit verify --model' holds each "
             "one against the file beside the model it is given. 'fingerprint' "
             "is None only for a file that could not be read"
         ),
@@ -867,8 +931,8 @@ class ModelIdentity(BaseModel):
         every local module it imports, the git commit it sits at and whether
         the working tree was clean, and a path and a sha256 for each other
         file named -- so an audit file exported from
-        Python carries the block ``gspio calc-graph`` writes, and each member
-        of it can be checked with ``gspio verify``.
+        Python carries the block ``gspio audit export`` writes, and each member
+        of it can be checked with ``gspio audit verify``.
 
         The model file is named by the caller and never inferred from the
         code that called the export: a notebook, a test and a scheduled job
@@ -1195,7 +1259,7 @@ class GraphExportConfig(BaseModel):
         default=None,
         description=(
             "Which model the export is an account of. ModelIdentity.of(model_file) "
-            "fills it in from the files, as gspio calc-graph does. None where "
+            "fills it in from the files, as gspio audit export does. None where "
             "the caller knows nothing about it, which exports a version block "
             "of nulls."
         ),

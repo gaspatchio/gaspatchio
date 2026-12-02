@@ -43,7 +43,11 @@ from gaspatchio.frame.lowering._polars.validation import (
     require_valid_rows,
     tagged_refusal,
 )
-from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
+from gaspatchio.frame.lowering.polars import (
+    lower_arg,
+    lower_value_arg,
+    register_lowering,
+)
 
 if TYPE_CHECKING:
     from gaspatchio._semantic.ir import Call, OpNode
@@ -128,7 +132,7 @@ def _lower_clip(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     lower, upper = _bounds(node)
     value_expr, value_shape = lower_arg(node.args[0], ctx)
     lowered = {
-        side: None if bound is None else lower_arg(bound, ctx)
+        side: None if bound is None else lower_value_arg(bound, ctx)
         for side, bound in (("lower", lower), ("upper", upper))
     }
     lower_expr = None if lowered["lower"] is None else lowered["lower"][0]

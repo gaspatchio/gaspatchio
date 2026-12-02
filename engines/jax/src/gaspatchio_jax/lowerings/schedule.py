@@ -230,7 +230,12 @@ def _payload(call: Call, ctx: LoweringContext) -> dict[str, Any]:
 
 
 def _period_counts(
-    payload: dict[str, Any], call: Call, ctx: LoweringContext, rows: int
+    payload: dict[str, Any],
+    call: Call,
+    ctx: LoweringContext,
+    rows: int,
+    *,
+    dated: bool = True,
 ) -> tuple[jax.Array, int]:
     """Return each policy's own period count and the months one period is.
 
@@ -250,7 +255,7 @@ def _period_counts(
     stated = int(payload.get("n_periods") or 0)
     if kind == _CALENDAR_GRID:
         anchor = str(payload.get("anchor") or _EXACT_DATE)
-        if anchor != _EXACT_DATE:
+        if anchor != _EXACT_DATE and dated:
             raise DomainRefused(
                 what=(
                     f"this schedule is anchored on {anchor!r}, and this "
@@ -625,6 +630,28 @@ def _fixed_step_reading(
     raise _no_calendar(name)
 
 
+def _elapsed_years(call: Call, ctx: LoweringContext) -> Value:
+    """Return the years elapsed at each boundary: ``projection_frame.t_years``.
+
+    The reference producer's own sum: nought, then each period's year fraction
+    added to the one before, one addition at a time. ``k * fraction`` is one
+    rounding where the running sum is k of them, and the two part company in
+    the last place: monthly, six times 1/12 is not 1/12 added six times, nor
+    are ten or eleven. No boundary date enters it, so an anchor outside the
+    dates 11.1.37 states no boundary for answers it all the same.
+    """
+    payload = _payload(call, ctx)
+    counts, months = _period_counts(payload, call, ctx, ctx.rows, dated=False)
+    boundary = Horizon.over(counts + 1, host=ctx.cells_of(call))
+    bucket = boundary.bucket
+    fraction = months / _MONTHS_IN_A_YEAR
+    steps = jnp.full((1, bucket), fraction, dtype=JNP_OF["f64"])
+    steps = steps.at[:, 0].set(0.0)
+    _last, elapsed = running(steps, jnp.zeros((1,), dtype=JNP_OF["f64"]), jnp.add)
+    cells = jnp.broadcast_to(elapsed, (ctx.rows, bucket))
+    return Value(cells, "f64", "list", "list[f64]", boundary)
+
+
 def _schedule_reading(name: str) -> Lowering:
     """Return the lowering for one of the schedule family's readings."""
 
@@ -635,6 +662,8 @@ def _schedule_reading(name: str) -> Lowering:
         return calendar_reading(call, ctx)
 
     def calendar_reading(call: Call, ctx: LoweringContext) -> Value:
+        if name == "projection_frame.t_years":
+            return _elapsed_years(call, ctx)
         boundaries, counts, months, boundary = _axis_of(call, ctx)
         bucket = boundary.bucket
         fraction = months / _MONTHS_IN_A_YEAR
@@ -653,19 +682,6 @@ def _schedule_reading(name: str) -> Lowering:
         if name in ("projection_frame.year_fractions", "schedule.year_fractions"):
             cells = jnp.full(boundaries.shape, fraction, dtype=JNP_OF["f64"])
             return _period_value(counts, boundary, cells, "f64", "list[f64]")
-        if name == "projection_frame.t_years":
-            # The reference producer's own sum: nought, then each period's
-            # year fraction added to the one before, one addition at a time.
-            # ``k * fraction`` is one rounding where the running sum is k of
-            # them, and the two part company in the last place: monthly, six
-            # times 1/12 is not 1/12 added six times, nor are ten or eleven.
-            steps = jnp.full((1, bucket), fraction, dtype=JNP_OF["f64"])
-            steps = steps.at[:, 0].set(0.0)
-            _last, elapsed = running(
-                steps, jnp.zeros((1,), dtype=JNP_OF["f64"]), jnp.add
-            )
-            cells = jnp.broadcast_to(elapsed, boundaries.shape)
-            return Value(cells, "f64", "list", "list[f64]", boundary)
         if name in (
             "projection_frame.anniversary_mask",
             "schedule.anniversary_mask",
@@ -747,7 +763,9 @@ for _name, _answer in _ANSWERS.items():
 def _schedule_cells(call: Call, ctx: LoweringContext) -> jax.Array:
     """Return the boundary count one schedule reading lays down per policy."""
     payload = _payload(call, ctx)
-    counts, _months = _period_counts(payload, call, ctx, ctx.rows)
+    counts, _months = _period_counts(
+        payload, call, ctx, ctx.rows, dated=call.name != "projection_frame.t_years"
+    )
     return counts + 1
 
 

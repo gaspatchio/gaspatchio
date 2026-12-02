@@ -44,7 +44,7 @@ you want the raw expanded frame without the typed plan / aggregations.
 Per-policy detail (the debugging view) is intentionally not printed here — run
 a single policy through the model when you need it::
 
-    uv run gspio run-single-policy model.py model_points.parquet 1
+    uv run gspio run model.py model_points.parquet --policies 1
 
 ``model.py``'s own ``__main__`` also prints the reconciled per-policy BASE
 block against ``expected_output.txt``.
@@ -58,7 +58,7 @@ The plan is declared at module level as ``SCENARIO_RUN``, with ``MODEL_FN``
 beside it, and the sweep itself sits under ``__main__``. That is what lets
 the same file be a script you run and a plan the exporter runs::
 
-    uv run gspio calc-graph model.py model_points.parquet \
+    uv run gspio audit export model.py model_points.parquet \
         --scenarios run_scenarios.py -o level5.json
 
 which writes a calculation graph of the cross-joined run: every entry of the
@@ -133,13 +133,13 @@ AGGREGATIONS = tuple(
 # 3. Build the plan and run.
 # ---------------------------------------------------------------------------
 
-# ``SCENARIO_RUN`` and ``MODEL_FN`` are the two names ``gspio calc-graph
+# ``SCENARIO_RUN`` and ``MODEL_FN`` are the two names ``gspio audit export
 # --scenarios`` reads out of this file, the way ``--portfolio`` reads a
 # model's ``AGGREGATIONS``. The script declares; the exporter reads. Run
 # this file and it does its own sweep; point the exporter at it and the
 # same plan is run once and written up as a calculation graph::
 #
-#     uv run gspio calc-graph model.py model_points.parquet \
+#     uv run gspio audit export model.py model_points.parquet \
 #         --scenarios run_scenarios.py -o level5.json
 SCENARIO_RUN = ScenarioRun(
     shocks=SCENARIOS,

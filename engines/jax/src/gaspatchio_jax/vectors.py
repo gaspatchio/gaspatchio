@@ -55,7 +55,7 @@ from gaspatchio.engines.report import EngineRefusal
 
 from .engine import JaxEngine
 from .lowerings import LOWERINGS, load
-from .lowerings.rollforward import FACET, PRODUCER_URL, SCHEMA_URL
+from .lowerings.rollforward import BODY_MEMBER, ROLLFORWARD_DOORS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -224,7 +224,19 @@ _CAUSES: Final[dict[str, tuple[str | tuple[str, ...], ...]]] = {
     "rollforward-target-point": ("16.1",),
     "rollforward-duplicate-or-empty-state": ("16.1",),
     "rollforward-capability": ("16.1",),
+    # Each of a state graph's refusals says what about the valuation is
+    # outside section 17, in the words the producer reads it in; the clause
+    # the sentence rests on is the same for most of them, so it is the
+    # sentence that tells them apart.
+    "state-graph-cell-domain": (("acting on one value", "acts on one value"),),
+    "state-graph-payment": ("declares no such payment",),
+    "state-graph-discount-per-period": ("differs by period",),
+    "state-graph-discount-domain": ("state_graph.discount",),
+    "state-graph-amount": ("amount of a payment stream",),
 }
+
+# The check a refusal names when the document schema itself refuses the file.
+_SCHEMA_CHECK: Final = "schema"
 
 # What a payload defect looks like: the inspection's own two check names.
 _PAYLOAD_MARKERS: Final[tuple[str, ...]] = (
@@ -370,14 +382,15 @@ def _machine_nodes(case: dict[str, Any]) -> list[dict[str, Any]]:
     A case states its machine in ``compilations`` and its extraction in one
     tree, and section 16 says what a document holding those two looks like:
     one node per running balance, in the reserved ``state:`` namespace and
-    reading nothing; one node for the compilation, reading the columns and
-    the balances its operations consult, in the order the machine names them
-    and each stated once; and the line that extracts a balance reading the
-    compilation and nothing else. A one-node document would be a document no
+    reading nothing; one node for the compilation, carrying the machine as
+    its ``rollforward`` member and reading the columns and the balances its
+    operations consult, in the order the machine names them and each stated
+    once; and the line that extracts a balance reading the compilation and
+    nothing else. A one-node document would be a document no
     second reader accepts -- and the producer's own inspector says so, by
     name, before this engine is asked anything.
     """
-    stated = case.get("compilations") or {}
+    stated = _machine_compilations(case)
     fingerprint = str((case["expr"].get("attrs") or {}).get("fingerprint") or "")
     body = stated.get(fingerprint)
     if not isinstance(body, dict):
@@ -390,39 +403,117 @@ def _machine_nodes(case: dict[str, Any]) -> list[dict[str, Any]]:
     reads = [read for read in _machine_reads(body) if read in known]
     states = [read for read in reads if read.startswith(_STATE_PREFIX)]
     nodes = [_state_node(read) for read in states]
-    nodes.append(
-        {
-            "id": _ROLLFORWARD_PREFIX
-            + fingerprint.removeprefix(SHA256_PREFIX)[:_ID_DIGITS],
-            "column": None,
-            "version": None,
-            "kind": "rollforward",
-            "dtype": "unknown",
-            "shape": "unknown",
-            "provenance": "rollforward",
-            "formula": None,
-            "reads": reads,
-            "reads_assumptions": [
-                _labelled(entry)
-                for entry in case.get("assumptions", [])
-                if "payload" in entry and entry["kind"] != "join"
-            ],
-            "tier": "core",
-            "local_fingerprint": "",
-            "fingerprint": "",
-            "in_final_schema": False,
-            "materialized_at": None,
-            "source_location": None,
-            "facets": {},
-            "expr": {
-                "op": "call",
-                "name": "rollforward",
-                "args": [],
-                "attrs": {"fingerprint": fingerprint},
-            },
-        }
+    machine = _structural_node(
+        _ROLLFORWARD_PREFIX + fingerprint.removeprefix(SHA256_PREFIX)[:_ID_DIGITS],
+        "rollforward",
+        provenance="rollforward",
+        reads=reads,
+        case=case,
+        attrs={"fingerprint": fingerprint},
     )
+    machine[BODY_MEMBER] = body
+    nodes.append(machine)
     return nodes
+
+
+def _structural_node(  # noqa: PLR0913 -- one argument per thing the skeleton varies by
+    node_id: str,
+    kind: str,
+    *,
+    provenance: str | None,
+    reads: list[str],
+    case: dict[str, Any],
+    attrs: dict[str, Any],
+) -> dict[str, Any]:
+    """Return a structural node of a case's document: no value, one call."""
+    return {
+        "id": node_id,
+        "column": None,
+        "version": None,
+        "kind": kind,
+        "dtype": "unknown",
+        "shape": "unknown",
+        "provenance": provenance,
+        "formula": None,
+        "reads": reads,
+        "reads_assumptions": [
+            _labelled(entry)
+            for entry in case.get("assumptions", [])
+            if "payload" in entry and entry["kind"] != "join"
+        ],
+        "tier": "core",
+        "local_fingerprint": "",
+        "fingerprint": "",
+        "in_final_schema": False,
+        "materialized_at": None,
+        "source_location": None,
+        "facets": {},
+        "expr": {"op": "call", "name": kind, "args": [], "attrs": attrs},
+    }
+
+
+def _machine_compilations(case: dict[str, Any]) -> dict[str, Any]:
+    """Return the compiled rollforwards a case's answer reads, or none.
+
+    A case keys what its call reads under the call's fingerprint in
+    ``compilations``, and only a rollforward door reads a machine there: a
+    state graph's payload sits under its own call's fingerprint (section
+    17), and read as a machine its states -- names, not balances -- would
+    make a document no reader accepts. So a case whose answer is not a
+    rollforward door carries no machine and no rollforward node.
+    """
+    if str(case["expr"].get("name") or "") not in ROLLFORWARD_DOORS:
+        return {}
+    return case.get("compilations") or {}
+
+
+def _product_node(case: dict[str, Any], known: list[str]) -> dict[str, Any] | None:
+    """Return the ``state_graph`` node a case's door reads, or None.
+
+    A case states its product in ``compilations`` and its reading of it in one
+    tree; section 17.1 says what a document holding those looks like: one node
+    per product, ``state_graph:`` and twelve digits of its fingerprint, holding
+    the payload, reading the columns the payload's trees read and the
+    horizon, and a call carrying ``fingerprint``, ``schedule`` and ``bases``.
+    A read of a product is then the line reading that node.
+    """
+    door = _product_door(case["expr"])
+    if door is None:
+        return None
+    attrs = door["attrs"]
+    fingerprint = str(attrs["fingerprint"])
+    payload = (case.get("compilations") or {}).get(fingerprint)
+    if not isinstance(payload, dict):
+        return None
+    wanted = [*payload["basis"], payload["time_axis"]["periods"]]
+    node = _structural_node(
+        _STATE_GRAPH_PREFIX + fingerprint.removeprefix(SHA256_PREFIX)[:_ID_DIGITS],
+        "state_graph",
+        provenance=None,
+        reads=[read for read in dict.fromkeys(wanted) if read in known],
+        case=case,
+        attrs={
+            name: attrs[name]
+            for name in ("fingerprint", "schedule", "bases")
+            if name in attrs
+        },
+    )
+    node["state_graph"] = payload
+    return node
+
+
+def _product_door(tree: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the first state graph door a line's tree reads, or None."""
+    if tree.get("op") == "call" and tree.get("name") in _STATE_GRAPH_DOORS:
+        return tree
+    children = [tree.get(key) for key in ("left", "right", "cond", "then", "otherwise")]
+    children.extend(tree.get("args") or ())
+    for child in children:
+        if isinstance(child, dict):
+            found = _product_door(child)
+            if found is not None:
+                return found
+    return None
 
 
 def _states_of(body: dict[str, Any]) -> list[str]:
@@ -485,6 +576,15 @@ def _state_node(node_id: str) -> dict[str, Any]:
 # compilation's identity its node id wears.
 _STATE_PREFIX: Final = "state:"
 _ROLLFORWARD_PREFIX: Final = "rollforward:"
+_STATE_GRAPH_PREFIX: Final = "state_graph:"
+_STATE_GRAPH_DOORS: Final[frozenset[str]] = frozenset(
+    {
+        "state_graph.occupancy",
+        "state_graph.cashflow",
+        "state_graph.held",
+        "state_graph.value0",
+    }
+)
 _ID_DIGITS: Final = 12
 
 
@@ -517,8 +617,9 @@ def _answer_node(case: dict[str, Any], dtype: str, reads: list[str]) -> dict[str
             # What a machine consumes hangs off the machine (§16): a line
             # reading a compilation reads the node, and the schedule the
             # machine runs on is the compilation's dependency and not the
-            # line's.
-            and not case.get("compilations")
+            # line's. Only a rollforward door has a machine node to hang it
+            # off; any other case's tables are read by the line itself.
+            and not _machine_compilations(case)
         ],
         "engines": [],
         "tier": "core",
@@ -694,6 +795,13 @@ def normalise(case: dict[str, Any], bundle: str) -> Invocation:
         # compilation, and what the machine takes hangs off the machine.
         nodes.extend(machine)
         reads = [machine[-1]["id"]]
+    product = _product_node(case, [node["id"] for node in nodes])
+    if product is not None:
+        # A line reading a product reads the node and the columns of its own
+        # valuation and amounts (section 17.1), and the node reads what the
+        # product's trees read and the horizon.
+        nodes.append(product)
+        reads = [product["id"], *reads]
     nodes.append(_answer_node(case, _declared_dtype(case), reads))
     selection = _selection_of(case, nodes)
     document = _sealed(
@@ -715,7 +823,7 @@ def normalise(case: dict[str, Any], bundle: str) -> Invocation:
             # inputs, digested by the producer's rule so the document reads as
             # the producer would have written it.
             "book": book_of(nodes, inputs, selection=selection),
-            "facets_used": [FACET] if case.get("compilations") else [],
+            "facets_used": [],
             "facets_required": [],
             "nodes": nodes,
             # One edge per stated read, over every node rather than over the
@@ -740,22 +848,10 @@ def normalise(case: dict[str, Any], bundle: str) -> Invocation:
             "sources": [],
             "enrichment": None,
             "policies": [],
-            # The machine, where the case carries one. A compiled rollforward
-            # is not restated inside the node's own bytes (§12.1), so the one
-            # place a second engine reads it is this facet -- and a case
-            # handed over without it would be a case about a fingerprint with
-            # nothing behind it.
-            "facets": (
-                {
-                    FACET: {
-                        "_producer": PRODUCER_URL,
-                        "_schemaURL": SCHEMA_URL,
-                        "compilations": case["compilations"],
-                    }
-                }
-                if case.get("compilations")
-                else {}
-            ),
+            # The machine, where the case carries one, rides on its node as
+            # the node's ``rollforward`` member (see :func:`_machine_nodes`),
+            # so the document carries no facet of its own.
+            "facets": {},
             # The rows the case's steps keep (section 7.6), where it states
             # any: the engine applies them to the book before it projects.
             **({"selection": selection} if selection else {}),
@@ -1078,7 +1174,12 @@ def _refused(
     rendered = refused.report.render()
     case_id = str(case["id"])
     if case["case_kind"] == "integrity-mutation":
-        matched = any(marker in rendered for marker in _PAYLOAD_MARKERS)
+        # A body carrying a member the closed document schema does not hold
+        # is refused by that schema before the machine is read: the same
+        # edit, met at the document's own check rather than the payload's.
+        matched = any(marker in rendered for marker in _PAYLOAD_MARKERS) or any(
+            one.clause == _SCHEMA_CHECK for one in refused.report.refusals
+        )
         return CaseOutcome(
             case_id,
             "integrity-refusal-matched" if matched else "domain-refusal-mismatched",

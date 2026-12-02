@@ -69,6 +69,16 @@ DECIMAL_PAIR_RULE = (
     "decimal value outside the range of the decimal type a conditional answers in"
 )
 
+# A shift's fill given for each period holds one value per period of the run
+# it fills, in each policy.
+SHIFT_FILL_PERIODS_RULE = (
+    "per-period fill of another number of periods than the run it fills"
+)
+
+# A payment stream's amount is multiplied by the stream's read on the line
+# valuing it, so the fold, which holds the stream's own values, never sees it.
+STREAM_AMOUNT_RULE = "amount of a payment stream that is not a finite number"
+
 # What the column's name rides under, so the lifted sentence can say which
 # column the model has to look at. The offending value does not ride with it,
 # and the reason is mechanical rather than budgetary: ``when/then/otherwise``
@@ -79,6 +89,10 @@ DECIMAL_PAIR_RULE = (
 # against 13.854 ms over a 200,000-row valid indicator, median of 12 collects.
 # The observation dates; the reason above does not.
 _COLUMN_TAG = " -- column "
+# A payment stream's refusal names the stream, which the model named apart from
+# any column: ``g.pays(af.sum_assured, ..., name="death")`` has no column
+# called 'death'.
+_STREAM_TAG = " -- stream "
 
 
 def stored_predicate_refusal(column: str | None) -> str:
@@ -121,11 +135,11 @@ def tagged_refusal(rule: str, column: str | None) -> str:
     return _tagged(rule, column)
 
 
-def _tagged(rule: str, column: str | None) -> str:
+def _tagged(rule: str, column: str | None, *, tag: str = _COLUMN_TAG) -> str:
     """Attach ``column`` to ``rule`` in the one spelling the door reads back."""
     if column is None:
         return rule
-    return f"{rule}{_COLUMN_TAG}{column!r}"
+    return f"{rule}{tag}{column!r}"
 
 
 def refused_column(reported: str) -> str | None:
@@ -141,10 +155,23 @@ def refused_column(reported: str) -> str | None:
     allow for, and would otherwise hand a reader half a column name as though
     it were the column.
     """
-    start = reported.find(_COLUMN_TAG)
+    return _read_back(reported, _COLUMN_TAG)
+
+
+def refused_stream(reported: str) -> str | None:
+    """Return the payment stream named by a smuggled refusal in ``reported``.
+
+    Read as :func:`refused_column` reads a column, under the stream's own tag.
+    """
+    return _read_back(reported, _STREAM_TAG)
+
+
+def _read_back(reported: str, tag: str) -> str | None:
+    """Return the name ``tag`` carries in ``reported``, or ``None``."""
+    start = reported.find(tag)
     if start < 0:
         return None
-    quoted = reported[start + len(_COLUMN_TAG) :]
+    quoted = reported[start + len(tag) :]
     if not quoted.startswith("'"):
         return None
     end = quoted.find("'", 1)
@@ -159,6 +186,34 @@ def require_valid_rows(valid: pl.Expr, *, message: str) -> pl.Expr:
         .otherwise(pl.lit(message))
         .cast(pl.Int64, strict=True)
     )
+
+
+def amount_a_stream_reads(
+    amount: pl.Expr, read: pl.Expr, *, per_period: bool, stream: str
+) -> pl.Expr:
+    """Return the amount a line multiplies a stream's ``read`` by, as a number.
+
+    A policy the stream pays -- some position of ``read`` is not 0.0 -- must
+    hold a finite amount, and a plan holding one that is missing, NaN or
+    infinite refuses under :data:`STREAM_AMOUNT_RULE`, naming ``stream``,
+    which the frame's error door lifts to the first line. A policy the stream
+    pays nothing -- every position of ``read`` is 0.0, or it has none -- is not
+    paid its amount, whatever that holds, so a value no line could multiply
+    reads 0.0 here. ``per_period`` says whether ``read`` holds a list. The caller
+    hands over a number: a non-strict cast reads a duration as microseconds.
+    """
+    paid = (
+        (read.list.max() != 0.0) | (read.list.min() != 0.0)
+        if per_period
+        else read != 0.0
+    )
+    number = amount.cast(pl.Float64, strict=False)
+    finite = number.is_finite()
+    refused = require_valid_rows(
+        finite.fill_null(value=False) | ~paid.fill_null(value=False),
+        message=_tagged(STREAM_AMOUNT_RULE, stream, tag=_STREAM_TAG),
+    )
+    return pl.when(refused == 0).then(pl.when(finite).then(number).otherwise(0.0))
 
 
 def _every_value_converts(value: pl.Expr, element: pl.DataType, depth: int) -> pl.Expr:

@@ -35,6 +35,13 @@ MortalityTable(
 )
 ```
 
+The examples below build each `Table` from a frame in code, so they run as written.
+In a model whose rates come from a file, prefer handing `Table` the path
+(`source="assumptions/mortality.parquet"`): `gspio audit verify --assumptions` then
+holds the table to that file. A frame is fine when the table is built in code; its
+content is in the graph fingerprint, but it names no file for `verify` to check. See
+"Hand `Table` the file path" in [assumptions.md](assumptions.md).
+
 `MortalityTable` is a frozen dataclass. Construction validates all four fields
 immediately — a `ValueError` is raised if `structure="select_ultimate"` is used without
 `select_period`, or if `select_period` is supplied with `"aggregate"` or `"joint"`.

@@ -35,13 +35,13 @@ af.mort_rate = mort.lookup(age=af.attained_age, duration=af.duration)
 
 ### Hand `Table` the file path
 
-`gspio verify` holds the files you have against the audit file that records them — results,
+`gspio audit verify` holds the files you have against the audit file that records them — results,
 policy data, the model file and every local module it imports, and each assumption table read
 back from its file — and exits 0 only when every check asked for agrees; library versions and
 git are evidence and move no exit status. Hand `Table` the file path (not a frame you built) so
 `--assumptions` can decide it:
 
-| How the table was built | `gspio verify … --assumptions DIR` against a file with other rates |
+| How the table was built | `gspio audit verify … --assumptions DIR` against a file with other rates |
 |---|---|
 | `Table(source="assumptions/mortality.parquet", …)` | `✗ assumptions differs`, exit 1 — the table was a plain read of that file |
 | `Table(source=pl.read_parquet(…).filter(…), …)` | `? assumptions could not be checked`, exit 4 — nothing records that the frame was the file as it stands |
@@ -149,7 +149,7 @@ A `Table` carries two stamps, and they answer different questions.
 
 `fingerprint()` is what the calculation graph records: the `fingerprint` of the table's
 `assumptions` entry and the `table_fingerprint` on every lookup node, so it is the hash
-`gspio diff` and the viewer compare, and it feeds the graph fingerprint `gspio verify`
+`gspio audit diff` and the viewer compare, and it feeds the graph fingerprint `gspio audit verify`
 checks. It is taken over
 the table in canonical form (keys by name, value column last, rows sorted), so reordering
 the source's columns or rows, or re-saving parquet as CSV, does not move it; a changed rate

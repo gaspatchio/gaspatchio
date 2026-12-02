@@ -249,10 +249,11 @@ def _double(name: str, axis: Aligned, dtype: str, *, flagged: bool = False) -> V
         # One IEEE division, held apart from every rewrite of its form -- the
         # reciprocal of a literal, a quotient of a quotient: gaspatchio_jax.ieee.
         quotient = divided(a, b)
+        floored = _floored(a, b, quotient)
         if name == "div":
             result = quotient
         elif name == "floordiv":
-            result = jnp.floor(quotient)
+            result = floored
         else:
             # The clause's remainder, not the library's: ``jnp.remainder`` is
             # the exact remainder a language computes, and 11.1.25 states the
@@ -269,9 +270,35 @@ def _double(name: str, axis: Aligned, dtype: str, *, flagged: bool = False) -> V
             # it would fuse with this subtraction just the same, and the
             # remainder of month 13 would be 0 (audit C2-F3). The quotient is
             # NaN wherever the dividend is, so the witness changes no number.
-            whole = apart(b, quotient) * jnp.floor(quotient)
+            whole = apart(b, quotient) * floored
             result = apart(a, quotient) - apart(whole, quotient)
     return Value(result, "f64", axis.shape, dtype, axis.horizon)
+
+
+def _floored(a: jax.Array, b: jax.Array, quotient: jax.Array) -> jax.Array:
+    """Return ``floor(a / b)`` as binary64 floors it, a subnormal quotient included.
+
+    XLA on the CPU flushes a quotient below ``2**-1022`` to a zero of the same
+    sign, so ``floor`` answers ``0`` where binary64 holds a negative subnormal
+    and answers ``-1`` (ruled 2026-11-30). The quotient binary64 itself rounds
+    to zero is one at most half the least subnormal, ``2**-1075`` -- the tie
+    rounds to even, which is zero -- and that one keeps its floor of ``-0``.
+
+    So a zero quotient of a nonzero dividend over a divisor of the other sign
+    is floored to ``-1`` exactly where ``|a| > |b| * 2**-1075``. A quotient
+    flushes only where ``|b| > 1`` and ``|a| < 4``, so the comparison is made
+    as ``|a| * 2**600 > |b| * 2**-475``: two scalings by a power of two, each
+    exact there, and neither side a subnormal the CPU would flush in turn.
+    """
+    flushed = (quotient == 0.0) & (a != 0.0) & ((a < 0.0) != (b < 0.0))
+    held = jnp.abs(a) * _UP > jnp.abs(b) * _DOWN
+    return jnp.where(flushed & held, -1.0, jnp.floor(quotient))
+
+
+# The two halves of 2**1075, the inverse of half the least subnormal double,
+# which is itself beyond the largest double: see _floored.
+_UP: Final = 2.0**600
+_DOWN: Final = 2.0**-475
 
 
 def _power(left: Value, right: Value, axis: Aligned, dtype: str) -> Value:

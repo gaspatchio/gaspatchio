@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Final
 import jax.numpy as jnp
 from jax import lax
 
-from gaspatchio_jax.capability import PER_PERIOD, Capability
+from gaspatchio_jax.capability import PER_PERIOD, Capability, carrier_outside
 from gaspatchio_jax.checks import flag
 from gaspatchio_jax.horizon import Horizon, mask_to_neutral, periods_of
 from gaspatchio_jax.ieee import divided
@@ -78,6 +78,10 @@ if TYPE_CHECKING:
 _RUNNING: Final = "11.1.9"
 _SUM: Final = "11.1.14"
 _SHAPES: Final = "11.1.18"
+
+# The move for a run this engine does not fold, as the check over the records
+# names it for a column of the same type.
+_ON_POLARS: Final = "run this model on Polars, or keep the column out of the artifact"
 
 # What each fold's neutral element is: the value a cell can take without
 # moving the answer. This is the whole of the horizon rule for this module.
@@ -162,6 +166,16 @@ def _a_period_operand(value: Value, name: str) -> Value:
             ),
             move=_FOLD_PERIODS,
             clause=_SHAPES,
+        )
+    if value.carrier not in _FOLDED:
+        # The check over the records refuses a column of dates by its type, but
+        # a run of dates a calculation made carries no type there, so it is
+        # refused here, where its carrier is first known, in the same words. A
+        # fold that went on would fill a whole-number array from an infinity.
+        raise DomainRefused(
+            what=carrier_outside(name, value.carrier, _FOLDED, 0),
+            move=_ON_POLARS,
+            clause=_CLAUSE[name],
         )
     return value
 

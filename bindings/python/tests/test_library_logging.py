@@ -143,7 +143,7 @@ def test_gspio_logs_from_info_up_by_default(tmp_path: Path) -> None:
     """The command line keeps the logging it showed: INFO, and not DEBUG."""
     model, book = _model_and_book(tmp_path)
 
-    run = _gspio("run-model", model, book, "-o", tmp_path / "results.parquet")
+    run = _gspio("run", model, book, "-o", tmp_path / "results.parquet")
 
     assert run.returncode == 0, run.stdout + run.stderr
     assert _AN_INFO_LINE in run.stderr
@@ -154,7 +154,7 @@ def test_gspio_still_reads_loguru_level_and_gaspatchio_verbose(tmp_path: Path) -
     """The two switches AGENTS.md documents for gspio both still work."""
     model, book = _model_and_book(tmp_path)
     command = (
-        "run-model",
+        "run",
         model,
         book,
         "--mode",
@@ -302,7 +302,7 @@ def test_gspio_says_each_warning_once(tmp_path: Path, level: str | None) -> None
     pl.DataFrame({"policy_id": ["P-1", "P-2"], "age": [40, 41]}).write_parquet(book)
 
     settings = {} if level is None else {"LOGURU_LEVEL": level}
-    run = _gspio("run-model", model, book, **settings)
+    run = _gspio("run", model, book, **settings)
 
     assert run.returncode == 0, run.stdout + run.stderr
     assert run.stderr.count(_REREGISTERED) == 1

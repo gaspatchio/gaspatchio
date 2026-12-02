@@ -5,7 +5,7 @@
 /**
  * Every member the record carries, on the page a reviewer opens.
  *
- * `gspio verify --model` and `--assumptions` hold a model's helper modules and
+ * `gspio audit verify --model` and `--assumptions` hold a model's helper modules and
  * its tables' files against the files beside it, and the record names both; a
  * page that did not show them would show a reviewer less than the verifier
  * checks. So the drawer states the modules, the library that produced the

@@ -150,17 +150,20 @@ states its own in ``relative_period``, the attribute the executable
 profile's operation tree serialises. Nothing here reads a distance back
 out of an expression's text.
 
-Three kinds of read carry none. A read of the period being computed is
+Two kinds of read carry none. A read of the period being computed is
 nearly every read, and it says so by carrying nothing rather than by
 carrying a zero. A read whose narrowing is not ``TRANSFORMATION`` carries
 none either: an offset says which period a *value* came from, and a lookup
 key, a conditional's test or an operand folded across the whole run is not
-a value narrowed by a distance. A name whose value is read at two different
-periods in one formula -- ``prev(x) + next(x)``, ``prev(x) + x`` -- writes
-one ``TRANSFORMATION`` way per distance, the period being computed first
-and then the distances in order: one edge with no offset would say "this
-period", which the formula never read. Where every value read of the name
-agrees on its distance the read is written as one, exactly as before.
+a value narrowed by a distance.
+
+A name read at two different periods in one formula --
+``reserve - reserve.projection.previous_period()`` -- is two ways of
+reading it, and writes one entry per distinct period: one with no offset
+for the period being computed, then each distance, earliest first. So an
+absent offset means "the period being computed" and nothing else, and a lag
+moved from one period back to one ahead moves the record with it. A second
+read at a distance already stated adds no entry.
 
 ## Which periods an aggregation reads
 
@@ -197,8 +200,9 @@ period never discounts by its last period's rate, which ``{0, last}``
 still includes.
 
 A name read through two windows in one formula writes one way per
-window -- the facet's array is OpenLineage's, and one entry per way the
-read was made is what it is for. The ladder still names the edge's own
+window, as a name read at two periods writes one per period -- the facet's
+array is OpenLineage's, and one entry per way the read was made is what it
+is for. The ladder still names the edge's own
 narrowing and orders the ways, so a consumer reading the first entry
 reads what it read before the windows were stated. An indirect read
 states no window, and neither does a read of a column holding one value
@@ -238,12 +242,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, assert_never
 
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     Call,
     Col,
     EngineNative,
     Lit,
     State,
+    TimeIn,
     WhenThen,
 )
 from gaspatchio._semantic.join_keys import join_key_sides
@@ -354,22 +360,20 @@ Window = Periods | Position
 
 
 class ReadWay(NamedTuple):
-    """One way a direct read was made: its narrowing, window and distance.
+    """One way a direct read was made: its narrowing, window and period.
 
-    A name read through two windows, or at two distances, in one formula is
-    two ways of reading it, and the facet writes one entry per way
-    (section 9).
+    A name read through two windows in one formula is two ways of reading
+    it, and so is a name read at two periods: the facet writes one entry per
+    way (section 9).
 
     Attributes:
         subtype: The narrowing this way of reading carries.
         window: The periods or the position it read, or ``None`` where it
             states none -- every read of the period being computed, and
             every read whose window the members cannot write.
-        offset: The distance a ``TRANSFORMATION`` value read with no window
-            was made at, while the name's value reads disagree on it;
-            ``None`` for the period being computed, for every other way,
-            and wherever the name's value reads agree -- the claim's own
-            ``offset`` then says it once.
+        offset: The period a windowless ``TRANSFORMATION`` read its value
+            at, as a distance from the row being computed; ``None`` for the
+            period being computed and for every other kind of way.
 
     """
 
@@ -391,14 +395,17 @@ class ReadClaim(NamedTuple):
             between them.
         offset: The distance in periods from the row being computed --
             negative a prior period, positive a later one, the sign the
-            ``projection`` accessor already uses. ``None`` wherever there
-            is no distance to state, which an artifact writes as the
-            field's absence rather than as a zero.
+            ``projection`` accessor already uses -- of a read made one way.
+            ``None`` wherever there is no distance to state, which an
+            artifact writes as the field's absence rather than as a zero,
+            and wherever ``ways`` is not empty: each way then carries its
+            own.
         ways: One entry per way a direct read was made, strongest
-            narrowing first, wherever any of them states a window or there
-            is more than one. Empty for the one-way read with no window,
-            which is nearly every read: ``edge`` and ``offset`` say all of
-            it, and the facet writes them as one entry.
+            narrowing first, wherever any of them states a window or a
+            period of its own, or there is more than one. Empty for the
+            one-way read with no window, which is nearly every read:
+            ``edge`` and ``offset`` say all of it, and the facet writes them
+            as one entry.
 
     """
 
@@ -415,7 +422,7 @@ class ReadClaim(NamedTuple):
 # compilation and a column of that name in the same slot.
 Reference = str | Call
 
-# The one of the three extractions below that names a running state. It
+# The one of the rollforward's three extractions that names a running state. It
 # carries the state and the point it is read at as typed attributes, so a
 # column assigned one of these is a balance the compilation carries,
 # materialised -- and the producer can say which balance without parsing
@@ -423,13 +430,35 @@ Reference = str | Call
 # respectively, and neither of them names a state.
 STATE_EXTRACTION: Final[str] = "rollforward.state"
 
-# The three operations that read a compiled rollforward back out. The
-# operands inside such a call are what the *compilation* reads, not what
-# the node reading it does, so the walk claims the compilation and stops
-# there rather than descending and claiming a growth rate on behalf of
+# The reads of a declared state graph, by call, and the quantity each holds
+# (section 17): its lives in a state, a stream's cash, the reserve held in a
+# state and a stream's value at the start. Each reads the product's node, as
+# the rollforward's three read the compilation's; unlike theirs, its operands
+# are its own reads -- the seeds of a claim open at valuation, then the
+# discount a value is struck at -- which the product does not hold and another
+# valuation of it does not share (:func:`valuation_operands`).
+ExtractedQuantity = Literal["occupancy", "cashflow", "held", "value0"]
+STATE_GRAPH_QUANTITIES: Final[dict[str, ExtractedQuantity]] = {
+    "state_graph.occupancy": "occupancy",
+    "state_graph.cashflow": "cashflow",
+    "state_graph.held": "held",
+    "state_graph.value0": "value0",
+}
+STATE_GRAPH_EXTRACTIONS: Final[frozenset[str]] = frozenset(STATE_GRAPH_QUANTITIES)
+
+# The operations that read a compiled rollforward or a declared state graph
+# back out. The walk claims the node read and goes no further into the call,
+# except into a valuation's own seeds: the operands of a rollforward's call
+# are what the *compilation* reads, not what the node reading it does, so a
+# growth rate is claimed once, on the compilation, rather than on behalf of
 # every line that ever pulled a state out.
 EXTRACTIONS: Final[frozenset[str]] = frozenset(
-    {STATE_EXTRACTION, "rollforward.increment", "rollforward.struct"}
+    {
+        STATE_EXTRACTION,
+        "rollforward.increment",
+        "rollforward.struct",
+        *STATE_GRAPH_EXTRACTIONS,
+    }
 )
 
 IDENTITY: Final[EdgeClass] = ("DIRECT", "IDENTITY")
@@ -553,7 +582,7 @@ _RANK: Final[dict[EdgeClass, int]] = {
 
 
 def extraction_of(node: OpNode) -> Call | None:
-    """Return the call reading a compiled rollforward, or None for anything else.
+    """Return the call reading a compiled rollforward or state graph, or None otherwise.
 
     One place answers this, because two places answering it would
     eventually disagree about which shape is a read of a compilation --
@@ -571,6 +600,53 @@ def extraction_of(node: OpNode) -> Call | None:
     if isinstance(node, Call) and node.name in EXTRACTIONS:
         return node
     return None
+
+
+def valuation_operands(extraction: Call) -> tuple[OpNode, ...]:
+    """Return what an extraction reads besides the node it reads back out.
+
+    Nothing for a compiled rollforward's three: the operands inside one are
+    what the compilation reads, and belong to its own node. A state graph's
+    valuation reads its own seeds -- ``time_in`` and the values at entry of a
+    claim open at valuation -- and, where it is a reserve or a value at the
+    start, the discount it is struck at, which the product's node does not
+    read and another valuation of the product does not share. So they are the
+    reading line's own reads.
+
+    Examples:
+        >>> from gaspatchio._semantic.ir import Call, Col
+        >>> valuation_operands(Call("state_graph.occupancy", (Col("months"),)))
+        (Col(name='months'),)
+        >>> valuation_operands(Call("rollforward.state", (Col("rate"),)))
+        ()
+
+    """
+    return extraction.args if extraction.name in STATE_GRAPH_EXTRACTIONS else ()
+
+
+def lives_struct(name: str) -> tuple[bool, tuple[str, str, str] | None]:
+    """Return whether ``name`` is a column a valuation's fold writes, and its run.
+
+    A raw Polars chain on a read of a product names the column the
+    valuation's fold writes and nothing else of which product was read, so
+    every walk that binds a read resolves the name to the product here, as
+    the call reading it resolves by the run it carries. The run is
+    None for any other name, and for a column no valuation in this process
+    wrote -- which a walk binding reads must refuse rather than read as a
+    column of the model, because the name is the frame's own working.
+    """
+    # Lowering sits below the graph's modules; imported on call, as the
+    # fold's other reads of its registries are.
+    from gaspatchio.frame.lowering.artefacts import (  # noqa: PLC0415 — import cycle
+        state_graph_named_by,
+    )
+    from gaspatchio.frame.lowering.state_graph_spec import (  # noqa: PLC0415 — import cycle
+        is_state_graph_column,
+    )
+
+    if not is_state_graph_column(name):
+        return False, None
+    return True, state_graph_named_by(name)
 
 
 def join_keys(node: OpNode) -> tuple[str, ...]:
@@ -633,14 +709,12 @@ def stronger(held: ReadClaim, candidate: ReadClaim) -> ReadClaim:
     reference: what the edge answers is "is this value in the number?",
     and one read that puts it there settles it.
 
-    The offset is settled the other way round, by the value reads
-    themselves. Two value reads of one node at one distance were both at
-    that distance, and the claim states it once; at two distances each is
-    kept as a way of its own. The windows are kept whole too: each direct
-    way either read was made is a way the node was read.
+    The periods and windows are kept whole rather than ranked: each direct
+    way either read was made -- at this period, at t-1, over a window -- is
+    a way the node was read, and two reads at one distance are one way.
     """
     edge = held.edge if _RANK[held.edge] <= _RANK[candidate.edge] else candidate.edge
-    return _finished(edge, None, (*_ways_of(held), *_ways_of(candidate)))
+    return _finished(edge, (*_ways_of(held), *_ways_of(candidate)))
 
 
 def claim_over(edge: EdgeClass, windows: tuple[Window | None, ...]) -> ReadClaim:
@@ -657,7 +731,7 @@ def claim_over(edge: EdgeClass, windows: tuple[Window | None, ...]) -> ReadClaim
         True
 
     """
-    return _finished(edge, None, tuple(ReadWay(edge[1], window) for window in windows))
+    return _finished(edge, tuple(ReadWay(edge[1], window) for window in windows))
 
 
 def without_windows(claim: ReadClaim) -> ReadClaim:
@@ -669,8 +743,8 @@ def without_windows(claim: ReadClaim) -> ReadClaim:
     """
     if not claim.ways:
         return claim
-    bare = tuple(ReadWay(way.subtype, None, way.offset) for way in _restored(claim))
-    return _finished(claim.edge, claim.offset, bare)
+    bare = tuple(ReadWay(way.subtype, None, way.offset) for way in claim.ways)
+    return _finished(claim.edge, bare)
 
 
 def classify_reads(node: OpNode) -> dict[Reference, ReadClaim]:
@@ -721,13 +795,21 @@ def classify_reads(node: OpNode) -> dict[Reference, ReadClaim]:
         >>> classify_reads(survival)["qx"].ways[0].window
         Periods(start='first', end=-1)
 
+        A name read at this period and the last states both, this period first:
+
+        >>> from gaspatchio._semantic.ir import BinOp, Lit
+        >>> lag = Call("projection.previous_period", (Col("reserve"), Lit(0.0)))
+        >>> reads = classify_reads(BinOp("sub", Col("reserve"), lag))
+        >>> [way.offset for way in reads["reserve"].ways]
+        [None, -1]
+
     """
     if isinstance(node, Col):
         return {node.name: ReadClaim(IDENTITY)}
     found: dict[Reference, _Reading] = {}
     _classify(node, TRANSFORMATION, found, 0, _NOW)
     return {
-        reference: _finished(reading.edge, reading.offset, tuple(reading.ways))
+        reference: _finished(reading.edge, tuple(reading.ways))
         for reference, reading in found.items()
     }
 
@@ -764,91 +846,58 @@ def operand_windows(operand: OpNode) -> dict[str, tuple[Window | None, ...]]:
     }
 
 
-def _stated(claim: ReadClaim) -> ReadClaim:
-    """Return ``claim`` carrying an offset only where stating one is a claim.
-
-    Three reads in four are of the period being computed, and the absence
-    is the statement: a zero would be a second spelling of the same fact,
-    and a consumer would then have two shapes to recognise for one thing.
-
-    The other two droppings are about what the claim underneath will
-    hold. A read the walk could not pin to one period is not a read at
-    one period. And an offset says which period a *value* came from, so
-    it goes only with the narrowing that says a value came at all: a
-    lookup key, a conditional's test and an operand folded across the
-    whole run are none of them a value narrowed by a distance.
-    """
-    if claim.edge != TRANSFORMATION or claim.offset in {None, 0}:
-        return ReadClaim(claim.edge, None, claim.ways)
-    return claim
-
-
 def _ways_of(claim: ReadClaim) -> tuple[ReadWay, ...]:
     """Return every direct way ``claim`` stands for, the one-way read included."""
     if claim.ways:
-        return _restored(claim)
+        return claim.ways
     if claim.edge[0] == "DIRECT":
         return (ReadWay(claim.edge[1], None, claim.offset),)
     return ()
 
 
-def _restored(claim: ReadClaim) -> tuple[ReadWay, ...]:
-    """Return ``claim``'s ways with its own offset back on its windowless value read.
+def _way_order(way: ReadWay) -> tuple[int, bool, int]:
+    """Return where one way sits among a read's ways.
 
-    A claim whose value reads agreed states their distance once, on the
-    claim, and lists its windowless ``TRANSFORMATION`` way bare. Taking the
-    claim apart again has to put the distance back on that way, or a second
-    read at another distance would be compared with "this period".
+    The ladder's order first, so the strongest narrowing -- the edge's own
+    -- comes first. Within one narrowing the read of the period being
+    computed comes before every shifted one and the shifted ones run by
+    distance, earliest first: ``t``, ``t-2``, ``t-1``, ``t+1``. That order is
+    the file's, not the formula's, so two formulas reading the same periods
+    in a different order write the same entries. Ways with no offset keep the
+    order the formula first made them in (the sort is stable), which is how
+    two windows are ordered.
     """
-    if claim.offset is None:
-        return claim.ways
-    return tuple(
-        ReadWay(way.subtype, None, claim.offset)
-        if way.subtype == TRANSFORMATION[1] and way.window is None
-        else way
-        for way in claim.ways
+    return (
+        _RANK[("DIRECT", way.subtype)],
+        way.offset is not None,
+        way.offset or 0,
     )
 
 
-def _finished(
-    edge: EdgeClass, offset: int | None, ways: tuple[ReadWay, ...]
-) -> ReadClaim:
+def _finished(edge: EdgeClass, ways: tuple[ReadWay, ...]) -> ReadClaim:
     """Return the claim one name's reads add up to, its ways in their order.
 
-    The ways are the direct ones, each stated once in the order the formula
-    first made it and then put in the ladder's order, so the strongest
-    narrowing -- the edge's own -- comes first. A read whose only way is
-    its edge's own narrowing with no window says everything in ``edge``
-    and ``offset``, and carries no ways at all: that is the shape nearly
-    every read has, and the shape it had before windows were stated.
+    The ways are the direct ones, each stated once and ordered by
+    :func:`_way_order`. A read made only one way, with no window, says
+    everything in ``edge`` and ``offset`` and carries no ways at all: that is
+    the shape nearly every read has -- one read of this period, or one read
+    at t-1 -- and the shape it had before windows and second periods were
+    stated. Anything more is written way by way, each with its own period,
+    so a name read at this period and at t-1 states both: an absent offset
+    means "the period being computed" and never "more than one period".
+
+    An offset only ever reaches a way through :func:`_way`, which gives one
+    to a windowless ``TRANSFORMATION`` read at another period and to nothing
+    else, so a lookup key, a conditional's test and a fold carry none.
     """
     if edge[0] != "DIRECT":
-        return _stated(ReadClaim(edge, offset))
-    distances = tuple(
-        dict.fromkeys(
-            way.offset
-            for way in ways
-            if way.subtype == TRANSFORMATION[1] and way.window is None
-        )
-    )
-    if len(distances) <= 1:
-        # The value reads agree: the claim states the distance once.
-        offset = distances[0] if distances else None
-        ways = tuple(ReadWay(way.subtype, way.window) for way in ways)
-    else:
-        # Each distance is a way of its own; no single one is the read's.
-        offset = None
-    distinct = tuple(dict.fromkeys(ways))
-    ordered = tuple(sorted(distinct, key=_way_order))
-    if ordered == (ReadWay(edge[1]),):
-        ordered = ()
-    return _stated(ReadClaim(edge, offset, ordered))
-
-
-def _way_order(way: ReadWay) -> tuple[int, int, int]:
-    """Return where ``way`` stands: by narrowing, then this period, then distance."""
-    stated = way.offset is not None
-    return (_RANK[("DIRECT", way.subtype)], int(stated), way.offset or 0)
+        return ReadClaim(edge)
+    ordered = tuple(sorted(dict.fromkeys(ways), key=_way_order))
+    if not ordered:
+        return ReadClaim(edge)
+    if len(ordered) == 1 and ordered[0][:2] == (edge[1], None):
+        return ReadClaim(edge, ordered[0].offset)
+    return ReadClaim(edge, None, ordered)
 
 
 def _classify(
@@ -869,14 +918,19 @@ def _classify(
     the two members could not write it exactly.
 
     The final ``case`` is unreachable for any real ``OpNode``; it exists
-    so that adding an eighth node type to the union without teaching this
+    so that adding a tenth node type to the union without teaching this
     walk what kind of read it makes fails the type checkers, rather than
     silently classifying the new node's operands as ordinary ones.
     """
     if (extraction := extraction_of(node)) is not None:
-        # The compilation is the read; what is inside the call is what the
-        # compilation reads, and belongs to its own node.
+        # The node read back out is the read, and what is inside the call is
+        # what that node reads -- except a valuation's own seeds, read here:
+        # one value per policy, folded into every period of the answer.
         _claim(found, extraction, context, period, reach)
+        for operand in valuation_operands(extraction):
+            _classify(
+                operand, _narrowed(context, AGGREGATION), found, period, _WHOLE_RUN
+            )
         return
     match node:
         case Col(name=name):
@@ -896,7 +950,7 @@ def _classify(
             _classify(otherwise, context, found, period, reach)
         case Call() as call:
             _classify_call(call, context, found, period, reach)
-        case Lit() | State():
+        case Lit() | State() | TimeIn() | AtEntry():
             pass
         case _ as unreachable:
             assert_never(unreachable)
@@ -1253,7 +1307,6 @@ class _Reading:
     """What one walk has found about one name so far."""
 
     edge: EdgeClass
-    offset: int | None
     ways: list[ReadWay]
 
 
@@ -1266,37 +1319,32 @@ def _claim(
 ) -> None:
     """Record ``candidate`` for ``reference``, keeping the stronger of the two.
 
-    The period is kept only while every read of the name agrees on it, for
-    the claims that state no ways. A direct value read records its own
-    period on its way, so a column read at t-1 and again at t states both
-    (:func:`_finished` settles which form the claim takes).
-
-    A direct read also records the way it was made, with its window, so
-    that a name read through two windows states both.
+    A direct read also records the way it was made, with its window or its
+    period, so that a name read through two windows states both, and a name
+    read at t and again at t-1 states both periods rather than neither.
     """
     way = _way(candidate, reach, period)
     held = found.get(reference)
     if held is None:
-        found[reference] = _Reading(candidate, period, [] if way is None else [way])
+        found[reference] = _Reading(candidate, [] if way is None else [way])
         return
     if _RANK[candidate] < _RANK[held.edge]:
         held.edge = candidate
-    if held.offset != period:
-        held.offset = None
     if way is not None:
         held.ways.append(way)
 
 
 def _way(candidate: EdgeClass, reach: _Reach, period: int) -> ReadWay | None:
-    """Return the direct way one read was made, with the window it states.
+    """Return the direct way one read was made, with the window or period it states.
 
     ``periods`` goes with ``AGGREGATION`` and ``position`` with either
     direct narrowing that reads a value: a literal ``list.get`` reads one
     stored position whether its answer is then multiplied in or folded. A
-    read of the period being computed states neither, the offset being the
-    only period fact such a read has -- so a windowless value read carries
-    its distance, which :func:`_finished` keeps only where the name's value
-    reads disagree on it. An indirect read states none.
+    windowless ``TRANSFORMATION`` read at another period states that period
+    as its ``offset``, and one of the period being computed states nothing:
+    a zero would be a second spelling of the commonest read. An offset says
+    which period a *value* came from, so no other narrowing carries one, and
+    an indirect read states nothing at all.
     """
     if candidate[0] != "DIRECT":
         return None

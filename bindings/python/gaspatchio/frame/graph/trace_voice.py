@@ -317,10 +317,37 @@ class _Fields(dict[str, str]):
         )
         for name, value in call.attrs:
             self[name] = _attribute(name, value)
+        if call.name.startswith("state_graph"):
+            self["product"] = _product_named(call)
 
     def __missing__(self, key: str) -> str:
         """Return the stated absence for a field this call does not carry."""
         return _NOT_RECORDED
+
+
+def _product_named(call: Call) -> str:
+    """Return a declared product as the model named it, for a call reading one.
+
+    The call carries the product's run -- its fingerprint, schedule and
+    bases -- and not its name, which the declaration filed under that run
+    holds. A run this process never valued is named for what it is.
+    """
+    attrs = dict(call.attrs)
+    # The lowering package imports the op-tree, so importing it at module
+    # scope here would close a cycle.
+    from gaspatchio.frame.lowering.artefacts import (  # noqa: PLC0415 — import cycle
+        state_graph_for,
+    )
+
+    try:
+        product = state_graph_for(
+            str(attrs.get("fingerprint")),
+            str(attrs.get("schedule")),
+            str(attrs.get("bases")),
+        )
+    except KeyError:
+        return "the state graph"
+    return f"StateGraph {product.name!r}"
 
 
 def _attribute(name: str, value: AttrValue) -> str:

@@ -10,7 +10,10 @@ of, the vocabulary of operations a document may use, and the functions that
 read a node from JSON and check the identity stamps the producer wrote. This
 module names all three in one place, so a second engine -- the JAX engine in
 this repository, or one written by somebody else -- reads the format here and
-never reaches into the modules the core keeps private.
+never reaches into the modules the core keeps private. A state graph's payload
+asks for a little more: the two clock leaves its trees may hold, the reader
+that admits them, the layout of a clocked state's cells, and the check that a
+clock pools exactly. Those are the core's own too, and they are named here.
 
 **It is a preview, and it moves with the schema.** Everything below is the
 reading of :data:`SCHEMA_ID`. While the schema is a ``v0-preview``, a name here
@@ -44,6 +47,7 @@ from __future__ import annotations
 
 from gaspatchio._identity import SHA256_PREFIX
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     Call,
     Col,
@@ -53,6 +57,7 @@ from gaspatchio._semantic.ir import (
     LitSequenceMember,
     OpNode,
     State,
+    TimeIn,
     WhenThen,
 )
 from gaspatchio._semantic.join_keys import join_key_sides
@@ -77,16 +82,27 @@ from gaspatchio.frame.graph.fingerprint import (
     selection_local,
     selection_section,
 )
-from gaspatchio.frame.graph.op_json import op_node_from_json
+from gaspatchio.frame.graph.op_json import op_node_from_json, payload_tree_from_json
 from gaspatchio.frame.graph.selection import SelectionRefusedError
 from gaspatchio.frame.graph.selection_replay import apply_selection
+from gaspatchio.frame.lowering.cell_domain import pools_exactly
+from gaspatchio.frame.lowering.cell_layout import (
+    CellIndex,
+    first_periods,
+    grid_cells,
+    grid_len,
+    tail_cells,
+    tail_len,
+)
 
 __all__ = [
     "SCHEMA_ID",
     "SHA256_PREFIX",
     "VOCABULARY",
+    "AtEntry",
     "BinOp",
     "Call",
+    "CellIndex",
     "Col",
     "EngineNative",
     "ExecutionInspection",
@@ -96,6 +112,7 @@ __all__ = [
     "OpNode",
     "SelectionRefusedError",
     "State",
+    "TimeIn",
     "WhenThen",
     "apply_selection",
     "book_columns",
@@ -105,10 +122,17 @@ __all__ = [
     "encode_sequence",
     "encode_text",
     "fingerprint",
+    "first_periods",
+    "grid_cells",
+    "grid_len",
     "inspect_execution",
     "join_key_sides",
     "local_fingerprint",
     "op_node_from_json",
+    "payload_tree_from_json",
+    "pools_exactly",
     "selection_local",
     "selection_section",
+    "tail_cells",
+    "tail_len",
 ]

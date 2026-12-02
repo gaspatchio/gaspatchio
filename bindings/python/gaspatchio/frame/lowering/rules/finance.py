@@ -83,6 +83,16 @@ _PER_PERIOD_VALUATION = (
 )
 
 
+# The same move on a state graph's cells, with why the cells refuse it.
+_PER_PERIOD_VALUATION_ON_CELLS = (
+    "A rate or payment pattern of a state graph reads every operand at one "
+    "cell, so an operand held per period is outside the form every engine "
+    "reads there. Scalar operands are the portable form: build each operand "
+    "as one value per policy, or write the division as a formula, "
+    "value / (1 + rate) ** periods. " + _PER_PERIOD_VALUATION
+)
+
+
 def _per_policy_valuation(node: Call, ctx: LoweringContext | None) -> list[pl.Expr]:
     """Return a scalar valuation's three operands, refusing one held per period.
 
@@ -91,9 +101,18 @@ def _per_policy_valuation(node: Call, ctx: LoweringContext | None) -> list[pl.Ex
     A rate or a period count held per period failed when the frame ran, in
     Polars' words (```pow` operation not supported for dtype list[f64]``); a
     value held per period was answered as a list no clause states. Each is
-    refused where the line is written.
+    refused where the line is written. On a state graph's cells the refusal
+    says why the cells refuse it, and names the portable form.
+
+    Nothing is refused of a formula that is never run. A state graph lowers a
+    rate and a pattern for every state it declares, and one in a state nothing
+    enters is lowered and never evaluated, so a refusal there would refuse a
+    model that answers.
     """
     lowered = [lower_arg(argument, ctx) for argument in node.args]
+    if ctx is not None and ctx.never_run:
+        return [expr for expr, _shape in lowered]
+    on_cells = ctx is not None and ctx.cells is not None
     for operand, (_expr, shape) in zip(node.args, lowered, strict=True):
         if shape == "list":
             raise kinds.shape_refusal(
@@ -102,7 +121,9 @@ def _per_policy_valuation(node: Call, ctx: LoweringContext | None) -> list[pl.Ex
                 clause="11.1.29",
                 operand=operand,
                 holds=kinds.PER_PERIOD,
-                move=_PER_PERIOD_VALUATION,
+                move=_PER_PERIOD_VALUATION_ON_CELLS
+                if on_cells
+                else _PER_PERIOD_VALUATION,
             )
     return [expr for expr, _shape in lowered]
 

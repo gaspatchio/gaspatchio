@@ -42,13 +42,13 @@ def test_the_counts_are_what_this_engine_claims_of_the_whole_vocabulary() -> Non
     beside the edit to the manifest, rather than as a number nobody read.
     """
     assert coverage.manifest()["counts"] == {
-        "lowered": 96,
+        "lowered": 101,
         "lowered-off-trace": 2,
         "refused": 3,
     }
 
 
-def test_the_three_refused_rows_say_why_rather_than_saying_not_yet() -> None:
+def test_the_refused_rows_say_why_rather_than_saying_not_yet() -> None:
     """Refused *by name*, which a reader can act on, and with the clause.
 
     An identifier nobody has reached yet is a thing to wait for; one this

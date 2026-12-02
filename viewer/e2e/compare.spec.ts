@@ -11,7 +11,7 @@
  * the `lapse_rates` table re-sourced at duration 0 on `L001`.
  *
  * **The case that matters most is the first one.** The set of columns the page
- * marks as model-changed must equal the set `gspio diff` reports as
+ * marks as model-changed must equal the set `gspio audit diff` reports as
  * calculations somebody edited, and the set it marks as numbers-changed must
  * equal the set the report attributes to what moved underneath — in both
  * directions. Two implementations of one definition, checked against each
@@ -22,7 +22,7 @@
  *
  * **The agreement is over `model` and `numbers`, and it says so.** The
  * page later gained a third mark, *data*, for a column whose sampled
- * values moved under an unmoved fingerprint — and `gspio diff`'s report
+ * values moved under an unmoved fingerprint — and `gspio audit diff`'s report
  * carries no such kind, because it is a report of definitions and this is not
  * one. So the two readings are held to each other over the two kinds they both
  * express, and *data* is asserted separately against the fixtures' own
@@ -49,7 +49,7 @@
  * `fixtures/compare-before.json` compared with itself as though each run had
  * named a different results file, so the file is the only thing that moved.
  * The two documents are written here under names git ignores, and
- * `fixtures/compare-results-report.json` is `gspio diff`'s report over them,
+ * `fixtures/compare-results-report.json` is `gspio audit diff`'s report over them,
  * held to the command where the venv is installed as the first report is.
  */
 
@@ -82,7 +82,7 @@ function artifact(name: string): Artifact {
   return JSON.parse(readFileSync(resolve(`fixtures/${name}.json`), "utf8")) as Artifact;
 }
 
-/** The change report, as `gspio diff` writes it. */
+/** The change report, as `gspio audit diff` writes it. */
 interface Report {
   calculations: { node: string; kind: string; change_origin: string | null }[];
   data: { kind: string; name: string | null; before: string | null; after: string | null }[];
@@ -92,7 +92,7 @@ interface Report {
 const committed = JSON.parse(readFileSync(resolve("fixtures/compare-report.json"), "utf8")) as Report;
 
 /**
- * `gspio diff --json` over two fixtures, as text — the committed pair unless told.
+ * `gspio audit diff --json` over two fixtures, as text — the committed pair unless told.
  *
  * The command exits 1 when something moved, which is the answer here and not a
  * failure — so the report is read off stdout either way. An exit of 2 would be
@@ -104,7 +104,7 @@ function reportFrom(
   earlier = resolve("fixtures/compare-before.json"),
   later = resolve("fixtures/compare-after.json"),
 ): string {
-  const args = ["diff", earlier, later, "--json"];
+  const args = ["audit", "diff", earlier, later, "--json"];
   try {
     return execFileSync(gspio, args, {
       cwd: resolve("."),
@@ -135,7 +135,7 @@ async function listed(page: Page): Promise<{ node: string; mark: string; size: s
   );
 }
 
-test("what the page marks is what gspio diff reports, in both directions", async ({ page }) => {
+test("what the page marks is what gspio audit diff reports, in both directions", async ({ page }) => {
   await opened(page);
   const entries = await listed(page);
 
@@ -470,7 +470,7 @@ test("a page where only the book moved marks every moved column data, and nothin
   const entries = await listed(page);
 
   // Asserted against the two fixtures' own samples and against nothing else.
-  // `gspio diff` has no kind for this, which is the whole reason the mark is
+  // `gspio audit diff` has no kind for this, which is the whole reason the mark is
   // derived in the page: its report over these two files is empty of
   // calculations and names the book underneath, and a reader who saw that
   // report alone would be told nothing moved.
@@ -603,7 +603,7 @@ test("a book neither document could digest is written as not compared, with the 
   // Two exports whose producers could not vouch for their books, from runs
   // that named no file for their policy data: nothing on either page says
   // whether the policies are the same. The page writes the book underneath
-  // anyway, with the reason `gspio diff` gives in place of the two digests,
+  // anyway, with the reason `gspio audit diff` gives in place of the two digests,
   // rather than an empty list that would read as "the same policies".
   const detail =
     "No book was handed to the export: the graph was written from its calculations alone, with no policy data beside it.";
@@ -683,7 +683,7 @@ test("a results file that moved is listed under its own heading, saying what its
   page,
 }) => {
   // One document compared with itself, each side naming a different results
-  // file: the file is the only thing that moved, which is the case `gspio diff`
+  // file: the file is the only thing that moved, which is the case `gspio audit diff`
   // used to call nothing moved.
   written("written-results-before", namingResults(RESULTS_Q1));
   written("written-results-after", namingResults(RESULTS_Q2));
@@ -756,8 +756,8 @@ async function saysNothingExplainsIt(page: Page): Promise<void> {
   const note = page.getByTestId("data-note");
   await expect(note).toContainText("Nothing in the record explains the moves marked data");
   await expect(note).toContainText("those lines' fingerprints, the book and the producer are the ones they were");
-  await expect(note).toContainText("gspio run-artifact … --every-node");
-  await expect(note).toContainText("using gspio compare");
+  await expect(note).toContainText("gspio audit run … --every-node");
+  await expect(note).toContainText("using gspio audit compare");
   // The book did not move, and the page does not say it did.
   await expect(page.getByTestId("bases")).toHaveCount(0);
   await expect(page.locator('[title="the book moved"]')).toHaveCount(0);

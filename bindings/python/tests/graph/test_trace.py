@@ -377,14 +377,14 @@ def test_the_artifact_is_valid_at_every_window_it_can_be_read_at(
 def test_the_command_line_offers_the_period_beside_the_policy() -> None:
     """One narrowing per axis, and both reachable the same way.
 
-    ``--policy-id`` picks the model point and ``--period`` picks the point
+    ``--policies`` picks the model point and ``--period`` picks the point
     of the timeline. A knob that existed only in the library would be one
     an actuary at a terminal could not turn.
     """
-    result = CliRunner().invoke(app, ["calc-graph", "--help"])
+    result = CliRunner().invoke(app, ["audit", "export", "--help"])
     assert result.exit_code == 0
     assert "--period" in result.output
-    assert "--policy-id" in result.output
+    assert "--policies" in result.output
 
 
 # --- what a named operation says about itself -------------------------------

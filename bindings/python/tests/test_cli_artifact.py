@@ -85,7 +85,7 @@ def _model_and_points(tmp_path: Path) -> tuple[Path, Path]:
     return model_path, points_path
 
 
-# --- gspio validate --------------------------------------------------------
+# --- gspio audit validate --------------------------------------------------------
 
 
 def test_an_artifact_that_conforms_exits_zero_and_names_its_schema(
@@ -93,7 +93,7 @@ def test_an_artifact_that_conforms_exits_zero_and_names_its_schema(
 ) -> None:
     path = _stored(tmp_path / "artifact.json", _valuation())
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     assert result.exit_code == 0, result.output
     assert "gaspatchio-graph/v0-preview.3" in result.output
@@ -112,7 +112,7 @@ def test_an_artifact_that_is_refused_exits_one_and_says_where(
     )
     path = _stored(tmp_path / "artifact.json", document)
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     assert result.exit_code == 1, result.output
     assert "not_a_node" in result.output
@@ -126,7 +126,7 @@ def test_the_report_written_out_is_the_one_the_library_made(tmp_path: Path) -> N
     report_path = tmp_path / "report.json"
 
     result = runner.invoke(
-        app, ["validate", str(path), "--output-file", str(report_path)]
+        app, ["audit", "validate", str(path), "--output", str(report_path)]
     )
 
     assert result.exit_code == 1, result.output
@@ -137,7 +137,9 @@ def test_a_warning_on_its_own_does_not_refuse_the_artifact(tmp_path: Path) -> No
     """An engine the artifact never mentions is worth saying and is not a refusal."""
     path = _stored(tmp_path / "artifact.json", _valuation())
 
-    result = runner.invoke(app, ["validate", str(path), "--engine", "an_engine"])
+    result = runner.invoke(
+        app, ["audit", "validate", str(path), "--engine", "an_engine"]
+    )
 
     assert result.exit_code == 0, result.output
     assert "an_engine" in result.output
@@ -149,7 +151,7 @@ def test_validate_json_goes_to_stdout_for_a_reader_that_parses_it(
     document = _valuation()
     path = _stored(tmp_path / "artifact.json", document)
 
-    result = runner.invoke(app, ["validate", str(path), "--json"])
+    result = runner.invoke(app, ["audit", "validate", str(path), "--json"])
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout) == validate_artifact(document).to_dict()
@@ -162,7 +164,7 @@ def test_a_file_that_holds_no_json_is_unreadable_and_not_invalid(
     path = tmp_path / "artifact.json"
     path.write_text("this is not an artifact")
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     assert result.exit_code == 2, result.output
     assert path.name in _unwrapped(result.output)
@@ -220,7 +222,7 @@ def test_a_parquet_handed_to_validate_is_no_answer_rather_than_a_refusal(
     path = tmp_path / "model_points.parquet"
     pl.DataFrame({"sum_assured": [100_000.0]}).write_parquet(path)
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     _reached_no_answer(result, path.name)
     assert _needle("bytes") in _unwrapped(result.output)
@@ -231,7 +233,7 @@ def test_a_json_array_is_not_the_object_an_artifact_is(tmp_path: Path) -> None:
     path = tmp_path / "artifact.json"
     path.write_text("[]")
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     _reached_no_answer(result, path.name)
     assert _needle("JSON array") in _unwrapped(result.output)
@@ -241,7 +243,7 @@ def test_json_null_is_not_the_object_an_artifact_is(tmp_path: Path) -> None:
     path = tmp_path / "artifact.json"
     path.write_text("null")
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     _reached_no_answer(result, path.name)
     assert _needle("JSON null") in _unwrapped(result.output)
@@ -262,7 +264,7 @@ def test_a_json_string_is_answered_at_the_door_and_not_read_a_second_time(
     path = tmp_path / "artifact.json"
     path.write_text('"hello"')
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     _reached_no_answer(result, path.name)
     assert _needle("JSON string") in _unwrapped(result.output)
@@ -283,7 +285,7 @@ def test_a_document_too_deeply_nested_to_parse_is_no_answer_and_not_a_stack(
     path = tmp_path / "artifact.json"
     path.write_text("[" * 50_000 + "]" * 50_000)
 
-    result = runner.invoke(app, ["validate", str(path)])
+    result = runner.invoke(app, ["audit", "validate", str(path)])
 
     _reached_no_answer(result, path.name)
     assert _needle("artifact") in _unwrapped(result.output)
@@ -300,7 +302,7 @@ def test_a_verdict_that_cannot_be_stored_is_still_said_first(tmp_path: Path) -> 
     path = _stored(tmp_path / "artifact.json", _valuation())
     nowhere = tmp_path / "no_such_directory" / "report.json"
 
-    result = runner.invoke(app, ["validate", str(path), "-o", str(nowhere)])
+    result = runner.invoke(app, ["audit", "validate", str(path), "-o", str(nowhere)])
 
     assert result.exit_code == 2, result.output
     assert _needle("conforms to") in _unwrapped(result.output)
@@ -308,14 +310,14 @@ def test_a_verdict_that_cannot_be_stored_is_still_said_first(tmp_path: Path) -> 
     assert isinstance(result.exception, SystemExit), result.exception
 
 
-# --- gspio diff ------------------------------------------------------------
+# --- gspio audit diff ------------------------------------------------------------
 
 
 def test_two_exports_of_one_untouched_model_are_no_drift(tmp_path: Path) -> None:
     before = _stored(tmp_path / "before.json", _valuation())
     after = _stored(tmp_path / "after.json", _valuation())
 
-    result = runner.invoke(app, ["diff", str(before), str(after)])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert result.exit_code == 0, result.output
 
@@ -324,7 +326,7 @@ def test_an_edited_factor_is_drift(tmp_path: Path) -> None:
     before = _stored(tmp_path / "before.json", _valuation(0.00123))
     after = _stored(tmp_path / "after.json", _valuation(0.00456))
 
-    result = runner.invoke(app, ["diff", str(before), str(after)])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert result.exit_code == 1, result.output
     assert "death_claims@1" in result.output
@@ -347,7 +349,7 @@ def test_a_new_quarter_of_policy_data_is_drift_too(tmp_path: Path) -> None:
     report = diff_artifacts(earlier, later)
     assert report.calculations == ()
 
-    result = runner.invoke(app, ["diff", str(before), str(after)])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert result.exit_code == 1, result.output
     assert "model_points" in result.output
@@ -363,7 +365,7 @@ def test_two_books_nothing_can_compare_are_drift_and_the_command_says_why(
     before = _stored(tmp_path / "before.json", written)
     after = _stored(tmp_path / "after.json", written)
 
-    result = runner.invoke(app, ["diff", str(before), str(after)])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert result.exit_code == 1, result.output
     said = " ".join(result.output.split())
@@ -379,7 +381,7 @@ def test_two_byte_grammars_refuse_to_be_compared_and_that_is_not_drift(
     later["fingerprint_algorithm"] = f"{FINGERPRINT_ALGORITHM}-and-a-half"
     after = _stored(tmp_path / "after.json", later)
 
-    result = runner.invoke(app, ["diff", str(before), str(after)])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert result.exit_code == 2, result.output
     # Both tokens, because a reader told only the strange one cannot tell
@@ -396,7 +398,8 @@ def test_diff_writes_the_report_it_was_asked_for(tmp_path: Path) -> None:
     report_path = tmp_path / "report.json"
 
     result = runner.invoke(
-        app, ["diff", str(before), str(after), "--output-file", str(report_path)]
+        app,
+        ["audit", "diff", str(before), str(after), "--output", str(report_path)],
     )
 
     assert result.exit_code == 1, result.output
@@ -411,7 +414,7 @@ def test_diff_names_which_of_the_two_it_could_not_read(tmp_path: Path) -> None:
     after = tmp_path / "after.json"
     after.write_text("[]")
 
-    result = runner.invoke(app, ["diff", str(before), str(after)])
+    result = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     _reached_no_answer(result, after.name)
 
@@ -434,7 +437,9 @@ def test_diff_writes_a_page_carrying_both_documents(tmp_path: Path) -> None:
     after = _stored(tmp_path / "after.json", later)
     page = tmp_path / "drift.html"
 
-    result = runner.invoke(app, ["diff", str(before), str(after), "--html", str(page)])
+    result = runner.invoke(
+        app, ["audit", "diff", str(before), str(after), "--html", str(page)]
+    )
 
     # Exit 1 because something moved: the page is written either way, and the
     # status is still the report's answer and not the writing's.
@@ -466,7 +471,7 @@ def test_diff_writes_a_page_carrying_both_documents(tmp_path: Path) -> None:
 def test_diff_writes_no_page_without_the_viewer_and_says_what_to_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The refusal is calc-graph's, in the same words and with the same exit.
+    """The refusal is audit export's, in the same words and with the same exit.
 
     The report is still printed: it is what the command was asked for, and the
     page is the second half of a request whose first half succeeded.
@@ -476,19 +481,21 @@ def test_diff_writes_no_page_without_the_viewer_and_says_what_to_install(
     after = _stored(tmp_path / "after.json", _valuation(0.00456))
     page = tmp_path / "drift.html"
 
-    result = runner.invoke(app, ["diff", str(before), str(after), "--html", str(page)])
+    result = runner.invoke(
+        app, ["audit", "diff", str(before), str(after), "--html", str(page)]
+    )
 
     assert result.exit_code == 2, result.output
     said = _unwrapped(result.output)
     assert _needle('pip install "gaspatchio[viewer]"') in said
     # And it says what it did write, which for this command is the report and
-    # not an artifact: the sentence calc-graph prints would be false here.
+    # not an artifact: the sentence audit export prints would be false here.
     assert _needle("The report above is the whole answer") in said
-    assert _needle("JSON artifact was written") not in said
+    assert _needle("audit file was written") not in said
     assert not page.exists()
 
 
-# --- gspio calc-graph --profile -------------------------------------------
+# --- gspio audit export --profile -------------------------------------------
 
 
 def test_an_exported_artifact_claims_the_audit_profile_by_default(
@@ -498,7 +505,7 @@ def test_an_exported_artifact_claims_the_audit_profile_by_default(
     out = tmp_path / "graph.json"
 
     result = runner.invoke(
-        app, ["calc-graph", str(model_path), str(points_path), "-o", str(out)]
+        app, ["audit", "export", str(model_path), str(points_path), "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -512,7 +519,8 @@ def test_the_executable_profile_is_asked_for_and_written(tmp_path: Path) -> None
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -534,7 +542,8 @@ def test_a_profile_this_format_does_not_have_is_refused(tmp_path: Path) -> None:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -556,7 +565,7 @@ def test_the_command_line_spells_the_profiles_the_format_defines() -> None:
     ]
 
 
-# --- gspio calc-graph, one run ---------------------------------------------
+# --- gspio audit export, one run ---------------------------------------------
 
 # A column written twice, which the tutorials never do: every value below
 # comes out of the one execution the command makes, so the definition that
@@ -615,7 +624,15 @@ def _graph_of(tmp_path: Path, *options: str) -> dict[str, Any]:
 
     result = runner.invoke(
         app,
-        ["calc-graph", str(model_path), str(points_path), "-o", str(out), *options],
+        [
+            "audit",
+            "export",
+            str(model_path),
+            str(points_path),
+            "-o",
+            str(out),
+            *options,
+        ],
     )
 
     assert result.exit_code == 0, result.output
@@ -637,7 +654,7 @@ def test_the_summary_names_what_each_sampled_calculation_reads(
     out = tmp_path / "graph.json"
 
     result = runner.invoke(
-        app, ["calc-graph", str(model_path), str(points_path), "-o", str(out)]
+        app, ["audit", "export", str(model_path), str(points_path), "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -657,7 +674,7 @@ def test_the_summary_names_what_each_sampled_calculation_reads(
         assert f"• {node['id']} ← {', '.join(node['reads'])}" in printed, printed
 
 
-# --- gspio calc-graph, the tier line ---------------------------------------
+# --- gspio audit export, the tier line ---------------------------------------
 
 # A present value struck in Polars' own language rather than the framework's.
 # The line is recorded, so the model accounts for every column it holds, and
@@ -693,7 +710,7 @@ def test_the_summary_names_each_tier_under_the_node_count(tmp_path: Path) -> Non
     out = tmp_path / "graph.json"
 
     result = runner.invoke(
-        app, ["calc-graph", str(model_path), str(points_path), "-o", str(out)]
+        app, ["audit", "export", str(model_path), str(points_path), "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -724,7 +741,8 @@ def test_a_model_written_all_in_core_says_so_on_the_tier_line(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -763,7 +781,8 @@ def test_a_calculation_the_document_gives_no_tier_stops_the_summary(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -887,7 +906,8 @@ def test_a_model_that_raises_is_said_plainly_and_not_thrown(tmp_path: Path) -> N
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
@@ -922,12 +942,13 @@ def test_a_policy_the_file_does_not_hold_is_answered_before_the_model_runs(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model_path),
             str(points_path),
             "-o",
             str(tmp_path / "graph.json"),
-            "--policy-id",
+            "--policies",
             "Z",
         ],
     )

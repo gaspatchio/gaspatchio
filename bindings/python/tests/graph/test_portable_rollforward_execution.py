@@ -104,9 +104,7 @@ def test_executable_record_closes_exact_operations_and_schedule() -> None:
     artifact = json.loads(GraphExporter(frame).export(profile="executable"))
     assert validate_artifact(artifact, deep=True).ok
     node = next(item for item in artifact["nodes"] if item["kind"] == "rollforward")
-    body = artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"][
-        node["expr"]["attrs"]["fingerprint"]
-    ]
+    body = node["rollforward"]
     assert body["points"] == ["bop", "eop"]
     assert [item["operation"] for item in body["increments"]] == [
         "Add",
@@ -200,9 +198,7 @@ def test_executable_record_writes_the_three_structural_shapes() -> None:
     artifact = json.loads(GraphExporter(frame).export(profile="executable"))
     assert validate_artifact(artifact, deep=True).ok
     node = next(item for item in artifact["nodes"] if item["kind"] == "rollforward")
-    body = artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"][
-        node["expr"]["attrs"]["fingerprint"]
-    ]
+    body = node["rollforward"]
     grow, floor, ratchet = body["increments"]
     assert [item["operation"] for item in body["increments"]] == [
         "Grow",

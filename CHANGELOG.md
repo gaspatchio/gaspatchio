@@ -1,5 +1,471 @@
 # Changelog
 
+## [1.0.0rc4] — 2026-12-02 — Release candidate 4
+
+The fourth release candidate for 1.0, and the build 1.0.0 is meant to equal
+but for its version. Everything under 1.0.0rc3, 1.0.0rc2 and 1.0.0rc1 below
+still applies; this candidate adds:
+
+**Breaking: the commands have their 1.0.0 names**
+
+- `gspio run` acts on a model, and every command that writes, reads or checks
+  an audit file is under `gspio audit`: `run-model` is `run`,
+  `run-single-policy MODEL DATA ID` is `run MODEL DATA --policies ID`,
+  `calc-graph` is `audit export`, `run-artifact` is `audit run`, and
+  `validate`, `verify`, `diff`, `sheet`, `compare` and the `graph` commands
+  move under `audit`. An old name runs nothing: it exits 2 naming its new
+  spelling. `-o/--output` names the file a command makes on every command,
+  `--json` puts one JSON document alone on stdout on every command, and one
+  exit status means one thing everywhere (0 answered, 1 a finding, 2 no
+  answer, 3 the policies asked for name nothing, 4 undecided). The full table
+  is under the detailed entries below.
+
+**Running a large book**
+
+- `gspio run -o` works through the book in batches sized to the machine's
+  memory (`--batch-size auto|N`, `--memory-limit`), and writes the same
+  results file, byte for byte, however the book is batched. A model that
+  reads across rows runs the book whole and says so.
+- `gspio run --aggregate AGGS.json -o totals.json` writes totals per period at
+  about one batch of memory, with no per-policy file, for a model whose
+  deliverable is a total, a vector or a tail metric. A float total can differ
+  in its last bits from `run_aggregated`'s at the same size.
+
+**`gspio grade`: can this model be relied on in place of its source (a preview)**
+
+- `gspio grade MODEL POLICY_DATA --expected EXPECTED` runs the model once,
+  compares every value to the source's, and answers `YES`, `NO` or
+  `NOT SHOWN` on its first line, with the evidence. A value within 1% that
+  does not match to rounding makes the answer `NO`, so a `YES` always reads
+  100.0%. Beside the numbers it reports idiom (counted, never deciding),
+  speed (facts only) and, with `--audit`, four checks of the model's audit
+  file. The report names the gaspatchio version and the model it graded: its
+  graph and formulas fingerprints, its source and the policy data's digest.
+  Nothing about its output format or finding codes is promised in 1.0.0.
+
+**Numbers that were wrong, or could be**
+
+- The JAX engine refuses, by name, `min`, `max` and the other folds over a
+  run of dates a calculation made; it raised a raw `OverflowError`.
+- The JAX engine's float `mod` and `floordiv` floor a quotient below the
+  least normal double as binary64 does; `mod` returned the dividend.
+- A state graph with no absorbing state runs.
+- A per-period run of flags shifts with a per-period run of flags as its
+  fill, where it was refused; and a shift's fill can be a column or an
+  expression, where rc3 refused one at the line.
+- A run in batches no longer prices its batches from two trial batches almost
+  the same size, which ran one model as 97 batches where its book took about
+  a second.
+- A state opened at another state's running value is refused when the
+  machine is compiled, with the move that runs; it compiled and then failed
+  at collect.
+
+**The audit record says what the model did**
+
+- `gspio audit validate --deep` holds a schedule or curve to the name it was
+  given, so one schedule's values under another's name are refused.
+- A compiled rollforward's recipe is written on its node in every profile,
+  and a rollforward step with no `label=` is tracked as `{kind}@{ordinal}`.
+  Audit files exported by an earlier release that hold a rollforward should
+  be exported again.
+- A column read at two periods states both in the audit file.
+- Every 1.x build reads and verifies an audit file written by 1.0.0; a fixed
+  set of 1.0.0 audit files and a test hold that.
+
+**The JAX engine is a preview**
+
+- Polars is the engine of record. `gaspatchio[jax]` installs the JAX engine,
+  which runs an audit file exported with `--profile executable` through
+  `gspio audit run --engine jax`; what it cannot run it refuses by name.
+  Month-end boundary dates are among its refusals in this release.
+
+**Skills (plugin 1.6.0)**
+
+- The skills are rewritten around `gspio grade` and the new command names.
+  The review skill treats a superseded definition as a finding, and a table
+  built from a frame as unverified even when `audit verify` agrees; it looks a
+  method up in `gspio docs` before ruling on it. The reconciliation skill
+  names a policy already past its term at the valuation date as a convention
+  difference. The conversion skill grades each negative control. The
+  building, review and results skills route a run whose deliverable is a
+  total to `--aggregate`.
+
+**Known in this candidate**
+
+- `gspio grade` prints two graph-building INFO lines on stderr that
+  `gspio run -o` does not. Its results, answer and exit status are
+  unaffected; the lines go in 1.0.1.
+
+The detailed entries for this candidate follow.
+
+### Added
+
+- **A rollforward step with no `label=` is tracked under `{kind}@{ordinal}`.** With
+  `track_increments=True`, an unlabelled `add`, `grow`, `charge` and the rest now take the
+  name a `floor` or `round` already took -- `add@1`, `grow@2` -- instead of refusing to
+  compile. An audit export re-tracks every rollforward to read what each step moved, so
+  a model written the idiomatic way, `.add(af["net_cost"])`, now carries its movement
+  amounts on the file, where before it carried its steps and not what they moved.
+- **`gspio grade --audit`: the four audit checks, in the grade (a preview).** The record is
+  sealed and unaltered, it names these files, every number has a source, and a second run
+  gives the same record. The grade exports the model's audit file twice, as `gspio audit
+  export --profile executable --results` writes it, and reads each check off the function
+  the `audit validate`, `verify` and `diff` commands call; it holds no copy of any. A check
+  that fails or cannot be made is a finding, `A1` to `A4`, and turns the first line to `NO`,
+  with or without an expected table. `--assumptions DIR` adds a folder to look for tables
+  in, and `--only audit` runs the audit alone. Without `--audit` the line says
+  "not asked for (--audit)". A pass of check 2 says how many tables it held to their
+  files, or "no table recorded". The exports run the whole book in one pass, so a
+  book whose export is projected over the memory budget -- 2.0 times the run's own cost
+  -- is not audited: the line says why and how large, and points at `--only audit` on a
+  sample.
+- **`gspio grade MODEL POLICY_DATA --expected EXPECTED`: can this model be relied on in
+  place of the one it came from (a preview).** It runs the model once, in batches as
+  `gspio run -o` does, compares every value to a table of the values its source gives --
+  policy, variable, period from 0, value -- and answers on its first line `YES` (exit 0),
+  `NO` (1) or `NOT SHOWN` (4, no table given), "on N of M policies", within 1% per value,
+  per policy and in aggregate, with the share of values that match to rounding. A table it
+  cannot compare is refused by name (2). `gaspatchio.grading.write_expected_table` writes
+  the table, numbering each timeline itself and recording the source's policy count, so the
+  count on the first line is never typed in. A row with an empty policy is a total over
+  the whole book, compared with the model's output summed over every policy given
+  (`totals_policies=` states how many it covers; a different count is refused, and a
+  total over tolerance is `N8`, one leaning over in sum `N9`). A null inside a timeline
+  is a period the source states nothing at, and the report counts them; a line the
+  source gives as zero is held to rounding. The idiom line names two things a reviewer
+  would ask to have changed, read from the model's source: a step the engine cannot see
+  into (I1) and a loop over data where a column expression belongs (I2), each with its
+  file and line, counted beside the first line and never deciding it. `--only THEME`
+  runs one theme alone, and `--only idiom` answers without running the book. The speed
+  line reports the grade's own run as facts -- the model's time with its trial batches
+  apart, the comparison's time, the peak beside how the book was cut, and the machine --
+  and with `--book-size N` projects the time `gspio run -o` would take over the whole
+  book -- its start-up included -- from the trial batches that run would run on that
+  book, which rehearse its writer, to one figure (it can fall short on a model whose
+  batches slow as they grow, and says "time not projected" where the trial batches show
+  no time a policy; where the policies given ran whole, it adds that the time assumes the
+  book runs in batches). Nothing about the output or the finding
+  codes is promised. `bindings/python/docs/cli-grade-command.md` says how.
+
+- **`gspio run -o` works through a large book in batches.** A results
+  file is written from batches of policies sized to the machine's memory
+  (`--batch-size auto`, the default with `-o`, or `--batch-size N`), so a book
+  that ran out of memory as one frame now runs, and writes the same file: the
+  same bytes, the same manifest, the same verdict from `gspio verify`.
+  Automatic batches are sized from seeds of two sizes, which tell what a
+  model holds and takes whatever its rows -- a large table read on every
+  call -- from what each policy adds, so such a model runs in a few large
+  batches rather than hundreds of small ones; the book is spread
+  evenly over them, with no batch of a stray policy or two at the end.
+  On Linux a seed's peak is the kernel's record of the most memory it held,
+  not samples that can miss a spike, so batches grow as far as the measured
+  cost allows, and seeding stops once the book would fit at four times what
+  a policy was measured to cost: a model that takes 2 s a call whatever its
+  rows ran 10,000 policies in 7.1 s, against 16.9 s as four seeds and three
+  batches and 2.9 s whole. Elsewhere, or where a line through two seeds rises
+  too little to trust -- by no more than its extra policies' results from the
+  first seed, the model's first call, and by no more than half of them after
+  it -- batches grow no further than four times the largest seed. A model
+  whose seeds' peaks sit near that line, or whose seed times sit near the
+  size the model's fixed time asks for, can be cut into a different number of
+  batches from one run to the next, a pass of the model more or less; its
+  values and its results file are the same either way. `run_aggregated`, `run_to_parquet` and scenario runs size
+  their batches from the same exact peaks on Linux, which can only be as
+  high as the sampled ones or higher, so they may run smaller batches.
+  `main()` runs once a batch, on that batch's policies. A model
+  that reads across rows (a share of the book's total, say), or whose
+  calculation depends on how many rows it is handed (a count of the policies
+  taken inside `main()`), runs the book whole, and says so. A book that fits
+  in one batch runs as it did. Without `-o` the frame is shown as before, and
+  `--batch-size` without `-o` is refused. Where the machine cannot see the
+  memory a run lives under -- a jail that hides the cgroup -- `--memory-limit
+  16G` states it, read as systemd reads `MemoryMax`, and automatic batches are
+  sized to half of it. `GASPATCHIO_MEMORY_LIMIT=16G` states it for every
+  route that sizes batches automatically, `run_aggregated`, `run_to_parquet`
+  and scenario runs as well; set to nothing, it states no limit. A limit
+  spelled with no one meaning, such as `16GB`, is refused before
+  `run` runs the model, and so is `--batch-size` or `--memory-limit`
+  beside `--every-node`, which runs the book whole. A told `--batch-size`
+  takes no batch more than it must: 100,000 policies at up to 25,000 a batch
+  run as five batches, two policies apart at most, where they ran as six of
+  16,667. Writing a batch's results costs its rows: a batch of 4 GiB or more
+  cut each row group out of the whole batch, and a test model's batches of
+  33,333 policies took 41 s each to write, where they now take 5.4 s. At
+  DEBUG each batch says how long the steps after it took. A seed is timed
+  over a batch's whole cycle: the model's run, then a rehearsal of handing
+  its rows on -- written by the results file's own writer to a scratch file
+  beside it, which is removed, or folded as `--aggregate` folds them into
+  totals that are dropped -- and the collection after, so the batch size the
+  model's fixed time asks for counts what each batch costs to write as well
+  as to run. The same model at the same batch size does not always
+  peak at the same memory -- 6.6 to 9.0 GB from run to run on one long-timeline
+  model, more than the sizer's margin holds -- so each automatic batch's peak
+  is measured as it runs, and a batch that goes over the budget shrinks every
+  batch after it, with a warning naming the batch: an overrun is one batch,
+  and the values are the same. A stated limit needs room for that one batch,
+  about a third over the budget on what was measured. A told `--batch-size` is
+  held as told. At DEBUG the sizer states the whole peak it predicts: what
+  the model holds whatever its rows, the writer's rows in flight and each
+  policy's part.
+
+- **`gspio run --aggregate AGGS.json -o totals.json` writes the totals,
+  not the rows.** When the deliverable is a total, a per-period vector or a
+  tail metric, the run folds each batch into the aggregators the file lists --
+  each one's canonical form, its alias and an optional `over`, the file
+  `run-artifact --aggregate` reads -- and lets it go, so no policy's values
+  are written or kept, and writes a record in the form `run_aggregated`'s
+  `audit=` writes, its `batch_size` the most policies a batch was given. The
+  batches are `-o`'s: sized to the machine's memory unless `--batch-size`
+  says, spread evenly over the book, a model that reads across rows folded
+  over the whole book and said so. Because the book is cut as `-o` cuts it, a
+  total over a float column can differ in its last bits from
+  `run_aggregated`'s at the same size, as `run_aggregated`'s own do across
+  sizes. A projection laid from each policy's inception is refused unless
+  `--align duration`, and an aggregator the batch's values cannot be folded
+  into -- a column the model does not write -- is refused in a sentence.
+  `--aggregate` without `-o`, beside `--every-node`, and `--align` without
+  `--aggregate` are refused before the model runs, and so is a file that is
+  not a list of aggregators or names one alias twice. The
+  model-building, model-review and results-analysis skills now route a
+  run whose deliverable is a total to it, and write the per-policy file only
+  when every policy is needed.
+
+### Changed
+
+- **`gspio grade`: `N5` says what values close and not equal show.** A timeline
+  one period out, on a series that moves less than 1% a period, is within 1% at every value
+  and grades `YES` with no value matching to rounding. `N5` now holds each variable's
+  non-matching values to the source one period earlier and one period later, and where every
+  one compared then matches to rounding, names it: `account_value matches the source one
+  period later at every compared period`. It states the match, not its cause. Since
+  a close value now decides (below), such a grade reads `NO` with `N5` as its reason.
+- **`gspio grade`: a value within 1% that does not match to rounding decides.** Any
+  such value, a policy's or a book total's, makes the answer `NO` (exit 1), with `N5` as the
+  first line's reason where nothing else decides, so a `YES` always reads 100.0%. Close and
+  not equal is how a timing or convention error under 1% reads. The cost: a model whose only
+  differences are a convention under 1% reads `NO`.
+
+- **Breaking: the `gspio` commands have their 1.0.0 names, and every command
+  keeps one contract.** `gspio run` acts on a model; every command that writes,
+  reads or checks an audit file is under `gspio audit`. The old names run
+  nothing: each exits 2 with one line on stderr naming its new spelling, so a
+  script calling one is told what to type rather than Click's bare "No such
+  command". They are not aliases and can go at any release.
+
+  | Was | Now |
+  |---|---|
+  | `gspio run-model MODEL DATA` | `gspio run MODEL DATA` |
+  | `gspio run-single-policy MODEL DATA ID` | `gspio run MODEL DATA --policies ID` |
+  | `gspio calc-graph MODEL DATA` | `gspio audit export MODEL DATA` |
+  | `gspio run-artifact FILE DATA` | `gspio audit run FILE DATA` |
+  | `gspio validate`, `verify`, `diff`, `sheet`, `compare` | `gspio audit validate`, `verify`, `diff`, `sheet`, `compare` |
+  | `gspio graph trace` (and `precedents`, `dependents`, `affected`, `unused`, `holes`, `tiers`) | `gspio audit trace` (and the rest) |
+  | `gspio tutorial verify` | `gspio tutorial check` |
+
+  `run --policies` reads `audit export`'s grammar (a bare id, `id:X`, `:30`,
+  `spread:5@col`, `all`); one policy shows the per-period view
+  `run-single-policy` showed, and the model still runs the whole book.
+  `--policies` naming several policies is refused (exit 2), since that view is
+  of one policy: several policies' rows are `run -o FILE`, or `audit export
+  --policies`.
+  `audit export --policy-id/-p`, the older spelling of `--policies <id>`, is
+  gone.
+
+  `-o/--output` names the file a command makes, on every command: the results
+  on `run` and `audit run`, the audit file on `audit export` (which keeps
+  `--results` for the values beside it), the workbook on `audit sheet`, the copy
+  on `tutorial init`, and the JSON report on the commands whose product is a
+  report. `run`'s `--results` and `--output-file`, `audit export`'s
+  `--artifact`, `audit run`'s `--results` and `tutorial init`'s `--dest` are
+  gone. `--json`/`-j` is on every command and puts one JSON document alone on
+  stdout, every notice on stderr, whatever happens: a refusal, a usage error, a
+  model that raised and a traceback each answer with a document stating
+  `status` and `error` (the sentences said on stderr) beside whatever the
+  command had reached. Two outputs of one command naming one file, or an output
+  naming the command's own input, are refused before any work (exit 2), and
+  `-o -` is refused rather than writing a file called `-`: `--json` is stdout. `knowledge`'s `-j` was `--jurisdiction`; it is
+  now `--json`, and `--jurisdiction` has no short form. `docs` and `knowledge`
+  print readable text by default and the JSON they printed before under
+  `--json`.
+
+  One exit status means one thing on every command, and each command's help
+  lists the ones it can return:
+
+  | Status | Means |
+  |---|---|
+  | 0 | Answered, nothing to report: ran, written, conforms, agrees, nothing moved |
+  | 1 | Answered with a finding: the model raised, the file is refused, something moved, a check disagrees, `--fail-on` matched, a tutorial's output differs |
+  | 2 | No answer: a usage error, an unreadable input, nowhere to write, a missing extra or engine, a service out of reach |
+  | 3 | The policies asked for name nothing in the book |
+  | 4 | Undecided: what is in hand cannot answer the question |
+
+  Where a status a caller can see has moved: `docs` and `knowledge` with the
+  service out of reach exit 2 (were 1); `tutorial init` over an existing copy
+  without `--force` exits 2 (was 1); `tutorial check` with the tutorial's files
+  missing exits 2 (was 1), and on a pattern with no scripts to check exits 2
+  (was 1); `run --policies` on a model that returned errors exits 1 (was 0, as
+  `run-single-policy`); `audit export` over `--max-size`, with `--scenarios`
+  beside `--portfolio`, folding a model that declares no aggregations, or given
+  a run script with no plan exits 2 (was 3), since 3 now means only that the
+  policies asked for name nothing in the book; so does a selection that names
+  something but no one answer -- an id two rows answer to, a step of nothing, a
+  column the book lacks or one holding a value a period, a row the model dropped
+  or duplicated -- on `run --policies` and `audit export --policies` alike.
+  Help and messages call the file an export writes an
+  audit file, not a calculation graph or an artifact.
+- **Graph artifact format: a compiled rollforward's recipe rides on its node, in
+  every profile.** The state machine a compiled rollforward runs -- its states and
+  what each opens at, every operation in order with its operands and settings, its
+  stopping conditions, its schedule -- is now written on its `rollforward:` node as
+  the node's `rollforward` member, in the `audit` profile as well as `executable`.
+  It travelled only in the `executable` profile's `gaspatchio_rollforward_ir`
+  facet, so an audit file carried an identity it could not recompute and a deep
+  validation could only say the machine was read as published. The facet
+  `gaspatchio_rollforward_ir` and its schema
+  (`gaspatchio_rollforward_ir-v0-preview.1.json`) are retired. `gspio validate
+  --deep`, `gspio verify`, `run-artifact`, `compare`, the conformance kit's
+  reader and the JAX engine read the machine off the node in either profile, and
+  an edited machine in an audit file is refused as one in an executable file is;
+  the kit's reader now recomputes the identity itself and refuses a machine that
+  does not reach it (`rollforward-payload-identity`). A node exported where the
+  compilation was out of the process's reach still carries no machine, and its
+  identity is one no reader can check: `gspio validate --deep` names each such
+  node, and the JAX engine refuses it by name and says to export again where the
+  rollforward is compiled, or to run on Polars. The schema identifier and the
+  fingerprint token are unchanged (specification §14.1).
+- **`gspio validate --deep` holds a compiled rollforward's schedule to its
+  node.** The machine's `schedule` member stands outside its identity, so a
+  body moved onto another schedule and resealed kept every digest and
+  validated clean in either profile; only `run-artifact`'s reading compared it,
+  and only against the call an audit file does not write. A deep validation now
+  refuses a machine whose `schedule` is not the schedule entry the node's
+  `reads_assumptions` names, or its call's `schedule` where it has one, naming
+  the node, the member and both digests, and refuses a node with no call -- an
+  audit file's -- that names no one schedule entry, so emptying the list does
+  not take the check away; `run-artifact` refuses both through that reading.
+  The conformance kit's reader refuses a machine whose schedule is not the one
+  its call names (`rollforward-schedule-disagrees`), and the kit carries a case
+  for it. No fingerprint or seal moves (specification §14.1).
+- **Breaking for stored 1.0 artifacts holding a rollforward: export them
+  again.** The document seal of every artifact holding a rollforward changes.
+  The compiled fingerprint, the `rollforward:` id and every other digest are
+  unchanged for a machine whose states open at a column; they move only for one
+  that opens at a number, which is now written as that number rather than as
+  display text. A 1.0 `executable` artifact carries its machines in the retired
+  facet, which nothing reads any more: `gspio audit validate --deep`, `gspio audit verify`
+  and `gspio audit run --engine jax` refuse it, naming the facet. Export each stored 1.0
+  executable artifact again with this gaspatchio -- `gspio audit export model.py
+  model_points.parquet -o model.json --profile executable` -- to validate it and
+  run it on JAX. A 1.0 `audit` artifact still validates, a deep reading naming
+  each compilation it read as published.
+- **A state graph with no absorbing state runs.** `StateGraph.validate()`
+  refused any graph in which some life could never reach a state no move
+  leaves, saying lives "would stay in the projection for ever" -- false for a
+  finite projection, and the advice then named an exit the graph often already
+  declared. A sheet that declares the moves out of `dead` at a rate of zero, a
+  well-sick pair with no exit, or a recurrent pair beside a state that does
+  exit now validates, and a life stays where the rates leave it. Occupancy,
+  `g.cashflow`, `g.held_reserve`, `g.reserve` and `g.grid` value such a chain
+  as any other, with or without a clock on a state lives re-enter, and so do
+  the conformance kit's reader and the JAX engine (specification §17). No
+  existing product's fingerprint moves. A clock or a payment while in a state
+  is still refused where no declared move leaves that state. A declared exit at
+  any rate, zero included, lifts both refusals, and a payment while in the
+  state then pays as declared: a death benefit written `while_in="dead"`
+  beside a zero-rate move out of `dead` is paid every period a life is dead.
+  Leave a zero-rate move out, or pay on entry with `on=("*", "dead")`.
+- **Graph artifact format: a column read at two periods states both.**
+  `af.change = af.reserve - af.reserve.projection.previous_period()` reads the
+  reserve at this period and the last, and its narrowing facet wrote one
+  `transformations` entry with no `offset` -- which everywhere else means "this
+  period only" -- so the record misstated the read, and changing the lag to
+  `next_period` left it unchanged. The read now writes one entry per distinct
+  period: one with no `offset`, one with `-1`; the entry with no `offset` comes
+  first and the offsets follow in ascending order, so an absent `offset` only
+  ever means the period being computed. A read beside a window keeps its period
+  too: `cum_sum(x) - x.previous_period()` states `-1` where it stated none. `gspio
+  graph precedents --json` and `trace` carry both (`a@1 (t; t−1)`), and the
+  viewer's proof panel, grid and cone show both periods. Beside a window, the
+  viewer's grid outlines the window and the shifted cell, and its proof panel
+  gives the window a line of its own. An aggregation whose window cannot be
+  written -- `cum_sum(x.next_period())` reads up to `t+1` -- is given no period
+  on either surface rather than `t`, and so is a read made by Polars text inside a
+  formula, whose periods the record cannot see. No fingerprint moves --
+  the facet is outside every node's canonical bytes and `reads` still names
+  each source once -- so `graph_fingerprint`, `formulas_fingerprint` and every
+  node digest are unchanged; the document seal of an artifact holding such a
+  read changes. Export it again to get the new record (specification §9,
+  §14.1).
+
+### Fixed
+
+- **A run in batches no longer sizes its batches from two trial batches almost
+  the same size.** The last two trial batches price a batch, and where the
+  largest a trial batch may be (4,096 policies) fell just past the one before
+  -- 4,095 then 4,096 -- the line between them ran through a policy's worth of
+  memory that a peak's noise outweighed. One model priced a policy at 57,520 KB
+  against 165.5 KB and ran 97 batches of 104 policies, 10.1 s where its book
+  took about 1 s. A trial batch now runs only where it is at least twice the
+  last, and the batches are priced from the ones before. This is the sizer
+  `gspio run -o` and `gspio grade` share.
+
+- **A run of flags shifts under a flag for each period.**
+  `af.in_force.projection.previous_period(fill_value=af.default_in_force)`, a
+  per-period run of flags filled from a run of flags of its own length, was
+  refused with a message calling the fill "a number". It now shifts, the run
+  staying a run of flags, as it already did under `fill_value=False` or a flag
+  per policy. A numeric fill of a run of flags is still refused, and the
+  refusal now names what was written -- the literal, the column and whether it
+  holds -- a decimal, a whole number, text -- per policy or per period, or an
+  expression, and the default `0.0` as the default -- and offers a column of
+  flags the data carries beside `fill_value=False`. A comparison the model
+  stores per period is held as 1.0/0.0, not as flags, so the refusal says to
+  shift the run as numbers to fill from one. The JAX engine shifts a run of
+  flags under any flag fill, where it refused every one as its own defect
+  (specification §11.1.19).
+- **A shift's fill can be a column or an expression.**
+  `af.av.projection.previous_period(fill_value=af.opening_av)` -- each policy's
+  own opening value at period zero -- was accepted where it was written and then
+  failed at `collect()` with Polars' "named columns are not allowed in `eval`
+  functions". `previous_period`, `next_period` and `at_period` now take a
+  per-policy column, a per-period column or an expression as the fill: position
+  `t` holds `x[t+k]` where that period exists and the fill elsewhere, a
+  per-period fill with its own value at `t`. A per-period fill with another number
+  of periods than the run is refused on both engines with the refusal `x + fill`
+  gets, never cut or padded, and a per-period fill missing for a whole policy is
+  missing only in the periods it fills. A whole-number run shifted under any
+  decimal fill -- a decimal column or expression, an engine literal such as
+  `pl.lit(0.5)`, or a numpy decimal such as `np.float32(0.5)` -- is widened on
+  the record (`to_float`), as under the `0.0` default, and a whole number past
+  2**53 is refused rather than rounded. Such a line computed in doubles before
+  while its record named `list[i64]`, and a numpy decimal fill rounded 2**53 + 1
+  to 2**53 without a word; the record now says `list[f64]`, so that node's
+  digest and the model's `graph_fingerprint` move. The fill column is one of the
+  line's precedents. A number fill builds the same Polars plan as before;
+  `fill_value=None` now takes the column fill's plan, with the same values and
+  the same digest. The JAX engine runs all three fills,
+  where it refused a bare per-period column before, and the conformance kit's
+  reader puts a per-period fill's own value at each exposed period, where it
+  put the whole run in one cell (specification §11.1.19). The conformance kit
+  carries thirteen cases for them in `vectors/shift-fills.json`: a column, an
+  expression and a per-period fill under each shift, and a per-period fill of
+  another length refused at every distance; 965 published.
+
+- **A state opened at another state's running value compiled, then failed.**
+  `states={"base": pl.col("av@bop")}` compiled and failed only when the model
+  collected, naming a column that is not there. It is refused when the machine is
+  compiled, with the move that runs: open it where the other state opens,
+  `states={"av": af["av_init"], "base": af["av_init"]}`.
+- **`gspio validate --deep` holds a schedule or curve to the name it was
+  given.** A base that states no name of its own is named after the first
+  eight digits of its fingerprint (`schedule:d3c7d736`), and that name is what
+  a reviewer reads off the page and looks up. The deep reading re-hashed an
+  entry's values against its fingerprint and never compared the name with
+  either, so an audit file could carry one schedule's values under another
+  schedule's name, every digest agreeing, and validate clean. That is now a
+  refusal at the entry, naming both digests. A name the author chose
+  is untouched.
+
 ## [1.0.0rc3] — 2026-11-14 — Release candidate 3
 
 The third release candidate for 1.0, and the last planned before 1.0.0.

@@ -6,7 +6,7 @@
  * Write `fixtures/holes.json`, the one fixture no model run produces.
  *
  * Every other fixture under `fixtures/` is an export: a tutorial model run and
- * `calc-graph` asked for the artifact. None of them holds a hole, because the
+ * `audit export` asked for the artifact. None of them holds a hole, because the
  * tutorials account for every column they build, and a page that has never
  * shown its amber chip has never been tested.
  *
@@ -32,7 +32,7 @@
  * Two digests come through the edit untouched: `graph_fingerprint` and
  * `document_digest` are the corpus's, and after the edit neither describes the
  * file that carries it. That is on purpose. The page quotes what a file says
- * about itself and never recomputes it — recomputing is `gspio validate`'s
+ * about itself and never recomputes it — recomputing is `gspio audit validate`'s
  * answer, from the producer's own implementation — so a fixture whose stated
  * digests do not match its bytes is exactly the case worth being able to open.
  */

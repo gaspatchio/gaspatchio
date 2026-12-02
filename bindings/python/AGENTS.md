@@ -63,9 +63,9 @@ POLARS_MAX_THREADS=4 .venv/bin/python -m pytest -n 4
     --allowlist stubtest-allowlist.txt --mypy-config-file mypy-stubtest.ini
 
 # Model runs. LOGURU_LEVEL=TRACE GASPATCHIO_VERBOSE=true for the full trace.
-.venv/bin/gspio run-model model.py data.parquet --output-file results.parquet
-.venv/bin/gspio run-model model.py data.parquet --mode debug -r 50
-.venv/bin/gspio run-single-policy model.py data.parquet 1 \
+.venv/bin/gspio run model.py data.parquet -o results.parquet
+.venv/bin/gspio run model.py data.parquet --mode debug -r 50
+.venv/bin/gspio run model.py data.parquet --policies 1 \
     --policy-id-column "Policy number"
 ```
 

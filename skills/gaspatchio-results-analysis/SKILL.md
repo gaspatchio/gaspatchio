@@ -18,9 +18,9 @@ Use it when the ask is about numbers a run has already computed:
 - "Chart the book's net cashflow by period."
 - "What is the present value across the portfolio?"
 - "Show me policy 1's account value over the projection."
-- "Which numbers moved between these two runs?" (`gspio diff`, Recipe 5 - never
+- "Which numbers moved between these two runs?" (`gspio audit diff`, Recipe 5 - never
   a hand-rolled diff of two Parquets)
-- "Give me policy 1 in a spreadsheet I can check." (`gspio sheet`, Recipe 1)
+- "Give me policy 1 in a spreadsheet I can check." (`gspio audit sheet`, Recipe 1)
 - "Put the results into a short report I can send on."
 
 Do **not** use it to produce numbers that do not exist yet. If the ask needs a
@@ -32,8 +32,8 @@ has been made.
 
 | File | Written by | What it holds |
 |---|---|---|
-| `graph.json` | `uv run gspio calc-graph model.py points.parquet -o graph.json` | The whole model as written: every formula, every assumption table, and the values of the policies it **sampled** - by default one, `:1`, the first row of the book (`--policies id:<id>` names another) |
-| `results.parquet` | the same command with `--results results.parquet` (also spelled `--output-file`) | **Every policy**, one row each |
+| `graph.json` | `uv run gspio audit export model.py points.parquet -o graph.json` | The whole model as written: every formula, every assumption table, and the values of the policies it **sampled** - by default one, `:1`, the first row of the book (`--policies id:<id>` names another) |
+| `results.parquet` | the same command with `--results results.parquet` | **Every policy**, one row each |
 
 If only one exists, say so and work from it. If neither exists, run the export
 first - one command writes both.
@@ -44,7 +44,7 @@ first - one command writes both.
 
 ### The artifact carries one policy and every formula
 
-`gspio calc-graph` writes a JSON document. These are the members to read, by
+`gspio audit export` writes a JSON document. These are the members to read, by
 name. Nothing else is needed to draw a single-policy chart.
 
 | Member | What it is |
@@ -94,7 +94,7 @@ The bundled utility does; a hand-rolled `list.get(i)` does not.
 ### Read the two files before you read the numbers
 
 ```bash
-uv run gspio validate graph.json          # schema, structure, and the file's own seal
+uv run gspio audit validate graph.json          # schema, structure, and the file's own seal
 uv run gspio describe --json results.parquet   # rows, columns, dtypes
 ```
 
@@ -110,7 +110,7 @@ wrong. Both commands take seconds; run them.
 The artifact already holds the sampled policy's whole projection. **For a
 person, hand over the workbook**; for a chart or a computation, read the frame.
 
-`gspio sheet` lays an audit file's policies out as an `.xlsx` workbook a
+`gspio audit sheet` lays an audit file's policies out as an `.xlsx` workbook a
 reviewer opens in Excel with no Python - a README naming the record by its
 digests, one Timeline per policy (a row per period, a column per calculation
 headed by its formula and tier), then Scalars, Nodes, Edges and Assumptions -
@@ -118,8 +118,8 @@ every number the run's own double and no cell a formula.
 
 ```bash
 mkdir -p report                     # the workbook's directory has to exist first
-uv run gspio sheet graph.json -o report/policy.xlsx --results results.parquet
-uv run gspio calc-graph model.py points.parquet -o graph.json --results results.parquet \
+uv run gspio audit sheet graph.json -o report/policy.xlsx --results results.parquet
+uv run gspio audit export model.py points.parquet -o graph.json --results results.parquet \
     --policies id:POL-000343 --xlsx report/policy.xlsx          # export and lay out in one run
 ```
 
@@ -164,9 +164,9 @@ policy's shape is not the book's shape, and a chart that does not say whose
 line it is will be read as the book's.
 
 **Lineage questions go to the record, not to a parse of the formulas.**
-`uv run gspio graph trace graph.json pv_net_cf` lists everything behind a
+`uv run gspio audit trace graph.json pv_net_cf` lists everything behind a
 column, each arrow with the periods it read (`(t−1)`, `(first…t−1)`,
-`(t…last)`); `gspio graph affected graph.json --assumption mortality` lists
+`(t…last)`); `gspio audit affected graph.json --assumption mortality` lists
 what a table moves. In Python, `from gaspatchio.graph import read_artifact`
 returns a `GraphDocument` answering `trace`, `affected`, `precedents`,
 `dependents` and `unused` - a different function from this skill's
@@ -175,6 +175,14 @@ returns a `GraphDocument` answering `trace`, `affected`, `precedents`,
 ---
 
 ## Recipe 2 - portfolio totals, from the results Parquet
+
+**If no run has been made yet and the ask is only a total**, a per-period
+vector or a tail metric, the per-policy Parquet is not needed: say so, and
+have the run fold the book instead -
+`uv run gspio run model.py points.parquet --aggregate aggs.json -o totals.json`
+writes each total under `aggregator_outputs` by its alias (the aggregators
+file is in `gaspatchio-model-building`'s `references/running-at-scale.md`).
+Write the Parquet only when every policy is needed. Where it exists, read on.
 
 The book is not in the artifact. It is in the Parquet, and folding it is one
 pass in Polars.
@@ -323,7 +331,7 @@ Which identity answers which question - `formulas_fingerprint`,
 `document_digest` - is the table in
 [../gaspatchio-model-review/references/audit-record.md](../gaspatchio-model-review/references/audit-record.md).
 To hold every file - results, policy data, model, assumption tables - against
-the record in one pass, `uv run gspio verify graph.json --results results.parquet
+the record in one pass, `uv run gspio audit verify graph.json --results results.parquet
 --model model.py --model-points points.parquet --assumptions assumptions/`
 (exit 0 only when every check agrees; 4 is "could not be checked", not a pass).
 
@@ -336,21 +344,21 @@ not by joining two Parquets by hand.
 
 ```bash
 # Two versions of the model: what changed, and which lines' numbers moved
-uv run gspio diff before/graph.json after/graph.json
-uv run gspio diff before/graph.json after/graph.json --results before/results.parquet after/results.parquet
+uv run gspio audit diff before/graph.json after/graph.json
+uv run gspio audit diff before/graph.json after/graph.json --results before/results.parquet after/results.parquet
 
 # Two runs of one version (a re-run, another machine): do they agree?
-uv run gspio compare graph.json run1.parquet run2.parquet
+uv run gspio audit compare graph.json run1.parquet run2.parquet
 
 # Ids that repeat across cohorts or scenarios: name every column a row is known by
-uv run gspio compare graph.json run1.parquet run2.parquet \
+uv run gspio audit compare graph.json run1.parquet run2.parquet \
     --policy-id-column policy_id --policy-id-column cohort
 ```
 
-`gspio diff` on two audit files says what changed - formulas, tables, policy
+`gspio audit diff` on two audit files says what changed - formulas, tables, policy
 data - and, reading the two results files the audit files record, which
 lines' numbers moved, in how many policies, from which period and by how
-much; `gspio compare` answers a different question, whether two runs of *one*
+much; `gspio audit compare` answers a different question, whether two runs of *one*
 artifact agree. `--json` writes the report for a table or a chart; in Python,
 `gaspatchio.frame.graph.diff_with_results(before, after, before_results,
 after_results)` returns it, each of `report.values.lines` carrying `node`,
@@ -389,7 +397,7 @@ compare values with these commands, never file hashes.
 | "The digests are a formality, the file is obviously the right one" | That is exactly the assumption the check exists to test. It takes under a second on a 17 MB file. |
 | "I'll sum every column and let the user pick" | A summed rate and a summed age are numbers with no reading. Label what a total means, or leave it out. |
 | "The artifact has values, so I can chart the book from it" | It carries the policies it **sampled** - by default one. The book is in the Parquet. |
-| "I'll join the two Parquets and subtract" | `gspio diff` knows which lines a change edited and which inherited the move, and `gspio compare` pairs rows on the identity the files record. |
+| "I'll join the two Parquets and subtract" | `gspio audit diff` knows which lines a change edited and which inherited the move, and `gspio audit compare` pairs rows on the identity the files record. |
 | "The last row is all blank, so the projection ran one period short" | It is the time axis's final boundary beside a per-period node. The script's warning names the nodes. |
 | "I'll edit the exported HTML to add my chart" | Then it is no longer the model's account. Build the chart beside it. |
 | "The formula is right there, I'll evaluate it for the period they asked about" | Recomputing a number outside the run is how two answers start to exist. Re-export instead. |
@@ -407,7 +415,7 @@ compare values with these commands, never file hashes.
   run's results file, alongside that skill's own report requirements
 
 **Routes to when needed:**
-- The viewer (`gspio calc-graph ... --html`) - when the question is lineage
+- The viewer (`gspio audit export ... --html`) - when the question is lineage
   rather than magnitude: what feeds this column, what the substitution was,
   where the formula is written. The viewer shows the artifact; this skill
   works the numbers.
@@ -428,7 +436,7 @@ after it.
 
 The analysis is finished when all of these are true:
 
-- [ ] `uv run gspio validate graph.json` passed on the artifact that was read
+- [ ] `uv run gspio audit validate graph.json` passed on the artifact that was read
 - [ ] `check_results_digest.py` exited 0 before any number was read out of the
       results file - or the artifact names no results file and the output says so
 - [ ] Every chart, table and note states the `graph_fingerprint` and the
@@ -440,7 +448,7 @@ The analysis is finished when all of these are true:
 - [ ] The artifact and any exported HTML are byte-identical to what the run
       wrote - nothing was edited
 - [ ] Outputs were written to their own directory, not beside the artifact
-- [ ] Any comparison of two runs came from `gspio diff` or `gspio compare`, and
+- [ ] Any comparison of two runs came from `gspio audit diff` or `gspio audit compare`, and
       cites both runs' digests
 - [ ] No model number was recomputed outside the run
 

@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import calendar
+import hashlib
+import json
 import math
 from datetime import date
 
@@ -32,10 +34,58 @@ _NUMERIC = ("f64", "list[f64]")
 _PREDICATE = ("bool", "list[bool]")
 
 
+def compiled_identity(body: dict) -> str:
+    """Return a compiled machine's identity, recomputed from its body (section 12.1).
+
+    The section 12.3 recipe grammar over the members a published body holds,
+    less its ``schedule``, which is the data the machine runs over and not an
+    operation it applies. Taken over the members the format defines and no
+    others, so a member the closed schema does not hold is an edit no
+    identity covers. The canonical JSON is sorted-key, compact and ASCII,
+    under ``sha256:``.
+    """
+    form = {key: body[key] for key in sorted(_FIELDS - {"schedule"})}
+    data = json.dumps(
+        form, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    ).encode()
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def _check_identity(body: dict, fingerprint: str) -> None:
+    """Refuse a body that does not hash to the fingerprint the call files it under.
+
+    Checked before anything the body says is read: a machine edited under its
+    published key would otherwise run, and report a wrong balance as a right
+    one. A body missing a member, holding one the closed schema does not, or
+    holding a value the grammar cannot write, has no identity to reach, and
+    is refused with the one that hashes elsewhere.
+    """
+    try:
+        recomputed = compiled_identity(body)
+    except (AttributeError, KeyError, TypeError, ValueError) as unhashable:
+        raise DomainRefusal("rollforward-payload-identity") from unhashable
+    if recomputed != fingerprint or set(body) != _FIELDS:
+        raise DomainRefusal("rollforward-payload-identity")
+
+
+def _check_schedule(body: dict, tree: dict) -> None:
+    """Refuse a machine run on another schedule than the call names (section 16).
+
+    The ``schedule`` member stands outside the identity, so a body moved onto
+    another schedule still reaches its key: the call's own ``schedule`` is
+    what says which axis the machine runs over, and a call and machine naming
+    two have no single period count.
+    """
+    if body["schedule"] != tree["attrs"].get("schedule"):
+        raise DomainRefusal("rollforward-schedule-disagrees")
+
+
 def compilation_for(tree: dict, compilations: dict) -> dict:
     body = compilations.get(tree["attrs"]["fingerprint"])
     if body is None:
         raise DomainRefusal("compilation-missing")
+    _check_identity(body, tree["attrs"]["fingerprint"])
+    _check_schedule(body, tree)
     required = {
         "points": ["bop", "eop"],
         "engine_binding": "portable",
@@ -43,9 +93,7 @@ def compilation_for(tree: dict, compilations: dict) -> dict:
         "contract_boundary": None,
         "lapse_when_all_non_positive": [],
     }
-    if set(body) != _FIELDS or any(
-        body[key] != value for key, value in required.items()
-    ):
+    if any(body[key] != value for key, value in required.items()):
         raise DomainRefusal("rollforward-capability")
     tracking = tree["name"] == "rollforward.increment"
     if body["track_increments"] is not tracking:
@@ -172,6 +220,25 @@ def increment_keys(body: dict) -> list[str]:
     ]
 
 
+def opening_value(init: dict) -> float | None:
+    """Return the number a state opens at, or None where it opens at a column.
+
+    Section 16.1: a state opens at a named column or at one finite number
+    for every policy.
+    """
+    if init.get("op") != "lit":
+        return None
+    value = init.get("value")
+    if (
+        set(init) != {"op", "value"}
+        or isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+    ):
+        raise DomainRefusal("rollforward-column-binding")
+    return float(value)
+
+
 def validate_machine(body: dict, inputs: dict[str, Column], periods: int) -> set[str]:
     states = [state["name"] for state in body["states"]]
     if (
@@ -181,7 +248,8 @@ def validate_machine(body: dict, inputs: dict[str, Column], periods: int) -> set
     ):
         raise DomainRefusal("rollforward-duplicate-or-empty-state")
     for state in body["states"]:
-        column_binding(state["init"], inputs, periods, ("f64",))
+        if opening_value(state["init"]) is None:
+            column_binding(state["init"], inputs, periods, ("f64",))
     keys = increment_keys(body)
     if len(keys) != len(set(keys)):
         raise DomainRefusal("rollforward-ambiguous-label")
@@ -254,6 +322,12 @@ def run_period(
     return deltas
 
 
+def opening(init: dict, inputs: dict[str, Column], row: int) -> float:
+    """Return what one policy's state opens at: its column's value, or the number."""
+    number = opening_value(init)
+    return inputs[init["name"]].values[row] if number is None else number
+
+
 def rollforward_value(
     tree: dict, inputs: dict[str, Column], assumptions: list[dict], compilations: dict
 ) -> Column:
@@ -264,7 +338,7 @@ def rollforward_value(
     output = []
     for row in range(len(next(iter(inputs.values())).values)):
         states = {
-            state["name"]: inputs[state["init"]["name"]].values[row]
+            state["name"]: opening(state["init"], inputs, row)
             for state in body["states"]
         }
         result = []

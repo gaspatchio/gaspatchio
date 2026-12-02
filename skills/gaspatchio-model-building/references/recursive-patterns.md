@@ -5,7 +5,7 @@ Values at time *t* depend on accumulated state at *t-1*. Two primitives cover th
 **"Do the within-period charges depend on the running balance?"**
 
 - **No** — the recurrence collapses to a single multiply-and-add. Use **`accumulate()`** (this page).
-- **Yes** — the running balance is needed *during* the period to compute later steps within the same period. Use the **rollforward kernel** (`af.projection.rollforward(states={…})`). See the Rollforward page under Concepts in the documentation for the concept and [`tutorial/patterns/rollforward-patterns/`](../../../bindings/python/gaspatchio/tutorials/patterns/rollforward-patterns/) for runnable patterns.
+- **Yes** — the running balance is needed *during* the period to compute later steps within the same period. Use the **rollforward kernel** (`af.projection.rollforward(states={…})`). See the Rollforward page under Concepts in the documentation for the concept and `gspio tutorial init rollforward-patterns` for runnable patterns.
 
 | Product mechanic | Primitive |
 |---|---|
@@ -13,7 +13,8 @@ Values at time *t* depend on accumulated state at *t-1*. Two primitives cover th
 | Survival probability cumulative product, discount factor power | `cum_prod`, list arithmetic |
 | Term-life reserve roll, deterministic interest | `accumulate` |
 | Reserve rolled back from the last period, `V[t] = v[t]·V[t+1] + cf[t]` | `accumulate(reverse=True)` (Pattern 5) |
-| Multi-state occupancy — disability with recovery, levels of care | one `accumulate` per state on the fixed-step axis (Pattern 6) — **not** the rollforward |
+| Multi-state product — rates keyed on state or time in state (DI, LTC) | `StateGraph` — **not** the rollforward |
+| A hand-built Kolmogorov sheet matched column by column | one `accumulate` per state on the fixed-step axis (Pattern 6) |
 | Backward recursion with a floor, `V[t] = max(floor, a[t] + b[t]·V[t+1])` | a constant floor: the rollforward builder over reversed lists; a floor that varies: a doubling scan (both Pattern 7) |
 | UL fund with COI on net amount at risk | rollforward kernel |
 | IUL fund with floor/cap on the period's index credit | rollforward kernel |
@@ -52,13 +53,16 @@ orders are about equally close to the exact value, so neither is wrong. While ev
 is at most 1 in size, as it is for survival and discounting, those differences die away: compare
 with an ulp or relative tolerance (1e-12 relative passes with a wide margin), never `==`.
 
-Where a multiplier exceeds 1 in size, no tolerance holds. An explicit Euler step
+Where a multiplier exceeds 1 in size, the differences grow instead. An explicit Euler step
 `x + h * (c - mu * x)` is the usual case: once `h * mu` passes 2, as a multi-state sheet's does
 at extreme ages, the multiplier `1 - h * mu` is below -1 and each rounding difference grows by
-its size every period. One room's late rows were 16% apart. The sheet's own late values are
-then rounding, not a result: say so in the reconciliation rather than chase them.
+its size every period. One room's late rows were 16% apart. Reproduce the sheet's order first,
+with the sweep below. If a NO remains, the grade's NO on those values stands: do not pass it,
+drop the values or explain it away. Report the NO with its cause, the
+variable and the period from which the step's multiplier passes -1
+(`gaspatchio-model-reconciliation`, "An unstable step").
 
-To reproduce such a sheet anyway on a handful of policies, keep the sheet's order and sweep the
+To reproduce such a sheet on the policies you reconcile, keep the sheet's order and sweep the
 step over the whole timeline once per period. After `k` sweeps the first `k` periods are exact,
 and `af.materialize()` every 32 sweeps keeps the plan small:
 
@@ -76,6 +80,10 @@ the sheet's row reads them. This matched a plain loop in every cell: one policy 
 took 4 s and 0.18 GB with the checkpoints (18 s and 1.1 GB without), and 100 policies at 2,947
 periods took 32 s and 0.44 GB. It reconciles a sheet; it is not a way to run a book, and the
 loop that builds the sweeps is a Python loop a review will count.
+
+`StateGraph` cannot stand in for the sweep. Its step works in per-period probabilities, not
+`x + h * (c - mu * x)`, and it refuses a period whose exits from a state sum above 1, as they
+do once `h * mu` passes 1: a stay below 0 is not a probability.
 
 Unroll only a short run, a few dozen periods. Writing the steps out one column per period in
 the sheet's order matches it bit for bit, but every period is a column of its own and memory
@@ -105,7 +113,7 @@ af.growth = (1.0 - af.fee_rate / 12.0) * (1.0 + af.inv_return)
 af.shifted_growth = af.growth.projection.previous_period(fill_value=1.0)
 
 # Premium: deposited at entry only
-af.prem_to_av = af.premium * (af.duration_mth_t == 0)
+af.prem_to_av = when(af.duration_mth_t == 0).then(af.premium).otherwise(0.0)
 
 # Accumulate!
 af.account_value = af.shifted_growth.projection.accumulate(
@@ -230,14 +238,16 @@ own last period. `prospective_value()` is the special case of pure discounting; 
 
 ## Pattern 6: Multi-State Occupancy (Probability Moving Between States)
 
-Multi-state occupancy — probability moving between states, such as disability with recovery
-or levels of care — is not a rollforward. Write one `accumulate()` per state on the fixed-step
-axis, ordered so each state's inflow reads only states already computed; with recovery, repeat
+A multi-state product — rates keyed on the state a life is in or its time there — is a
+`StateGraph` (`gaspatchio.multistate`, `gspio tutorial init disability-income`): start there,
+with or without an absorbing state. This pattern is for porting a hand-built Kolmogorov sheet
+cell for cell, and it is not a rollforward either. Write one
+`accumulate()` per state on the fixed-step axis, ordered so each state's inflow reads only states already computed; with recovery, repeat
 those calls in sweeps until a sweep changes nothing. The rollforward is for running balances
 (one account, or several, as a GMDB ratchet reads the fund) whose within-period charges depend
 on the balance.
 
-Multi-state occupancy has no named form in 1.0, and the rollforward is not it: a rollforward
+The rollforward is not multi-state occupancy: a rollforward
 step that adds a share of another state (`p0@bop * mu01`) is refused, because the kernel
 fetches named columns and computes no arithmetic of its own.
 
@@ -264,8 +274,11 @@ af.p1 = af.p1_after.projection.previous_period(fill_value=0.0)   # open at 0.0
 af.p2 = 1 - af.p0 - af.p1                                         # dead
 ```
 
-Each state holds one value per boundary, `0..N`, bit-equal to a hand-written Euler loop over
-the same intensities, and every line records as a core operation. The intensities come from
+Each state holds one value per boundary, `0..N`, and every line records as a core operation.
+The values are bit-equal to a hand-written Euler loop only when the loop is written in the
+same arrangement, `x·(1 − hΣμ) + hΣμ·y`. A sheet usually writes the step as
+`x − h·(x·μ₁ + x·μ₂ − y·μ₃ …)`; against that form most cells differ in the last bits, with a
+relative difference around 1e-15, so reconcile to a tolerance rather than bit-for-bit. The intensities come from
 wherever the basis keeps them — a `Table.lookup` keyed on `af.step` or the attained age works
 the same.
 
@@ -361,7 +374,7 @@ that constant, not `fill_value=0.0`.
 Some recurrences can't be expressed as `state[t] = state[t-1] * multiplier[t] + addend[t]`:
 
 - **Charges that depend on the running balance** (COI on net amount at risk, IUL floor/cap on the in-period credit, AV-banded fees, GMDB ratchets) — use the rollforward kernel (`af.projection.rollforward`).
-- **Probability moving between states** (disability with recovery, levels of care) — not the rollforward: one `accumulate` per state, Pattern 6.
+- **Probability moving between states** (disability, levels of care) — not the rollforward: `StateGraph`; one `accumulate` per state (Pattern 6) only to match a hand-built Kolmogorov sheet.
 - **A backward recursion with a floor or a max** — the doubling scan, Pattern 7.
 - **Newton-Raphson or solver-based calculations** (IRR, implied volatility) — iterative solvers, not projection patterns.
 - **Discrete-state staging transitions** (IFRS 9 stage 1→2→3) — `when/then/otherwise` chains, not `accumulate`.

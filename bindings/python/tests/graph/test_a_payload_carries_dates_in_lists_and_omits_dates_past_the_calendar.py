@@ -10,7 +10,7 @@ its fingerprint was taken over, and section 10 writes a ``date`` or
 of an assumption payload included. A join's right side holding a list of
 dates went out as Python objects, and the export died on
 ``Object of type date is not JSON serializable``. Its elements are now
-written as their text and read back by ``gspio validate``, so the payload
+written as their text and read back by ``gspio audit validate``, so the payload
 re-hashes to the fingerprint beside it.
 
 A date or timestamp outside the years 1 to 9999 has no such text -- the

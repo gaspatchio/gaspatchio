@@ -82,7 +82,8 @@ class LineageNode:
         provenance: Where its values came from, or ``None``.
         reads: What its formula read, first mention first.
         extracts: The running balances it materialises, as state references
-            (``"fund@eop"``) -- empty for nearly every node.
+            (``"fund@eop"``) -- empty for nearly every node, and for a column
+            holding a declared product's quantity.
         assumptions: The assumption entries its own formula read.
         length_reads: The reads that took only a length, never a value.
 
@@ -204,7 +205,13 @@ class Lineage:
                     None if node.data.provenance is None else node.data.provenance.value
                 ),
                 reads=node.data.reads,
-                extracts=tuple(one.state for one in node.data.extracts or ()),
+                # A rollforward's balances seed the forward questions; a
+                # product's quantities are read through its node's own edges.
+                extracts=tuple(
+                    one.state
+                    for one in node.data.extracts or ()
+                    if one.quantity is None and one.state is not None
+                ),
                 assumptions=assumptions.get(node.id, ()),
                 length_reads=frozenset(length_reads.get(node.id, ())),
             )
@@ -529,7 +536,10 @@ def _suggestion(name: str, known: Sequence[str], *, noun: str) -> str:
 
 
 def _extracted_states(extracts: object) -> tuple[str, ...]:
-    """Return the state references a document node's ``extracts`` names."""
+    """Return the running balances a document node's ``extracts`` names.
+
+    A product's quantity is none.
+    """
     if isinstance(extracts, Mapping):
         extracts = [extracts]
     if not isinstance(extracts, list):
@@ -537,7 +547,9 @@ def _extracted_states(extracts: object) -> tuple[str, ...]:
     return tuple(
         one["state"]
         for one in extracts
-        if isinstance(one, Mapping) and isinstance(one.get("state"), str)
+        if isinstance(one, Mapping)
+        and isinstance(one.get("state"), str)
+        and "quantity" not in one
     )
 
 

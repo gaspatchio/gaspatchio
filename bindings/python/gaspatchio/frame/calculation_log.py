@@ -47,6 +47,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, Literal
 
+from gaspatchio.frame.lowering.state_graph_spec import STATE_GRAPH_PREFIX
+
 from .calculations import (
     CalculationRecord,
     OverwriteRecord,
@@ -195,16 +197,28 @@ _KERNEL_COLUMN_DOORS: Final[dict[str, tuple[str, str]]] = {
 }
 
 
-def _working_prefixes() -> tuple[str, str]:
-    """Return the two prefixes the frame keeps its own working columns under."""
-    return (_kernel_scratch_prefix(), _RETAINED_PREFIX)
+def _kernel_scratch_prefixes() -> tuple[str, ...]:
+    """Return the prefixes the frame's kernels keep their own working columns under.
+
+    A compiled rollforward's struct is under :func:`_kernel_scratch_prefix`.
+    A declared state graph's fold -- the columns it writes, and the seeds and
+    index lists it stages while the plan runs -- is under ``STATE_GRAPH_PREFIX``.
+    ``collect()`` strips both, and neither is ever part of the model's own
+    schema.
+    """
+    return (_kernel_scratch_prefix(), STATE_GRAPH_PREFIX)
+
+
+def _working_prefixes() -> tuple[str, ...]:
+    """Return the prefixes the frame keeps its own working columns under."""
+    return (*_kernel_scratch_prefixes(), _RETAINED_PREFIX)
 
 
 def _working_columns(names: Iterable[str]) -> list[str]:
     """Return the names among ``names`` that are the frame's own working columns.
 
-    Every door a model's column comes through refuses a name under either
-    prefix (:func:`_refuse_reserved_column_names`), so a name under one is
+    Every door a model's column comes through refuses a name under any of the
+    prefixes (:func:`_refuse_reserved_column_names`), so a name under one is
     one the frame minted for itself, however the plan came to hold it.
     """
     prefixes = _working_prefixes()
@@ -229,20 +243,20 @@ def _refuse_reserved_column_names(
 ) -> None:
     """Refuse a model's column named under one of the frame's working prefixes.
 
-    The frame keeps two kinds of working column in its plan: a compiled
-    rollforward's result, under :func:`_kernel_scratch_prefix`, and the values
-    of a definition a later assignment replaced, under ``_RETAINED_PREFIX``.
-    Every reading of the frame's results takes both off by prefix --
-    ``collect()``, ``profile()``, ``schema``, the whole-frame aggregations, a
-    batched scenario run -- so a model's own column under either prefix
-    vanished from all of them without a word, while the calculation graph
-    still drew it and its edges.
+    The frame keeps three kinds of working column in its plan: a compiled
+    rollforward's result and a state graph's lives, under
+    :func:`_kernel_scratch_prefixes`, and the values of a definition a later
+    assignment replaced, under ``_RETAINED_PREFIX``. Every reading of the
+    frame's results takes them off by prefix -- ``collect()``, ``profile()``,
+    ``schema``, the whole-frame aggregations, a batched scenario run -- so a
+    model's own column under any of them vanished from all of them without a
+    word, while the calculation graph still drew it and its edges.
 
     So the name is refused at every door a model's column comes through: the
     data a frame is built from, an assignment, a rename, a join, and the two
     arguments that name a new column, ``scenario_column=`` and
     ``new_col_name=``. The frame's own working columns reach the plan through
-    none of them, and stay the only columns under either prefix.
+    none of them, and stay the only columns under any of the prefixes.
 
     One name is told apart: the exact column a compiled rollforward mints,
     arriving from outside the model. Batch files written before 1.0 carry it,
@@ -255,7 +269,7 @@ def _refuse_reserved_column_names(
 
     """
     for name in names:
-        # Both prefixes open with two underscores, so an ordinary column name
+        # Every prefix opens with two underscores, so an ordinary column name
         # costs one comparison and nothing else.
         if not (isinstance(name, str) and name.startswith("__")):
             continue
@@ -278,31 +292,52 @@ def _refuse_reserved_column_names(
         msg = (
             f"The column {name!r} {how}, and {prefix!r} is a prefix the frame "
             "keeps for its own working columns: a compiled rollforward's "
-            f"result under {prefixes[0]!r}, and the values of a definition a "
-            f"later assignment replaced under {prefixes[1]!r}. collect() "
-            "leaves every column under either prefix out of what it returns, "
-            "so this one would vanish from the results without a word. "
+            f"result under {prefixes[0]!r}, a state graph's lives under "
+            f"{prefixes[1]!r}, and the values of a definition a later "
+            f"assignment replaced under {prefixes[2]!r}. collect() leaves every "
+            "column under these prefixes out of what it returns, so this one "
+            "would vanish from the results without a word. "
             f"{move.format(name=name, suggested=name.lstrip('_'))}"
         )
         raise ValueError(msg)
 
 
+@dataclass(slots=True, frozen=True)
+class _RunLaid:
+    """Where a state graph valuation's fold went on the plan, and the line that did.
+
+    ``position`` is how many entries the calculation log held when the fold
+    went on, and ``source`` is the line whose read put it there. A read that
+    defines no column -- a filter choosing policies on the lives -- leaves no
+    calculation behind, so this is where the frame first valued the product
+    on such a line. ``lives_and_cash_only`` marks a valuation answered off
+    its discounted fold, which holds its lives and cash and no reserve.
+    """
+
+    position: int
+    source: SourceSpan | None
+    lives_and_cash_only: bool = False
+
+
 @dataclass(slots=True)
 class _RunScan:
-    """How far the log has been read for one compiled rollforward's run.
+    """How far the log has been read for one run.
 
+    A run is a compiled rollforward's, or a state graph's valuation's.
     ``searched`` is where a search for the frame's first read of the run
-    stopped without finding one; ``first`` is that read once it is found;
-    ``checked`` is how far the log from the start of the first read's call
-    has been judged for an input written again, and ``moved`` is the first
-    such write once one is found -- a calculation, or a write over the input
-    straight into the query plan. The log is only ever appended to, so what
-    has been read stays read, and each later read of the run starts where
-    the last one stopped.
+    stopped without finding one; ``first`` is that read once it is found --
+    a calculation reading the run, or, for a state graph's run no
+    calculation reads, where its fold went on the plan; ``checked`` is how
+    far the log from the start of the first read's call has been judged for
+    an input written again, and ``moved`` is the first such write once one
+    is found -- a calculation, or a write over the input straight into the
+    query plan. The log is only ever appended to, so what has been read
+    stays read, and each later read of the run starts where the last one
+    stopped.
     """
 
     searched: int = 0
-    first: CalculationRecord | None = None
+    first: CalculationRecord | _RunLaid | None = None
     checked: int = 0
     moved: CalculationRecord | OverwriteRecord | None = None
 
@@ -333,7 +368,8 @@ class _CalculationLogMixin:
     _rebuilt: dict[str, Origin]
     _retained_columns: set[str]
     _rollforward_runs: dict[str, int]
-    _rollforward_scans: dict[str, _RunScan]
+    _state_graph_runs: dict[str, _RunLaid]
+    _run_scans: dict[str, _RunScan]
     _record_roots: dict[int, tuple[CalculationRecord, frozenset[str]]]
     _traced_run: bool
     _df: pl.LazyFrame | None
@@ -553,16 +589,17 @@ class _CalculationLogMixin:
         eventually disagree about what a model failed to explain, in the
         one artifact whose whole job is to say how each number was made.
 
-        The rollforward kernel's own scratch columns are not in the answer:
-        they are not part of the model's own schema at all (see
-        :func:`_kernel_scratch_prefix`). Neither is a superseded definition
+        The kernels' own working columns -- a compiled rollforward's struct,
+        a state graph's fold -- are not in the answer: they are not part of
+        the model's own schema at all (see :func:`_kernel_scratch_prefixes`).
+        Neither is a superseded definition
         carried forward under :func:`_retained_column_name`: it is a second
         copy of a column the log already accounts for, and calling it
         unexplained would mint a hole for a definition the graph already
         holds a node for.
         """
         recorded = {record.column for record in self._calculation_records()}
-        hidden = (_kernel_scratch_prefix(), _RETAINED_PREFIX)
+        hidden = _working_prefixes()
         unexplained = frozenset(self._schema or ()) - self._initial_columns - recorded
         return frozenset(
             column for column in unexplained if not column.startswith(hidden)
@@ -664,7 +701,7 @@ class _CalculationLogMixin:
         # superseded definition carried forward beside it.
         recorded = {record.column for record in successor._calculation_records()}
         unaccounted = self._unaccounted_columns()
-        hidden = (_kernel_scratch_prefix(), _RETAINED_PREFIX)
+        hidden = _working_prefixes()
         successor._initial_columns = frozenset(
             column
             for column in successor._schema or ()
@@ -736,17 +773,20 @@ class _CalculationLogMixin:
         successor._retained_columns = {
             name for name in self._retained_columns if name in (successor._schema or ())
         }
-        # Where each compiled rollforward's struct went on the plan, by the
-        # same positions, since the log above is carried entry for entry. A
-        # successor whose plan dropped a struct answers for none of its
-        # columns' runs anyway: the accessors that read one check the plan
-        # holds it first.
+        # Where each compiled rollforward's struct and each state graph
+        # valuation's fold went on the plan, by the same positions, since the
+        # log above is carried entry for entry. A successor whose plan
+        # dropped a struct answers for none of its columns' runs anyway: the
+        # accessors that read one check the plan holds it first, and a read
+        # of a fold the successor no longer holds lays it on again, after the
+        # same check of its inputs.
         successor._rollforward_runs = dict(self._rollforward_runs)
+        successor._state_graph_runs = dict(self._state_graph_runs)
         # How far the log has been read for each run, and the columns each
         # record reads: both are about entries the successor holds at the
         # same positions, so it carries on from where this frame stopped.
-        successor._rollforward_scans = {
-            name: replace(scan) for name, scan in self._rollforward_scans.items()
+        successor._run_scans = {
+            name: replace(scan) for name, scan in self._run_scans.items()
         }
         successor._record_roots = dict(self._record_roots)
 

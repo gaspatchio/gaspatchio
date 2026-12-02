@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
+import builtins
 import hashlib
+import importlib
 import json
 import math
 import re
@@ -23,7 +25,7 @@ import jsonschema
 import polars as pl
 import pytest
 
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, _shape
 from gaspatchio._dtypes import UnmappedDtypeError, neutral_dtype
 from gaspatchio._semantic.ir import BinOp
 from gaspatchio.assumptions import Table
@@ -31,19 +33,29 @@ from gaspatchio.column import ExpressionProxy
 from gaspatchio.column.condition_expression import ConditionExpression
 from gaspatchio.curves import Curve
 from gaspatchio.curves._curve import Curve as RuntimeCurve
+from gaspatchio.errors import ValidationError
 from gaspatchio.frame.graph import GraphExporter, validate_artifact
-from gaspatchio.frame.graph.op_json import op_node_from_json
+from gaspatchio.frame.graph.fingerprint import formulas_tree
+from gaspatchio.frame.graph.op_json import (
+    op_node_from_json,
+    op_node_to_json,
+    payload_tree_from_json,
+)
+from gaspatchio.frame.lowering import artefacts
 from gaspatchio.frame.lowering.artefacts import (
     register_curve,
     register_schedule,
     register_table,
 )
+from gaspatchio.multistate import StateGraph
+from gaspatchio.multistate.graph import WILDCARD
 from gaspatchio.rollforward import RollforwardBuilder, compile_rollforward
+from gaspatchio.rollforward._canonical import compiled_identity
 from gaspatchio.schedule import Schedule
 from gaspatchio.schedule._schedule import Schedule as RuntimeSchedule
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
 _ROOT = Path(__file__).resolve().parents[4]
 _VECTORS = _ROOT / "bindings/python/gaspatchio/schemas/vectors"
@@ -208,7 +220,11 @@ def _register_compilation(case: dict[str, Any], frame: ActuarialFrame) -> None:
     if build is None:
         return
     builder = RollforwardBuilder(
-        states={name: frame[column] for name, column in build["states"].items()},
+        # A state opens at a named column, or at one number for every policy.
+        states={
+            name: frame[opening] if isinstance(opening, str) else opening
+            for name, opening in build["states"].items()
+        },
         schedule=_schedule(build["schedule"]),
         track_increments=build["track_increments"],
     )
@@ -255,6 +271,229 @@ def _recorded_door(case: dict[str, Any], frame: ActuarialFrame) -> ActuarialFram
         how=setup["how"],
         on_missing=setup.get("on_missing", "raise"),
     )
+
+
+@pytest.fixture(autouse=True)
+def registries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave the process's state graph registries, and the struct types, as found."""
+    for held in ("_STATE_GRAPHS", "_STATE_GRAPH_FOLDS"):
+        monkeypatch.setattr(artefacts, held, dict(getattr(artefacts, held)))
+    monkeypatch.setattr(_shape, "_STRUCT_TYPES", dict(_shape._STRUCT_TYPES))  # noqa: SLF001
+
+
+# The columns a projection stamps. A state-graph case carries them among its
+# inputs, for the reader, which reads the horizon from the column
+# ``time_axis.periods`` names; the producer lays them again from
+# ``producer_setup``, and ``projection.set`` refuses a frame holding ``month``.
+_STAMPED: Final = ("month", "num_proj_months")
+
+
+def _declared_product(payload: dict[str, Any]) -> StateGraph:
+    """Declare the product a ``state_graph`` payload carries, as a model declares one.
+
+    Clocks first, then each value fixed on entry in the payload's order, then
+    each move, then each payment stream, so every tree meets the leaves it
+    reads already declared. A payload whose clocked rate breaks the one-value
+    rule is refused here, by the declaration's own check, as a model writing
+    it would be.
+    """
+
+    def tree(written: dict[str, Any]) -> ExpressionProxy:
+        return ExpressionProxy._from_node(payload_tree_from_json(written), None)  # noqa: SLF001
+
+    graph = StateGraph(payload["name"], states=payload["states"])
+    for state, clock in payload["clocks"].items():
+        graph.clock(state, ultimate_after=clock["ultimate_after"])
+    for entry in payload["entries"]:
+        graph.at_entry(entry["state"], tree(entry["expr"]), name=entry["name"])
+    for move in payload["transitions"]:
+        if "intensity" in move:
+            graph.intensity(move["from"], move["to"], tree(move["intensity"]))
+        else:
+            graph.probability(move["from"], move["to"], tree(move["probability"]))
+    for payment in payload["payments"]:
+        _declare_payment(graph, payment, tree)
+    return graph
+
+
+def _declare_payment(
+    graph: StateGraph,
+    payment: dict[str, Any],
+    tree: Callable[[dict[str, Any]], ExpressionProxy],
+) -> None:
+    """Declare one stream as a model writes it, at an amount of 1.
+
+    The payload carries no amount (section 17): a line's amount multiplies the
+    stream's read outside the call a case publishes, so the stream is declared
+    at 1. A stream on several moves into one state is a model's
+    ``on=("*", state)``, which the payload writes as each move into it.
+    """
+    declare = graph.pays if payment["sign"] == 1 else graph.collects
+    pattern = None if payment["pattern"] is None else tree(payment["pattern"])
+    if "while_in" in payment:
+        declare(
+            1.0,
+            while_in=payment["while_in"],
+            timing=payment["timing"],
+            name=payment["name"],
+            pattern=pattern,
+        )
+        return
+    moves = [(move["from"], move["to"]) for move in payment["on"]]
+    entered = {dst for _, dst in moves}
+    assert len(entered) == 1, "a stream on several moves is every move into one state"
+    on = moves[0] if len(moves) == 1 else (WILDCARD, entered.pop())
+    declare(
+        1.0,
+        on=on,
+        timing=payment["timing"],
+        name=payment["name"],
+        pattern=pattern,
+    )
+
+
+# The reads of a product's payments, one stream at an amount of 1 each, and
+# the two that carry the discount as their last operand.
+_UNIT_READS: Final = frozenset(
+    {"state_graph.cashflow", "state_graph.held", "state_graph.value0"}
+)
+_DISCOUNTED: Final = frozenset({"state_graph.held", "state_graph.value0"})
+
+
+def _calls_in(written: object) -> Iterator[dict[str, Any]]:
+    """Yield every call in a tree as JSON writes it, outermost first."""
+    if isinstance(written, dict):
+        if written.get("op") == "call":
+            yield written
+        for member in written.values():
+            yield from _calls_in(member)
+    elif isinstance(written, list):
+        for member in written:
+            yield from _calls_in(member)
+
+
+def _discount_as_passed(
+    written: dict[str, Any], case: dict[str, Any], frame: ActuarialFrame
+) -> object:
+    """Return the discount a model passes for a call's last operand.
+
+    A number as the number; a curve taken whole as the ``Curve`` the case's
+    assumptions carry under the ``source_sha`` its calls name; anything else,
+    a rate per policy, as the tree itself on the frame.
+    """
+    if written["op"] == "lit":
+        return written["value"]
+    curves = {
+        call["attrs"]["curve"]
+        for call in _calls_in(written)
+        if str(call["name"]).startswith("curve.")
+    }
+    if not curves:
+        return ExpressionProxy._from_node(op_node_from_json(written), frame)  # noqa: SLF001
+    (sha,) = curves
+    (payload,) = [
+        assumption["payload"]
+        for assumption in case["assumptions"]
+        if assumption["kind"] == "curve" and assumption["source_sha"] == sha
+    ]
+    return Curve.from_zero_rates(
+        tenors=payload["tenors"],
+        rates=payload["rates"],
+        interpolation=payload["interpolation"],
+    )
+
+
+def _reads_of_a_product(case: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the reads of a product a state-graph case's ``expr`` is written over.
+
+    The call itself, or each call of a model's whole line: arithmetic over
+    reads, whose root is an operator. Empty for any other case, a read of a
+    product inside another family's operation among them.
+    """
+    expr = case["expr"]
+    if expr["op"] == "call" and str(expr["name"]).startswith("state_graph."):
+        return [expr]
+    if expr["op"] != "binop" or "state_graph" not in case.get("structural_covers", []):
+        return []
+    return [call for call in _calls_in(expr) if call["name"] in _UNIT_READS]
+
+
+def _seat_state_graph(case: dict[str, Any], frame: ActuarialFrame) -> ActuarialFrame:
+    """Give a state-graph case's frame its projection, and file the product it reads.
+
+    Each call names its product by fingerprint and its axis by the schedule's
+    digest, and the product itself is the payload the case carries in
+    ``compilations``. So the product is declared again from that payload, its
+    streams at an amount of 1, and held to the call's fingerprint; the frame is
+    projected as ``producer_setup`` says, the stamped columns dropped first;
+    and the product is read once more as the producer reads it --
+    ``g.occupancy`` for the lives, and for one stream's cash, held reserve or
+    value at the start the read ``g.cashflow``, ``g.held_reserve`` and
+    ``g.reserve`` multiply by its amount -- which files it where the call's
+    lowering finds it. Each emission is held to the published call, byte for
+    byte. Any other case's frame is returned as it came.
+
+    Raises:
+        ValidationError: Where the product's own declaration refuses it, which
+            a refusal case expects.
+
+    """
+    reads = _reads_of_a_product(case)
+    if not reads:
+        return frame
+    fingerprint = reads[0]["attrs"]["fingerprint"]
+    payload = case["compilations"][fingerprint]
+    graph = _declared_product(payload)
+    assert graph.fingerprint() == fingerprint
+    stamped = [name for name in _STAMPED if name in frame.columns]
+    frame = _recorded_door(case, frame.drop(*stamped) if stamped else frame)
+    for read in reads:
+        _read_again(graph, payload, read, case, frame)
+    return frame
+
+
+def _read_again(
+    graph: StateGraph,
+    payload: dict[str, Any],
+    read: dict[str, Any],
+    case: dict[str, Any],
+    frame: ActuarialFrame,
+) -> None:
+    """Emit one published call as the producer does, holding it to the case."""
+    identifier = str(read["name"])
+    attrs = read["attrs"]
+    written = list(read["args"])
+    discount = (
+        _discount_as_passed(written.pop(), case, frame)
+        if identifier in _DISCOUNTED
+        else None
+    )
+    seeds = [
+        ExpressionProxy._from_node(op_node_from_json(arg), frame)  # noqa: SLF001
+        for arg in written
+    ]
+    owned = [
+        entry["name"]
+        for entry in payload["entries"]
+        if entry["state"] == attrs["given"]
+    ]
+    valuation: dict[str, Any] = {
+        "given": attrs["given"],
+        "time_in": seeds[0] if seeds else None,
+        "entry": dict(zip(owned, seeds[1:], strict=True)) or None,
+    }
+    if identifier in _UNIT_READS:
+        emitted = graph._unit_read(  # noqa: SLF001 -- the call one stream's line multiplies
+            frame,
+            identifier,
+            payment=attrs["payment"],
+            state=attrs.get("state"),
+            discount=discount,
+            **valuation,
+        )
+    else:
+        emitted = graph.occupancy(frame, state=attrs["state"], **valuation)
+    assert emitted._node == op_node_from_json(read)  # noqa: SLF001
 
 
 def _assert_values(actual: object, expected: object, atol: float, rtol: float) -> None:
@@ -304,6 +543,13 @@ def test_producer_agrees_with_published_vector(case: dict[str, Any]) -> None:
     frame = _selected(case, ActuarialFrame(pl.DataFrame(columns)))
     _register_assumptions(case)
     _register_compilation(case, frame)
+    try:
+        frame = _seat_state_graph(case, frame)
+    except ValidationError as refused:
+        if "refusal" not in case:
+            raise
+        assert re.search(case["producer_message"], str(refused))
+        return
     node = op_node_from_json(case["expr"])
     # Exercise semantic replay through the same proxy/assignment door as a formula.
     if case["case_kind"] == "recording-door-value":
@@ -447,6 +693,320 @@ def test_independent_reader_rejects_a_wrong_expected_answer(tmp_path: Path) -> N
     assert case["id"] in json.loads(result.stdout)["failures"]
 
 
+def _kit_module(monkeypatch: pytest.MonkeyPatch, name: str) -> Any:  # noqa: ANN401
+    """Return one of the kit's standard-library modules, imported as its reader does."""
+    monkeypatch.syspath_prepend(str(_REFERENCE.parent))
+    return importlib.import_module(name)
+
+
+def test_the_reader_recomputes_a_product_s_identity(tmp_path: Path) -> None:
+    """A product's rate edited under its published key is refused, not folded.
+
+    Without the recompute the reader folds the edited rate and reports a wrong
+    value at best; a payload moved under a key it does not hash to is the
+    silent failure, and the refusal names it before a life is read.
+    """
+    bundle = json.loads((_VECTORS / "state-graph.json").read_text())
+    case = next(
+        case
+        for case in bundle["cases"]
+        if case["id"] == "state_graph-occupancy-pooled-at-a-rung-its-rate-proves"
+    )
+    (payload,) = case["compilations"].values()
+    move = next(
+        move
+        for move in payload["transitions"]
+        if (move["from"], move["to"]) == ("disabled", "dead")
+    )
+    move["probability"] = {"op": "lit", "value": 0.0}
+    bundle["cases"] = [case]
+    source = tmp_path / "edited-payload.json"
+    source.write_text(json.dumps(bundle))
+    result = subprocess.run(  # noqa: S603 -- fixed local verifier and a synthetic edit
+        [sys.executable, "-I", str(_REFERENCE), str(source)],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["failures"] == {
+        case["id"]: ["unexpected refusal: state-graph-payload-identity"]
+    }
+
+
+def _rollforward_bodies() -> list[tuple[str, str, dict[str, Any]]]:
+    """Return each published machine: its case, the key it is filed under, its body."""
+    return [
+        (case["id"], key, body)
+        for case in _cases()
+        if case["expr"].get("name", "").startswith("rollforward")
+        for key, body in case.get("compilations", {}).items()
+    ]
+
+
+def test_the_reader_recomputes_every_rollforward_s_identity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The kit reaches each machine's key from its body, and the producer's own.
+
+    A consumer holding only the file recomputes the identity a compiled
+    rollforward is filed under, with the standard library alone. Every
+    published body but the ones a case refuses as edited must reach its key,
+    and the producer must reach the same string.
+    """
+    rollforward = _kit_module(monkeypatch, "reader.rollforward")
+    edited = {
+        case["id"]
+        for case in _cases()
+        if case.get("refusal") == "rollforward-payload-identity"
+    }
+    bodies = [entry for entry in _rollforward_bodies() if entry[0] not in edited]
+    # 38 published machines, less the two filed under a key they do not reach.
+    # The one moved onto another schedule still reaches its key: the schedule
+    # is outside the identity, which is why its case is refused by schedule.
+    assert len(bodies) == 36
+    for case_id, key, body in bodies:
+        assert rollforward.compiled_identity(body) == key, case_id
+        assert compiled_identity(body) == key, case_id
+
+
+def test_the_reader_recomputes_a_rollforward_s_identity(tmp_path: Path) -> None:
+    """A machine's charge read as a growth under its published key is refused.
+
+    Without the recompute the reader runs the edited machine and reports a
+    wrong fund; a body moved under a key it does not hash to is the silent
+    failure, and the refusal names it before a policy is read.
+    """
+    bundle = json.loads((_VECTORS / "rollforward.json").read_text())
+    case = next(
+        case for case in bundle["cases"] if case["id"] == "rollforward-bounded-state"
+    )
+    (body,) = case["compilations"].values()
+    (fee,) = [step for step in body["increments"] if step["label"] == "fee"]
+    fee["operation"] = "Grow"
+    bundle["cases"] = [case]
+    source = tmp_path / "edited-machine.json"
+    source.write_text(json.dumps(bundle))
+    result = subprocess.run(  # noqa: S603 -- fixed local verifier and a synthetic edit
+        [sys.executable, "-I", str(_REFERENCE), str(source)],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["failures"] == {
+        case["id"]: ["unexpected refusal: rollforward-payload-identity"]
+    }
+
+
+def test_the_reader_holds_a_machine_to_the_schedule_its_call_names(
+    tmp_path: Path,
+) -> None:
+    """A machine moved onto another published schedule is refused, not run.
+
+    The ``schedule`` member is outside the identity, so the moved body still
+    reaches its key, and the April schedule it names is published with a
+    payload that hashes to it: without the comparison the reader runs the
+    two months re-dated and reports 1010 and 1020.1 as if nothing moved.
+    """
+    (case,) = [
+        case
+        for case in json.loads((_VECTORS / "rollforward.json").read_text())["cases"]
+        if case["id"] == "rollforward-opens-at-a-number"
+    ]
+    (moved,) = [
+        case
+        for case in json.loads((_VECTORS / "integrity.json").read_text())["cases"]
+        if case["id"] == "rollforward-schedule-change"
+    ]
+    case["compilations"] = moved["compilations"]
+    case["assumptions"] = moved["assumptions"]
+    source = tmp_path / "moved-schedule.json"
+    source.write_text(json.dumps({"cases": [case]}))
+    result = subprocess.run(  # noqa: S603 -- fixed local verifier and a synthetic edit
+        [sys.executable, "-I", str(_REFERENCE), str(source)],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["failures"] == {
+        case["id"]: ["unexpected refusal: rollforward-schedule-disagrees"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("bundle", "case_id", "kind", "refusal"),
+    [
+        (
+            "rollforward.json",
+            "rollforward-opens-at-a-number",
+            "value",
+            None,
+        ),
+        (
+            "integrity.json",
+            "rollforward-payload-change",
+            "integrity-mutation",
+            "rollforward-payload-identity",
+        ),
+        (
+            "boundaries.json",
+            "compilation-extra-body-field",
+            "integrity-mutation",
+            "rollforward-payload-identity",
+        ),
+        (
+            "integrity.json",
+            "rollforward-schedule-change",
+            "integrity-mutation",
+            "rollforward-schedule-disagrees",
+        ),
+    ],
+)
+def test_the_kit_states_a_rollforward_s_identity_and_its_opening_number(
+    bundle: str, case_id: str, kind: str, refusal: str | None
+) -> None:
+    """The kit publishes a machine opening at a number, and three edited bodies.
+
+    A state opening at 1000 and growing 1% a month is 1010 then 1020.1. A
+    body whose growth is read as a charge under the key it was filed under
+    is refused by identity, and so is one carrying a member the closed
+    schema does not hold: its identity is taken over the members the format
+    defines, so the extra member is an edit no identity covers. A body moved
+    onto another schedule reaches its key and is refused by its schedule.
+    """
+    (case,) = [
+        case
+        for case in json.loads((_VECTORS / bundle).read_text())["cases"]
+        if case["id"] == case_id
+    ]
+    assert case["case_kind"] == kind
+    assert case.get("refusal") == refusal
+    if refusal is None:
+        (body,) = case["compilations"].values()
+        assert [state["init"] for state in body["states"]] == [
+            {"op": "lit", "value": 1000.0}
+        ]
+        assert _decode(case["expected"]["values"]) == [[1010.0, 1020.1]]
+
+
+def test_the_reader_s_fold_needs_no_compensated_sum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every published occupancy is the same under ``sum`` and under a plain left fold.
+
+    ``sum`` of floats is compensated on CPython 3.12 and later and is not on
+    3.11, which the kit also supports, so a reader leaning on it answers
+    differently by interpreter. Replacing it with a naive left fold must move
+    nothing.
+    """
+    reference = _kit_module(monkeypatch, "reference")
+    cases = [
+        case
+        for case in _cases()
+        if case["expr"].get("name") == "state_graph.occupancy" and "expected" in case
+    ]
+    assert cases
+
+    def answers() -> list[object]:
+        return [
+            reference.Reader(
+                {
+                    name: reference.Column(
+                        item["dtype"], reference.decode(item["values"])
+                    )
+                    for name, item in case["inputs"].items()
+                },
+                case.get("assumptions", []),
+                case["compilations"],
+            )
+            .answer(case["expr"])
+            .values
+            for case in cases
+        ]
+
+    def naive_left_fold(values: Iterable[float], /, start: float = 0) -> float:
+        total = start
+        for value in values:
+            total = total + value
+        return total
+
+    as_written = answers()
+    monkeypatch.setattr(builtins, "sum", naive_left_fold)
+    assert answers() == as_written
+
+
+def _trees_of(payload: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Yield every operation tree a ``state_graph`` payload carries."""
+    for move in payload["transitions"]:
+        yield move["intensity"] if "intensity" in move else move["probability"]
+    for entry in payload["entries"]:
+        yield entry["expr"]
+    for payment in payload["payments"]:
+        if payment["pattern"] is not None:
+            yield payment["pattern"]
+
+
+def test_the_kit_s_masking_agrees_with_the_producer_on_every_payload(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The standard-library masking writes each published tree as the producer does.
+
+    The form is what a product's identity is hashed over, so one tree written
+    differently is a fingerprint the reader cannot reach.
+    """
+    masking = _kit_module(monkeypatch, "masking")
+    payloads = [
+        payload
+        for case in _cases()
+        for payload in case.get("compilations", {}).values()
+        if "transitions" in payload
+    ]
+    assert len(payloads) >= 26
+    for payload in payloads:
+        for tree in _trees_of(payload):
+            producer = op_node_to_json(formulas_tree(payload_tree_from_json(tree)))
+            assert masking.masked(tree) == producer
+
+
+@pytest.mark.parametrize(
+    ("name", "attrs"),
+    [
+        ("lookup", {"table": "t", "table_fingerprint": "sha256:a"}),
+        ("join", {"right_fingerprint": "sha256:a", "on": "k"}),
+        ("mortality.at", {"mortality": "sha256:a", "table_fingerprint": "sha256:b"}),
+        ("injected", {"content": "sha256:a", "origin": "series"}),
+        (
+            "projection_set",
+            {"schedule_source_sha": "sha256:a", "start": "s", "frequency": "f"},
+        ),
+        ("projection_set", {"start": "s", "frequency": "f"}),
+        ("curve.spot_rate", {"curve": "sha256:a"}),
+        ("schedule.period_dates", {"schedule": "sha256:a"}),
+        ("projection_frame.t_years", {"schedule": "sha256:a"}),
+        ("rollforward", {"fingerprint": "sha256:f", "schedule": "sha256:a"}),
+        ("rollforward.state", {"fingerprint": "sha256:f", "schedule": "sha256:a"}),
+        ("state_graph", {"fingerprint": "sha256:f", "schedule": "s", "bases": "b"}),
+        (
+            "state_graph.occupancy",
+            {"fingerprint": "sha256:f", "schedule": "s", "bases": "b"},
+        ),
+    ],
+)
+def test_the_kit_s_masking_names_the_producer_s_content_attributes(
+    monkeypatch: pytest.MonkeyPatch, name: str, attrs: dict[str, Any]
+) -> None:
+    """Each family's content attributes are masked where the producer masks them."""
+    masking = _kit_module(monkeypatch, "masking")
+    call = {"op": "call", "name": name, "args": [], "attrs": attrs}
+    producer = op_node_to_json(formulas_tree(payload_tree_from_json(call)))
+    assert masking.masked(call) == producer
+
+
 def test_independent_current_token_identity_reader() -> None:
     """The grammar proof also travels with the schema, without private inputs."""
     original = Path(__file__).parent / "goldens/conformance_corpus.json"
@@ -544,8 +1104,8 @@ def test_vector_envelopes_and_index_agree() -> None:
     contracts = json.loads((_REFERENCE.parent / "contracts.json").read_text())
     assert {op["identifier"] for op in index["operations"]} == set(contracts)
     assert Counter(op["status"] for op in index["operations"]) == {
-        "bounded-value": 99,
-        "structural-identity": 1,
+        "bounded-value": 103,
+        "structural-identity": 2,
         "excluded-output": 1,
     }
     for operation in index["operations"]:
@@ -562,6 +1122,7 @@ def test_archive_carries_current_reader_source() -> None:
         _REFERENCE,
         _IDENTITY,
         _REFERENCE.with_name("content.py"),
+        _REFERENCE.with_name("masking.py"),
         _REFERENCE.with_name("citation.py"),
         *(_REFERENCE.parent / "reader").glob("*.py"),
     ]

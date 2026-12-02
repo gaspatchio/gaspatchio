@@ -78,6 +78,7 @@ __all__ = [
     "Flagged",
     "Stage",
     "about",
+    "current_book",
     "flag",
     "outside_i64",
     "recording",
@@ -363,6 +364,70 @@ CHECKS: Final[dict[str, Check]] = dict(
             "below the epoch means",
         ),
         _check(
+            "state_graph.probability",
+            "17.1",
+            "a rate that is not a probability between 0 and 1 on a cell a life "
+            "stands on",
+            "correct the rate, or bound it in the model, so every cell a life "
+            "reaches reads a chance",
+        ),
+        _check(
+            "state_graph.exits",
+            "17.1",
+            "exits from one state summing past 1 on a cell a life stands on",
+            "correct the rates out of that state so that what is left to stay "
+            "is not below nought",
+        ),
+        _check(
+            "state_graph.pool",
+            "17.1",
+            "a clocked rate or pattern that is not the same past the rung it is "
+            "pooled at",
+            "pool the clock later, or read the state on a full clock: "
+            "ultimate_after promises the rate is settled from there on",
+        ),
+        _check(
+            "state_graph.pattern",
+            "17.2",
+            "a stream's pattern that makes its value at the start not a finite number",
+            "correct the stream's pattern so that every period reads a finite number",
+        ),
+        _check(
+            "state_graph.amount",
+            "17.2",
+            "amount of a payment stream that is not a finite number on a policy "
+            "the stream pays",
+            "give the policy the amount the stream pays it, or leave the "
+            "amount null only where the stream pays it nothing",
+        ),
+        _check(
+            "state_graph.discount",
+            "17.2",
+            "a discount rate at or below -1 or not finite, or a curve factor not "
+            "finite and positive, on a policy with a period to discount",
+            "correct the rate, or read the curve over a range it answers, so "
+            "every period of a policy has a factor",
+        ),
+        _check(
+            "state_graph.seed",
+            "17.1",
+            "a life seeded a negative number of periods into a clocked state, or "
+            "a number too large to count on from through the policy's boundaries",
+            "seed the life with a count of the periods it has already spent in "
+            "the state, nought or more: a value standing for 'unknown' is not a "
+            "count of periods",
+        ),
+        _check(
+            "state_graph.length",
+            "17",
+            "a per-period column of another length than the boundaries its "
+            "policy's projection lays, read by position by a rate or a pattern",
+            "build the column again after af.projection.set(...) so it holds one "
+            "value per boundary, or take the one value it holds -- .list.mean() or "
+            ".list.get(0), say -- where it is read, or, on a clocked state, as a "
+            "column of the frame built first",
+        ),
+        _check(
             "pow.list_exponent_sign",
             "11.1.25",
             "a negative per-policy base raised to a per-period exponent, which "
@@ -385,6 +450,11 @@ class Flagged:
         judgement: The exact test the host applies to the caught cells, for
             the two coarse flags, or None where the mask is already exact.
         operands: What that exact test is applied to, in the order it takes.
+        cells: Each cell's period and periods in the state, where the mask is
+            over a state graph's cells rather than over periods, so a caught
+            cell is named as the cell it is. None otherwise.
+        held: Whether the mask has been held to the cells a life stands on
+            and is settled, so the node's own axes do not read it again.
         note: The sentence this finding reports where it is not a refusal at
             all, and None where it is. A join whose right side carries an
             empty text cell is the case: the column is null there and a read
@@ -401,6 +471,8 @@ class Flagged:
     judgement: Judgement | None = None
     operands: tuple[jax.Array, ...] = ()
     note: str | None = None
+    cells: tuple[np.ndarray, np.ndarray | None] | None = None
+    held: bool = False
 
     def caught(self) -> list[int]:
         """Return the flat positions the mask caught, in order."""
@@ -414,6 +486,7 @@ class Flagged:
             shape=tuple(self.mask.shape),
             judgement=self.judgement,
             note=self.note,
+            cells=self.cells,
         )
 
     def confirmed(self) -> list[int]:
@@ -467,6 +540,8 @@ class Carried:
             cells, or None where the count is already exact.
         note: The sentence this check reports where it is not a refusal, and
             None where it is.
+        cells: Each cell's period and periods in the state, for a check over a
+            state graph's cells; None otherwise.
 
     """
 
@@ -475,6 +550,7 @@ class Carried:
     shape: tuple[int, ...]
     judgement: Judgement | None = None
     note: str | None = None
+    cells: tuple[np.ndarray, np.ndarray | None] | None = None
 
     def judged(self, mask: jax.Array, operands: Sequence[jax.Array]) -> list[int]:
         """Return the cells a coarse check genuinely caught, judged as it always was.
@@ -697,22 +773,37 @@ def to_the_horizon(book: FlagBook, first: int, active: Sequence[jax.Array]) -> N
     for position in range(first, len(book.entries)):
         entry = book.entries[position]
         held = periods.get(entry.mask.shape)
-        if held is None:
+        if held is None or entry.held:
             continue
         book.entries[position] = replace(entry, mask=entry.mask & held)
 
 
-def spelled_position(flat: int, shape: tuple[int, ...]) -> str:
+def spelled_position(
+    flat: int,
+    shape: tuple[int, ...],
+    cells: tuple[np.ndarray, np.ndarray | None] | None = None,
+) -> str:
     """Return where a caught cell is, as a reader would name it.
 
     A per-period check's cells are a rectangle of policies by periods, and a
     single number out of the flattened array is a cell ordinal rather than a
     row. A reader told "row 913" of a check over a hundred policies would go
-    looking for a policy that is not there.
+    looking for a policy that is not there. A check over a state graph's cells
+    names the cell it caught: its period and the periods a life has spent in
+    the state there, because a cell ordinal is no period at all.
     """
     if len(shape) < _TWO_AXES:
         return f"row {flat}"
-    return f"policy {flat // shape[1]}, period {flat % shape[1]}"
+    policy, position = flat // shape[1], flat % shape[1]
+    if cells is not None:
+        period, months = cells
+        if months is None:
+            return f"policy {policy}, period {int(period[position])}"
+        return (
+            f"policy {policy}, period {int(period[position])} with "
+            f"{int(months[position])} periods in the state"
+        )
+    return f"policy {policy}, period {position}"
 
 
 # One axis is policies; two are policies by periods.
@@ -758,6 +849,20 @@ def recording() -> Iterator[FlagBook]:
         _CURRENT.reset(token)
 
 
+def current_book() -> FlagBook:
+    """Return the book of the run under way, for code that holds its checks.
+
+    Raises:
+        RuntimeError: Outside a run.
+
+    """
+    book = _CURRENT.get()
+    if book is None:
+        message = "no run is under way to hold a check against"
+        raise RuntimeError(message)
+    return book
+
+
 def flag(  # noqa: PLR0913 -- one argument per thing a flag carries
     name: str,
     mask: jax.Array,
@@ -766,6 +871,7 @@ def flag(  # noqa: PLR0913 -- one argument per thing a flag carries
     judgement: Judgement | None = None,
     operands: tuple[jax.Array, ...] = (),
     note: str | None = None,
+    cells: tuple[np.ndarray, np.ndarray | None] | None = None,
 ) -> None:
     """Record one check's findings over one operation's cells.
 
@@ -792,5 +898,6 @@ def flag(  # noqa: PLR0913 -- one argument per thing a flag carries
             judgement=judgement,
             operands=operands,
             note=note,
+            cells=cells,
         )
     )

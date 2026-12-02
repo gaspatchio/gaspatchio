@@ -176,11 +176,11 @@ def main() -> int:
         print("See reconciliation_report.md for detailed per-variable breakdown.")
     else:
         print("RESULT: RECONCILIATION FAILED")
-        print("Investigate mismatches using gspio run-single-policy:")
+        print("Investigate mismatches using gspio run --policies:")
         print(
-            "  uv run gspio run-single-policy tutorial/level-4-lifelib/base/model.py "
-            "tutorial/level-4-lifelib/base/model_points.parquet 1 "
-            "--output-file /tmp/debug.parquet"
+            "  uv run gspio run tutorial/level-4-lifelib/base/model.py "
+            "tutorial/level-4-lifelib/base/model_points.parquet --policies 1 "
+            "-o /tmp/debug.parquet"
         )
     print("=" * 60)
 

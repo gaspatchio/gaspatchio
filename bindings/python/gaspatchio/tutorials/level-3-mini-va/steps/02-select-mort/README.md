@@ -86,7 +86,7 @@ Numbers changed from Step 01 — the select mortality table produces different r
 uv run python tutorial/level-3-mini-va/steps/02-select-mort/model.py
 
 # Via CLI
-uv run gspio run-single-policy tutorial/level-3-mini-va/steps/02-select-mort/model.py tutorial/level-3-mini-va/steps/02-select-mort/data/model_points.parquet 1
+uv run gspio run tutorial/level-3-mini-va/steps/02-select-mort/model.py tutorial/level-3-mini-va/steps/02-select-mort/data/model_points.parquet --policies 1
 ```
 
 ## When a user asks about this

@@ -107,7 +107,7 @@ def _exported(tmp_path: Path, source: str) -> tuple[dict[str, Any], str]:
     out = tmp_path / "graph.json"
 
     result = runner.invoke(
-        app, ["calc-graph", str(model_path), str(points_path), "-o", str(out)]
+        app, ["audit", "export", str(model_path), str(points_path), "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output

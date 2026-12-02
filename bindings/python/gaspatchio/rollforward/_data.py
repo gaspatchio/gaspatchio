@@ -52,14 +52,14 @@ class CompiledData:
     def canonical_form(self) -> dict[str, Any]:
         """Return a stable, deterministic dict describing the model structure.
 
-        This is the compilation body the artifact's
-        ``gaspatchio_rollforward_ir`` facet publishes, less its ``schedule``:
-        exactly what :meth:`fingerprint` is taken over. Two compiled
+        This is the compilation body the artifact's ``rollforward:`` node
+        carries as its ``rollforward`` member, less its ``schedule``: exactly
+        what :meth:`fingerprint` is taken over. Two compiled
         rollforwards with the same Op chain (in the same order), same states,
         and same configuration produce equal canonical-form dicts, whatever
         schedule each was compiled on: the schedule is the data the machine
         runs over, not part of the machine. An operand is written as the
-        operation tree the facet carries -- ``{"op": "col", "name":
+        operation tree the node's body carries -- ``{"op": "col", "name":
         "premium"}`` -- so a rollforward reading ``prem`` where another reads
         ``premium`` has a different canonical form and, with it, a different
         fingerprint. An alias never reaches that tree: ``compile_rollforward``

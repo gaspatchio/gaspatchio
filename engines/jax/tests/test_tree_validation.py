@@ -92,7 +92,7 @@ def test_tree_and_public_json_preserve_refusals(domain: str, tmp_path: Path) -> 
     artifact = tmp_path / "artifact.json"
     artifact.write_text(json.dumps(document))
     result = CliRunner().invoke(
-        app, ["validate", str(artifact), "--engine", "jax", "--json"]
+        app, ["audit", "validate", str(artifact), "--engine", "jax", "--json"]
     )
     assert result.exit_code != 0, result.output
     report = json.loads(result.output)

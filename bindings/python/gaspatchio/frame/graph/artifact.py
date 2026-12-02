@@ -92,12 +92,18 @@ from .fingerprint import (
     selection_fingerprints,
     stamp_fingerprints,
 )
-from .graph_models import GraphExportConfig, ModelIdentity, NodeType, _document_root
+from .graph_models import (
+    ROLLFORWARD_SCHEDULE_ATTR,
+    GraphExportConfig,
+    ModelIdentity,
+    NodeType,
+    Provenance,
+    _document_root,
+)
 from .graph_utils import lies_outside_the_root, relative_to_root, source_location
 from .holes import Hole, holes_in
 from .op_json import op_node_to_json
-from .rollforward_ir import FACET_NAME as _ROLLFORWARD_IR_FACET
-from .rollforward_ir import rollforward_ir_for
+from .rollforward_ir import rollforward_body_for
 from .selection import selection_no_replay_can_make
 from .tiers import tier_of
 
@@ -207,6 +213,16 @@ _HOLE_CLOSES_WITH: Final[str] = (
 # RFC 3339 in UTC, with the Z designator and no numeric offset, so that two
 # artifacts' timestamps compare as written.
 _TIMESTAMP_FORMAT: Final[str] = "%Y-%m-%dT%H:%M:%SZ"
+
+# The columns a projection stamps as its axis rather than as a value of any
+# policy (``accessors/projection_frame.py``): ``num_proj_months``, the
+# boundary count every axis stamps and ``time_axis.periods`` names;
+# ``month``, the elapsed-months index a month-aligned axis stamps; and
+# ``step``, the index a fixed-step axis stamps. Each is fixed by the horizon
+# and the axis, so a product's basis leaves them out. The start and end
+# dates the projection stamps are not among them: on an axis running from
+# each policy's own inception they are the policy's, read from its columns.
+_AXIS_COLUMNS: Final[frozenset[str]] = frozenset({"num_proj_months", "month", "step"})
 
 # The facet carrying the engine's own rendering of a node's calculation, and
 # the engine that rendering is written in. It is a debugging convenience with
@@ -697,6 +713,8 @@ def build_artifact(  # noqa: PLR0913 — one parameter per thing the caller may 
             tier=_tier_of(graph, node),
             expr=_expr_of(graph, node, profile=profile),
             settings=_settings_of(graph, node),
+            payload=_state_graph_payload(graph, node),
+            machine=rollforward_body_for(graph, node),
             reads_assumptions=read_by_node.get(node.id, ()),
             narrowings=narrowed_by_node.get(node.id, ()),
             carries_values=enrichment is not None,
@@ -725,7 +743,6 @@ def build_artifact(  # noqa: PLR0913 — one parameter per thing the caller may 
         wired["source_location"] = _relative_to_source_root(
             wired["source_location"], root
         )
-    envelope_facets = _envelope_facets(graph, ledger, profile=profile)
     facets_used, facets_required = ledger.as_lists()
     # The steps that chose which rows the model values, each with its
     # predicate, what it read and both its digests, rooted like every other
@@ -803,7 +820,11 @@ def build_artifact(  # noqa: PLR0913 — one parameter per thing the caller may 
         ),
         "enrichment": enrichment,
         "policies": axis,
-        "facets": envelope_facets,
+        # Nothing this producer writes rides on the envelope as a whole: a
+        # compiled rollforward's machine, which once did, is its node's own
+        # ``rollforward`` member, in every profile, beside the identity it is
+        # a hash of.
+        "facets": {},
     }
     if selection:
         document[SELECTION_MEMBER] = selection
@@ -1211,43 +1232,6 @@ def _model_block(model: ModelIdentity) -> dict[str, Any]:
     return block
 
 
-def _envelope_facets(
-    graph: CalcGraph, ledger: FacetLedger, *, profile: str
-) -> dict[str, Any]:
-    """Return the facets the artifact carries as a whole rather than per node.
-
-    One of them, and it is where a compiled rollforward's own state machine
-    travels: every operation it applies, in the order it applies them, with
-    the expressions and the configuration each one takes. It rides in the
-    ``executable`` profile and nowhere else, because it is precisely what
-    that profile promises over ``audit`` -- what a consumer needs in order
-    to evaluate the model rather than only read it.
-
-    It is announced in ``facets_used`` and never in ``facets_required``.
-    Nothing in the base record means anything different for its being
-    there: the compilation's node carries its identity, what it reads and
-    the states it declares either way, so a consumer that does not know
-    this facet has lost the recipe rather than the record.
-
-    Args:
-        graph: The folded calculation graph, for the compilations it holds.
-        ledger: The artifact's facet declarations, so that a facet emitted
-            here is announced in the envelope by the same act.
-        profile: The conformance profile the artifact claims.
-
-    Returns:
-        The envelope's ``facets`` object, empty where the profile carries
-        none and where the model compiled no rollforward.
-    """
-    if profile != PROFILE_EXECUTABLE:
-        return {}
-    payload = rollforward_ir_for(graph)
-    if payload is None:
-        return {}
-    ledger.record(_ROLLFORWARD_IR_FACET)
-    return {_ROLLFORWARD_IR_FACET: facet(_ROLLFORWARD_IR_FACET, payload)}
-
-
 def _narrowings(graph: CalcGraph) -> dict[NodeId, tuple[dict[str, Any], ...]]:
     """Return how each node's reads were narrowed, keyed by the reading node.
 
@@ -1284,8 +1268,10 @@ def _narrowings(graph: CalcGraph) -> dict[NodeId, tuple[dict[str, Any], ...]]:
     aggregation, and which stored position a literal ``list.get`` read.
     A ``transformations`` array holds one entry per way a direct read was
     made (``edges.py``): a name read through two windows in one formula
-    writes two, strongest narrowing first, and every other read writes
-    exactly one -- the single strongest claim its reads support. A
+    writes two, strongest narrowing first; a name read at two periods writes
+    one per period, the period being computed (no ``offset``) first and then
+    each distance ascending; and every other read writes exactly one -- the
+    single strongest claim its reads support. A
     consumer must not read the count as a promise: the array is
     OpenLineage's, and a producer that classified each read separately
     would write one per read.
@@ -1337,18 +1323,15 @@ def _way(edge: GraphEdge, way: ReadWay) -> dict[str, Any]:
     of periods from the period being computed or ``"first"`` / ``"last"``,
     and ``position`` is the stored position a literal ``list.get`` named --
     both quoted from the operation's own attributes, never from an
-    expression's text (section 9). An ``offset`` belongs to a value read
-    that states no window: the way's own where the name was read at
-    several distances, one entry each, and otherwise the edge's, on the
-    way of the edge's own narrowing. The windowed ways each state their
-    own periods.
+    expression's text (section 9). A windowless way states the period it
+    read at as ``offset``, and states nothing for the period being computed:
+    a name read at ``t`` and at ``t-1`` writes one way with no ``offset``
+    and one with ``-1``, so an absent offset only ever means this period.
     """
     stated: dict[str, Any] = {"type": edge.relationship, "subtype": way.subtype}
     if way.window is None:
         if way.offset is not None:
             stated["offset"] = way.offset
-        elif way.subtype == edge.subtype and edge.offset is not None:
-            stated["offset"] = edge.offset
     elif isinstance(way.window, Periods):
         stated["periods"] = {"from": way.window.start, "to": way.window.end}
     else:
@@ -1841,7 +1824,9 @@ def _tree_of(graph: CalcGraph, node: GraphNode) -> OpNode | None:
     column of values handed over wholesale, a column nothing accounts for
     and one running state of a compiled rollforward are all one of two
     things -- data, or an absence -- and a tree on any of them would answer
-    a question that was never put to it.
+    a question that was never put to it. A state graph is not a column
+    either, and it does have a tree: the one call naming the product it
+    stands for, as a compiled rollforward's names its machine.
 
     Every kind answers here deliberately, and the walk ends in
     ``assert_never`` for the same reason ``tiers.py``'s does: a kind added
@@ -1860,7 +1845,7 @@ def _tree_of(graph: CalcGraph, node: GraphNode) -> OpNode | None:
     match node.kind:
         case NodeType.INPUT | NodeType.HOLE | NodeType.STATE:
             return None
-        case NodeType.COMPUTED | NodeType.ROLLFORWARD:
+        case NodeType.COMPUTED | NodeType.ROLLFORWARD | NodeType.STATE_GRAPH:
             tree = graph.op_trees.get(node.id)
             if tree is None:
                 msg = (
@@ -1969,6 +1954,73 @@ def _settings_of(graph: CalcGraph, node: GraphNode) -> dict[str, Any] | None:
     return dict(stated) if stated else None
 
 
+def _state_graph_payload(graph: CalcGraph, node: GraphNode) -> dict[str, Any] | None:
+    """Return section 17's payload a declared product's node carries, or None.
+
+    The members the declaration fixes, as the fold minted them, with the two
+    the frame decides: ``time_axis``, the axis the product was valued on,
+    named by the schedule its call carries; and ``basis``, the columns at the
+    roots of what its trees read (:func:`_basis`).
+    """
+    declared = node.data.state_graph
+    if node.kind is not NodeType.STATE_GRAPH or declared is None:
+        return None
+    tree = graph.op_trees.get(node.id)
+    if not isinstance(tree, Call):
+        return None
+    # The lowering package imports the op-tree, so importing it at module
+    # scope here would close a cycle.
+    from gaspatchio.frame.lowering.artefacts import (  # noqa: PLC0415 — import cycle
+        schedule_for,
+    )
+    from gaspatchio.frame.lowering.state_graph_fold import (  # noqa: PLC0415 — import cycle
+        time_axis_of,
+    )
+
+    schedule = schedule_for(str(dict(tree.attrs)[ROLLFORWARD_SCHEDULE_ATTR]))
+    return {
+        **declared,
+        "time_axis": time_axis_of(schedule),
+        "basis": _basis(graph, node),
+    }
+
+
+def _basis(graph: CalcGraph, node: GraphNode) -> list[str]:
+    """Return the columns at the roots of what a product's trees read, the horizon out.
+
+    Each read of the product's node is followed back through what it was
+    derived from to the columns the model was given -- one that arrived, or
+    one nothing accounts for -- in the order the trees first read them
+    (section 17). The projection's axis ends the walk -- its horizon and its
+    period index (:data:`_AXIS_COLUMNS`) -- which ``time_axis`` states, not a
+    value of the policy the product reads. Any other column the projection
+    stamped is walked through to the columns it was stamped from: a start
+    date on an axis from each policy's inception is that policy's inception
+    date, and two policies apart on it may value the product differently, so
+    the basis is never narrower than the rates.
+    """
+    roots: dict[str, None] = {}
+    seen: set[NodeId] = set()
+    pending = list(reversed(node.data.reads))
+    while pending:
+        node_id = pending.pop()
+        if node_id in seen:
+            continue
+        seen.add(node_id)
+        held = graph.nodes[node_id]
+        if (
+            held.data.provenance is Provenance.PROJECTION
+            and held.data.column in _AXIS_COLUMNS
+        ):
+            continue
+        if held.kind in {NodeType.INPUT, NodeType.HOLE}:
+            if held.data.column is not None:
+                roots.setdefault(held.data.column)
+            continue
+        pending.extend(reversed(held.data.reads))
+    return list(roots)
+
+
 def _wire_node(  # noqa: PLR0913 — one parameter per fact the record needs and the node does not hold; a config object here would be the parameter list under another name
     node: GraphNode,
     ledger: FacetLedger,
@@ -1976,6 +2028,8 @@ def _wire_node(  # noqa: PLR0913 — one parameter per fact the record needs and
     tier: OpTier | None,
     expr: dict[str, Any] | None,
     settings: dict[str, Any] | None,
+    payload: dict[str, Any] | None,
+    machine: dict[str, Any] | None,
     reads_assumptions: tuple[str, ...],
     narrowings: tuple[dict[str, Any], ...],
     carries_values: bool,
@@ -2052,6 +2106,13 @@ def _wire_node(  # noqa: PLR0913 — one parameter per fact the record needs and
     array would say a state machine with no states in it, which no
     compilation is.
 
+    ``rollforward`` is the machine itself, written on the same node and
+    absent on the same terms, in every profile. The compilation's identity
+    is a hash of it (section 12.1), so a node carrying the identity and not
+    the body would ask its reader to take the machine on trust; the audit
+    profile, whose whole claim is that it can be checked, carries it too.
+    It is written once: no facet restates it.
+
     ``extracts`` is written on a column that materialises a compilation's
     running balance, and the single case goes onto the wire as the object it
     is rather than as an array of one. The fold holds a sequence however many
@@ -2090,6 +2151,13 @@ def _wire_node(  # noqa: PLR0913 — one parameter per fact the record needs and
             accumulations that state a timing convention, and None on every
             other node -- including one whose accumulation is nested inside
             a larger formula, whose convention travels in the tree.
+        payload: Section 17's payload on a declared product's node, with its
+            axis and basis; None on every other node, which carries no
+            payload at all.
+        machine: A compiled rollforward's machine, as its compiled identity
+            is a hash of (section 16), on that compilation's node in every
+            profile; None on every other node, and on a compilation whose
+            compiled artefact this process cannot reach.
         reads_assumptions: The entries of the envelope's ``assumptions``
             section this node's own formula reads, by name. Empty for a
             node that reads none, and for one with no formula at all.
@@ -2148,6 +2216,11 @@ def _wire_node(  # noqa: PLR0913 — one parameter per fact the record needs and
     extracts = data.pop("extracts")
     states = data.pop("states")
     increments = data.pop("increments")
+    # Section 17's payload, written on a declared product's node from what the
+    # export completed (``payload``) and on no other node at all: an explicit
+    # null is a payload the schema refuses on a node whose kind does not
+    # claim one.
+    data.pop("state_graph")
     named = {
         "id": data.pop("id"),
         "column": data.pop("column"),
@@ -2187,12 +2260,20 @@ def _wire_node(  # noqa: PLR0913 — one parameter per fact the record needs and
         "source_location": data.pop("source_location"),
         "facets": facets,
     }
-    if expr is not None:
-        named["expr"] = expr
-    if states is not None:
-        named["states"] = states
-    if increments is not None:
-        named["increments"] = increments
+    # Each written only on the node that has an answer to it, and absent on
+    # every other: a null would be a claim the schema refuses on a node whose
+    # kind does not make it.
+    named |= {
+        field: stated
+        for field, stated in (
+            ("expr", expr),
+            ("states", states),
+            ("increments", increments),
+            ("rollforward", machine),
+            ("state_graph", payload),
+        )
+        if stated is not None
+    }
     # Everything the fold recorded that this function does not name itself,
     # and only that: a recorded field whose name collides with one written
     # above would otherwise replace it, and the reader would be handed the
@@ -2212,7 +2293,14 @@ def _extracted(stated: Sequence[Any] | None) -> dict[str, Any]:
     """
     if not stated:
         return {}
-    return {"extracts": stated[0] if len(stated) == 1 else list(stated)}
+    # A record carries only the members its quantity takes: a rollforward's
+    # balance is {compilation, state}, and an explicit null is a member the
+    # schema refuses.
+    written = [
+        {key: value for key, value in one.items() if value is not None}
+        for one in stated
+    ]
+    return {"extracts": written[0] if len(written) == 1 else written}
 
 
 def _only_the_enrichment_this_artifact_carries(

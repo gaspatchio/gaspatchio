@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio graph``: ``af.graph``'s questions, asked of an audit file at a shell.
+"""``gspio audit``: ``af.graph``'s questions, asked of an audit file at a shell.
 
 Each subcommand is one of ``af.graph``'s methods under its own name, answered
 from the file alone by the reader ``gaspatchio.graph.read_artifact`` returns.
@@ -43,12 +43,12 @@ def audit(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _graph(*arguments: str | Path) -> Result:
-    """Run ``gspio graph`` with ``arguments``."""
-    return runner.invoke(app, ["graph", *map(str, arguments)])
+    """Run ``gspio audit QUESTION`` with ``arguments``."""
+    return runner.invoke(app, ["audit", *map(str, arguments)])
 
 
 def _json(*arguments: str | Path) -> dict[str, Any]:
-    """Run ``gspio graph ... --json`` and return the answer it printed."""
+    """Run ``gspio audit ... --json`` and return the answer it printed."""
     result = _graph(*arguments, "--json")
     assert result.exit_code == 0, result.output
     return json.loads(result.stdout)
@@ -118,6 +118,23 @@ def test_the_json_carries_each_read_with_its_narrowing(audit: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("question", ["precedents", "dependents"])
+def test_one_hop_carries_the_node_s_own_reads_alone(audit: Path, question: str) -> None:
+    """A read between two precedents is none of the column's, and is not listed."""
+    af = _frame("valuation")
+    for column in af.columns:
+        answer = _json(question, audit, column)
+        node, found = answer["node"], set(answer["nodes"])
+        ends = {(read["source"], read["target"]) for read in answer["reads"]}
+
+        own = (
+            {(source, node) for source in found}
+            if question == "precedents"
+            else {(node, target) for target in found}
+        )
+        assert ends == own, column
+
+
 def test_output_file_stores_what_json_prints(audit: Path, tmp_path: Path) -> None:
     stored = tmp_path / "answer.json"
 
@@ -178,6 +195,19 @@ def test_fail_on_refuses_a_class_that_does_not_exist(audit: Path) -> None:
 
     assert result.exit_code == 2
     assert _needle("'dead', which is not a class") in _unwrapped(result.stderr)
+
+
+def test_keep_given_twice_keeps_both(audit: Path) -> None:
+    """``--keep a --keep b`` keeps both, as the comma form does.
+
+    The option was one string, so a second ``--keep`` silently replaced the
+    first and the first result was reported as unused.
+    """
+    repeated = _json("unused", audit, "--keep", "reserve", "--keep", "first_claim")
+    commas = _json("unused", audit, "--keep", "reserve,first_claim")
+
+    assert repeated["classes"]["kept"] == commas["classes"]["kept"]
+    assert "reserve@1" in repeated["classes"]["kept"]
 
 
 def test_keep_from_refuses_a_file_without_a_keep_array(

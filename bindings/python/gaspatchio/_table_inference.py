@@ -918,7 +918,7 @@ def build_describe_response(
     # per-period lists is what `list_columns` exists to replace: a
     # 10-column x 1200-period file produced ~900 KB of JSON, which
     # destroys the context of the agent that follows the documented
-    # `--output-file` then `describe --json` workflow.
+    # `run -o` then `describe --json` workflow.
     sample_rows = scalar_df.head(_SAMPLE_ROWS).to_dicts()
 
     return DescribeResponse(

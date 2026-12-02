@@ -203,7 +203,7 @@ def with_values(
 
     :func:`diff_with_results` in two steps, for a caller that has the change
     report in hand before it decides whether there are results to read --
-    ``gspio diff``, which reports two artifacts it cannot compare before it
+    ``gspio audit diff``, which reports two artifacts it cannot compare before it
     looks for a results file at all.
 
     Args:

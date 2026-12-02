@@ -177,7 +177,7 @@ test("conditional — pols_maturity at 12", async ({ page }) => {
   // sentence, whole, because it is the page's answer to the question asked.
   expect(index.branchesOf("pols_maturity@1")).toBeUndefined();
   await expect(proof.locator('[data-kind="note"] .text')).toHaveText(
-    "the export states only the branch that fired. Run calc-graph with --branches " +
+    "the export states only the branch that fired. Run gspio audit export with --branches " +
       "and this panel names it and shows what the other branch would have held.",
   );
   await expect(proof.locator('[data-kind="dead"]')).toHaveCount(0);
@@ -288,7 +288,7 @@ test("is anything unaccounted for", async ({ page }) => {
   );
   await expect(panel.locator("[data-hole]")).toHaveCount(0);
   // And the line the record's "what the file could not answer" rests on: this
-  // export was made without --output-file, and the tab says that rather than
+  // export was made without --results, and the tab says that rather than
   // leaving the row out.
   expect(index.artifact.model.results).toBeUndefined();
   await expect(panel.locator('[data-fact="model.results.path"] .fact-value')).toHaveText(

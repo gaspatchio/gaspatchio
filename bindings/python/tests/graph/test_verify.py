@@ -807,7 +807,7 @@ def test_a_document_that_is_no_graph_artifact_is_refused_in_one_sentence(
     given: dict[str, Any], said: str
 ) -> None:
     """Nothing in a JSON object that is not an audit file can agree or differ."""
-    with pytest.raises(ValueError, match="not a calculation-graph artifact") as refused:
+    with pytest.raises(ValueError, match="is not an audit file") as refused:
         verify_artifact(given)
 
     assert said in str(refused.value)

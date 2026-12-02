@@ -238,6 +238,7 @@ class DateFrameAccessor(BaseFrameAccessor):
         date_ranges_expr = lower_polars(ranges_node, context_for(self._frame)).alias(
             new_col_name
         )
+        self._frame._refuse_a_selection_over_a_fold(date_ranges_expr)  # noqa: SLF001 -- its own frame
 
         # 2. Add the list column to the DataFrame
         # Use a temporary name to avoid conflicts if new_col_name exists
@@ -411,6 +412,7 @@ class DateFrameAccessor(BaseFrameAccessor):
             "date.offset_by", (date_node,), (("duration", duration_str),)
         )
         result_expr = lower_polars(node, context_for(self._frame))
+        self._frame._refuse_a_selection_over_a_fold(result_expr)  # noqa: SLF001 -- its own frame
 
         # Determine the target column name
         target_col_name: str

@@ -1,0 +1,1366 @@
+{
+  "schema": "gaspatchio-graph/v0-preview.3",
+  "profile": "executable",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "producer": {
+    "name": "gaspatchio",
+    "version": "1.0.0",
+    "versions": {
+      "core_version": "1.0.0",
+      "extension_version": "1.0.0",
+      "polars_version": "1.42.1",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python_version": "3.13.0",
+      "extension_sha256": "sha256:35bfe91cc3ea62894614ee0594d4d83b907b9c23d36c9a3ff6b52bf0624730fd",
+      "imports": {}
+    }
+  },
+  "created_at": "2026-12-01T19:16:02Z",
+  "model": {
+    "label": null,
+    "source_path": "frozen_executable.py",
+    "source_sha": "sha256:f0272a597de2b0f5260a015d49ea3a668740a73476070c5154ee22e357d482bb",
+    "modules": [],
+    "git": null,
+    "model_points": {
+      "path": "book.parquet",
+      "fingerprint": "sha256:952f69c3d378afca1f08738e978d71a4d5d425e8a5b94a6e2d65d84bbeec4cc0"
+    },
+    "results": {
+      "path": "model.results.parquet",
+      "fingerprint": "sha256:3e083ff357aa6813e3183ecf30aea970722f824db8b7cd7ff2e137e1945b0455"
+    }
+  },
+  "graph_fingerprint": "sha256:5fea3e48f2444b6ae95cde4a3b39c60ec8b6da9ce8084d77d6897991d94aac3e",
+  "formulas_fingerprint": "sha256:4266f04a2ac75785ee27c72d6573acd953e3f976e089857c481f3ef6301f2ba6",
+  "book": {
+    "columns": [
+      "annual_premium",
+      "policy_id",
+      "qx_base",
+      "sum_assured"
+    ],
+    "digest": "sha256:00f2911bffe27f8cae4a28453998e9516e38a2b072a9b0c41f7f9b07a43abfc4"
+  },
+  "facets_used": [
+    "gaspatchio_column_transformation"
+  ],
+  "facets_required": [],
+  "nodes": [
+    {
+      "id": "policy_id",
+      "column": "policy_id",
+      "version": null,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b398b35427f0f53c4e58d7cef7eec6c65b1f946cfc1d9785381196ef10541a59",
+      "fingerprint": "sha256:78b37d7dd3523f7be5e475317b76036afa247a5657685f9f33267fd531412ef2",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        "E-001",
+        "E-002"
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "qx_base",
+      "column": "qx_base",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:86f2cec836bf75ed5b91a532ded36f9cbd0f528b3632fb42e6b37709e40a9059",
+      "fingerprint": "sha256:2040adf323ee6d9b30fc8bb620bb5614981abf54c4ea09f8e0a6094c3d7fd3db",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        0.0021,
+        0.0047
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "sum_assured",
+      "column": "sum_assured",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b643510e5bc2884efbc56ffc1b90fca82f7cc07abb692dd75abb3cf7d1f60b38",
+      "fingerprint": "sha256:c7d944982f89b2858870c74491fff1c28758dbead932cdaa6ba90157ec2b3778",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        150000.0,
+        60000.0
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "annual_premium",
+      "column": "annual_premium",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:5e3559f6e87b88652821f6ab5a9dea406dfb00ed6317057f35cfb2daf597eb34",
+      "fingerprint": "sha256:10b98cc0323fe215b04b26d862fa4fff149d9903bfa1ba27cfe655f04f745bfb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        380.0,
+        330.0
+      ],
+      "trace": [
+        null,
+        null
+      ]
+    },
+    {
+      "id": "projection_start_date@1",
+      "column": "projection_start_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:abc54200417b219580a8923e58620d462eec7556065f9edc6ea069526d196d8a",
+      "fingerprint": "sha256:f5cf8f7ccec97b6cbbfc40c3c215cf6508ddf1dde3db9e6551c69e22e4d1be09",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:15",
+      "facets": {},
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [],
+        "attrs": {
+          "frequency": "annual",
+          "until": null,
+          "until_value": null,
+          "valuation_date": null,
+          "start": "2025-12-31",
+          "n_periods": 5
+        }
+      },
+      "value_sample": [
+        "2025-12-31",
+        "2025-12-31"
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-12-31",
+            "result": "2025-12-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-12-31",
+            "result": "2025-12-31"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "projection_end_date@1",
+      "column": "projection_end_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:abc54200417b219580a8923e58620d462eec7556065f9edc6ea069526d196d8a",
+      "fingerprint": "sha256:f5cf8f7ccec97b6cbbfc40c3c215cf6508ddf1dde3db9e6551c69e22e4d1be09",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:15",
+      "facets": {},
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [],
+        "attrs": {
+          "frequency": "annual",
+          "until": null,
+          "until_value": null,
+          "valuation_date": null,
+          "start": "2025-12-31",
+          "n_periods": 5
+        }
+      },
+      "value_sample": [
+        "2030-12-31",
+        "2030-12-31"
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2030-12-31",
+            "result": "2030-12-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2030-12-31",
+            "result": "2030-12-31"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "num_proj_months@1",
+      "column": "num_proj_months",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:abc54200417b219580a8923e58620d462eec7556065f9edc6ea069526d196d8a",
+      "fingerprint": "sha256:f5cf8f7ccec97b6cbbfc40c3c215cf6508ddf1dde3db9e6551c69e22e4d1be09",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:15",
+      "facets": {},
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [],
+        "attrs": {
+          "frequency": "annual",
+          "until": null,
+          "until_value": null,
+          "valuation_date": null,
+          "start": "2025-12-31",
+          "n_periods": 5
+        }
+      },
+      "value_sample": [
+        6,
+        6
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "6",
+            "result": 6
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "6",
+            "result": 6
+          }
+        ]
+      ]
+    },
+    {
+      "id": "month@1",
+      "column": "month",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:abc54200417b219580a8923e58620d462eec7556065f9edc6ea069526d196d8a",
+      "fingerprint": "sha256:f5cf8f7ccec97b6cbbfc40c3c215cf6508ddf1dde3db9e6551c69e22e4d1be09",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:15",
+      "facets": {},
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [],
+        "attrs": {
+          "frequency": "annual",
+          "until": null,
+          "until_value": null,
+          "valuation_date": null,
+          "start": "2025-12-31",
+          "n_periods": 5
+        }
+      },
+      "value_sample": [
+        [
+          0,
+          12,
+          24,
+          36,
+          48,
+          60
+        ],
+        [
+          0,
+          12,
+          24,
+          36,
+          48,
+          60
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (6 periods)",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 12, 24, \u2025, 60]  (6 periods)",
+            "result": 0,
+            "shape": "6 periods \u00b7 first 0 \u00b7 last 60 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (6 periods)",
+            "comment": "a column the model's own projection axis mints: annual boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 12, 24, \u2025, 60]  (6 periods)",
+            "result": 0,
+            "shape": "6 periods \u00b7 first 0 \u00b7 last 60 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "qx@1",
+      "column": "qx",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.qx_base * 1.05 ** (af.month // 12)",
+      "reads": [
+        "qx_base",
+        "month@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:80d20a1dbbe86ae66f636354719f1cdcb59f74d4fa4e24a1668a0c8b7c7ccd6e",
+      "fingerprint": "sha256:45a413c9d7bcbcf61773c5db2abb3f5ac7e45a65aadaceb6a39b5bd8618daf91",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:18",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "qx_base",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "month@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "mul",
+        "left": {
+          "op": "col",
+          "name": "qx_base"
+        },
+        "right": {
+          "op": "binop",
+          "kind": "pow",
+          "left": {
+            "op": "lit",
+            "value": 1.05
+          },
+          "right": {
+            "op": "binop",
+            "kind": "floordiv",
+            "left": {
+              "op": "col",
+              "name": "month"
+            },
+            "right": {
+              "op": "lit",
+              "value": 12
+            }
+          }
+        }
+      },
+      "value_sample": [
+        [
+          0.0021,
+          0.002205,
+          0.00231525,
+          0.0024310125,
+          0.0025525631250000002,
+          0.0026801912812500005
+        ],
+        [
+          0.0047,
+          0.004935,
+          0.005181750000000001,
+          0.005440837500000001,
+          0.005712879375000001,
+          0.005998523343750002
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(qx_base) * (.when((1.05) > (0)).then(1.05.pow(month.eval((element()) // (12)))).otherwise(.when((1.05) == (0)).then(month.eval((element()) // (12)).eval(.when(element().is_null()).then(null).otherwise(.when((element()) > (0)).then(0).otherwise(.when((element()) == (0)).then(1).otherwise(NaN))))).otherwise(null)))"
+          },
+          {
+            "step": 2,
+            "expr": "((0.0021)) * (.when((1.05) > (0)).then(1.05.pow(([0, 12, 24, \u2025, 60]).eval((element()) // (12)))).otherwise(.when((1.05) == (0)).then(([0, 12, 24, \u2025, 60]).eval((element()) // (12)).eval(.when(element().is_null()).then(null).otherwise(.when((element()) > (0)).then(0).otherwise(.when((element()) == (0)).then(1).otherwise(NaN))))).otherwise(null)))  (6 periods)",
+            "values": {
+              "qx_base": 0.0021,
+              "month": "[0, 12, 24, \u2025, 60] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0.0021, 0.002205, 0.002315, \u2025, 0.00268]  (6 periods)",
+            "result": 0.0021,
+            "shape": "6 periods \u00b7 first 0.0021 \u00b7 last 0.00268 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(qx_base) * (.when((1.05) > (0)).then(1.05.pow(month.eval((element()) // (12)))).otherwise(.when((1.05) == (0)).then(month.eval((element()) // (12)).eval(.when(element().is_null()).then(null).otherwise(.when((element()) > (0)).then(0).otherwise(.when((element()) == (0)).then(1).otherwise(NaN))))).otherwise(null)))"
+          },
+          {
+            "step": 2,
+            "expr": "((0.0047)) * (.when((1.05) > (0)).then(1.05.pow(([0, 12, 24, \u2025, 60]).eval((element()) // (12)))).otherwise(.when((1.05) == (0)).then(([0, 12, 24, \u2025, 60]).eval((element()) // (12)).eval(.when(element().is_null()).then(null).otherwise(.when((element()) > (0)).then(0).otherwise(.when((element()) == (0)).then(1).otherwise(NaN))))).otherwise(null)))  (6 periods)",
+            "values": {
+              "qx_base": 0.0047,
+              "month": "[0, 12, 24, \u2025, 60] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0.0047, 0.004935, 0.005182, \u2025, 0.005999]  (6 periods)",
+            "result": 0.0047,
+            "shape": "6 periods \u00b7 first 0.0047 \u00b7 last 0.005999 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "in_force@1",
+      "column": "in_force",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.qx.projection.cumulative_survival(\n        rate_timing=\"beginning_of_period\"\n    )",
+      "reads": [
+        "qx@1"
+      ],
+      "reads_assumptions": [],
+      "settings": {
+        "start_at": 1.0,
+        "from_survival": false
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:89b7ea1ddf3b07c416561a93b30b77c4d0cfb511763c23b217242ed78f09b200",
+      "fingerprint": "sha256:e03f325704c3e3ca82627d54e2815ca1025d0d80ced8958aea6e2aa36866fe4e",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:19",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "qx@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": "first",
+                    "to": -1
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.cumulative_survival",
+        "args": [
+          {
+            "op": "col",
+            "name": "qx"
+          }
+        ],
+        "attrs": {
+          "start_at": 1.0,
+          "from_survival": false
+        }
+      },
+      "value_sample": [
+        [
+          1.0,
+          0.9979,
+          0.9956996305,
+          0.9933943369304848,
+          0.9909793828799777,
+          0.988449845449603
+        ],
+        [
+          1.0,
+          0.9953,
+          0.9903881944999999,
+          0.9852562504731496,
+          0.9798956313184658,
+          0.9742976057766539
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "qx.eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([0.0021, 0.002205, 0.002315, \u2025, 0.00268]).eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))  (6 periods)",
+            "values": {
+              "qx": "[0.0021, 0.002205, 0.002315, \u2025, 0.00268] (6 periods)"
+            },
+            "comment": "cumulative survival from qx: a running product of one minus each period's decrement across 6 periods, opening at 1.0"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 0.9979, 0.9957, \u2025, 0.98845]  (6 periods)",
+            "result": 1.0,
+            "shape": "6 periods \u00b7 first 1 \u00b7 last 0.98845 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "qx.eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([0.0047, 0.004935, 0.005182, \u2025, 0.005999]).eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))  (6 periods)",
+            "values": {
+              "qx": "[0.0047, 0.004935, 0.005182, \u2025, 0.005999] (6 periods)"
+            },
+            "comment": "cumulative survival from qx: a running product of one minus each period's decrement across 6 periods, opening at 1.0"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 0.9953, 0.990388, \u2025, 0.974298]  (6 periods)",
+            "result": 1.0,
+            "shape": "6 periods \u00b7 first 1 \u00b7 last 0.974298 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "claims@1",
+      "column": "claims",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.sum_assured * af.qx * af.in_force",
+      "reads": [
+        "sum_assured",
+        "qx@1",
+        "in_force@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:ee2b9c91a23695cd7ad8dca9f715553b2bc264107717784064a83b7c05c68681",
+      "fingerprint": "sha256:29d3b18fb92bc79e34f8b7a141767f4dbfc68b73d07ef5a3113d3a66e2e18bd8",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:22",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "qx@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "in_force@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "mul",
+        "left": {
+          "op": "binop",
+          "kind": "mul",
+          "left": {
+            "op": "col",
+            "name": "sum_assured"
+          },
+          "right": {
+            "op": "col",
+            "name": "qx"
+          }
+        },
+        "right": {
+          "op": "col",
+          "name": "in_force"
+        }
+      },
+      "value_sample": [
+        [
+          315.0,
+          330.055425,
+          345.7940354272688,
+          362.243107576083,
+          379.4306145562031,
+          397.38519865904044
+        ],
+        [
+          282.0,
+          294.70833,
+          307.9166416110225,
+          321.63714928102235,
+          335.8815325087121,
+          350.66081592065973
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "((sum_assured) * (qx)) * (in_force)"
+          },
+          {
+            "step": 2,
+            "expr": "(((150000)) * (([0.0021, 0.002205, 0.002315, \u2025, 0.00268]))) * (([1, 0.9979, 0.9957, \u2025, 0.98845]))  (6 periods)",
+            "values": {
+              "sum_assured": 150000.0,
+              "in_force": "[1, 0.9979, 0.9957, \u2025, 0.98845] (6 periods)",
+              "qx": "[0.0021, 0.002205, 0.002315, \u2025, 0.00268] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[315, 330.055, 345.794, \u2025, 397.385]  (6 periods)",
+            "result": 315.0,
+            "shape": "6 periods \u00b7 first 315 \u00b7 last 397.385 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "((sum_assured) * (qx)) * (in_force)"
+          },
+          {
+            "step": 2,
+            "expr": "(((60000)) * (([0.0047, 0.004935, 0.005182, \u2025, 0.005999]))) * (([1, 0.9953, 0.990388, \u2025, 0.974298]))  (6 periods)",
+            "values": {
+              "sum_assured": 60000.0,
+              "in_force": "[1, 0.9953, 0.990388, \u2025, 0.974298] (6 periods)",
+              "qx": "[0.0047, 0.004935, 0.005182, \u2025, 0.005999] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[282, 294.708, 307.917, \u2025, 350.661]  (6 periods)",
+            "result": 282.0,
+            "shape": "6 periods \u00b7 first 282 \u00b7 last 350.661 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "premium@1",
+      "column": "premium",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "when(af.month < 60).then(af.annual_premium * af.in_force).otherwise(0.0)",
+      "reads": [
+        "month@1",
+        "annual_premium",
+        "in_force@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:4e8b9cb95f40cb26c8f05ae99e511c7a83c498cbf357100d30019c17a21ca924",
+      "fingerprint": "sha256:db0c6966e854f4eecb9a2b6954e31dd9de7759f2dcc15ff6a94c1c190aef2af7",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:23",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "month@1",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "CONDITIONAL"
+                }
+              ]
+            },
+            {
+              "source": "annual_premium",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "in_force@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "when_then",
+        "cond": {
+          "op": "binop",
+          "kind": "lt",
+          "left": {
+            "op": "col",
+            "name": "month"
+          },
+          "right": {
+            "op": "lit",
+            "value": 60
+          }
+        },
+        "then": {
+          "op": "binop",
+          "kind": "mul",
+          "left": {
+            "op": "col",
+            "name": "annual_premium"
+          },
+          "right": {
+            "op": "col",
+            "name": "in_force"
+          }
+        },
+        "otherwise": {
+          "op": "lit",
+          "value": 0.0
+        }
+      },
+      "value_sample": [
+        [
+          380.0,
+          379.202,
+          378.36585959,
+          377.4898480335842,
+          376.5721654943915,
+          0.0
+        ],
+        [
+          330.0,
+          328.449,
+          326.828104185,
+          325.13456265613934,
+          323.36555833509374,
+          0.0
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": ".when((month) < (60)).then((annual_premium) * (in_force)).otherwise(0)"
+          },
+          {
+            "step": 2,
+            "expr": ".when((([0, 12, 24, \u2025, 60])) < (60)).then(((380)) * (([1, 0.9979, 0.9957, \u2025, 0.98845]))).otherwise(0)  (6 periods)",
+            "values": {
+              "annual_premium": 380.0,
+              "in_force": "[1, 0.9979, 0.9957, \u2025, 0.98845] (6 periods)",
+              "month": "[0, 12, 24, \u2025, 60] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[380, 379.202, 378.366, \u2025, 0]  (6 periods)",
+            "result": 380.0,
+            "shape": "6 periods \u00b7 first 380 \u00b7 last 0 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=5 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": ".when((month) < (60)).then((annual_premium) * (in_force)).otherwise(0)"
+          },
+          {
+            "step": 2,
+            "expr": ".when((([0, 12, 24, \u2025, 60])) < (60)).then(((330)) * (([1, 0.9953, 0.990388, \u2025, 0.974298]))).otherwise(0)  (6 periods)",
+            "values": {
+              "annual_premium": 330.0,
+              "in_force": "[1, 0.9953, 0.990388, \u2025, 0.974298] (6 periods)",
+              "month": "[0, 12, 24, \u2025, 60] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[330, 328.449, 326.828, \u2025, 0]  (6 periods)",
+            "result": 330.0,
+            "shape": "6 periods \u00b7 first 330 \u00b7 last 0 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=5 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "net_outgo@1",
+      "column": "net_outgo",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.claims - af.premium",
+      "reads": [
+        "claims@1",
+        "premium@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:10d942e0a0b9fbe780d6ff5f157d08bfe3d756f141e90f2a6879d3123c8a13ad",
+      "fingerprint": "sha256:fd730a594a6fa739146765cb8dfd7e2c5f7c48a3ce66483eb4671c1d1049b541",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:26",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "claims@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "premium@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "sub",
+        "left": {
+          "op": "col",
+          "name": "claims"
+        },
+        "right": {
+          "op": "col",
+          "name": "premium"
+        }
+      },
+      "value_sample": [
+        [
+          -65.0,
+          -49.146574999999984,
+          -32.57182416273122,
+          -15.246740457501232,
+          2.858449061811598,
+          397.38519865904044
+        ],
+        [
+          -48.0,
+          -33.74067000000002,
+          -18.911462573977474,
+          -3.4974133751169916,
+          12.51597417361836,
+          350.66081592065973
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(claims) - (premium)"
+          },
+          {
+            "step": 2,
+            "expr": "(([315, 330.055, 345.794, \u2025, 397.385])) - (([380, 379.202, 378.366, \u2025, 0]))  (6 periods)",
+            "values": {
+              "premium": "[380, 379.202, 378.366, \u2025, 0] (6 periods)",
+              "claims": "[315, 330.055, 345.794, \u2025, 397.385] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[-65, -49.1466, -32.5718, \u2025, 397.385]  (6 periods)",
+            "result": -65.0,
+            "shape": "6 periods \u00b7 first -65 \u00b7 last 397.385 \u00b7 \u2191 \u00b7 0 without a number \u00b7 4 negative (first at t=0)",
+            "pointer": "first sign change at t=4 (the first period whose sign differs from the period before it)",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(claims) - (premium)"
+          },
+          {
+            "step": 2,
+            "expr": "(([282, 294.708, 307.917, \u2025, 350.661])) - (([330, 328.449, 326.828, \u2025, 0]))  (6 periods)",
+            "values": {
+              "premium": "[330, 328.449, 326.828, \u2025, 0] (6 periods)",
+              "claims": "[282, 294.708, 307.917, \u2025, 350.661] (6 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[-48, -33.7407, -18.9115, \u2025, 350.661]  (6 periods)",
+            "result": -48.0,
+            "shape": "6 periods \u00b7 first -48 \u00b7 last 350.661 \u00b7 \u2191 \u00b7 0 without a number \u00b7 4 negative (first at t=0)",
+            "pointer": "first sign change at t=4 (the first period whose sign differs from the period before it)",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "reserve@1",
+      "column": "reserve",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.net_outgo.projection.prospective_value(\n        discount_rate=0.03, timing=\"end_of_period\"\n    )",
+      "reads": [
+        "net_outgo@1"
+      ],
+      "reads_assumptions": [],
+      "settings": {
+        "timing": "end_of_period",
+        "discount_kind": "rate"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:aaf33d347250ec749248fba1e30608a3838b440175952ff34365a1f02a693b73",
+      "fingerprint": "sha256:01e57cb8b78e5ecded6f871ae6a9a9a5065797f277bf5d7e079574782f8de265",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_executable.py:27",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "net_outgo@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": 0,
+                    "to": "last"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.prospective_value",
+        "args": [
+          {
+            "op": "col",
+            "name": "net_outgo"
+          },
+          {
+            "op": "lit",
+            "value": 0.03
+          }
+        ],
+        "attrs": {
+          "timing": "end_of_period",
+          "discount_kind": "rate"
+        }
+      },
+      "value_sample": [
+        [
+          182.48304969518287,
+          252.95754118603836,
+          309.6928424216195,
+          351.5554518569993,
+          377.3488558702105,
+          385.8108724845053
+        ],
+        [
+          205.6494690499377,
+          259.8189531214358,
+          301.35419171507897,
+          329.30628004050874,
+          342.68288181684096,
+          340.44739409772785
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "((net_outgo) * ((net_outgo.eval(0.970873786407767.pow(0.int_range(element().len())))) * (0.970873786407767)).eval(element().reverse()).eval(element().cum_sum()).eval(element().reverse())) / (net_outgo.eval(0.970873786407767.pow(0.int_range(element().len())))).list_null_from_hole_back(net_outgo)"
+          },
+          {
+            "step": 2,
+            "expr": "((([-65, -49.1466, -32.5718, \u2025, 397.385])) * ((([-65, -49.1466, -32.5718, \u2025, 397.385]).eval(0.970873786407767.pow(0.int_range(element().len())))) * (0.970873786407767)).eval(element().reverse()).eval(element().cum_sum()).eval(element().reverse())) / (([-65, -49.1466, -32.5718, \u2025, 397.385]).eval(0.970873786407767.pow(0.int_range(element().len())))).list_null_from_hole_back(([-65, -49.1466, -32.5718, \u2025, 397.385]))  (6 periods)",
+            "values": {
+              "net_outgo": "[-65, -49.1466, -32.5718, \u2025, 397.385] (6 periods)"
+            },
+            "comment": "the present value of net_outgo at each period and every period after it, discounted by 0.03, each period's cashflow falling at its end"
+          },
+          {
+            "step": 3,
+            "expr": "[182.483, 252.958, 309.693, \u2025, 385.811]  (6 periods)",
+            "result": 182.48304969518287,
+            "shape": "6 periods \u00b7 first 182.483 \u00b7 last 385.811 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "((net_outgo) * ((net_outgo.eval(0.970873786407767.pow(0.int_range(element().len())))) * (0.970873786407767)).eval(element().reverse()).eval(element().cum_sum()).eval(element().reverse())) / (net_outgo.eval(0.970873786407767.pow(0.int_range(element().len())))).list_null_from_hole_back(net_outgo)"
+          },
+          {
+            "step": 2,
+            "expr": "((([-48, -33.7407, -18.9115, \u2025, 350.661])) * ((([-48, -33.7407, -18.9115, \u2025, 350.661]).eval(0.970873786407767.pow(0.int_range(element().len())))) * (0.970873786407767)).eval(element().reverse()).eval(element().cum_sum()).eval(element().reverse())) / (([-48, -33.7407, -18.9115, \u2025, 350.661]).eval(0.970873786407767.pow(0.int_range(element().len())))).list_null_from_hole_back(([-48, -33.7407, -18.9115, \u2025, 350.661]))  (6 periods)",
+            "values": {
+              "net_outgo": "[-48, -33.7407, -18.9115, \u2025, 350.661] (6 periods)"
+            },
+            "comment": "the present value of net_outgo at each period and every period after it, discounted by 0.03, each period's cashflow falling at its end"
+          },
+          {
+            "step": 3,
+            "expr": "[205.649, 259.819, 301.354, \u2025, 340.447]  (6 periods)",
+            "result": 205.6494690499377,
+            "shape": "6 periods \u00b7 first 205.649 \u00b7 last 340.447 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 6."
+          }
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "qx_base",
+      "target": "qx@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "month@1",
+      "target": "qx@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "qx@1",
+      "target": "in_force@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "qx@1",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "in_force@1",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "month@1",
+      "target": "premium@1",
+      "relationship": "INDIRECT"
+    },
+    {
+      "source": "annual_premium",
+      "target": "premium@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "in_force@1",
+      "target": "premium@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "claims@1",
+      "target": "net_outgo@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "premium@1",
+      "target": "net_outgo@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "net_outgo@1",
+      "target": "reserve@1",
+      "relationship": "DIRECT"
+    }
+  ],
+  "assumptions": [],
+  "holes": [],
+  "boundaries": [],
+  "sources": [
+    {
+      "path": "frozen_executable.py",
+      "fingerprint": "sha256:f0272a597de2b0f5260a015d49ea3a668740a73476070c5154ee22e357d482bb",
+      "payload": {
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n# ruff: noqa: INP001\n\n\"\"\"An annual term reserve, exported with the calculation itself in the record.\"\"\"\n\nimport datetime\n\nfrom gaspatchio import ActuarialFrame, when\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Value each policy's future claims less premiums, year by year.\"\"\"\n    af = af.projection.set(\n        start_date=datetime.date(2025, 12, 31), n_periods=5, frequency=\"annual\"\n    )\n    af.qx = af.qx_base * 1.05 ** (af.month // 12)\n    af.in_force = af.qx.projection.cumulative_survival(\n        rate_timing=\"beginning_of_period\"\n    )\n    af.claims = af.sum_assured * af.qx * af.in_force\n    af.premium = (\n        when(af.month < 60).then(af.annual_premium * af.in_force).otherwise(0.0)\n    )\n    af.net_outgo = af.claims - af.premium\n    af.reserve = af.net_outgo.projection.prospective_value(\n        discount_rate=0.03, timing=\"end_of_period\"\n    )\n    return af\n"
+      }
+    }
+  ],
+  "enrichment": {
+    "policy_id": "E-001",
+    "aggregation": null,
+    "periods": null,
+    "filter": null
+  },
+  "policies": [
+    {
+      "policy_id": "E-001",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 0 of 2 in book.parquet, selected by ':10'"
+    },
+    {
+      "policy_id": "E-002",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 1 of 2 in book.parquet, selected by ':10'"
+    }
+  ],
+  "facets": {},
+  "document_digest": "sha256:43580d1d4f942f669b7396b52ac621afba976ff715ed54f2e86ca299d5e92ff2"
+}

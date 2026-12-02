@@ -1,3 +1,4 @@
 # Generated model points (too large for repo)
 *.parquet
+comparison_*.csv
 !.gitignore

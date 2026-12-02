@@ -2,17 +2,17 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio graph``: the questions ``af.graph`` answers, asked of an audit file.
+"""``gspio audit``'s questions: the ones ``af.graph`` answers, asked of an audit file.
 
 A reviewer handed the audit file a run wrote asks it four things: what is
 behind this reserve, what moves if this input moves, which calculations does
 nothing use, and, for each arrow, which period does it read. Each subcommand
 is one of ``af.graph``'s questions under its own name, answered by the same
 walk over the file (:func:`gaspatchio.graph.read_artifact`), so a reviewer
-who knows ``af.graph.trace`` already knows ``gspio graph trace``.
+who knows ``af.graph.trace`` already knows ``gspio audit trace``.
 
 Text by default, ``--json`` for the same answer as JSON on stdout, and
-``--output-file`` to store that JSON. The exit status is ``2`` where the file
+``-o/--output`` to store that JSON. The exit status is ``2`` where the file
 cannot be read or the column is not in it, and ``1`` only where ``unused
 --fail-on`` names a class that is not empty.
 """
@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Final, NoReturn
 
 import typer
 
+from ._cli_contract import JsonOutput, Status, exits, refuse_one_file_named_twice
 from ._output_target import no_place_for_a_file
 from ._shown import shown, spelled, terminal_console
 from .frame.graph.lineage import UNUSED_CLASSES
@@ -36,8 +37,6 @@ if TYPE_CHECKING:
 
     from .frame.graph.lineage import Unused
 
-_EXIT_FOUND: Final = 1
-_EXIT_UNREADABLE: Final = 2
 _FACET: Final = "gaspatchio_column_transformation"
 _MINUS: Final = "\u2212"
 _ELLIPSIS: Final = "\u2026"
@@ -61,14 +60,15 @@ graph_app = typer.Typer(
 # reads off the annotation is this object, and an alias of one is a type to
 # the checkers and a call to the interpreter.
 _ARTIFACT = typer.Argument(
-    help="The audit file gspio calc-graph wrote", show_default=False
+    help="The audit file gspio audit export wrote",
+    metavar="AUDIT_FILE",
+    show_default=False,
 )
 _COLUMN = typer.Argument(
     help="A column name (its live definition) or an explicit column@ordinal",
     show_default=False,
 )
-_JSON = typer.Option("--json", "-j", help="Print the answer as JSON instead of text")
-_OUTPUT = typer.Option("--output-file", "-o", help="Also store the answer as JSON here")
+_OUTPUT = typer.Option("--output", "-o", help="Also store the answer as JSON here")
 _DEPTH = typer.Option(
     "--depth",
     min=0,
@@ -80,20 +80,20 @@ _DEPTH = typer.Option(
 # --- the subcommands ----------------------------------------------------------
 
 
-@graph_app.command("precedents")
+@graph_app.command("precedents", epilog=exits())
 def precedents(
     artifact: Annotated[Path, _ARTIFACT],
     column: Annotated[str, _COLUMN],
     *,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """Name what one column's own formula read, and how it read each.
 
     [bold green]Example:[/bold green]
-        gspio graph precedents audit.json pv_net_cf
+        gspio audit precedents audit.json pv_net_cf
     """
-    document, read = _read(artifact)
+    document, read = _read(artifact, output_file)
     node = _node_named(document, column)
     found = _answer(lambda: document.precedents(column))
     lines = [f"  {shown(one)}{_how(read, one, node)}" for one in found]
@@ -111,20 +111,20 @@ def precedents(
     )
 
 
-@graph_app.command("dependents")
+@graph_app.command("dependents", epilog=exits())
 def dependents(
     artifact: Annotated[Path, _ARTIFACT],
     column: Annotated[str, _COLUMN],
     *,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """Name what reads one column, or a running balance it materialises.
 
     [bold green]Example:[/bold green]
-        gspio graph dependents audit.json mort_rate
+        gspio audit dependents audit.json mort_rate
     """
-    document, read = _read(artifact)
+    document, read = _read(artifact, output_file)
     node = _node_named(document, column)
     found = _answer(lambda: document.dependents(column))
     lines = [f"  {shown(reader)}{_how_read(read, reader, node)}" for reader in found]
@@ -143,13 +143,13 @@ def dependents(
     )
 
 
-@graph_app.command("trace")
+@graph_app.command("trace", epilog=exits())
 def trace(
     artifact: Annotated[Path, _ARTIFACT],
     column: Annotated[str, _COLUMN],
     *,
     depth: Annotated[int | None, _DEPTH] = None,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """Show everything behind one column, each node after everything it reads.
@@ -159,10 +159,10 @@ def trace(
     (first...t), a stored position, or a key or condition read.
 
     [bold green]Example:[/bold green]
-        gspio graph trace audit.json pv_net_cf
-        gspio graph trace audit.json pv_net_cf --depth 2 --json
+        gspio audit trace audit.json pv_net_cf
+        gspio audit trace audit.json pv_net_cf --depth 2 --json
     """
-    document, read = _read(artifact)
+    document, read = _read(artifact, output_file)
     node = _node_named(document, column)
     found = _answer(lambda: document.trace(column, depth=depth))
     _say(
@@ -186,7 +186,7 @@ def trace(
     )
 
 
-@graph_app.command("affected")
+@graph_app.command("affected", epilog=exits())
 def affected(  # noqa: PLR0913 -- a command's options are its arguments
     artifact: Annotated[Path, _ARTIFACT],
     column: Annotated[
@@ -205,16 +205,16 @@ def affected(  # noqa: PLR0913 -- a command's options are its arguments
         ),
     ] = None,
     depth: Annotated[int | None, _DEPTH] = None,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """Show everything that moves if one column, or one assumption table, moves.
 
     [bold green]Example:[/bold green]
-        gspio graph affected audit.json mort_rate
-        gspio graph affected audit.json --assumption mortality
+        gspio audit affected audit.json mort_rate
+        gspio audit affected audit.json --assumption mortality
     """
-    document, read = _read(artifact)
+    document, read = _read(artifact, output_file)
     found = _answer(
         lambda: document.affected(column, assumption=assumption, depth=depth)
     )
@@ -242,15 +242,18 @@ def affected(  # noqa: PLR0913 -- a command's options are its arguments
     _store(payload, json_output=json_output, output_file=output_file)
 
 
-@graph_app.command("unused")
+@graph_app.command("unused", epilog=exits(Status.FINDING))
 def unused(  # noqa: PLR0913 -- a command's options are its arguments
     artifact: Annotated[Path, _ARTIFACT],
     *,
     keep: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option(
             "--keep",
-            help="Comma-separated columns that are results, set aside as kept",
+            help=(
+                "Columns that are results, set aside as kept: comma-separated, "
+                "or the option given once for each"
+            ),
         ),
     ] = None,
     keep_from: Annotated[
@@ -268,7 +271,7 @@ def unused(  # noqa: PLR0913 -- a command's options are its arguments
             "e.g. superseded,terminal",
         ),
     ] = None,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """List every calculation nothing reads, each under the one class it is.
@@ -281,12 +284,18 @@ def unused(  # noqa: PLR0913 -- a command's options are its arguments
     Name the results with --keep or --keep-from and they move to kept.
 
     [bold green]Example:[/bold green]
-        gspio graph unused audit.json
-        gspio graph unused audit.json --keep pv_net_cf,reserve --fail-on superseded
+        gspio audit unused audit.json
+        gspio audit unused audit.json --keep pv_net_cf,reserve --fail-on superseded
     """
-    document, _ = _read(artifact)
+    refuse_one_file_named_twice(
+        [("--output", output_file)], [("--keep-from", keep_from)]
+    )
+    document, _ = _read(artifact, output_file)
     failing = _classes(fail_on)
-    kept = [*_names(keep), *_kept_in(keep_from)]
+    kept = [
+        *(name for listed in keep or () for name in _names(listed)),
+        *_kept_in(keep_from),
+    ]
     found = _answer(lambda: document.unused(kept))
     counts = found.counts
     failed = [name for name in failing if counts[name]]
@@ -310,22 +319,22 @@ def unused(  # noqa: PLR0913 -- a command's options are its arguments
         err_console.print(
             f"[red]--fail-on: {', '.join(f'{counts[n]} {n}' for n in failed)}.[/red]"
         )
-        raise typer.Exit(_EXIT_FOUND)
+        raise typer.Exit(Status.FINDING)
 
 
-@graph_app.command("holes")
+@graph_app.command("holes", epilog=exits())
 def holes(
     artifact: Annotated[Path, _ARTIFACT],
     *,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """Name the columns the audit file says its model cannot account for.
 
     [bold green]Example:[/bold green]
-        gspio graph holes audit.json
+        gspio audit holes audit.json
     """
-    document, _ = _read(artifact)
+    document, _ = _read(artifact, output_file)
     found = document.holes()
     lines = [
         f"  {shown(hole.column)}: {shown(hole.reason)}. {shown(hole.hint)}"
@@ -345,19 +354,19 @@ def holes(
     _store(payload, json_output=json_output, output_file=output_file)
 
 
-@graph_app.command("tiers")
+@graph_app.command("tiers", epilog=exits())
 def tiers(
     artifact: Annotated[Path, _ARTIFACT],
     *,
-    json_output: Annotated[bool, _JSON] = False,
+    json_output: JsonOutput = False,
     output_file: Annotated[Path | None, _OUTPUT] = None,
 ) -> None:
     """Count the model's calculations at each tier, and name the ones not core.
 
     [bold green]Example:[/bold green]
-        gspio graph tiers audit.json
+        gspio audit tiers audit.json
     """
-    document, _ = _read(artifact)
+    document, _ = _read(artifact, output_file)
     census = _answer(document.tiers)
     counts = census.counts
     lines = [
@@ -388,8 +397,13 @@ def tiers(
 # --- reading, and refusing ----------------------------------------------------
 
 
-def _read(artifact: Path) -> tuple[GraphDocument, _Read]:
-    """Return the audit file read, or say why it could not be and exit 2."""
+def _read(artifact: Path, output_file: Path | None) -> tuple[GraphDocument, _Read]:
+    """Return the audit file read, or say why it could not be and exit 2.
+
+    An ``-o`` naming the audit file itself is refused first: the answer
+    stored there would replace the file it is an answer about.
+    """
+    refuse_one_file_named_twice([("--output", output_file)], [("AUDIT_FILE", artifact)])
     try:
         document = read_artifact(artifact)
     except (OSError, ValueError) as error:
@@ -413,7 +427,7 @@ def _answer[T](question: Callable[[], T]) -> T:
 def _refuse(message: str) -> NoReturn:
     """Print ``message`` on stderr and exit with the unreadable status."""
     err_console.print(f"[red]{shown(message, lines=True)}[/red]")
-    raise typer.Exit(_EXIT_UNREADABLE)
+    raise typer.Exit(Status.NO_ANSWER)
 
 
 def _names(listed: str | None) -> list[str]:
@@ -449,6 +463,11 @@ def _kept_in(path: Path | None) -> list[str]:
     return list(listed)
 
 
+# Tiers whose nodes' reads are claimed at the period being computed without
+# being seen there (section 9), so an entry with no offset states no period.
+_PERIODS_UNSEEN = frozenset({"engine_native", "opaque"})
+
+
 class _Read:
     """How each node of the file read each of its reads, as the file states it.
 
@@ -458,14 +477,17 @@ class _Read:
     is, never off a formula's text.
     """
 
-    __slots__ = ("_reads", "_ways")
+    __slots__ = ("_reads", "_unseen", "_ways")
 
     def __init__(self, document: GraphDocument) -> None:
         """Index every node's reads and the narrowing of each."""
         self._reads: dict[str, tuple[str, ...]] = {}
         self._ways: dict[tuple[str, str], list[Mapping[str, Any]]] = {}
+        self._unseen: set[str] = set()
         for node in document.document["nodes"]:
             self._reads[node["id"]] = tuple(node["reads"])
+            if node.get("tier") in _PERIODS_UNSEEN:
+                self._unseen.add(node["id"])
             facet = (node.get("facets") or {}).get(_FACET) or {}
             for read in facet.get("reads") or ():
                 self._ways[(read["source"], node["id"])] = list(
@@ -479,6 +501,15 @@ class _Read:
     def ways(self, source: str, target: str) -> Sequence[Mapping[str, Any]]:
         """Return how ``target`` read ``source``: one entry per way it was read."""
         return self._ways.get((source, target), ())
+
+    def sees_periods(self, node_id: str) -> bool:
+        """Return whether an entry ``node_id`` leaves without an offset means ``t``.
+
+        Not on a node holding engine text or an identifier nothing can
+        classify: the names such text declares are claimed at the period
+        being computed whatever periods it reaches (section 9).
+        """
+        return node_id not in self._unseen
 
 
 # --- saying it ----------------------------------------------------------------
@@ -502,7 +533,7 @@ def _store(
         typer.echo(text)
     if output_file is None:
         return
-    why = no_place_for_a_file("--output-file", output_file)
+    why = no_place_for_a_file("--output", output_file)
     if why is not None:
         _refuse(f"The answer was reached but not stored: {why}")
     try:
@@ -523,11 +554,20 @@ def _payload(  # noqa: PLR0913 -- one answer, and everything it is stated with
 ) -> dict[str, Any]:
     """Return one lineage answer as JSON: the nodes, and the reads between them.
 
-    ``reads`` holds every read whose two ends are both in the answer or are
-    the node asked about, each with the narrowing the file states for it.
+    For ``precedents`` and ``dependents``, one hop, ``reads`` holds the node's
+    own reads alone: what it read, or what read it. A read of one precedent
+    by another is no read of the node's, and an agent took such a
+    precedent's offset of -1 for the column's own. For the cones, ``trace``
+    and ``affected``, it holds every read whose two ends are both in the
+    answer or are the node asked about. Each read carries the narrowing the
+    file states for it.
     """
     within = {*found, *([node] if node is not None else [])}
     targets = [*found, *([node] if node is not None and node not in found else [])]
+    if node is not None and question == "precedents":
+        within, targets = set(found), [node]
+    elif node is not None and question == "dependents":
+        within, targets = {node}, list(found)
     return {
         "question": question,
         "artifact": str(document.path),
@@ -565,8 +605,18 @@ def _cone_lines(read: _Read, found: Sequence[str]) -> list[str]:
 
 
 def _how(read: _Read, source: str, target: str) -> str:
-    """Return how ``target`` read ``source``, as a short label, or nothing."""
-    parts = list(dict.fromkeys(_label(way) for way in read.ways(source, target)))
+    """Return how ``target`` read ``source``, as a short label, or nothing.
+
+    A read of the period being computed is ordinarily left unsaid, but not
+    beside a read of the same column at another period: ``(t-1)`` alone
+    would say the formula read last period only, so it is ``(t; t-1)``.
+    """
+    ways = read.ways(source, target)
+    shifted = any(isinstance(way.get("offset"), int) for way in ways)
+    # An engine fragment's entry without an offset states no period, so it
+    # is never named `t`, beside a shift or not.
+    naming_t = shifted and read.sees_periods(target)
+    parts = list(dict.fromkeys(_label(way, beside_a_shift=naming_t) for way in ways))
     said = [part for part in parts if part]
     # A narrowing's kind is text the file states, as much as an id is.
     return f" ({shown('; '.join(said))})" if said else ""
@@ -577,11 +627,26 @@ def _how_read(read: _Read, reader: str, node: str) -> str:
     return _how(read, node, reader)
 
 
-def _label(way: Mapping[str, Any]) -> str:
-    """Return the period, window or position one narrowing states, and its kind."""
+def _label(way: Mapping[str, Any], *, beside_a_shift: bool = False) -> str:
+    """Return the period, window or position one narrowing states, and its kind.
+
+    ``beside_a_shift`` names the period being computed, ``t``, on a direct
+    transformation that states none of the three, for a read that also
+    states an offset on another of its narrowings. An aggregation with no
+    window is the file saying its window cannot be written, so it is given
+    no period: ``t`` there would claim a read the formula need not make.
+    """
     parts: list[str] = []
     if isinstance(way.get("offset"), int):
         parts.append(_bound(way["offset"]))
+    elif (
+        beside_a_shift
+        and way.get("type") == "DIRECT"
+        and way.get("subtype") == "TRANSFORMATION"
+        and "periods" not in way
+        and "position" not in way
+    ):
+        parts.append(_bound(0))
     periods = way.get("periods")
     if isinstance(periods, dict):
         parts.append(

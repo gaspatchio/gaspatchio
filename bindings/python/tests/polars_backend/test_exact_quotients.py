@@ -10,7 +10,7 @@ its reciprocal instead of dividing: ``135.021 / 1000`` is
 formulas met that kernel depended on the engine and on how it split the rows:
 a list column over a literal always (inside ``list.eval``), a per-policy or
 per-period column over a literal or a constant column on the in-memory engine
--- the one ``profile()``, and so ``gspio run-model --mode debug``, runs -- and
+-- the one ``profile()``, and so ``gspio run --mode debug``, runs -- and
 on streaming too once a frame was portfolio-sized. So the same formula gave
 different floats by mode and by size. Every numeric quotient now goes through
 one kernel that divides each element by its own divisor. A scalar base raised

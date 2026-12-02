@@ -271,3 +271,74 @@ pub fn curve_eval(
 ) -> PolarsResult<Series> {
     gaspatchio_core_lib::polars_functions::curve_eval::curve_eval(inputs, &kwargs)
 }
+
+/// Output type for multistate_clock: a struct of per-period lists over
+/// `t = 0 .. T` -- occupancy per state, cashflow per payment, held reserve per
+/// state and payment -- and per payment the value at the starting cell, named
+/// as the kernel names them, so the lazy schema resolves before a row is read.
+fn multistate_clock_output(
+    _input_fields: &[Field],
+    kwargs: gaspatchio_core_lib::polars_functions::MultistateClockKwargs,
+) -> PolarsResult<Field> {
+    let list = DataType::List(Box::new(DataType::Float64));
+    let n_states = kwargs.n_states;
+    let n_pay = kwargs.payments.len();
+    let occ = (0..n_states).map(|i| Field::new(format!("occ_{i}").into(), list.clone()));
+    let cf = (0..n_pay).map(|p| Field::new(format!("cf_{p}").into(), list.clone()));
+    let held = (0..n_states).flat_map(|i| {
+        let list = list.clone();
+        (0..n_pay).map(move |p| Field::new(format!("held_{i}_{p}").into(), list.clone()))
+    });
+    let v0 = (0..n_pay).map(|p| Field::new(format!("v0_{p}").into(), DataType::Float64));
+    let fields: Vec<Field> = occ.chain(cf).chain(held).chain(v0).collect();
+    Ok(Field::new(
+        PlSmallStr::from_static("multistate_clock"),
+        DataType::Struct(fields),
+    ))
+}
+
+/// PyO3 wrapper for multistate_clock -- the forward and backward fold over a
+/// state graph whose states may count the periods spent in them.
+#[polars_expr(output_type_func_with_kwargs = multistate_clock_output)]
+pub fn multistate_clock(
+    inputs: &[Series],
+    kwargs: gaspatchio_core_lib::polars_functions::MultistateClockKwargs,
+) -> PolarsResult<Series> {
+    gaspatchio_core_lib::polars_functions::multistate_clock(inputs, &kwargs)
+}
+
+/// Output type for multistate_clock_cells: a struct of lists, every cell the
+/// fold summed -- `lives__{s}` per state and `lives__lane`, then per payment
+/// `value__{p}__{s}` per state and `value__{p}__lane` -- named and ordered as
+/// the kernel names them, so the lazy schema resolves before a row is read.
+fn multistate_clock_cells_output(
+    _input_fields: &[Field],
+    kwargs: gaspatchio_core_lib::polars_functions::MultistateClockKwargs,
+) -> PolarsResult<Field> {
+    let list = DataType::List(Box::new(DataType::Float64));
+    let n_states = kwargs.n_states;
+    let n_pay = kwargs.payments.len();
+    let field = |name: String| Field::new(name.into(), list.clone());
+    let mut fields: Vec<Field> = (0..n_states)
+        .map(|s| field(format!("lives__{s}")))
+        .collect();
+    fields.push(field("lives__lane".to_string()));
+    for p in 0..n_pay {
+        fields.extend((0..n_states).map(|s| field(format!("value__{p}__{s}"))));
+        fields.push(field(format!("value__{p}__lane")));
+    }
+    Ok(Field::new(
+        PlSmallStr::from_static("multistate_clock_cells"),
+        DataType::Struct(fields),
+    ))
+}
+
+/// PyO3 wrapper for multistate_clock_cells -- the state-graph fold's inputs,
+/// answered with every cell's lives and every cell's value per payment.
+#[polars_expr(output_type_func_with_kwargs = multistate_clock_cells_output)]
+pub fn multistate_clock_cells(
+    inputs: &[Series],
+    kwargs: gaspatchio_core_lib::polars_functions::MultistateClockKwargs,
+) -> PolarsResult<Series> {
+    gaspatchio_core_lib::polars_functions::multistate_clock_cells(inputs, &kwargs)
+}

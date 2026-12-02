@@ -80,7 +80,8 @@ def _export(tmp_path: Path, *extra: str) -> tuple[dict[str, Any], pl.DataFrame]:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "-o",

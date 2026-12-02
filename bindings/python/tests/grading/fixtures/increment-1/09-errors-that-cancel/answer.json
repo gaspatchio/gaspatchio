@@ -1,0 +1,85 @@
+{
+ "about": "Policy 101's claims are 5.00 high at period 3 and 5.00 low at period 7. The policy's total is right.",
+ "design_row": "two errors that cancel in a policy's total",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "94.4%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [
+  "N2"
+ ],
+ "also": [
+  "N3"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 2,
+  "N3": 2
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "94.4%",
+  "deciding": "N1",
+  "deciding_count": 2
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N3"
+  ],
+  "match_share": 0.9444444444444444,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 36,
+   "match": 34,
+   "within_tolerance": 0,
+   "over_tolerance": 2,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [
+    [
+     "claims",
+     3
+    ],
+    [
+     "claims",
+     7
+    ]
+   ],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims"
+   ],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

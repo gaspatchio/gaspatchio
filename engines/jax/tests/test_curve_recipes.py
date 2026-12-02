@@ -8,7 +8,7 @@ A Smith-Wilson or Svensson curve carries ``interpolation: "linear"`` beside its
 parametric block, because its knots are what it was fitted to. Read as a line
 between those knots it answers a different curve under the same digest
 (section 11.1.31), so this engine refuses it by name at inspection and at the
-run alike, on either reading of the curve. A plain knot curve is unaffected.
+run alike, on every site a curve lowers. A plain knot curve is unaffected.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from gaspatchio.engines import engine_named
 from gaspatchio.engines.protocol import FrameSink
 from gaspatchio.engines.report import EngineRefusal
 from gaspatchio.frame.graph import GraphExporter
+from gaspatchio.multistate import StateGraph
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -63,6 +64,7 @@ BOOK = pl.DataFrame(
     {
         "policy_id": [1, 2, 3],
         "term_months": [6, 6, 6],
+        "months_on_claim": [1, 2, 3],
         "benefit": [100.0, 200.0, 150.0],
         "tt": [0.5, 2.0, 12.0],
     }
@@ -90,9 +92,79 @@ def _in_a_discount_factor(af: Any, curve: Curve) -> Any:  # noqa: ANN401
     return af
 
 
+def _product(
+    af: Any,  # noqa: ANN401
+    *,
+    name: str,
+    rate: Any = 0.1,  # noqa: ANN401
+    pattern: Any = None,  # noqa: ANN401
+    entry: Any = None,  # noqa: ANN401
+) -> tuple[Any, StateGraph]:
+    g = StateGraph(name, states=["healthy", "sick", "gone"])
+    g.clock("sick")
+    if entry is not None:
+        g.at_entry("sick", entry, name="e")
+    g.probability("healthy", "sick", 0.2)
+    g.probability("sick", "gone", rate)
+    g.pays(
+        af.benefit,
+        while_in="sick",
+        timing="end_of_period",
+        name="benefit",
+        pattern=pattern,
+    )
+    return af, g
+
+
+def _in_a_rate(af: Any, curve: Curve) -> Any:  # noqa: ANN401
+    af = _timeline(af)
+    af, g = _product(af, name="rate", rate=curve.spot_rate(af.tt) * 0.1)
+    af.z = g.occupancy(af, state="sick")
+    return af
+
+
+def _in_a_pattern(af: Any, curve: Curve) -> Any:  # noqa: ANN401
+    af = _timeline(af)
+    af, g = _product(af, name="pattern", pattern=curve.spot_rate(af.tt))
+    af.z = g.cashflow(af, "benefit")
+    return af
+
+
+def _in_an_entry(af: Any, curve: Curve) -> Any:  # noqa: ANN401
+    af = _timeline(af)
+    af, g = _product(af, name="entry", entry=curve.spot_rate(af.tt))
+    af.z = g.occupancy(af, state="sick")
+    return af
+
+
+def _in_a_seed(af: Any, curve: Curve) -> Any:  # noqa: ANN401
+    af = _timeline(af)
+    af, g = _product(af, name="seed", entry=af.tt)
+    af.z = g.occupancy(
+        af,
+        state="sick",
+        given="sick",
+        time_in=af.months_on_claim,
+        entry={"e": curve.spot_rate(af.tt)},
+    )
+    return af
+
+
+def _in_a_discount(af: Any, curve: Curve) -> Any:  # noqa: ANN401
+    af = _timeline(af)
+    af, g = _product(af, name="discount")
+    af.z = g.reserve(af, given="healthy", discount=curve)
+    return af
+
+
 SITES: dict[str, Callable[[Any, Curve], Any]] = {
     "an ordinary line": _ordinary_line,
     "a discount factor": _in_a_discount_factor,
+    "a rate": _in_a_rate,
+    "a pattern": _in_a_pattern,
+    "a value at entry": _in_an_entry,
+    "a seed": _in_a_seed,
+    "a discount": _in_a_discount,
 }
 CURVES = {"Smith-Wilson": SMITH_WILSON, "Svensson": SVENSSON}
 

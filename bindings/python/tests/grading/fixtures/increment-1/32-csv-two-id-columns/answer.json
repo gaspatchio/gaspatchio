@@ -1,0 +1,29 @@
+{
+ "about": "A csv table, and policy data in which policy_id and member_no hold the same values.",
+ "design_row": "a csv expected table, and policy data in which two columns could be the id",
+ "expected": "expected.csv",
+ "writer": null,
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [
+  "policy_id",
+  "member_no"
+ ],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "more than one column could be the policy's id",
+   "names": [
+    "policy_id",
+    "member_no"
+   ]
+  }
+ }
+}

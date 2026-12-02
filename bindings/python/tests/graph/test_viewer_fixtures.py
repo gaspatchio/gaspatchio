@@ -109,10 +109,11 @@ def test_the_record_fixture_samples_the_results_file_digit_for_digit(
     exported = CliRunner().invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "model.py"),
             str(tmp_path / "model_points.csv"),
-            "--artifact",
+            "--output",
             str(tmp_path / "record.json"),
             "--results",
             str(tmp_path / "results.parquet"),

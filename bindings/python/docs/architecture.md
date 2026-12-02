@@ -113,12 +113,24 @@ fails when neither exists — this page once went stale because nothing checked 
   its mixin. Every mode records calculations: `gaspatchio/frame/tracing.py` is only the traced-run
   entry and the query-plan render, and debug mode adds a panel, not the log.
 
+- **Can this model be relied on in place of the one it came from?** `gaspatchio/grading/` --
+  `gspio grade` (`gaspatchio/grading/_command.py`, registered beside `run`). The expected table is
+  `gaspatchio/grading/_expected.py` (`write_expected_table`, the one writer; `read_expected_table`, which
+  refuses by name and reads a batch's rows at a time); the numbers rule is `gaspatchio/grading/_rule.py`;
+  `gaspatchio/grading/_delivery.py` is the `BatchDelivery` that compares each batch the batched run hands
+  over, by policy id; `gaspatchio/grading/_report.py` is the first line, the theme lines and the findings.
+  `gaspatchio/grading/_idiom.py` is the idiom theme's source scan (I1, I2); `gaspatchio/grading/_speed.py`
+  is the speed theme's facts, and `project_book_seconds` in `gaspatchio/runner.py` `gspio run -o`'s time
+  for the book, projected from the trial batches (ruled 2026-11-20 and 2026-11-22). `gaspatchio/grading/_audit.py` is the audit
+  theme: the four checks, read in process off `validate_artifact`, `verify_artifact` and `diff_artifacts` over
+  two exports of the model. A preview.
+
 ## The artifact and its consumers
 
 - **How was this number made, and is it the same model as last quarter?**
   `gaspatchio/frame/graph/calc_graph.py` — `af.graph` (`GraphFrameAccessor`: `precedents`,
   `dependents`, `trace`, `affected`, `versions`, `latest`, `holes`, `fingerprint`) and
-  `GraphExporter`, which writes the same graph out with sample values for `gspio calc-graph`.
+  `GraphExporter`, which writes the same graph out with sample values for `gspio audit export`.
 - `gaspatchio/frame/graph/artifact.py` builds the envelope (`build_artifact`,
   `document_digest_of`); `gaspatchio/frame/graph/validate.py` is the whole checking surface
   (`validate_artifact`: the schema layer, then reference and shape within the one document);

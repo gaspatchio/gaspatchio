@@ -44,7 +44,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
     def rollforward(
         self,
         *,
-        states: dict[str, ExprLike],
+        states: dict[str, ExprLike | float],
         points: Iterable[str] | None = ...,
         track_increments: bool = ...,
         lapse_when_all_non_positive: Iterable[str] = ...,

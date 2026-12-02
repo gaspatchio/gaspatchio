@@ -29,7 +29,7 @@ checkout. That route is under *Installing it here*, below.
 It is reached through the two doors the core already carries:
 
 ```bash
-gspio run-artifact artifact.json book.parquet --engine jax --results results.parquet
+gspio audit run artifact.json book.parquet --engine jax -o results.parquet
 ```
 
 ```python
@@ -201,7 +201,7 @@ nothing else.
 Inspect portability before supplying a book:
 
 ```bash
-gspio validate artifact.json --engine jax
+gspio audit validate artifact.json --engine jax
 ```
 
 It reports each node as lowered, lowered off the trace under a stated
@@ -213,10 +213,10 @@ For numerical agreement, export the executable `artifact.json` from the same
 named by its node id, including superseded definitions and state balances:
 
 ```bash
-gspio calc-graph model.py book.parquet --profile executable --artifact artifact.json
-gspio run-model model.py book.parquet --every-node --results polars.parquet
-gspio run-artifact artifact.json book.parquet --engine jax --every-node --results jax.parquet
-gspio compare artifact.json polars.parquet jax.parquet --json
+gspio audit export model.py book.parquet --profile executable -o artifact.json
+gspio run model.py book.parquet --every-node -o polars.parquet
+gspio audit run artifact.json book.parquet --engine jax --every-node -o jax.parquet
+gspio audit compare artifact.json polars.parquet jax.parquet --json
 ```
 
 `compare` needs no JAX installation. It checks the artifact identities and
@@ -240,7 +240,7 @@ for the full scale and check `same_inputs` before claiming conformance.
 
 `coverage.json` is the authority and is generated from the capability
 predicates the runtime applies — so it cannot claim more than the engine does.
-Of the 101 identifiers the format names: **96 lowered**, **2 lowered off the
+Of the 106 identifiers the format names: **101 lowered**, **2 lowered off the
 trace** (`to_text` and `str.to_date`, on the host, from operands that arrived
 or were written into the formula), **3 refused by name** — with the sentence
 and the clause each refusal rests on rather than the bare word.
@@ -248,7 +248,12 @@ and the clause each refusal rests on rather than the bare word.
 section 16.1's executable subset excludes; `rollforward.struct` answers a
 Struct and section 10 has no Struct type (16.3); and `to_list`'s operand is a
 fixed-width array section 10 names no type for, so no document this engine can
-be handed carries one (11.1.40).
+be handed carries one (11.1.40). `state_graph` and its four reads —
+`state_graph.occupancy` (17.1), and a payment stream's `state_graph.cashflow`,
+`state_graph.held` and `state_graph.value0` (17.2) — are folded from the
+section 17 payload itself, the parent node's versioned reads and the call's
+attributes, and no facet is read or written for them: a valuation outside
+what section 17 states is refused by name before the book is read.
 
 A **compiled rollforward** runs as one `lax.scan` down the periods, with the
 declared states as the carry and the increments applied inside a period in the
@@ -282,8 +287,89 @@ agreement rule. It is a ratchet: a landing that worsens a ratio moves the
 number with the reason beside it, and nothing else may move it.
 
 `tests/expectations.json` records what this engine expects of each of the
-conformance kit's 894 published cases. A case moving from *not-yet-lowered* to
+conformance kit's 965 published cases. A case moving from *not-yet-lowered* to
 *value-pass* is an edit somebody made to that file, reviewed in the diff.
+
+## State graphs on the engine
+
+A multi-state product runs through the same door as any other model. Export
+the executable artifact, then run it:
+
+```bash
+gspio audit export model.py book.parquet --profile executable -o artifact.json
+gspio audit run artifact.json book.parquet --engine jax -o results.parquet
+```
+
+**Folded per row.** A product is folded once for each policy, under `vmap`, and
+policies are never grouped by identical inputs. The CPU is therefore slower
+than Polars, but not by the ratio of policies to cohorts. On books of 1,000 to
+100,000 policies a whole run took about 3 to 40 times as long as Polars; at
+100,000 policies it took about ten times as long on books of 36 and of 856
+cohorts, where the ratios are 2,778 and 117. Most of a Polars run at that size
+is not the fold. Polars is the CPU fast path; this choice favours the GPU, where
+the rows of a batch run side by side.
+
+**The grids.** A state with a clock holds one cell per period spent in it, for
+a policy whose timeline buckets to `T_b` periods:
+
+| The clock | Width | Merge |
+|---|---|---|
+| Unlimited, `ultimate_after=None` | `T_b + 1`, the full grid | none |
+| Pools at `K`, with `K < T_b` | `K + 1` | the rung at `K` takes the stay from below and its own |
+| Pools at `K`, with `K >= T_b` | `T_b + 1` | none: the pool is never reached |
+
+The histories of lives and values are held dense. One history on the full grid
+at `T_b = 480` is about 1.8 MB per policy, and a policy holds about seven to
+eight histories in temporaries: 14.6 MB at `T_b = 480`. A book of long full-grid
+policies therefore runs in small batches, and a batch can exceed the 2 GiB
+budget even at the grid's narrowest row of 256 policies. The batch size is read
+off the program, as *How a book is run* describes. On a device too small for such
+a batch, a long full-grid book fails loudly as out of memory; it does not produce
+a wrong number.
+
+**Agreement with Polars.** Every node agrees within `1e-12` of its scale, as
+`agreement.json` records. What holds to the bit is the fold's own arithmetic, on
+the CPU: its guards hold the additions and multiplications to the order the
+Polars side performs them in. A rate's or a pattern's own arithmetic is held to
+the band like every other line, because XLA's CPU backend fuses a multiply
+feeding an add and flushes subnormals to zero: a rate written as
+`0.001 + age * 2e-5` can differ from Polars by a place where the same values read
+from a table do not. A product with intensities is held to the band as well,
+because converting a force takes an `exp`, and XLA's differs from the system
+library's by one place on some inputs. This was measured on jax 0.11.2.
+
+A figure of an intensity product may differ in the last place with the batch it
+is computed in: one policy alone against the same policy in a book of 30 moved
+one cashflow cell by 2.99e-16 of its line's scale, thousands of times inside the
+band (measured with jax 0.11.2). On the CPU, the probability products
+measured were bit-identical across batch shapes.
+
+The band has one known limit. On an intensity product with very small total
+forces, below about 0.01 a year, a line whose whole scale is one small
+probability, such as the lives on claim, can leave the band. Both engines
+compute `1 - exp`, which loses digits there, and neither engine's figure is the
+more accurate one. The amount lines measured beside it, which carry the sum
+assured in their scale, stayed inside.
+
+**Refused by name at inspection,** before the book is read:
+
+- a `given` that is not one of the product's declared states;
+- `is_in` against a per-policy set in a rate or a pattern (write the members
+  into the formula, or run the model on Polars);
+- a weekly or daily axis with a discount, or with an intensity quoted annually:
+  those periods state no length in years, so lay the projection on a whole
+  number of months;
+- a rate, a pattern or a value at entry holding an operation the engine does not
+  lower on a state graph's cells: the refusal names the move, a column of its own
+  or Polars;
+- a value at entry that lays the projection's own axis (`period_dates`, say, or a
+  schedule's dates): build the dates as a column first and read the column;
+- a curve in a rate, a pattern, a value at entry, a seed or a discount whose
+  recipe this engine does not evaluate (a log-linear curve, say), and any operation
+  a line's own walk would refuse in a seed or a discount, on the line carrying it;
+- a curve fitted to its knots, Smith-Wilson or Svensson, wherever it is read: an
+  ordinary line as well as all of the above. Its rates come from its parameters,
+  and a line drawn between its knots would answer a different curve.
 
 ## Refusals and remaining vector boundaries
 
@@ -298,6 +384,19 @@ location, count where available, next move and the section of the
 specification it rests on; an aggregation refusal cites none, because the
 specification leaves aggregates out of the artifact. An existing destination
 survives a refused run.
+
+**A stream's amount with a gap, on a policy the stream pays nothing,** is no
+defect (section 17.2): the amount, read as one number column or as arithmetic
+where a whole-number column meets a double, carries the gap as a NaN and reads
+0.0 there, whatever the amount holds. Where the stream pays, the gap is refused
+by the stream's name. An amount that tests the gap (`fill_null`, `is_null`, a
+`when`), or feeds a gapped whole-number column into whole-number arithmetic, is
+refused at the door, as is an aggregation folding the gapped column itself:
+give the book a value for every policy, drop the policies that carry a gap, or
+run the model on Polars. A whole number past 2^53 in an amount is refused by
+name either way: where the column has no gap by `mixed.2p53` (section 11.1.25)
+where it would be converted, and where it has one at the door, because a gap
+travels as a double.
 
 **A NaN reaching a comparison (section 11.1.26) is answered where its answer
 holds a NaN, and refused by name where it would be a null.** A stored
@@ -388,6 +487,15 @@ Struct output's missing portable contract under **16.3**, so it earns
 `domain-refusal-matched`. Its report also names tracking under 16.1; that
 finding alone cannot earn the Struct result. Other tracked rollforward cases
 whose expected cause is obscured by tracking remain `not-yet-lowered`.
+
+`compilation-extra-body-field` (`boundaries.json`) states a machine carrying a
+tenth member, `extra`. A machine rides on its compilation node as the node's
+`rollforward` member, and the document schema closes that member, so the
+adapter's document is refused by the **schema** at
+`/nodes/<id>/rollforward` before this engine reads the machine. The kit states
+it as the edit it is, an `integrity-mutation` its reader refuses by identity,
+and a refusal naming the schema check is the document layer meeting that edit,
+so it earns `integrity-refusal-matched`.
 
 ## How a book is run
 
@@ -607,7 +715,7 @@ the rows handed over, as staged parts are held to the book, so a row lost on
 the way into it refuses publication rather than publishing short.
 
 What that buys, for level 4 with `--every-node` through a fresh
-`gspio run-artifact` on this laptop on 2026-09-24, before and after the stream
+`gspio audit run` on this laptop on 2026-09-24, before and after the stream
 (peak resident memory from `/usr/bin/time -l`, with other work loading the
 machine):
 
@@ -696,8 +804,8 @@ points and derives a column folds as it collects. The same fold is reached from
 a file:
 
 ```bash
-gspio run-artifact artifact.json book.parquet --engine jax \
-    --aggregate spec.json --results totals.json
+gspio audit run artifact.json book.parquet --engine jax \
+    --aggregate spec.json -o totals.json
 ```
 
 where `spec.json` lists each aggregator as its canonical form beside its alias:
@@ -954,7 +1062,7 @@ location when it first compiles and never again, so both cannot be measured
 in one process.
 
 **Against Polars.** At 10,000 level-4 policies a whole run is 3.5 s here
-against 3.1 s for `gspio run-model` there (level 5: 3.8 s against 3.4 s), of
+against 3.1 s for `gspio run` there (level 5: 3.8 s against 3.4 s), of
 which the compiled region is 0.19 s; the rest is building the columns and
 writing them. The two are not measured alike — the figure here runs from
 reading the document to the rename, in process, and the Polars one is a

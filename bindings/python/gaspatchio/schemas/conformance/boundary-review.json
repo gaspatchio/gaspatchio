@@ -586,8 +586,8 @@
         "projection.next_period",
         "projection.previous_period"
       ],
-      "reviewed_boundaries": "Shift direction/fill, cumulative-survival opening value with and without start_at, a lost decrement propagating through the running survival, empty lists and empty portfolio. The window its edge states (section 9) is held by a perturbation vector: one operand cell moved outside it leaves every period it excludes, and every other policy, where they stood.",
-      "limits": "Finite list values, numeric literal fill and from_survival=false only. The shifts' null boundary and alternative survival modes are not certified by these fixtures. A shifted run of Booleans is outside the entry; the producer's refusal of a numeric fill for one is a producer test.",
+      "reviewed_boundaries": "Shift direction/fill under a numeric literal, a per-policy column or expression, and a per-period fill of the run's own length on a jagged book, including a distance past the run and a distance of none; a per-period fill of another length, shorter or longer, refused at every distance, none included; cumulative-survival opening value with and without start_at, a lost decrement propagating through the running survival, empty lists and empty portfolio. The window its edge states (section 9) is held by a perturbation vector: one operand cell moved outside it leaves every period it excludes, and every other policy, where they stood.",
+      "limits": "Finite list values, a finite numeric literal, per-policy Float64 or per-period list Float64 fill, and from_survival=false only. The shifts' null boundary and alternative survival modes are not certified by these fixtures. A shifted run of Booleans is outside the entry; the producer's refusal of a numeric fill for one is a producer test.",
       "case_ids": [
         "duration-projection-cumulative-survival-per-period-refused",
         "empty-portfolio-projection.at_period",
@@ -599,6 +599,19 @@
         "projection.at_period-bounded",
         "projection.next_period-bounded",
         "projection.previous_period-bounded",
+        "shift-column-fill-at_period-two-back",
+        "shift-column-fill-next_period",
+        "shift-column-fill-previous_period",
+        "shift-expression-fill-previous_period",
+        "shift-period-fill-at_period-no-distance",
+        "shift-period-fill-at_period-no-distance-short",
+        "shift-period-fill-at_period-past-the-run",
+        "shift-period-fill-at_period-two-back",
+        "shift-period-fill-next_period",
+        "shift-period-fill-next_period-long",
+        "shift-period-fill-previous_period",
+        "shift-period-fill-previous_period-empty-run",
+        "shift-period-fill-previous_period-short",
         "survival-1.0",
         "survival-None",
         "window-cum_sum-of-previous_period",
@@ -611,6 +624,7 @@
       "producer_tests": [
         "tests/graph/test_operation_vectors.py",
         "tests/frame/test_per_period_flags.py",
+        "tests/projection/test_a_column_fills_a_shift.py",
         "tests/graph/test_period_windows.py"
       ]
     },
@@ -1510,7 +1524,7 @@
         "schedule.year_fractions"
       ],
       "reviewed_boundaries": "All eleven identifiers and three calendar kinds, month-aligned cadences, T versus T+1, expiry inclusive/null, null/negative term counts, zero horizon/portfolio, month-end clamp distinctions and unsupported recipe refusals; fixed_step t_years exact in both spellings, discriminating the other spelling and a running sum.",
-      "limits": "NullCalendar/Unadjusted/OneTwelfth only. Shared exact_date advances successively; inception/per-policy grids offset from original start. Other calendars/anchors/cadences need separate capabilities. fixed_step's other readings and its refusals have producer and engine tests, not published cases.",
+      "limits": "NullCalendar/Unadjusted/OneTwelfth only. Shared exact_date advances successively; inception/per-policy grids offset from original start. Only a boundary date needs exact_date: times, fractions and masks are counted in periods and read on any anchor. Other calendars and cadences need separate capabilities. fixed_step's other readings and its refusals have producer and engine tests, not published cases.",
       "case_ids": [
         "calendar-1Y-projection_frame.period_dates",
         "calendar-1Y-projection_frame.t_years",
@@ -1591,8 +1605,8 @@
         "rollforward",
         "rollforward.state"
       ],
-      "reviewed_boundaries": "State values, both shipped rollforward patterns replayed against the state arrays their own exports carry, two floors biting in serialized order on a chain that tells them apart by ordinal alone, exact compilation selection, T=0/zero policies, state/point/axis/operand/period binding refusals, the ratchet gate's own column type, and structural identity. The window its edge states (section 9) is held by a perturbation vector: one operand cell moved outside it leaves every period it excludes, and every other policy, where they stood.",
-      "limits": "Bounded BOP/EOP machine only, over Add, Subtract, Charge, Grow, Floor and Ratchet in the forms a compilation writes them. GrowCapped, DeductNAR, Round and Apply stay outside, as do a rounded Charge or Grow, a Floor without a finite bound, a Ratchet lifting to anything but a declared state, and an ungated Ratchet. No general independent compiler digest or version-binding reconstruction is claimed.",
+      "reviewed_boundaries": "State values, both shipped rollforward patterns replayed against the state arrays their own exports carry, two floors biting in serialized order on a chain that tells them apart by ordinal alone, exact compilation selection, a state opening at one number for every policy, each compilation's identity recomputed from its body (12.1) with an edited body or a member the schema does not hold refused, T=0/zero policies, state/point/axis/operand/period binding refusals, the ratchet gate's own column type, and structural identity. The window its edge states (section 9) is held by a perturbation vector: one operand cell moved outside it leaves every period it excludes, and every other policy, where they stood.",
+      "limits": "Bounded BOP/EOP machine only, over Add, Subtract, Charge, Grow, Floor and Ratchet in the forms a compilation writes them. GrowCapped, DeductNAR, Round and Apply stay outside, as do a rounded Charge or Grow, a Floor without a finite bound, a Ratchet lifting to anything but a declared state, and an ungated Ratchet. The identity recomputed is the body's, as published; no independent compilation from a model, and no version-binding reconstruction, is claimed.",
       "case_ids": [
         "compilation-floor-without-a-bound",
         "compilation-numeric-ratchet-gate",
@@ -1604,7 +1618,10 @@
         "rollforward-bounded-state",
         "rollforward-floors-that-bite-in-order",
         "rollforward-growth-rounded-before-the-credit",
+        "rollforward-opens-at-a-number",
+        "rollforward-payload-change",
         "rollforward-ratchet-at-the-anniversary",
+        "rollforward-schedule-change",
         "rollforward-structural-floor-that-never-bites",
         "rollforward-zero-horizon-False",
         "window-rollforward",
@@ -1660,6 +1677,88 @@
       ],
       "producer_tests": [
         "tests/graph/test_operation_vectors.py"
+      ]
+    },
+    {
+      "clause": "17.1",
+      "identifiers": [
+        "state_graph",
+        "state_graph.occupancy"
+      ],
+      "reviewed_boundaries": "Expected lives out of a clocked state on the full grid and pooled at a rung its rate's own clip and comparison prove, values at entry read at each cell's entry period, claims open at valuation seeded with their periods in the state and their values at entry, annual forces converted on a monthly axis, a select table looked up on the cells by the periods in the state and a value at entry, a book of no policies, the one-value rule refused in a clocked rate, and the structural state_graph identity. The window its edge states (section 9) is held by a perturbation vector: one operand cell moved outside it leaves every period it excludes, and every other policy, where they stood.",
+      "limits": "Every policy's run is laid by its projection, and a book carrying one whose run was not laid is refused rather than answered. Payments, a discount and a reserve are section 17.2's. Weekly and daily axes state no length in years and refuse an annual force. An engine folds a product from its payload, the parent node's reads and the call's attributes, and writes no facet beside them.",
+      "case_ids": [
+        "empty-portfolio-state_graph.cashflow",
+        "empty-portfolio-state_graph.held",
+        "empty-portfolio-state_graph.occupancy",
+        "empty-portfolio-state_graph.value0",
+        "state-graph-payload-change",
+        "state_graph-cashflow-a-benefit-at-the-end-after-a-waiting-month",
+        "state_graph-cashflow-a-lump-sum-on-every-move-into-death",
+        "state_graph-cashflow-a-stream-the-product-does-not-declare-refuses",
+        "state_graph-held-a-benefit-pooled-at-a-rung-its-pattern-proves",
+        "state_graph-held-a-missing-amount-on-a-stream-that-pays-refuses",
+        "state_graph-held-a-model-s-line-a-benefit-paid-less-a-premium-collected",
+        "state_graph-held-a-premium-collected-at-the-start-while-active",
+        "state_graph-held-a-rate-per-period-refuses",
+        "state_graph-held-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+        "state_graph-held-claims-open-inside-and-past-their-benefit-period",
+        "state_graph-occupancy-a-mapping-of-months-on-the-clock",
+        "state_graph-occupancy-a-running-total-in-a-clocked-rate-refuses",
+        "state_graph-occupancy-a-select-table-on-the-cells",
+        "state_graph-occupancy-a-set-of-months-on-the-clock",
+        "state_graph-occupancy-annual-forces-on-a-monthly-axis",
+        "state_graph-occupancy-bands-of-months-on-the-clock",
+        "state_graph-occupancy-claims-open-at-valuation",
+        "state_graph-occupancy-flag-keys-written-as-their-numbers",
+        "state_graph-occupancy-pooled-at-a-rung-its-rate-proves",
+        "state_graph-value0-a-benefit-on-a-curve-taken-whole",
+        "state_graph-value0-a-lump-sum-at-a-rate-per-policy",
+        "state_graph-value0-a-rate-of-minus-one-refuses",
+        "state_graph-value0-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+        "state_graph-value0-moves-and-payments-written-in-reverse-order",
+        "window-state_graph-occupancy",
+        "window-state_graph-occupancy-moved"
+      ],
+      "producer_tests": [
+        "tests/graph/test_operation_vectors.py",
+        "tests/multistate/test_occupancy.py",
+        "tests/multistate/test_dlr_occupancy.py",
+        "tests/graph/test_period_windows.py"
+      ]
+    },
+    {
+      "clause": "17.2",
+      "identifiers": [
+        "state_graph.cashflow",
+        "state_graph.held",
+        "state_graph.value0"
+      ],
+      "reviewed_boundaries": "The cash of a benefit paid at the end of each month on claim after a waiting month, and of a lump sum on every move into death from either state; the reserve held in a state for a premium collected at the start of each month active, for a benefit on a clock pooled at a rung its pattern proves, and for claims open at valuation inside and past their benefit period; the value at the start of a lump sum at a rate per policy and of a benefit discounted on a curve taken whole; each discounted read at an annual effective rate otherwise; a book of no policies for each call; a model's whole line, a benefit paid less a premium collected; the same line held and valued where the benefit pays a policy nothing and its amount is missing, NaN or negative; and a stream the product does not declare, a rate per period, a rate of minus one and a missing amount on a stream that pays refused.",
+      "limits": "Each call values one stream at an amount of 1: the amounts, the signs and the sum over streams are the reading line's own arithmetic, and an amount holding a value per period is refused by the producer. A mul with one of these calls as an operand reads its amount only where the call does not answer 0, departing from 11.1.25 on that mul alone: an infinite amount there, and a term written over another call, are read by the reader's and the producer's own tests rather than by a published case. A discount is an annual effective rate, one per policy, or a curve taken whole; a rate that differs by period, a rate at or below minus one or not finite, and any discount on a weekly or daily axis are refused by name. Cash and held values sum the lives over a state's cells, and agree within the published comparison rather than to the bit. An engine values a stream from the payload, the parent node's reads and the call, and writes no facet beside them.",
+      "case_ids": [
+        "empty-portfolio-state_graph.cashflow",
+        "empty-portfolio-state_graph.held",
+        "empty-portfolio-state_graph.value0",
+        "state_graph-cashflow-a-benefit-at-the-end-after-a-waiting-month",
+        "state_graph-cashflow-a-lump-sum-on-every-move-into-death",
+        "state_graph-cashflow-a-stream-the-product-does-not-declare-refuses",
+        "state_graph-held-a-benefit-pooled-at-a-rung-its-pattern-proves",
+        "state_graph-held-a-missing-amount-on-a-stream-that-pays-refuses",
+        "state_graph-held-a-model-s-line-a-benefit-paid-less-a-premium-collected",
+        "state_graph-held-a-premium-collected-at-the-start-while-active",
+        "state_graph-held-a-rate-per-period-refuses",
+        "state_graph-held-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+        "state_graph-held-claims-open-inside-and-past-their-benefit-period",
+        "state_graph-value0-a-benefit-on-a-curve-taken-whole",
+        "state_graph-value0-a-lump-sum-at-a-rate-per-policy",
+        "state_graph-value0-a-rate-of-minus-one-refuses",
+        "state_graph-value0-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+        "state_graph-value0-moves-and-payments-written-in-reverse-order"
+      ],
+      "producer_tests": [
+        "tests/graph/test_operation_vectors.py",
+        "tests/multistate/test_reserve.py"
       ]
     }
   ]

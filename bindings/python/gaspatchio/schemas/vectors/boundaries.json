@@ -7644,7 +7644,7 @@
         }
       },
       "producer_check": false,
-      "case_kind": "portable-domain-refusal",
+      "case_kind": "integrity-mutation",
       "assumptions": [
         {
           "kind": "schedule",
@@ -7751,7 +7751,7 @@
         },
         "track_increments": true
       },
-      "refusal": "rollforward-capability"
+      "refusal": "rollforward-payload-identity"
     },
     {
       "id": "compilation-wrong-batch-axis",

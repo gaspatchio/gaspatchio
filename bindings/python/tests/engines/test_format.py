@@ -28,6 +28,8 @@ execution = import_module("gaspatchio.frame.graph.execution")
 fingerprint = import_module("gaspatchio.frame.graph.fingerprint")
 op_json = import_module("gaspatchio.frame.graph.op_json")
 validate = import_module("gaspatchio.frame.graph.validate")
+cell_layout = import_module("gaspatchio.frame.lowering.cell_layout")
+cell_domain = import_module("gaspatchio.frame.lowering.cell_domain")
 
 NODES = (
     "BinOp",
@@ -53,6 +55,31 @@ def test_the_nodes_and_vocabulary_are_the_producer_s_own() -> None:
         assert getattr(fmt, name) is getattr(ir, name), name
     assert fmt.VOCABULARY is vocabulary.VOCABULARY
     assert fmt.op_node_from_json is op_json.op_node_from_json
+
+
+def test_the_format_door_exports_what_a_product_is_folded_from() -> None:
+    # An engine lays out a clocked state's grid and reads a product's rates
+    # through these, so each must be the definition the core's own fold reads.
+    definitions = {
+        "TimeIn": ir.TimeIn,
+        "AtEntry": ir.AtEntry,
+        "payload_tree_from_json": op_json.payload_tree_from_json,
+        "CellIndex": cell_layout.CellIndex,
+        "first_periods": cell_layout.first_periods,
+        "grid_len": cell_layout.grid_len,
+        "tail_len": cell_layout.tail_len,
+        "grid_cells": cell_layout.grid_cells,
+        "tail_cells": cell_layout.tail_cells,
+        "pools_exactly": cell_domain.pools_exactly,
+    }
+    for name, definition in definitions.items():
+        assert name in fmt.__all__, name
+        assert getattr(fmt, name) is definition, name
+
+
+def test_a_payload_tree_round_trips_through_the_door() -> None:
+    tree = fmt.payload_tree_from_json({"op": "time_in", "state": "disabled"})
+    assert tree == fmt.TimeIn("disabled")
 
 
 def test_identity_is_checked_with_the_functions_that_stamped_it() -> None:

@@ -33,10 +33,10 @@ negative ones included; the table and JSON forms are unchanged.
 
 Run it::
 
-    bindings/python/.venv/bin/python portfolio_totals.py results.parquet
-    bindings/python/.venv/bin/python portfolio_totals.py results.parquet \
+    uv run python portfolio_totals.py results.parquet
+    uv run python portfolio_totals.py results.parquet \
         --aggregate mean --columns net_cf
-    bindings/python/.venv/bin/python portfolio_totals.py results.parquet \
+    uv run python portfolio_totals.py results.parquet \
         --format json --output totals.json
 
 Import it::
@@ -142,8 +142,8 @@ def read_results(path: Path) -> pl.DataFrame:
     """Return the results file at ``path``.
 
     Args:
-        path: The Parquet ``gspio calc-graph --output-file`` or
-            ``gspio run-model --output-file`` wrote.
+        path: The Parquet ``gspio audit export --results`` or
+            ``gspio run -o`` wrote.
 
     Returns:
         The frame, one row per policy.

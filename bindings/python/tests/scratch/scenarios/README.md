@@ -64,13 +64,13 @@ Use the `gspio` CLI to run the model:
 
 ```bash
 # Run the model for all 8 model points
-uv run gspio run-model appliedlife/model_applied_life.py appliedlife/model_points.parquet
+uv run gspio run appliedlife/model_applied_life.py appliedlife/model_points.parquet
 
 # Limit output display (first 5 columns, last 10 columns, 20 rows)
-uv run gspio run-model appliedlife/model_applied_life.py appliedlife/model_points.parquet -f 5 -l 10 -r 20
+uv run gspio run appliedlife/model_applied_life.py appliedlife/model_points.parquet -f 5 -l 10 -r 20
 
 # Run a single policy
-uv run gspio run-single-policy appliedlife/model_applied_life.py appliedlife/model_points.parquet --policy-id 1
+uv run gspio run appliedlife/model_applied_life.py appliedlife/model_points.parquet --policies 1
 ```
 
 ### Verifying Reconciliation

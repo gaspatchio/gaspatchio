@@ -33,20 +33,20 @@ import type { JSX } from "react";
 /**
  * A grid with no values in it, said where the grid would be.
  *
- * `calc-graph` samples the frame it just ran, so an artifact without a policy's
+ * `audit export` samples the frame it just ran, so an artifact without a policy's
  * values is an artifact written from the graph alone — the published corpus, or
  * an export somebody produced for the lineage and not the numbers.
  */
 export const NO_VALUES_IN_GRID =
   "This file carries no values: its enrichment context is null and not one of its nodes " +
-  "carries a value_sample, so there is no timeline to put in the grid. Run gspio calc-graph " +
-  "model.py points.parquet --policy-id <id> --html and the grid fills.";
+  "carries a value_sample, so there is no timeline to put in the grid. Run gspio audit export " +
+  "model.py points.parquet --policies <id> --html and the grid fills.";
 
 /** The same absence, said where the worked example would be. */
 export const NO_VALUES_IN_PROOF =
   "This file carries no values: its enrichment context is null and not one of its nodes " +
   "carries a value_sample or a trace, so there is no worked example to show. Run gspio " +
-  "calc-graph model.py points.parquet --policy-id <id> --html and this panel fills.";
+  "audit export model.py points.parquet --policies <id> --html and this panel fills.";
 
 /**
  * The layout the page did not attempt, said where the overview would be.

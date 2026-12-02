@@ -158,9 +158,9 @@ years of curve.
 uv run python tutorial/level-3-mini-va-typed/steps/05-rate-curves/model.py
 
 # Via CLI (single policy)
-uv run gspio run-single-policy \
+uv run gspio run \
     tutorial/level-3-mini-va-typed/steps/05-rate-curves/model.py \
-    tutorial/level-3-mini-va-typed/steps/05-rate-curves/data/model_points.parquet 1
+    tutorial/level-3-mini-va-typed/steps/05-rate-curves/data/model_points.parquet --policies 1
 ```
 
 ## When a user asks about this

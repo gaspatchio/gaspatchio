@@ -23,8 +23,8 @@ warning, and no number should be quoted from a file that failed it.
 
 Run it::
 
-    bindings/python/.venv/bin/python check_results_digest.py graph.json
-    bindings/python/.venv/bin/python check_results_digest.py graph.json \
+    uv run python check_results_digest.py graph.json
+    uv run python check_results_digest.py graph.json \
         --root path/to/model/root
 
 Exit status: 0 the file matches, 1 the digests differ, 2 there is nothing to
@@ -93,7 +93,7 @@ def read_artifact(path: Path) -> dict[str, Any]:
     """Return the artifact document at ``path``.
 
     Args:
-        path: The JSON file ``gspio calc-graph -o`` wrote.
+        path: The JSON file ``gspio audit export -o`` wrote.
 
     Returns:
         The parsed document.
@@ -149,8 +149,8 @@ def check(document: dict[str, Any], root: Path) -> Outcome:
             status=UNCHECKABLE,
             message=(
                 "this artifact names no results file, so there is nothing to "
-                "check; re-export with `gspio calc-graph model.py "
-                "points.parquet --output-file results.parquet` to have the "
+                "check; re-export with `gspio audit export model.py "
+                "points.parquet --results results.parquet` to have the "
                 "run's output named and stamped"
             ),
         )

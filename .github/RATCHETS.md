@@ -238,7 +238,7 @@ something only if the floor below held and the settings digest did not move,
 so the step checks both before it compares the count.
 
 <!-- ratchet: MYPY_MIN_FILES -->
-#### Source files mypy must have checked — `254`
+#### Source files mypy must have checked — `269`
 
 The denominator for the ceiling above: how much of the package the count has
 to have been taken over before it is comparable with `MYPY_MAX` at all. Run
@@ -246,7 +246,7 @@ from `bindings/python`:
 
 ```bash
 .venv/bin/python -m mypy gaspatchio | sed -n 's/.* \([0-9]*\) source files.*/\1/p'
-# -> 254
+# -> 269
 ```
 
 The `sed` reads the file total out of whichever summary line mypy printed —
@@ -266,7 +266,7 @@ a third summary shape, printed when a blocking error stops it early —
 and a run that stopped early is a run over an unknown fraction of the package,
 so the step names it and refuses rather than counting it.
 
-**Why it sits at 254.** It is the number of source files the run checks: every
+**Why it sits at 269.** It is the number of source files the run checks: every
 module under `gaspatchio/` outside the `exclude` list, with a stub checked
 *instead of* the module it sits beside. That is why this figure is smaller
 than pyright's below rather than in conflict with it.
@@ -390,7 +390,7 @@ so any error is a regression; the count is taken under pyright **1.1.411**, whic
 floor and the settings digest are checked first.
 
 <!-- ratchet: PYRIGHT_MIN_FILES -->
-#### Files pyright must have analysed — `274`
+#### Files pyright must have analysed — `289`
 
 The denominator for the ceiling above, on the same argument as
 `MYPY_MIN_FILES`. Run from `bindings/python`:
@@ -398,16 +398,16 @@ The denominator for the ceiling above, on the same argument as
 ```bash
 .venv/bin/python -m pyright gaspatchio --outputjson \
   | python3 -c 'import json, sys; print(json.load(sys.stdin)["summary"]["filesAnalyzed"])'
-# -> 274
+# -> 289
 ```
 
 Read out of the same document as the count, so the floor and the number it
 qualifies come from one run. A run that analysed zero files is the extreme of
 this comparison rather than a case of its own.
 
-**Why it sits at 274.** It is every `.py` and `.pyi` under `gaspatchio/`
+**Why it sits at 289.** It is every `.py` and `.pyi` under `gaspatchio/`
 outside the `exclude` list. Pyright analyses both members of a module/stub
-pair where mypy checks only the stub, which is the difference from mypy's 254
+pair where mypy checks only the stub, which is the difference from mypy's 269
 and the reason a module deleted with its stub takes −2 off this floor where it
 takes −1 off that one.
 
@@ -504,7 +504,7 @@ The version pin is not decoration: `--baseline` does not exist before jscpd
 5.x, and fingerprints are only comparable against the detector that produced
 them.
 
-### Census allowlist totals — `34` / `124` / `113`
+### Census allowlist totals — `40` / `124` / `119`
 
 Enforced by `tests/graph/census.py::test_allowlist_totals_do_not_grow`, in the
 normal Python suite rather than in a job of its own. Run from
@@ -513,8 +513,8 @@ normal Python suite rather than in a job of its own. Run from
 ```bash
 .venv/bin/python -c "import sys; sys.path.insert(0, '');
 from tests.graph.census import _allowlist_entry_counts as c; print(c())"
-# -> {'ALLOWLIST': 34, 'ACCESSOR_METHOD_ALLOWLIST': 124,
-#     'EXPR_RETURNING_DEF_ALLOWLIST': 113}
+# -> {'ALLOWLIST': 40, 'ACCESSOR_METHOD_ALLOWLIST': 124,
+#     'EXPR_RETURNING_DEF_ALLOWLIST': 119}
 ```
 
 **What it counts.** The census asserts that every expression-producing site in
@@ -608,13 +608,13 @@ drawing its rows in blocks (99, less 9 the commits before it freed), by 4 for it
 141 for the cursor's row landing inside what a reader can see, by 56 for
 the comparison page's advice on two uncompared books naming the call a Python
 export names its files with, by 438 for the comparison page reading the
-results file each run recorded, as `gspio diff` does, by 444 for the page
+results file each run recorded, as `gspio audit diff` does, by 444 for the page
 naming a cause for a moved value only where the record does, and by 577 for
 keying that cause on the book alone and reading a move within section
 11.1.12's tolerance as agreement, and by 1,394 for the tier census in the
 Audit View, the row labels sticking as one column and a label for each side
 of a comparison, and by 432 for the comparison page saying which advice
-applies when the results files differ, as `gspio diff` does, and by 1,898
+applies when the results files differ, as `gspio audit diff` does, and by 1,898
 for the reader showing every member the audit record carries -- the model's
 own files, the library versions, why git is not recorded, a table's source
 and shaping, and every digit of a selected cell, and by 344 for the comparison page
@@ -622,7 +622,7 @@ naming a library that moved under one release, and by 139 for the Model
 tab showing the formulas fingerprint beside the graph fingerprint, and by 511 for a
 read's period window drawn the way its offset is, and by 1,471 for the comparison page
 showing how far each change moved over the whole book, less 105 when
-the page stopped refusing a pair gspio diff compares, and by 1,327 for the
+the page stopped refusing a pair gspio audit diff compares, and by 1,327 for the
 comparison page naming a moved hole, the lines under it and the model's own
 files, and by 515 for a cheaper period step on the comparison page's
 scrub, which missed its frame budget on slow runners; what they

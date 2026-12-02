@@ -26,11 +26,9 @@ from gaspatchio._semantic.ir import (
 )
 
 from .assumptions import _ARTEFACT_ATTRIBUTES
-from .edges import extraction_of, join_keys
-from .facets import SCHEMA_URL_TEMPLATE
-from .graph_models import ROLLFORWARD_FINGERPRINT_ATTR, ROLLFORWARD_SCHEDULE_ATTR
-from .op_json import op_node_from_json
-from .rollforward_ir import FACET_NAME
+from .edges import extraction_of, join_keys, lives_struct, valuation_operands
+from .graph_models import ROLLFORWARD_FINGERPRINT_ATTR
+from .op_json import op_node_from_json, payload_tree_from_json
 from .tiers import tier_of
 from .validate import (
     REPORT_VERSION,
@@ -44,10 +42,12 @@ from .validate import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping, Sequence
+    from collections.abc import Callable, Iterator, Mapping, Sequence
     from pathlib import Path
 
     from gaspatchio._semantic.ir import OpNode
+
+    _TreeReader = Callable[[Mapping[str, Any]], OpNode]
 
 __all__ = [
     "ExecutionFinding",
@@ -268,7 +268,7 @@ def _inspect_node(
             "portable_structure", "unavailable_calculation", where, message, move
         )
         return
-    if kind in {"state_graph", "nested_valuation"}:
+    if kind == "nested_valuation":
         yield ExecutionFinding(
             "portable_structure",
             "unavailable_calculation",
@@ -300,7 +300,9 @@ def _inspect_node(
     yield from _inspect_tree(node["expr"], where + "/expr", entries, payloads)
     yield from _named_payloads(node, where, entries, payloads)
     if kind == "rollforward":
-        yield from _inspect_compilation(node, document, entries, payloads, by_id)
+        yield from _inspect_compilation(node, entries, payloads, by_id)
+    elif kind == "state_graph":
+        yield from _inspect_product(node, entries, payloads, by_id)
     else:
         yield from _binding_findings(node, [node["expr"]], by_id)
 
@@ -406,6 +408,8 @@ def _inspect_tree(
     where: str,
     entries: list[dict[str, Any]],
     payloads: Mapping[_PayloadKey, dict[str, Any]],
+    *,
+    read: _TreeReader = op_node_from_json,
 ) -> Iterator[ExecutionFinding]:
     """Decode using the existing vocabulary, never an engine's expression text."""
     if not isinstance(value, dict):
@@ -417,7 +421,7 @@ def _inspect_tree(
         )
         return
     try:
-        tree = op_node_from_json(value)
+        tree = read(value)
     except (KeyError, TypeError, ValueError) as error:
         yield ExecutionFinding(
             "portable_structure",
@@ -544,37 +548,21 @@ def _require_payload(
 
 def _inspect_compilation(
     node: dict[str, Any],
-    document: dict[str, Any],
     entries: list[dict[str, Any]],
     payloads: Mapping[_PayloadKey, dict[str, Any]],
     by_id: Mapping[str, dict[str, Any]],
 ) -> Iterator[ExecutionFinding]:
-    """Follow the machine's own schedule and operand trees in its IR facet."""
-    fingerprint = node["expr"].get("attrs", {}).get(ROLLFORWARD_FINGERPRINT_ATTR)
-    where = f"/facets/{FACET_NAME}/compilations/{fingerprint}"
-    facet = document["facets"].get(FACET_NAME, {})
-    schema_url = SCHEMA_URL_TEMPLATE.format(name=FACET_NAME)
-    if facet.get("_schemaURL") != schema_url:
-        yield ExecutionFinding(
-            "portable_structure",
-            "unknown_compilation_format" if facet else "missing_compilation_facet",
-            where,
-            f"Supply the compilation facet under {schema_url!r}.",
-        )
-        yield ExecutionFinding(
-            "declared_payloads",
-            "unknown_compilation_dependencies",
-            where,
-            "An unknown facet format cannot establish its dependencies.",
-        )
-        return
-    body = _compilation_body(document, fingerprint)
-    if body is None:
+    """Follow the machine's own schedule and operand trees on its node."""
+    where = f"/nodes/{node['id']}/rollforward"
+    body = node.get("rollforward")
+    if not isinstance(body, dict):
         yield ExecutionFinding(
             "portable_structure",
             "missing_compilation",
             where,
-            f"Supply the compiled operation trees for {node['id']!r}.",
+            f"Supply the compiled operation trees for {node['id']!r}: export "
+            "the model again in a process that compiled it, so its node "
+            "carries the machine as its rollforward member.",
         )
         yield ExecutionFinding(
             "declared_payloads",
@@ -610,23 +598,63 @@ def _inspect_compilation(
         yield from _require_payload(
             ("schedule", None, schedule), where + "/schedule", entries, payloads
         )
-    stated = node["expr"].get("attrs", {}).get(ROLLFORWARD_SCHEDULE_ATTR)
-    if isinstance(stated, str) and isinstance(schedule, str) and stated != schedule:
-        # The fingerprint is the machine alone, so the schedule the node's
-        # call states and the one its machine runs on are one fact read
-        # twice; a document carrying two answers has no period count.
-        yield ExecutionFinding(
-            "declared_payloads",
-            "compilation_schedule_disagrees",
-            where + "/schedule",
-            f"The compilation node {node['id']!r} states the schedule {stated!r} "
-            f"and its compiled machine runs on {schedule!r}. Export the node "
-            "and the machine from one compilation.",
-        )
+    # The schedule the machine runs on is held to the one its node names by
+    # the deep reading this inspection runs first (schedule_disagreements),
+    # so a document carrying two answers never reaches here.
     trees = list(_compilation_trees(body))
     for location, tree in trees:
         yield from _inspect_tree(tree, where + location, entries, payloads)
     yield from _binding_findings(node, [tree for _, tree in trees], by_id)
+
+
+def _inspect_product(
+    node: dict[str, Any],
+    entries: list[dict[str, Any]],
+    payloads: Mapping[_PayloadKey, dict[str, Any]],
+    by_id: Mapping[str, dict[str, Any]],
+) -> Iterator[ExecutionFinding]:
+    """Follow a product's own trees in its payload, and bind its reads to them.
+
+    The payload is the product whole (section 17), so its trees stand where a
+    rollforward's machine stands: each one's tables and curves are resolved,
+    and the node's versioned reads must name what they read. The node's own call
+    states the schedule, which the caller has already resolved. A rate may hold
+    the two clock leaves, so these trees are read with the payload's reader.
+
+    The node reads one column no tree names: the horizon its ``time_axis``
+    states, the boundary count the fold runs each policy to.
+    """
+    product = node["state_graph"]
+    where = f"/nodes/{node['id']}/state_graph"
+    trees = list(_product_trees(product))
+    for location, tree in trees:
+        yield from _inspect_tree(
+            tree, where + location, entries, payloads, read=payload_tree_from_json
+        )
+    horizon = product["time_axis"]["periods"]
+    yield from _binding_findings(
+        node,
+        [tree for _, tree in trees],
+        by_id,
+        read=payload_tree_from_json,
+        beside=() if horizon is None else (("column", horizon),),
+    )
+
+
+def _product_trees(product: dict[str, Any]) -> Iterator[tuple[str, object]]:
+    """Name a payload's trees: its rates, its values at entry and its patterns.
+
+    Deep validation has already taken the product's fingerprint over these
+    same members, so each one is here and holds a tree it could read.
+    """
+    for index, move in enumerate(product["transitions"]):
+        rate = "intensity" if "intensity" in move else "probability"
+        yield f"/transitions/{index}/{rate}", move[rate]
+    for index, entry in enumerate(product["entries"]):
+        yield f"/entries/{index}/expr", entry["expr"]
+    for index, payment in enumerate(product["payments"]):
+        if payment["pattern"] is not None:
+            yield f"/payments/{index}/pattern", payment["pattern"]
 
 
 def _compilation_fields(body: dict[str, Any]) -> list[str]:
@@ -702,14 +730,23 @@ def _binding_findings(
     node: dict[str, Any],
     trees: list[object],
     by_id: Mapping[str, dict[str, Any]],
+    *,
+    read: _TreeReader = op_node_from_json,
+    beside: tuple[tuple[str, str], ...] = (),
 ) -> Iterator[ExecutionFinding]:
-    """Require the trees and versioned read inventory to name the same sources."""
+    """Require the trees and versioned read inventory to name the same sources.
+
+    ``beside`` holds a read the node binds and no tree names.
+    """
     try:
         expected = {
-            reference
-            for tree in trees
-            if isinstance(tree, dict)
-            for reference in _tree_reads(op_node_from_json(tree))
+            *beside,
+            *(
+                reference
+                for tree in trees
+                if isinstance(tree, dict)
+                for reference in _tree_reads(read(tree))
+            ),
         }
     except (KeyError, TypeError, ValueError):
         return  # The tree inspection reports the malformed expression.
@@ -726,8 +763,8 @@ def _binding_findings(
 
 
 def _read_identity(node: dict[str, Any]) -> tuple[str, str]:
-    """Read a column, running balance or compilation through its exact node ID."""
-    if node["kind"] == "rollforward":
+    """Read a column, running balance, compilation or product by its exact node ID."""
+    if node["kind"] in {"rollforward", "state_graph"}:
         return "compilation", node.get("expr", {}).get("attrs", {}).get(
             "fingerprint", ""
         )
@@ -736,8 +773,19 @@ def _read_identity(node: dict[str, Any]) -> tuple[str, str]:
     return "column", node["column"]
 
 
+def _column_read(name: str) -> tuple[str, str]:
+    """Read one named column, or the product whose fold writes the column named.
+
+    A raw chain on a read of a product's lives names the column the fold
+    writes, and the fold binds that name to the product's node, so this does
+    too.
+    """
+    _, run = lives_struct(name)
+    return ("column", name) if run is None else ("compilation", run[0])
+
+
 def _tree_reads(tree: OpNode) -> Iterator[tuple[str, str]]:
-    """Stop at a rollforward extraction; its embedded operands belong to the machine.
+    """Stop at a read of a compilation or a product; only a valuation's seeds go on.
 
     A join's key is a read the tree names in its ``on`` attribute rather than
     as an operand (section 11.1.2), and the node's ``reads`` bind it like any
@@ -746,15 +794,17 @@ def _tree_reads(tree: OpNode) -> Iterator[tuple[str, str]]:
     if (extraction := extraction_of(tree)) is not None:
         identity = dict(extraction.attrs).get(ROLLFORWARD_FINGERPRINT_ATTR)
         yield "compilation", identity if isinstance(identity, str) else ""
+        for operand in valuation_operands(extraction):
+            yield from _tree_reads(operand)
         return
     yield from (("column", key) for key in join_keys(tree))
     match tree:
         case Col(name=name):
-            yield "column", name
+            yield _column_read(name)
         case State(name=name):
             yield "state", name
         case EngineNative(deps=deps):
-            yield from (("column", name) for name in deps)
+            yield from (_column_read(name) for name in deps)
         case Call(args=args):
             for argument in args:
                 yield from _tree_reads(argument)
@@ -765,20 +815,6 @@ def _tree_reads(tree: OpNode) -> Iterator[tuple[str, str]]:
             yield from _tree_reads(cond)
             yield from _tree_reads(then)
             yield from _tree_reads(otherwise)
-
-
-def _compilation_body(
-    document: dict[str, Any], fingerprint: str
-) -> dict[str, Any] | None:
-    """Read an optional compilation only when its containers are understood."""
-    facet = document["facets"].get(FACET_NAME)
-    if not isinstance(facet, dict):
-        return None
-    compilations = facet.get("compilations")
-    if not isinstance(compilations, dict):
-        return None
-    body = compilations.get(fingerprint)
-    return body if isinstance(body, dict) else None
 
 
 def _compilation_trees(body: dict[str, Any]) -> Iterator[tuple[str, object]]:

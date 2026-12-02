@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""A period shift's fill, and a period override, are one value: a column is refused.
+"""A period override is one value, so a column is refused; a fill may be a column.
 
-``previous_period(fill_value=af.initial)`` used to build without a word and
-fail at collect with Polars' "named columns are not allowed in `eval`
-functions", which names neither the shift nor the fill. ``with_period(0,
-af.initial)`` failed with "Nested object types". Both are now refused at the
-line that wrote them, naming the conditional that does what was meant -- and
-that conditional is pinned here to give the answer the author wanted.
+``with_period(0, af.initial)`` used to fail with "Nested object types". It is
+now refused at the line that wrote it, naming the conditional that does what
+was meant -- and that conditional is pinned here to give the answer the
+author wanted. A shift's fill, by contrast, is each policy's own value where
+the shift runs off the run, so ``previous_period(fill_value=af.initial)``
+opens each policy's run with its own value.
 """
 
 from __future__ import annotations
@@ -41,39 +41,36 @@ def _frame() -> ActuarialFrame:
 
 
 @pytest.mark.parametrize(
-    ("written", "named"),
+    ("written", "expected"),
     [
         (
             lambda af: af.lapse.projection.previous_period(fill_value=af.initial),
-            "previous_period",
+            [[1000.0, 5.0, 8.0], [500.0, 1.0, 2.0]],
         ),
         (
             lambda af: af.lapse.projection.previous_period(
                 fill_value=pl.col("initial")
             ),
-            "previous_period",
+            [[1000.0, 5.0, 8.0], [500.0, 1.0, 2.0]],
         ),
         (
             lambda af: af.lapse.projection.next_period(fill_value=af.initial),
-            "next_period",
+            [[8.0, 10.0, 1000.0], [2.0, 3.0, 500.0]],
         ),
         (
             lambda af: af.lapse.projection.at_period(-2, fill_value=af.initial),
-            "at_period",
+            [[1000.0, 1000.0, 5.0], [500.0, 500.0, 1.0]],
         ),
     ],
     ids=["previous column", "previous pl.col", "next column", "at_period column"],
 )
-def test_a_shift_refuses_a_column_fill_at_the_line(
-    written: Callable[[ActuarialFrame], object], named: str
+def test_a_shift_fills_with_each_policys_own_value(
+    written: Callable[[ActuarialFrame], object], expected: list[list[float]]
 ) -> None:
-    """The refusal comes at the call, names it, and names the conditional."""
+    """Each policy's run is filled with its own value where the shift runs off."""
     af = _frame()
-    with pytest.raises(TypeError) as refused:
-        written(af)
-    message = str(refused.value)
-    assert f"{named}(fill_value=...)" in message
-    assert "when(af.month == 0)" in message
+    af.shifted = written(af)
+    assert af.collect()["shifted"].to_list() == expected
 
 
 def test_a_period_override_refuses_a_column_at_the_line() -> None:

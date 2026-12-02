@@ -26,7 +26,7 @@ statement that nothing happened rather than an absence of one.
 
 ``main(af)`` takes the frame ``gspio`` builds from
 ``02_model_points.parquet``, so the same two states run under the CLI ——
-``gspio calc-graph 02_multistate_ratchet.py 02_model_points.parquet`` ——
+``gspio audit export 02_multistate_ratchet.py 02_model_points.parquet`` ——
 and the artifact carries what each step moved. The anniversary mask
 rides the points beside the fund, exactly as it rode the frame the
 script used to build for itself.

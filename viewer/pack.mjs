@@ -21,7 +21,7 @@
  *     node pack.mjs after --second before --label "q2" --second-label "q1"
  *     node pack.mjs values-after --second values-before --movement values-movement
  *
- * `--movement` is `render()`'s `movement`: `gspio diff`'s book-wide reading,
+ * `--movement` is `render()`'s `movement`: `gspio audit diff`'s book-wide reading,
  * carried in a block of its own. It names a fixture holding the block's text --
  * a change report's `values` member, compact, as the command writes it with
  * `--html` -- and the page carries that text as it stands.
@@ -44,7 +44,7 @@
  *
  * `--second` used to be the one thing here that `render()` could not do, and
  * the header said that the day the exporter could, `render()` would grow the
- * door and the line would go away. That day came: `gspio diff --html` writes
+ * door and the line would go away. That day came: `gspio audit diff --html` writes
  * a page carrying both artifacts, `render()` takes the second, and this flag is
  * now the same call rather than a composition of its own. It stays because the
  * end-to-end tests need a comparison page without a Python environment, and
@@ -147,14 +147,14 @@ function block(artifactJson, label) {
  * a change made to either that the other did not get shows up as two pages
  * that are not the same bytes.
  *
- * @param artifactJson - The artifact, as `calc-graph` wrote it. On a comparison
+ * @param artifactJson - The artifact, as `audit export` wrote it. On a comparison
  *   page this is the later document, because it is the one the views are drawn
  *   from.
  * @param second - The earlier artifact, where the page is a comparison.
  * @param title - What to call the document.
  * @param label - A name for the artifact, carried on its block.
  * @param secondLabel - A name for the earlier artifact, which it needs.
- * @param movement - `gspio diff`'s book-wide reading, as text, which needs `second`.
+ * @param movement - `gspio audit diff`'s book-wide reading, as text, which needs `second`.
  * @returns The whole page.
  */
 function render(artifactJson, { second, title, label, secondLabel, movement }) {

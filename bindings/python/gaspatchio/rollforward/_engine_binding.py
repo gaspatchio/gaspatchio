@@ -255,7 +255,12 @@ def derive_engine_binding(ir: IR) -> EngineBinding:
     Inspects:
       - Each transition Op's Expr-typed fields
       - The contract_boundary mask (if any)
-      - Each State's init Expr
+      - Each State's init Expr. By the time a compilation is bound, the
+        compiler has refused every opening value but a bare column and
+        ``pl.lit`` of one finite float -- both closed-subset -- so a state
+        opened at a number is ``'portable'``, where the bare Python number
+        it was written as used to stamp ``'polars'`` for not being an Expr
+        at all.
 
     Anything the walk does not recognise stamps ``'polars'``.
     """

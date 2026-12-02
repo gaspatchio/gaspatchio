@@ -169,25 +169,73 @@ def _shift(name: str, offset: int | None) -> Lowering:
     three near-identical bodies would be three places for the boundary rule to
     drift. The boundary is the policy's own: a ``next_period`` that filled at
     the bucket's last cell would hand every policy short of the bucket a
-    padded cell as its last period.
+    padded cell as its last period. The fill is spread over the same axis, so
+    a per-policy fill stands in every exposed cell and a per-period one with
+    its own value for that cell.
+
+    A run of flags under a flag fill -- a literal, one per policy or one per
+    period -- stays a run of flags, as the reference producer keeps it: the
+    shift moves values and converts none. Every other pairing is the
+    section's number form, read in doubles.
     """
 
     def lowering(call: Call, ctx: LoweringContext) -> Value:
-        value = _period_operand(ctx.lower(call.args[0]), name, _SHIFTS)
-        horizon = periods_of(value)
-        fill = carried_to(ctx.lower(call.args[1]), "f64", clause=_SHIFTS)
+        written = ctx.lower(call.args[0])
+        written_fill = ctx.lower(call.args[1])
+        flags = (
+            written.shape == "list"
+            and written.carrier == "bool"
+            and written_fill.carrier == "bool"
+        )
+        if flags:
+            value, fill = _flags_without_unknowns(written, written_fill, name)
+        else:
+            value = _period_operand(written, name, _SHIFTS)
+            fill = carried_to(written_fill, "f64", clause=_SHIFTS)
+        # A per-period fill is held to the run's own periods by the check
+        # arithmetic gets: padded, a shorter one read 0.0 where the run ends.
+        on_axis = aligned(value, fill)
+        cells, fill_cells = on_axis.arrays
+        horizon = on_axis.horizon if on_axis.horizon is not None else periods_of(value)
         step = offset if offset is not None else _relative_period(call)
         landing = jnp.clip(
             jnp.arange(horizon.bucket)[None, :] + step, 0, horizon.bucket - 1
         )
         gathered = jnp.take_along_axis(
-            value.array, jnp.broadcast_to(landing, value.array.shape), axis=1
+            cells, jnp.broadcast_to(landing, cells.shape), axis=1
         )
-        answered = jnp.where(boundary(horizon, step), spread(fill, horizon), gathered)
-        return Value(answered, "f64", "list", "list[f64]", horizon)
+        answered = jnp.where(boundary(horizon, step), fill_cells, gathered)
+        carrier = value.carrier
+        return Value(answered, carrier, "list", f"list[{carrier}]", horizon)
 
     lowering.__name__ = name
     return lowering
+
+
+def _flags_without_unknowns(
+    value: Value, fill: Value, name: str
+) -> tuple[Value, Value]:
+    """Return a run of flags and its flag fill, refusing a cell with no truth value.
+
+    A flag a NaN comparison left unknown, or a logical result left null, has
+    no truth value for the shift to move, and this engine carries no null to
+    move in its place.
+
+    Raises:
+        DomainRefused: If either side carries a cell with no truth value.
+
+    """
+    if value.unknown is None and fill.unknown is None:
+        return value, fill
+    raise DomainRefused(
+        what=(
+            f"{name} shifts a run of flags, and a flag of the run or of its "
+            "fill has no truth value -- a comparison with a NaN, or a null "
+            "logical result -- which this engine carries no null for"
+        ),
+        move="run this line on Polars, or fill the flag the model means first",
+        clause=_SHIFTS,
+    )
 
 
 def _relative_period(call: Call) -> int:
@@ -223,7 +271,10 @@ for _name, _offset in (
             identifier=_name,
             arity=(2,),
             carriers=(NUMERIC, NUMERIC),
-            shapes=(PER_PERIOD, PER_POLICY),
+            # The fill is a number, a per-policy value spread along each
+            # policy's own periods, or a per-period run standing in each
+            # exposed period with its own value there (11.1.19).
+            shapes=(PER_PERIOD, EITHER_SHAPE),
             attr_bounds=(
                 {"relative_period": (None, None)} if _offset is None else None
             ),

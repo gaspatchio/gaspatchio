@@ -570,7 +570,7 @@ def _audit_document(artifact: dict[str, Any] | str | Path) -> dict[str, Any]:
     except ValueError as error:
         msg = (
             f"{artifact} does not hold JSON, so it is not an audit file: {error}. "
-            "Name the artifact calc-graph or an export wrote."
+            "Name the audit file gspio audit export or a Python export wrote."
         )
         raise ValueError(msg) from error
     if isinstance(document, dict):
@@ -582,8 +582,8 @@ def _audit_document(artifact: dict[str, Any] | str | Path) -> dict[str, Any]:
         if isinstance(document, Finding)
         else (
             "The audit file's top level is not a JSON object, so there is no "
-            "version block in it to check anything against. Name the artifact "
-            "calc-graph or an export wrote."
+            "version block in it to check anything against. Name the audit "
+            "file gspio audit export or a Python export wrote."
         )
     )
     raise ValueError(msg)
@@ -602,17 +602,16 @@ def _not_a_graph_artifact(document: dict[str, Any]) -> str:
     """Return the one sentence refusing a JSON object that is no audit file."""
     if _SIDECAR_MEMBERS.issubset(document):
         return (
-            "The file given as the audit file is not a calculation-graph "
-            "artifact: it is a scenario run's own record, the file that names "
-            "the plan it ran, which is written under a name ending .audit.json "
-            "too. Give the artifact the run exported -- it names this file in "
-            "model.audit."
+            "The file given is not an audit file: it is a scenario run's own "
+            "record, the file that names the plan it ran, which is written under "
+            "a name ending .audit.json too. Give the audit file the run exported "
+            "-- it names this file in model.audit."
         )
     if _REPORT_MEMBER in document:
         return (
-            "The file given as the audit file is not a calculation-graph "
-            f"artifact: it is a report, {document[_REPORT_MEMBER]!r}, that an "
-            "artifact command wrote. Give the artifact it was written about."
+            "The file given is not an audit file: it is a report, "
+            f"{document[_REPORT_MEMBER]!r}, that an audit command wrote. Give "
+            "the audit file it was written about."
         )
     stated = document.get("schema")
     said = (
@@ -621,8 +620,8 @@ def _not_a_graph_artifact(document: dict[str, Any]) -> str:
         else "it states no schema"
     )
     return (
-        f"The file given as the audit file is not a calculation-graph artifact: "
-        f"{said}. Give the artifact calc-graph or an export wrote."
+        f"The file given is not an audit file: "
+        f"{said}. Give the audit file gspio audit export or a Python export wrote."
     )
 
 
@@ -748,7 +747,7 @@ def _results_check(recorded: Mapping[str, Any], given: Path | None) -> Check:
             f"{given.name} has nothing to be held against. A result manifest "
             "that agrees says only which model and which policy data produced "
             "the file: nothing ties it to this audit file. Name the results "
-            "file when the model is exported -- calc-graph --results, or "
+            "file when the model is exported -- gspio audit export --results, or "
             "ModelIdentity.of(..., results=...) -- and it is recorded.",
         )
     return _file_against(_RESULTS, given, stamp)
@@ -1143,11 +1142,18 @@ def _compilations_not_named(document: dict[str, Any]) -> str:
     machine. The identity is the recipe-grammar hash of the body as published
     (section 12.1), so the file alone says whether the two still match: where
     they do not, or the node's movement summary disagrees with the body, the
-    line disagrees, naming the compilation. Empty where every published body
-    is the machine its identity names.
+    line disagrees, naming the compilation. A file still carrying the facet
+    an earlier gaspatchio wrote the machines into disagrees too, naming it:
+    nothing reads that facet, so no machine there was held to its identity.
+    Empty where every published body is the machine its identity names.
     """
     nodes = document.get("nodes")
-    found = _compilation_findings(document, nodes if isinstance(nodes, list) else [])
+    found = _compilation_findings(
+        document,
+        [node for node in nodes if isinstance(node, dict)]
+        if isinstance(nodes, list)
+        else [],
+    )
     named = [
         f"{finding.where}: {finding.message}"
         for finding in found
@@ -2072,7 +2078,7 @@ def _before_reading(
                 "so the table is not a plain read of any file, and no file can "
                 "be read back as it: naming one as NAME=FILE names the file, "
                 "not the recipe, and would not help. The values the audit file "
-                "inlines are what identify it; gspio validate --deep re-hashes "
+                "inlines are what identify it; gspio audit validate --deep re-hashes "
                 "them."
             ),
         )

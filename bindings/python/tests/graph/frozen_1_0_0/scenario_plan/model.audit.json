@@ -1,0 +1,904 @@
+{
+  "schema": "gaspatchio-graph/v0-preview.3",
+  "profile": "audit",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "producer": {
+    "name": "gaspatchio",
+    "version": "1.0.0",
+    "versions": {
+      "core_version": "1.0.0",
+      "extension_version": "1.0.0",
+      "polars_version": "1.42.1",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python_version": "3.13.0",
+      "extension_sha256": "sha256:35bfe91cc3ea62894614ee0594d4d83b907b9c23d36c9a3ff6b52bf0624730fd",
+      "imports": {}
+    }
+  },
+  "created_at": "2026-12-01T19:16:02Z",
+  "model": {
+    "label": null,
+    "source_path": "frozen_plan_model.py",
+    "source_sha": "sha256:13277c5da02cd070d5ee79ccb0810cadc54721539bd0be57a99b6fb6f8f97dd7",
+    "modules": [],
+    "git": null,
+    "model_points": {
+      "path": "book.parquet",
+      "fingerprint": "sha256:b2ac741f262e22699d3963be99f4d37b6f1d7245b0f73674d7da74ae6e440cd4"
+    },
+    "results": {
+      "path": "model.results.parquet",
+      "fingerprint": "sha256:57911a039cba625465b400f1516da4546a114efe7410ac8050bb605a69d54baa"
+    },
+    "audit": {
+      "path": "model.run.audit.json",
+      "fingerprint": "sha256:713e0934c42ab76a9769ff69711c227e3bed20bbb64ba03729301be622f5ce3b"
+    },
+    "scenarios": {
+      "path": "frozen_plan_run.py",
+      "fingerprint": "sha256:f7b32b3570cc4f34808e8cb9dcfcffb2d320ab3bdba63e3f1eb1896e6351f4c2"
+    }
+  },
+  "graph_fingerprint": "sha256:3983fd3d27dbb92c5c3f2e01a3fdedbb5efe4d257ff3d841b97c324a425aed1a",
+  "formulas_fingerprint": "sha256:500c9af17b55f35aa09ba59d3e9e79066502159d7383ad2e6e484ec22d32ed24",
+  "book": {
+    "columns": [
+      "age",
+      "policy_id",
+      "sum_assured"
+    ],
+    "digest": "sha256:c385c9a1da914e70a436f6c595cf00ffa1739c1c60afbe1bfe6c6499d30bbc8d"
+  },
+  "facets_used": [
+    "gaspatchio_column_transformation"
+  ],
+  "facets_required": [],
+  "nodes": [
+    {
+      "id": "policy_id",
+      "column": "policy_id",
+      "version": null,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b398b35427f0f53c4e58d7cef7eec6c65b1f946cfc1d9785381196ef10541a59",
+      "fingerprint": "sha256:78b37d7dd3523f7be5e475317b76036afa247a5657685f9f33267fd531412ef2",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        null,
+        null,
+        "S-001",
+        "S-001",
+        "S-002",
+        "S-002"
+      ],
+      "trace": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "age",
+      "column": "age",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:6d069d845d916caef77bea838a2a2e88c5ac50290a259af9fbf0001307bd3dc7",
+      "fingerprint": "sha256:45fdcc51b013181d3cc67b681bb53e5943632d7b05001fd07a970bb30fcdef3b",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        null,
+        null,
+        40,
+        40,
+        55,
+        55
+      ],
+      "trace": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "sum_assured",
+      "column": "sum_assured",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b643510e5bc2884efbc56ffc1b90fca82f7cc07abb692dd75abb3cf7d1f60b38",
+      "fingerprint": "sha256:c7d944982f89b2858870c74491fff1c28758dbead932cdaa6ba90157ec2b3778",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        null,
+        null,
+        200000.0,
+        200000.0,
+        90000.0,
+        90000.0
+      ],
+      "trace": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "scenario_id@1",
+      "column": "scenario_id",
+      "version": 1,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "injected",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:c6cff94a7933415306fb284adfb0aeae322e5105f609cdee3a6c66acc37d0440",
+      "fingerprint": "sha256:cd0295a7e8157af15c829263fa7f70f6d0541a907414bafbe3940dcb664f2feb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_plan_run.py:12",
+      "facets": {},
+      "value_sample": [
+        null,
+        null,
+        "BASE",
+        "MORT_UP",
+        "BASE",
+        "MORT_UP"
+      ],
+      "trace": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "qx@1",
+      "column": "qx",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "assignment",
+      "formula": "MORTALITY.lookup(age=af.age)",
+      "reads": [
+        "age",
+        "scenario_id@1"
+      ],
+      "reads_assumptions": [
+        "frozen_plan_mortality_stacked"
+      ],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:95ce94e63b6ac8838314a6827dbbb9d1de850462df29ff22055e655e095a8fc0",
+      "fingerprint": "sha256:19cc06bb49f163dc8aa1d8f76874ab41fd4507346f744ee11ba3e7074b13b21b",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_plan_model.py:25",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "age",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "JOIN"
+                }
+              ]
+            },
+            {
+              "source": "scenario_id@1",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "JOIN"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        null,
+        null,
+        0.0021589249972727882,
+        0.0025907099967273457,
+        0.006848475196219328,
+        0.008218170235463193
+      ],
+      "trace": [
+        null,
+        null,
+        [
+          {
+            "step": 1,
+            "expr": "age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "(40) [lookup]",
+            "values": {
+              "age": 40
+            },
+            "comment": "one value per row read out of the frozen_plan_mortality_stacked base at age, scenario_id, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "0.002159",
+            "result": 0.0021589249972727882
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "(40) [lookup]",
+            "values": {
+              "age": 40
+            },
+            "comment": "one value per row read out of the frozen_plan_mortality_stacked base at age, scenario_id, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "0.002591",
+            "result": 0.0025907099967273457
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "(55) [lookup]",
+            "values": {
+              "age": 55
+            },
+            "comment": "one value per row read out of the frozen_plan_mortality_stacked base at age, scenario_id, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "0.006848",
+            "result": 0.006848475196219328
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "(55) [lookup]",
+            "values": {
+              "age": 55
+            },
+            "comment": "one value per row read out of the frozen_plan_mortality_stacked base at age, scenario_id, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "0.008218",
+            "result": 0.008218170235463193
+          }
+        ]
+      ]
+    },
+    {
+      "id": "claims@1",
+      "column": "claims",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "assignment",
+      "formula": "af.sum_assured * af.qx",
+      "reads": [
+        "sum_assured",
+        "qx@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:d17529c9000bd60735d4bf262420a48b18de04853ea6598a8c005e6a5d3ea126",
+      "fingerprint": "sha256:fc4a4110066cbc9370b83bf87e16ae62ff9baf76c3997cc6eca83292a3ebcd12",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_plan_model.py:26",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "qx@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        1048.147767114297,
+        1257.7773205371564,
+        431.78499945455764,
+        518.1419993454691,
+        616.3627676597395,
+        739.6353211916874
+      ],
+      "trace": [
+        null,
+        null,
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (qx)"
+          },
+          {
+            "step": 2,
+            "expr": "((200000)) * ((0.002159))",
+            "values": {
+              "sum_assured": 200000.0,
+              "qx": 0.0021589249972727882
+            }
+          },
+          {
+            "step": 3,
+            "expr": "431.785",
+            "result": 431.78499945455764
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (qx)"
+          },
+          {
+            "step": 2,
+            "expr": "((200000)) * ((0.002591))",
+            "values": {
+              "sum_assured": 200000.0,
+              "qx": 0.0025907099967273457
+            }
+          },
+          {
+            "step": 3,
+            "expr": "518.142",
+            "result": 518.1419993454691
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (qx)"
+          },
+          {
+            "step": 2,
+            "expr": "((90000)) * ((0.006848))",
+            "values": {
+              "sum_assured": 90000.0,
+              "qx": 0.006848475196219328
+            }
+          },
+          {
+            "step": 3,
+            "expr": "616.363",
+            "result": 616.3627676597395
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (qx)"
+          },
+          {
+            "step": 2,
+            "expr": "((90000)) * ((0.008218))",
+            "values": {
+              "sum_assured": 90000.0,
+              "qx": 0.008218170235463193
+            }
+          },
+          {
+            "step": 3,
+            "expr": "739.635",
+            "result": 739.6353211916874
+          }
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "age",
+      "target": "qx@1",
+      "relationship": "INDIRECT"
+    },
+    {
+      "source": "scenario_id@1",
+      "target": "qx@1",
+      "relationship": "INDIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "qx@1",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    }
+  ],
+  "assumptions": [
+    {
+      "kind": "table",
+      "name": "frozen_plan_mortality_stacked",
+      "fingerprint": "sha256:e578af4a099c520c3f37bdafd9f4014f7c928907c08a06e15fc65314a7be6566",
+      "payload": {
+        "dimensions": [
+          "age",
+          "scenario_id"
+        ],
+        "value": "qx",
+        "columns": [
+          {
+            "name": "age",
+            "dtype": "f64"
+          },
+          {
+            "name": "scenario_id",
+            "dtype": "str"
+          },
+          {
+            "name": "qx",
+            "dtype": "f64"
+          }
+        ],
+        "rows": [
+          [
+            30.0,
+            "BASE",
+            0.001
+          ],
+          [
+            30.0,
+            "MORT_UP",
+            0.0012
+          ],
+          [
+            31.0,
+            "BASE",
+            0.00108
+          ],
+          [
+            31.0,
+            "MORT_UP",
+            0.001296
+          ],
+          [
+            32.0,
+            "BASE",
+            0.0011664000000000002
+          ],
+          [
+            32.0,
+            "MORT_UP",
+            0.0013996800000000002
+          ],
+          [
+            33.0,
+            "BASE",
+            0.0012597120000000003
+          ],
+          [
+            33.0,
+            "MORT_UP",
+            0.0015116544000000002
+          ],
+          [
+            34.0,
+            "BASE",
+            0.0013604889600000003
+          ],
+          [
+            34.0,
+            "MORT_UP",
+            0.0016325867520000004
+          ],
+          [
+            35.0,
+            "BASE",
+            0.0014693280768000006
+          ],
+          [
+            35.0,
+            "MORT_UP",
+            0.0017631936921600007
+          ],
+          [
+            36.0,
+            "BASE",
+            0.0015868743229440006
+          ],
+          [
+            36.0,
+            "MORT_UP",
+            0.0019042491875328007
+          ],
+          [
+            37.0,
+            "BASE",
+            0.0017138242687795209
+          ],
+          [
+            37.0,
+            "MORT_UP",
+            0.002056589122535425
+          ],
+          [
+            38.0,
+            "BASE",
+            0.0018509302102818826
+          ],
+          [
+            38.0,
+            "MORT_UP",
+            0.002221116252338259
+          ],
+          [
+            39.0,
+            "BASE",
+            0.0019990046271044335
+          ],
+          [
+            39.0,
+            "MORT_UP",
+            0.00239880555252532
+          ],
+          [
+            40.0,
+            "BASE",
+            0.0021589249972727882
+          ],
+          [
+            40.0,
+            "MORT_UP",
+            0.0025907099967273457
+          ],
+          [
+            41.0,
+            "BASE",
+            0.002331638997054611
+          ],
+          [
+            41.0,
+            "MORT_UP",
+            0.0027979667964655335
+          ],
+          [
+            42.0,
+            "BASE",
+            0.0025181701168189804
+          ],
+          [
+            42.0,
+            "MORT_UP",
+            0.0030218041401827763
+          ],
+          [
+            43.0,
+            "BASE",
+            0.002719623726164499
+          ],
+          [
+            43.0,
+            "MORT_UP",
+            0.0032635484713973988
+          ],
+          [
+            44.0,
+            "BASE",
+            0.0029371936242576593
+          ],
+          [
+            44.0,
+            "MORT_UP",
+            0.003524632349109191
+          ],
+          [
+            45.0,
+            "BASE",
+            0.0031721691141982722
+          ],
+          [
+            45.0,
+            "MORT_UP",
+            0.0038066029370379265
+          ],
+          [
+            46.0,
+            "BASE",
+            0.003425942643334134
+          ],
+          [
+            46.0,
+            "MORT_UP",
+            0.004111131172000961
+          ],
+          [
+            47.0,
+            "BASE",
+            0.0037000180548008655
+          ],
+          [
+            47.0,
+            "MORT_UP",
+            0.004440021665761038
+          ],
+          [
+            48.0,
+            "BASE",
+            0.003996019499184935
+          ],
+          [
+            48.0,
+            "MORT_UP",
+            0.004795223399021922
+          ],
+          [
+            49.0,
+            "BASE",
+            0.00431570105911973
+          ],
+          [
+            49.0,
+            "MORT_UP",
+            0.0051788412709436755
+          ],
+          [
+            50.0,
+            "BASE",
+            0.004660957143849309
+          ],
+          [
+            50.0,
+            "MORT_UP",
+            0.00559314857261917
+          ],
+          [
+            51.0,
+            "BASE",
+            0.005033833715357253
+          ],
+          [
+            51.0,
+            "MORT_UP",
+            0.006040600458428704
+          ],
+          [
+            52.0,
+            "BASE",
+            0.005436540412585834
+          ],
+          [
+            52.0,
+            "MORT_UP",
+            0.006523848495103
+          ],
+          [
+            53.0,
+            "BASE",
+            0.0058714636455927
+          ],
+          [
+            53.0,
+            "MORT_UP",
+            0.00704575637471124
+          ],
+          [
+            54.0,
+            "BASE",
+            0.006341180737240118
+          ],
+          [
+            54.0,
+            "MORT_UP",
+            0.007609416884688141
+          ],
+          [
+            55.0,
+            "BASE",
+            0.006848475196219328
+          ],
+          [
+            55.0,
+            "MORT_UP",
+            0.008218170235463193
+          ],
+          [
+            56.0,
+            "BASE",
+            0.007396353211916874
+          ],
+          [
+            56.0,
+            "MORT_UP",
+            0.00887562385430025
+          ],
+          [
+            57.0,
+            "BASE",
+            0.007988061468870225
+          ],
+          [
+            57.0,
+            "MORT_UP",
+            0.00958567376264427
+          ],
+          [
+            58.0,
+            "BASE",
+            0.008627106386379844
+          ],
+          [
+            58.0,
+            "MORT_UP",
+            0.010352527663655813
+          ],
+          [
+            59.0,
+            "BASE",
+            0.00931727489729023
+          ],
+          [
+            59.0,
+            "MORT_UP",
+            0.011180729876748277
+          ],
+          [
+            60.0,
+            "BASE",
+            0.01006265688907345
+          ],
+          [
+            60.0,
+            "MORT_UP",
+            0.012075188266888139
+          ]
+        ]
+      }
+    }
+  ],
+  "holes": [],
+  "boundaries": [],
+  "sources": [
+    {
+      "path": "frozen_plan_model.py",
+      "fingerprint": "sha256:13277c5da02cd070d5ee79ccb0810cadc54721539bd0be57a99b6fb6f8f97dd7",
+      "payload": {
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n# ruff: noqa: INP001\n\n\"\"\"Expected claims from a mortality file, the model a scenario plan runs.\"\"\"\n\nfrom pathlib import Path\n\nfrom gaspatchio import ActuarialFrame\nfrom gaspatchio.assumptions import Table\n\nHERE = Path(__file__).resolve().parent\n\nMORTALITY = Table(\n    name=\"frozen_plan_mortality\",\n    source=HERE / \"assumptions\" / \"frozen_plan_mortality.parquet\",\n    dimensions={\"age\": \"age\"},\n    value=\"qx\",\n)\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Price each policy's expected claims for the year.\"\"\"\n    af.qx = MORTALITY.lookup(age=af.age)\n    af.claims = af.sum_assured * af.qx\n    return af\n"
+      }
+    },
+    {
+      "path": "frozen_plan_run.py",
+      "fingerprint": "sha256:f7b32b3570cc4f34808e8cb9dcfcffb2d320ab3bdba63e3f1eb1896e6351f4c2",
+      "payload": {
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n# ruff: noqa: INP001\n\n\"\"\"The scenario plan: the base mortality, and mortality shocked up by a fifth.\"\"\"\n\nimport frozen_plan_model\n\nfrom gaspatchio.scenarios import MultiplicativeShock, ScenarioRun, Sum\n\nSCENARIO_RUN = ScenarioRun(\n    shocks={\n        \"BASE\": [],\n        \"MORT_UP\": [MultiplicativeShock(factor=1.2, table=\"frozen_plan_mortality\")],\n    },\n    aggregations=(Sum(\"claims\").alias(\"claims\").over(\"scenario_id\"),),\n)\nMODEL_FN = frozen_plan_model.main\n"
+      }
+    }
+  ],
+  "enrichment": {
+    "policy_id": null,
+    "aggregation": "sum",
+    "periods": null,
+    "filter": "scenario_id == \"BASE\""
+  },
+  "policies": [
+    {
+      "policy_id": null,
+      "aggregation": "sum",
+      "periods": null,
+      "filter": "scenario_id == \"BASE\"",
+      "why": "scenario_id \"BASE\", folded by sum over 2 policies in book.parquet"
+    },
+    {
+      "policy_id": null,
+      "aggregation": "sum",
+      "periods": null,
+      "filter": "scenario_id == \"MORT_UP\"",
+      "why": "scenario_id \"MORT_UP\", folded by sum over 2 policies in book.parquet"
+    },
+    {
+      "policy_id": "S-001",
+      "aggregation": null,
+      "periods": null,
+      "filter": "scenario_id == \"BASE\"",
+      "why": "row 0 of 4 in book.parquet x 2 scenarios, selected by ':10'"
+    },
+    {
+      "policy_id": "S-001",
+      "aggregation": null,
+      "periods": null,
+      "filter": "scenario_id == \"MORT_UP\"",
+      "why": "row 1 of 4 in book.parquet x 2 scenarios, selected by ':10'"
+    },
+    {
+      "policy_id": "S-002",
+      "aggregation": null,
+      "periods": null,
+      "filter": "scenario_id == \"BASE\"",
+      "why": "row 2 of 4 in book.parquet x 2 scenarios, selected by ':10'"
+    },
+    {
+      "policy_id": "S-002",
+      "aggregation": null,
+      "periods": null,
+      "filter": "scenario_id == \"MORT_UP\"",
+      "why": "row 3 of 4 in book.parquet x 2 scenarios, selected by ':10'"
+    }
+  ],
+  "facets": {},
+  "document_digest": "sha256:aa091cfc267afe2801b2be1df9468cc01e1f77a6fb6fa57532d91080e66c4e5a"
+}

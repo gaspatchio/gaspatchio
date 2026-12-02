@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio verify``: an audit file's evidence, read back from the command line.
+"""``gspio audit verify``: an audit file's evidence, read back from the command line.
 
 A pipeline step asks the question a reviewer asks -- are these the files
 this audit file records? -- and branches on the exit status: 0 where every
@@ -39,8 +39,8 @@ runner = CliRunner()
 
 
 def _verify(audit: Path, *options: str) -> Result:
-    """Run ``gspio verify`` over one audit file."""
-    return runner.invoke(app, ["verify", str(audit), *options])
+    """Run ``gspio audit verify`` over one audit file."""
+    return runner.invoke(app, ["audit", "verify", str(audit), *options])
 
 
 def _everything(filing: Filing) -> list[str]:
@@ -202,7 +202,7 @@ def test_a_json_object_that_is_no_audit_file_is_no_answer(tmp_path: Path) -> Non
 
         result = _verify(path)
 
-        _reached_no_answer(result, "not a calculation-graph artifact")
+        _reached_no_answer(result, "is not an audit file")
 
 
 def test_a_scenario_run_s_own_record_is_named_and_the_right_file_asked_for(
@@ -255,7 +255,7 @@ def test_a_file_that_cannot_be_read_outranks_a_difference(tmp_path: Path) -> Non
 
 def test_the_help_says_which_checks_decide_and_which_add_evidence() -> None:
     """The exit rule is on the page a user reads before running the command."""
-    result = runner.invoke(app, ["verify", "--help"], env={"COLUMNS": "200"})
+    result = runner.invoke(app, ["audit", "verify", "--help"], env={"COLUMNS": "200"})
 
     assert result.exit_code == 0, result.output
     said = _unwrapped(result.output.replace("│", ""))
@@ -271,8 +271,8 @@ def test_the_help_says_which_checks_decide_and_which_add_evidence() -> None:
         "git",
     ):
         assert _needle(f"{name}:") in said
-    assert _needle("4 a check that decides is indeterminate") in said
-    assert _needle("A recorded dirty tree moves no exit status") in said
+    assert _needle("4 (a check that decides is indeterminate) wins") in said
+    assert _needle("A recorded dirty tree changes no verdict") in said
 
 
 def test_the_help_says_the_file_stamp_decides_only_in_the_books_place() -> None:
@@ -284,7 +284,7 @@ def test_the_help_says_the_file_stamp_decides_only_in_the_books_place() -> None:
     stamp is not asked (``tests/graph/test_verify.py`` holds all three), so
     the help must not list the stamp among the checks that can be.
     """
-    result = runner.invoke(app, ["verify", "--help"], env={"COLUMNS": "200"})
+    result = runner.invoke(app, ["audit", "verify", "--help"], env={"COLUMNS": "200"})
 
     assert result.exit_code == 0, result.output
     said = _unwrapped(result.output.replace("│", ""))
@@ -426,7 +426,7 @@ def test_an_audit_file_calc_graph_wrote_verifies_against_its_own_run(
 ) -> None:
     """The command line's own export, read back by the command line.
 
-    ``calc-graph`` writes the result manifest into the results file it
+    ``audit export`` writes the result manifest into the results file it
     stamps, so the manifest line agrees as well: the file states the model's
     fingerprint and the book's digest its audit file states.
     """
@@ -440,7 +440,8 @@ def test_an_audit_file_calc_graph_wrote_verifies_against_its_own_run(
     exported = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",

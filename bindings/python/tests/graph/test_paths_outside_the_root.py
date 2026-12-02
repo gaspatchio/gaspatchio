@@ -14,7 +14,7 @@ the author sends to a reviewer. On Windows across drives the absolute path
 itself survived. Now such a file is its name under
 ``<outside the model's root>``, the rule the git detail writer already applies
 to the paths git names, with the name kept so the record still says which file
-the run read. ``gspio verify`` and ``gspio diff`` read either form, because
+the run read. ``gspio audit verify`` and ``gspio audit diff`` read either form, because
 neither resolves these paths: verify finds the files from its own arguments.
 """
 
@@ -208,6 +208,7 @@ def test_verify_and_diff_read_a_record_that_names_files_outside_the_root(
     verified = runner.invoke(
         app,
         [
+            "audit",
             "verify",
             str(filed["audit"]),
             "--model",
@@ -219,5 +220,7 @@ def test_verify_and_diff_read_a_record_that_names_files_outside_the_root(
         ],
     )
     assert verified.exit_code == 0, verified.output
-    diffed = runner.invoke(app, ["diff", str(filed["audit"]), str(filed["audit"])])
+    diffed = runner.invoke(
+        app, ["audit", "diff", str(filed["audit"]), str(filed["audit"])]
+    )
     assert diffed.exit_code == 0, diffed.output

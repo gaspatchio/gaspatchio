@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# ABOUTME: Tests the run-model contract diagnosis for columns attached outside main().
+# ABOUTME: Tests the gspio run contract diagnosis for columns attached outside main().
 # ABOUTME: Guards the error note that separates the CLI contract from the standalone path.
 """Tests for the runner's diagnosis when main() assumes standalone-only columns."""
 
@@ -16,7 +16,7 @@ from gaspatchio.cli import app
 runner = CliRunner()
 
 # The #121 shape: main() reads a column that only the __main__ block attaches,
-# so the model passes standalone and dies under run-model.
+# so the model passes standalone and dies under gspio run.
 STANDALONE_ONLY_MODEL_SRC = """
 from gaspatchio import ActuarialFrame
 
@@ -34,10 +34,10 @@ if __name__ == "__main__":
 
 
 def test_run_model_diagnoses_columns_attached_outside_main(tmp_path: Path):
-    """The missing-attribute error names the run-model contract, not just a typo hint.
+    """The missing-attribute error names the gspio run contract, not just a typo hint.
 
     Regression (#121): a model following the tutorials' standalone pattern
-    failed under run-model with a bare "no attribute" error that read as a
+    failed under gspio run with a bare "no attribute" error that read as a
     typo hint; the actual diagnosis is that columns attached outside main()
     are invisible to the runner.
     """
@@ -46,7 +46,7 @@ def test_run_model_diagnoses_columns_attached_outside_main(tmp_path: Path):
     data_path = tmp_path / "model_points.parquet"
     pl.DataFrame({"policy_id": [1, 2]}).write_parquet(data_path)
 
-    result = runner.invoke(app, ["run-model", str(model_path), str(data_path)])
+    result = runner.invoke(app, ["run", str(model_path), str(data_path)])
 
     assert result.exit_code != 0
     assert "derived_rate" in result.output

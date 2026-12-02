@@ -473,11 +473,22 @@ _A_DISJUNCTION = frozenset({"finance.discount_factor", "projection.accumulate"})
 # outright that a rollforward door carries the *compilation's* own operand run
 # rather than a call's argument list, so neither how many operands it has nor
 # what any of them may be is the call's to state: both are facts about the
-# machine in the facet, and 16.1's rules over them are enforced against that
+# machine on its node, and 16.1's rules over them are enforced against that
 # body. A sweep building forms from the registration would be sweeping an
 # argument list nobody writes. The operand rules themselves are pinned in
 # tests/test_rollforward.py and by the kit's own ``compilation-*`` cases.
-_THE_MACHINE_S_OWN = frozenset({"rollforward.state"})
+_THE_MACHINE_S_OWN = frozenset(
+    {
+        "rollforward.state",
+        # A product's reads carry the valuation's seeds and discount as
+        # operands; how many, and of what kind, is the product's, read at
+        # inspection against its own payload rather than a registration's.
+        "state_graph.occupancy",
+        "state_graph.cashflow",
+        "state_graph.held",
+        "state_graph.value0",
+    }
+)
 
 _SWEPT_BY_HAND = (
     frozenset(

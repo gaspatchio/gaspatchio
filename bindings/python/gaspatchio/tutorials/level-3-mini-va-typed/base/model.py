@@ -84,11 +84,11 @@ Sections:
 
 How to run:
   python model.py                          (standalone)
-  gspio run-single-policy model.py ... 1   (single policy via CLI)
-  gspio run-model model.py ...             (all policies via CLI)
+  gspio run model.py ... --policies 1      (single policy via CLI)
+  gspio run model.py ...                   (all policies via CLI)
 
 How to inspect intermediate variables:
-  Use gspio run-single-policy to see all computed columns for one
+  Use gspio run --policies <id> to see all computed columns for one
   policy. The output shows each list column as a vector of values
   across the projection — one row per policy, one element per month.
 """
@@ -552,7 +552,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
 # =========================================================================
 
 if __name__ == "__main__":
-    # Standalone entry point. `gspio run-model` never runs this block: it
+    # Standalone entry point. `gspio run` never runs this block: it
     # builds the frame from your model-points file and calls main() directly,
     # so everything main() needs must be created inside main().
     af = ActuarialFrame(MODEL_POINTS)

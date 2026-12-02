@@ -21,6 +21,7 @@ from gaspatchio.frame.calculation_log import (
     _refuse_reserved_column_names,
     _working_columns,
 )
+from gaspatchio.frame.lowering.artefacts import has_state_graph_folds
 from gaspatchio.rollforward import _registry as _rollforward_registry
 from gaspatchio.scenarios._validate import (
     check_no_duplicate_ids,
@@ -302,11 +303,14 @@ def _crossed(
     # the whole plan, which keeps them out of its `columns` as well. They
     # are read off the plan itself, the one account of them that cannot lag,
     # and only where the frame can hold any: a reassignment it retained, or a
-    # rollforward compiled in this process -- the guard `_batch` puts on the
-    # same columns, which spares an ordinary model the schema resolve.
+    # rollforward compiled or a state graph valued in this process -- the
+    # guard `_batch` puts on the same columns, which spares an ordinary model
+    # the schema resolve.
     working = (
         _working_columns(expanded.collect_schema().names())
-        if af._retained_columns or _rollforward_registry.has_entries()
+        if af._retained_columns
+        or _rollforward_registry.has_entries()
+        or has_state_graph_folds()
         else []
     )
     # A new crossing of a book crossed before is not a rebuild over the
@@ -327,6 +331,10 @@ def _crossed(
         expanded_af,
         _injections(stamped, site=site) if stamped else None,
     )
+    # The scenario axis lays no timeline of its own: every row of the widened
+    # frame stands on the projection the model laid, and a product read after
+    # the widening is valued on that schedule, as one read before it is.
+    expanded_af._projection = af._projection
     return expanded_af
 
 

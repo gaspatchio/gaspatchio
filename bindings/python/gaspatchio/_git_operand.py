@@ -8,7 +8,7 @@
 
 A team that commits the audit file beside the model -- written by CI on merge,
 say -- already holds every quarter's audit file in the repository's history.
-``gspio diff git:v2026.Q2:model.audit.json model.audit.json`` reads the earlier
+``gspio audit diff git:v2026.Q2:model.audit.json model.audit.json`` reads the earlier
 one straight out of it: no checkout, and no second run of the model.
 
 **The operand means what it says.** ``git:`` begins it, the revision runs to the

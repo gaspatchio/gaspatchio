@@ -839,6 +839,46 @@ def test_a_piece_owns_its_rows_rather_than_sharing_the_batch_s() -> None:
     assert _shares(book.slice(50, 60), book, numeric)
 
 
+def _a_batch_in_four_chunks(rows: int) -> pl.DataFrame:
+    # 502 per-period columns of 60 values, about 0.24 MB a row, in four
+    # chunks a column: the shape of one test model's batches.
+    def chunk(height: int) -> pl.DataFrame:
+        values = pl.Series(np.tile(np.linspace(0, 1, 60), height))
+        cells = values.reshape((height, 60)).arr.to_list()
+        return pl.DataFrame({f"c{i}": cells for i in range(502)})
+
+    quarter = rows // 4
+    parts = [chunk(quarter) for _ in range(3)] + [chunk(rows - 3 * quarter)]
+    return pl.concat(parts, rechunk=False)
+
+
+def _seconds_a_piece(batch: pl.DataFrame, rows: int = 268, pieces: int = 6) -> float:
+    # The fastest of three rounds, so a busy machine slows neither side alone.
+    rounds = []
+    for _ in range(3):
+        started = time.perf_counter()
+        for at in range(0, rows * pieces, rows):
+            protocol._piece_of(batch, at, rows)  # noqa: SLF001 -- the copy under test
+        rounds.append((time.perf_counter() - started) / pieces)
+    return min(rounds)
+
+
+def test_a_piece_costs_its_rows_whatever_the_batch_holds() -> None:
+    """Cutting a piece costs the piece, not the batch it is cut from.
+
+    A test model's batches held 3.4 GB at 14,286 policies and 8 GB at
+    33,334, and a 268-row piece took 17 ms to cut from the first and 324 ms
+    from the second: each cut read the whole batch, so a batch's write grew
+    with its square, 2.3 s against 41 s. Measured here at 1.8 and 4.6 GiB,
+    the columns sharing one set of cells so the frame costs little memory.
+    """
+    small = _seconds_a_piece(_a_batch_in_four_chunks(8_000))
+    gc.collect()
+    large = _seconds_a_piece(_a_batch_in_four_chunks(20_000))
+
+    assert large < 5 * small, (small, large)
+
+
 def test_write_batch_returns_once_the_writer_has_taken_every_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

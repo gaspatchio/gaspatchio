@@ -1,0 +1,119 @@
+{
+ "about": "Policy 101 moves 100 a period, policy 102 minus 100 and 103 nothing; the source's book total is zero. The model's 102 is 0.002 short, so its total is 0.002. The total is a stated line of zeros, held to rounding: 0.002 is over 1e-6 of the compared policies' scale (100), which is 0.0001, so it is over tolerance. Policy 101's and 103's own rows match.",
+ "design_row": "a total that is zero, measured against the scale of the compared policies' own rows",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "2 of 3 policies",
+  "on 2 of 3 policies",
+  "within 1%",
+  "66.6%"
+ ],
+ "report_has": [],
+ "finding": "N8",
+ "required": [
+  "N8"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N9"
+ ],
+ "also": [
+  "N7"
+ ],
+ "names": [],
+ "counts": {
+  "N7": [
+   {
+    "column": "smoker",
+    "count": 1
+   }
+  ],
+  "N8": 4
+ },
+ "first_line": {
+  "policies_phrase": "on 2 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "66.6%",
+  "deciding": "N8",
+  "deciding_count": 4
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N7",
+   "N8"
+  ],
+  "match_share": 0.6666666666666666,
+  "policies": {
+   "compared": 2,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 8,
+   "match": 8,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 4
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "transfer"
+   ],
+   "produced": [
+    "transfer"
+   ]
+  },
+  "columns_with_one_value_across_compared": [
+   "smoker"
+  ],
+  "on_book_totals_only": false,
+  "totals": {
+   "compared": 4,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 4,
+   "of_which_missing": 0,
+   "values_over": [
+    [
+     "transfer",
+     0
+    ],
+    [
+     "transfer",
+     1
+    ],
+    [
+     "transfer",
+     2
+    ],
+    [
+     "transfer",
+     3
+    ]
+   ],
+   "sums_over": []
+  }
+ }
+}

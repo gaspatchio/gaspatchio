@@ -44,6 +44,16 @@ viewer/fixtures/record/* -filter -text diff merge
 # the results and the books, so a clone without git-lfs reads the vector whole.
 viewer/fixtures/values/* -filter -text diff merge
 
+# The frozen audit files gaspatchio 1.0.0 wrote, with the models, books and
+# tables they record. A test holds every file to the sha256 its MANIFEST.json
+# lists, and verifies each audit file against the files beside it, so they are
+# kept byte for byte on every checkout: out of Git LFS, where the *.parquet
+# rule above would put the books, tables and results, and with no line endings
+# rewritten, which Git on Windows would do to the models and so move the
+# source digests the audit files record. Diffed as text, so an edit -- which
+# the test refuses -- is visible in review.
+bindings/python/tests/graph/frozen_1_0_0/** -filter -text diff merge
+
 # The licence texts and notices every distribution carries, which the release
 # job compares byte for byte with this repository as a Linux checkout holds it.
 # Git on Windows checks text files out with CRLF (core.autocrlf), and maturin

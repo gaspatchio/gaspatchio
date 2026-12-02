@@ -73,7 +73,7 @@ versions and platform that wrote it. So a new release of the exporter, or
 the same release on another machine, can reach the report here and nowhere
 else, by design: two such runs differ in this digest where every number
 agrees. The entry therefore says the file moved, and whether the two results
-agree is what ``gspio compare`` says, to the tolerance the specification
+agree is what ``gspio audit compare`` says, to the tolerance the specification
 states. Where only one document records a results file's digest, or neither
 does, nothing is compared and no entry is written, and an absent entry says
 nothing about the results either way.
@@ -256,7 +256,7 @@ _SIDES: Final[tuple[str, str]] = ("earlier", "later")
 # uncompared book's entry carries.
 _WITH_NO_DIGEST: Final[str] = "states no digest of its book"
 
-# What ``gspio diff`` prints under a results entry, and the comparison page
+# What ``gspio audit diff`` prints under a results entry, and the comparison page
 # beside one, in the same words (``viewer/src/reader/compare.ts``). A results
 # file's digest is taken over its bytes, which move with the writer as well as
 # with the values, so the sentence says the file moved and names the step that
@@ -267,11 +267,11 @@ _RESULTS_FILE_MOVED: Final[str] = (
     "The results file differs between the two runs. A results file also "
     "records the library versions and platform that wrote it, so this says the "
     "file moved, not that any number did. To see whether the two results agree, "
-    "run gspio compare on the later audit file and the two results files."
+    "run gspio audit compare on the later audit file and the two results files."
 )
 
 # The same entry where the two runs are of two different calculations. gspio
-# compare asks whether two runs of one calculation agree and refuses a results
+# audit compare asks whether two runs of one calculation agree and refuses a results
 # file whose recorded graph fingerprint is not the artifact's
 # (``engines/compare.py``); what moved between two versions, and by how much,
 # is what this command measures when it reads the two results files.
@@ -280,7 +280,7 @@ _RESULTS_OF_TWO_CALCULATIONS: Final[str] = (
     "two audit files state different graph fingerprints, so the files hold the "
     "numbers of two different calculations. The calculations listed above are "
     "the ones whose numbers can have moved. To see which did, and by how much, "
-    "run gspio diff on the two audit files with --results and the two results "
+    "run gspio audit diff on the two audit files with --results and the two results "
     "files, earlier first."
 )
 
@@ -291,7 +291,7 @@ _RESULTS_OF_TWO_CALCULATIONS: Final[str] = (
 _RESULTS_OVER_TWO_BOOKS: Final[str] = (
     "The results file differs between the two runs, and so does the book the "
     "model ran over, so the numbers can have moved with the data. To see which "
-    "did, and by how much, run gspio diff on the two audit files with --results "
+    "did, and by how much, run gspio audit diff on the two audit files with --results "
     "and the two results files, earlier first: it pairs the two books' policies "
     "and counts those only one of them holds."
 )
@@ -1435,7 +1435,7 @@ def _results_not_compared(before: dict[str, Any], after: dict[str, Any]) -> str 
     no results file, and a line over every such comparison would be a line a
     reviewer learns to skip.
 
-    ``gspio diff`` prints this under its report, and the comparison page
+    ``gspio audit diff`` prints this under its report, and the comparison page
     writes the same sentence; neither is part of the report, which carries no
     entry here.
     """
@@ -1452,27 +1452,27 @@ def _results_not_compared(before: dict[str, Any], after: dict[str, Any]) -> str 
         return (
             f"{opening} The two runs are of different calculations -- their "
             "graph fingerprints differ. If a results file from each run is to "
-            "hand, gspio diff on the two audit files with --results and the two "
+            "hand, gspio audit diff on the two audit files with --results and the two "
             "files, earlier first, says which numbers moved and by how much."
         )
     if not _one_book(before, after):
         return (
             f"{opening} The two runs are over different books. If a results "
-            "file from each run is to hand, gspio diff on the two audit files "
+            "file from each run is to hand, gspio audit diff on the two audit files "
             "with --results and the two files, earlier first, pairs the two "
             "books' policies and says how far each line moved."
         )
     return (
         f"{opening} If a results file from each run is to hand, "
-        "run gspio compare on the later audit file and both of them to see whether "
-        "the two results agree."
+        "run gspio audit compare on the later audit file and both of them to see "
+        "whether the two results agree."
     )
 
 
 def _results_file_moved(
     before: dict[str, Any], after: dict[str, Any], *, read: bool = False
 ) -> str:
-    """Return the sentence ``gspio diff`` prints under a results entry.
+    """Return the sentence ``gspio audit diff`` prints under a results entry.
 
     The next step that works for these two runs, and never one that refuses
     them. Where the two files were read and measured, the values below the
@@ -1480,7 +1480,7 @@ def _results_file_moved(
     calculation or the book moved, the step is this command again with the
     two results files named, which pairs the two books' policies and
     measures what moved; where neither moved, only the writer can have, and
-    gspio compare says whether the two results agree -- the sentence the
+    gspio audit compare says whether the two results agree -- the sentence the
     comparison page also writes.
     """
     if read:
@@ -1506,12 +1506,12 @@ _EXTENSION_SHA: Final[str] = "extension_sha256"
 
 
 def _library_moved(before: dict[str, Any], after: dict[str, Any]) -> str | None:
-    """Return the line ``gspio diff`` prints where the library moved, or None.
+    """Return the line ``gspio audit diff`` prints where the library moved, or None.
 
     Context and never a finding: it is no ``data`` entry and moves no exit
     status. A model with one ``graph_fingerprint`` on a new library has not
     drifted -- every calculation is what it was -- and that is exactly the
-    case to run ``gspio compare`` on, since only the numbers can say whether
+    case to run ``gspio audit compare`` on, since only the numbers can say whether
     the library moved them. None where either document records no versions,
     or records them as withheld, and where the two state the same library.
     What the model imports from outside itself is named by distribution.
@@ -1612,7 +1612,7 @@ def _imports_of(versions: Mapping[str, Any]) -> dict[str, str]:
 def _one_calculation(before: dict[str, Any], after: dict[str, Any]) -> bool:
     """Return whether two documents state one graph fingerprint, or cannot tell.
 
-    The fingerprint gspio compare binds a results file to. A document stating
+    The fingerprint gspio audit compare binds a results file to. A document stating
     none says nothing either way, and the sentence it gets is the one it got
     before this distinction existed.
     """

@@ -59,7 +59,7 @@ _SPECIFICATION = (
     Path(__file__).resolve().parents[4] / "spec" / "graph-artifact" / "v0-preview.md"
 )
 _VOCABULARY_SECTION = "### 11.1 The core vocabulary"
-_VOCABULARY_HEADER = ("Identifier", "Tier")
+_VOCABULARY_HEADER = ("Identifier", "Tier", "One value")
 
 
 def _artifact(

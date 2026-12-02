@@ -365,7 +365,7 @@ class TestADeclarationSurvivesTheModelPointVerdict:
     declaration on that route and then answered `value_column_source: "none"`
     — *"there is no assumption table here to describe"* — over a declaration
     the user had just made, while human mode printed the column. `AGENTS.md`
-    tells an agent to write projection output with `--output-file` and read it
+    tells an agent to write projection output with `-o` and read it
     back with `describe --json`, so this is the shape that workflow produces.
     """
 

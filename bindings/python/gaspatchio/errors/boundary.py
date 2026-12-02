@@ -1242,7 +1242,7 @@ def _opening_steps(
     the plan when the first reader is assigned. That is a structural
     operation with no record of its own, so it seals the window before it
     and opens the next over the plan that already holds the struct
-    (``ActuarialFrame._ensure_rollforward_sources``). When the rollforward
+    (``ActuarialFrame._ensure_kernel_structs``). When the rollforward
     is what breaks, that baseline holds the break and never collects, and
     the sealed window behind it replays clean: nothing was named, in either
     engine.

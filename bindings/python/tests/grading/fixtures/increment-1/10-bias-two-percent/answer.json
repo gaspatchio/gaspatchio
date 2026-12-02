@@ -1,0 +1,144 @@
+{
+ "about": "Every claim of every policy is 2% high.",
+ "design_row": "a bias of 2% that leans one way in every period",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "0.0%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1",
+  "N2"
+ ],
+ "absent": [],
+ "also": [
+  "N3",
+  "N10"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 36,
+  "N2": 3,
+  "N3": 12,
+  "N10": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "0.0%",
+  "deciding": "N1",
+  "deciding_count": 36
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N2",
+   "N3",
+   "N10"
+  ],
+  "match_share": 0.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 36,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 36,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [
+   [
+    "101",
+    "claims"
+   ],
+   [
+    "102",
+    "claims"
+   ],
+   [
+    "103",
+    "claims"
+   ]
+  ],
+  "aggregate": {
+   "values_over": [
+    [
+     "claims",
+     0
+    ],
+    [
+     "claims",
+     1
+    ],
+    [
+     "claims",
+     2
+    ],
+    [
+     "claims",
+     3
+    ],
+    [
+     "claims",
+     4
+    ],
+    [
+     "claims",
+     5
+    ],
+    [
+     "claims",
+     6
+    ],
+    [
+     "claims",
+     7
+    ],
+    [
+     "claims",
+     8
+    ],
+    [
+     "claims",
+     9
+    ],
+    [
+     "claims",
+     10
+    ],
+    [
+     "claims",
+     11
+    ]
+   ],
+   "totals_over": [
+    "claims"
+   ]
+  },
+  "variables": {
+   "compared": [
+    "claims"
+   ],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

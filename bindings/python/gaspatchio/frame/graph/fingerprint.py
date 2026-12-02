@@ -114,25 +114,34 @@ import datetime
 import hashlib
 import math
 import struct
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, NoReturn, assert_never
+from typing import TYPE_CHECKING, Any, Final, NoReturn, assert_never
 
-from gaspatchio._canonical import DISPLAY_WIDTH, SHA256_PREFIX, short_fingerprint
+from gaspatchio._canonical import (
+    DISPLAY_WIDTH,
+    SHA256_PREFIX,
+    short_fingerprint,
+    source_sha_of,
+)
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     Call,
     Col,
     EngineNative,
     Lit,
     State,
+    TimeIn,
     WhenThen,
     walk,
 )
 
 from .graph_models import STATE_NAMESPACE, NodeType
+from .op_json import op_node_to_json, payload_tree_from_json
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Sequence
 
     from gaspatchio._semantic.ir import (
         AttrValue,
@@ -396,9 +405,12 @@ def canonical_bytes(node: OpNode) -> bytes:
     text, and not the name of the column the node defines.
 
     The final ``case`` is unreachable for any real node; it exists so that
-    an eighth node type added to the op-tree without teaching this function
+    a tenth node type added to the op-tree without teaching this function
     how to encode it fails type checking, rather than silently
     fingerprinting as something else at run time.
+
+    A clock leaf, ``TimeIn`` or ``AtEntry``, is refused: section 12.1 gives
+    neither a tag, because neither stands in a node's own tree (section 17).
 
     See also :func:`gaspatchio._identity.canonical_bytes`, the audit
     chain's byte grammar for ``Schedule``/``Curve``/``Table`` canonical
@@ -429,6 +441,8 @@ def canonical_bytes(node: OpNode) -> bytes:
             )
         case State(name=name):
             encoded = _TAG_STATE + _text(name)
+        case TimeIn() | AtEntry():
+            raise ValueError(_a_clock_leaf_in_a_node_tree(node))
         case EngineNative(engine=engine, text=text, deps=deps):
             encoded = (
                 _TAG_ENGINE_NATIVE
@@ -439,6 +453,23 @@ def canonical_bytes(node: OpNode) -> bytes:
         case _ as unreachable:
             assert_never(unreachable)
     return encoded
+
+
+def _a_clock_leaf_in_a_node_tree(leaf: TimeIn | AtEntry) -> str:
+    """Explain that a node's own tree holds a state graph's clock leaf."""
+    spelled = (
+        f"time_in({leaf.state!r})"
+        if isinstance(leaf, TimeIn)
+        else f"at_entry({leaf.name!r})"
+    )
+    return (
+        f"A node's own tree holds {spelled}, a value of one cell of a state "
+        "graph's months-in-state grid, and section 12.1's byte grammar has no "
+        "tag for it: the leaf stands only inside a state_graph payload's rate "
+        "and payment trees (section 17), and a column's tree is evaluated per "
+        "projection period. Read the value through the state graph's rates or "
+        "payments, or build it as a column of the frame and read that column."
+    )
 
 
 def _leaf_bytes(node: GraphNode) -> bytes:
@@ -811,8 +842,7 @@ def _hole_nodes(graph: CalcGraph) -> list[GraphNode]:
 def _assumption_fingerprints(graph: CalcGraph) -> set[str]:
     """Return the content hash of every assumption table the model looks up in."""
     found: set[str] = set()
-    trees = [*graph.op_trees.values(), *(step.tree for step in graph.selection)]
-    for op_tree in trees:
+    for op_tree in graph.trees_reading_bases():
         for current in walk(op_tree):
             if not isinstance(current, Call):
                 continue
@@ -870,6 +900,11 @@ _CONTENT_FAMILIES: Final[tuple[tuple[str, str], ...]] = (
     # fingerprint, which leaves it out. The prefix has no dot:
     # the bare ``rollforward`` call is a member of its own family.
     ("rollforward", "schedule"),
+    # A declared product's own call and the calls reading its lives carry the
+    # schedule it is valued on and a digest of the bases its trees read,
+    # beside the product's fingerprint, which masks both. No dot either.
+    ("state_graph", "schedule"),
+    ("state_graph", "bases"),
 )
 
 
@@ -969,10 +1004,113 @@ def formulas_tree(node: OpNode) -> OpNode:
             return WhenThen(
                 formulas_tree(cond), formulas_tree(then), formulas_tree(otherwise)
             )
-        case Col() | Lit() | State() | EngineNative():
+        case Col() | Lit() | State() | TimeIn() | AtEntry() | EngineNative():
             return node
         case _ as unreachable:
             assert_never(unreachable)
+
+
+# What every intensity a state graph declares is a force over, where a payload
+# names no axis: the members a declaration fixes carry none.
+_INTENSITY_BASIS: Final = "annual"
+
+
+def state_graph_fingerprint(product: Mapping[str, Any]) -> str:
+    """Return a state graph's identity, taken from its payload as section 17.1 says.
+
+    The identity is the product's logic, so it is taken over the members a
+    declaration fixes and nothing a valuation or a frame decides: its name; its
+    states, in declaration order; the basis its intensities are forces over;
+    its clocks, moves, values at entry and payments, each tree with the
+    content of every table, curve and schedule it reads masked as the formulas
+    fingerprint masks it (section 12.6). ``time_axis`` beyond its
+    ``intensity_basis``, and ``basis``, are not in it. Every member a
+    declaration builds line by line is taken in the order section 17 writes it
+    -- moves, and a payment's moves, by the states they leave and enter; values
+    at entry and payments by name -- whatever order the payload holds, so a
+    reader recomputing it relies on nothing the producer arranged.
+
+    The producer takes a product's fingerprint here too, over the payload it
+    writes, so the identity a file states and the one its reader takes are one
+    definition. A flag key read off a clock is in that payload as its number,
+    ``key * 1.0``, and is taken as it stands.
+
+    Args:
+        product: A ``state_graph`` payload, or the members of one a declaration
+            fixes, each tree as ``op_node_to_json`` writes it.
+
+    Returns:
+        ``sha256:`` and sixty-four hexadecimal digits: section 12.3's recipe
+        digest of the canonical form.
+
+    Raises:
+        KeyError: If a member the canonical form reads is absent.
+        TypeError: If a member is not of the type the payload writes.
+        ValueError: If a tree is not one ``op_node_to_json`` writes.
+
+    """
+
+    def masked(tree: Mapping[str, Any]) -> dict[str, Any]:
+        return op_node_to_json(formulas_tree(payload_tree_from_json(tree)))
+
+    def move(written: Mapping[str, Any]) -> tuple[str, str]:
+        return (written["from"], written["to"])
+
+    def rate(written: Mapping[str, Any]) -> dict[str, Any]:
+        kind = "intensity" if "intensity" in written else "probability"
+        return {
+            "from": written["from"],
+            "to": written["to"],
+            kind: masked(written[kind]),
+        }
+
+    def payment(written: Mapping[str, Any]) -> dict[str, Any]:
+        out: dict[str, Any] = {"name": written["name"], "sign": written["sign"]}
+        if "while_in" in written:
+            out["while_in"] = written["while_in"]
+        else:
+            out["on"] = [
+                {"from": src, "to": dst}
+                for src, dst in sorted(move(one) for one in written["on"])
+            ]
+        out["timing"] = written["timing"]
+        pattern = written["pattern"]
+        out["pattern"] = None if pattern is None else masked(pattern)
+        return out
+
+    clocks = product["clocks"]
+    if not isinstance(clocks, Mapping):
+        msg = (
+            f"A state graph's clocks are an object, each state by name, got {clocks!r}."
+        )
+        raise TypeError(msg)
+    axis = product.get("time_axis")
+    form = {
+        "kind": "state_graph",
+        "name": product["name"],
+        "states": list(product["states"]),
+        "intensity_basis": (
+            axis["intensity_basis"] if isinstance(axis, Mapping) else _INTENSITY_BASIS
+        ),
+        "clocks": {
+            state: {"ultimate_after": clock["ultimate_after"]}
+            for state, clock in clocks.items()
+        },
+        "transitions": [rate(one) for one in sorted(product["transitions"], key=move)],
+        "entries": [
+            {
+                "state": entry["state"],
+                "name": entry["name"],
+                "expr": masked(entry["expr"]),
+            }
+            for entry in sorted(product["entries"], key=lambda entry: entry["name"])
+        ],
+        "payments": [
+            payment(one)
+            for one in sorted(product["payments"], key=lambda one: one["name"])
+        ],
+    }
+    return source_sha_of(form)
 
 
 # A column of values handed over at a line has no tree on the wire in either
@@ -1158,4 +1296,5 @@ __all__ = [
     "selection_section",
     "short_fingerprint",
     "stamp_fingerprints",
+    "state_graph_fingerprint",
 ]

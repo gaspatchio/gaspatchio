@@ -1,0 +1,88 @@
+{
+ "about": "Policies 101 and 102 move 100 and minus 100 a period, so their aggregate is zero. The model's 102 is 0.002 short, inside the floor of the variable's scale. The aggregate is not a line the source states, so it keeps the floor rule though it sums to zero.",
+ "design_row": "an aggregate that is zero throughout, held to the variable's scale",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "2 of 3 policies",
+  "on 2 of 3 policies",
+  "within 1%",
+  "50.0%"
+ ],
+ "report_has": [],
+ "finding": "N5",
+ "required": [
+  "N5"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N8"
+ ],
+ "also": [
+  "N7"
+ ],
+ "names": [],
+ "counts": {
+  "N5": 4,
+  "N7": [
+   {
+    "column": "term_years",
+    "count": 1
+   }
+  ]
+ },
+ "first_line": {
+  "policies_phrase": "on 2 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "50.0%",
+  "deciding": "N5",
+  "deciding_count": 4
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N5",
+   "N7"
+  ],
+  "match_share": 0.5,
+  "policies": {
+   "compared": 2,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 8,
+   "match": 4,
+   "within_tolerance": 4,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "transfer"
+   ],
+   "produced": [
+    "transfer"
+   ]
+  },
+  "columns_with_one_value_across_compared": [
+   "term_years"
+  ]
+ }
+}

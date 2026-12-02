@@ -54,42 +54,42 @@ class TestTutorialInit:
 
     def test_init_copies_model_file(self, tmp_path: Path):
         dest = str(tmp_path / "test-model")
-        result = run_gspio("tutorial", "init", "level-1", "--dest", dest)
+        result = run_gspio("tutorial", "init", "level-1", "--output", dest)
         assert result.returncode == 0
         assert (tmp_path / "test-model" / "model.py").exists()
 
     def test_init_copies_expected_output(self, tmp_path: Path):
         dest = str(tmp_path / "test-model")
-        run_gspio("tutorial", "init", "level-1", "--dest", dest)
+        run_gspio("tutorial", "init", "level-1", "--output", dest)
         assert (tmp_path / "test-model" / "expected_output.txt").exists()
 
     def test_init_refuses_overwrite(self, tmp_path: Path):
         dest = tmp_path / "test-model"
         dest.mkdir()
         (dest / "model.py").write_text("existing")
-        result = run_gspio("tutorial", "init", "level-1", "--dest", str(dest))
+        result = run_gspio("tutorial", "init", "level-1", "--output", str(dest))
         assert result.returncode != 0
         assert "already exists" in result.stderr or "already exists" in result.stdout
 
     def test_init_accepts_short_name(self, tmp_path: Path):
         dest = str(tmp_path / "test-model")
-        result = run_gspio("tutorial", "init", "1", "--dest", dest)
+        result = run_gspio("tutorial", "init", "1", "--output", dest)
         assert result.returncode == 0
         assert (tmp_path / "test-model" / "model.py").exists()
 
     def test_init_rejects_unknown_level(self, tmp_path: Path):
         dest = str(tmp_path / "test-model")
-        result = run_gspio("tutorial", "init", "level-99", "--dest", dest)
+        result = run_gspio("tutorial", "init", "level-99", "--output", dest)
         assert result.returncode != 0
 
 
-class TestTutorialVerify:
-    """Tests for gspio tutorial verify."""
+class TestTutorialCheck:
+    """Tests for gspio tutorial check."""
 
-    def test_verify_level_1_passes(self):
-        result = run_gspio("tutorial", "verify", "level-1")
+    def test_check_level_1_passes(self):
+        result = run_gspio("tutorial", "check", "level-1")
         assert result.returncode == 0
 
-    def test_verify_rejects_unknown_level(self):
-        result = run_gspio("tutorial", "verify", "level-99")
+    def test_check_rejects_unknown_level(self):
+        result = run_gspio("tutorial", "check", "level-99")
         assert result.returncode != 0

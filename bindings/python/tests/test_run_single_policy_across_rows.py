@@ -4,7 +4,7 @@
 
 """One policy's run shows the run's number, even where the model reads across rows.
 
-``gspio run-single-policy`` cut the book to one row and ran the model on it,
+``gspio run --policies`` cut the book to one row and ran the model on it,
 outside the guard a batch runner opens. A model allocating an overhead of
 12,000 by share of sum assured gave each policy 12,000 there, where the run
 gives policy 1 its 1,500; a grid sized from the youngest life gave policy 4
@@ -195,7 +195,7 @@ def test_the_command_says_which_book_ran(tmp_path: Path) -> None:
     out = tmp_path / "one.parquet"
 
     result = runner.invoke(
-        app, ["run-single-policy", str(model), str(book), "1", "-o", str(out)]
+        app, ["run", str(model), str(book), "--policies", "1", "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -215,7 +215,7 @@ def test_the_command_runs_a_per_row_model_on_its_one_row(tmp_path: Path) -> None
     out = tmp_path / "one.parquet"
 
     result = runner.invoke(
-        app, ["run-single-policy", str(model), str(book), "2", "-o", str(out)]
+        app, ["run", str(model), str(book), "--policies", "2", "-o", str(out)]
     )
 
     assert result.exit_code == 0, result.output
@@ -228,7 +228,7 @@ def test_the_command_runs_a_per_row_model_on_its_one_row(tmp_path: Path) -> None
 def test_the_command_refuses_a_policy_the_model_drops(tmp_path: Path) -> None:
     model, book = _files(tmp_path, "filter_by_mean")
 
-    result = runner.invoke(app, ["run-single-policy", str(model), str(book), "1"])
+    result = runner.invoke(app, ["run", str(model), str(book), "--policies", "1"])
 
     assert result.exit_code == 1
     said = " ".join(result.output.split())

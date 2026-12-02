@@ -1,0 +1,26 @@
+{
+ "about": "A right model and no expected table.",
+ "design_row": "no expected table given",
+ "expected": null,
+ "writer": null,
+ "answer": "not_shown",
+ "exit": 4,
+ "first_line_has": [
+  "NOT SHOWN"
+ ],
+ "report_has": [
+  "numbers",
+  "idiom",
+  "speed",
+  "audit"
+ ],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [],
+ "reference": {
+  "answer": "not_shown",
+  "exit": 4
+ }
+}

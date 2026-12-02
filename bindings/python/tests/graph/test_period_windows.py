@@ -34,7 +34,7 @@ import jsonschema
 import polars as pl
 import pytest
 
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, _shape
 from gaspatchio._semantic.ir import Call, Col, Lit
 from gaspatchio.column import ExpressionProxy
 from gaspatchio.frame.graph import GraphExporter, validate_artifact
@@ -48,6 +48,7 @@ from gaspatchio.frame.graph.edges import (
     classify_reads,
 )
 from gaspatchio.frame.graph.op_json import op_node_from_json
+from gaspatchio.frame.lowering import artefacts
 from gaspatchio.rollforward import RollforwardBuilder, compile_rollforward
 from gaspatchio.schedule import Schedule
 from gaspatchio.schemas import load_schema
@@ -56,6 +57,7 @@ from tests.graph.test_operation_vectors import (
     _dtype,
     _register_assumptions,
     _register_compilation,
+    _seat_state_graph,
 )
 
 if TYPE_CHECKING:
@@ -70,6 +72,14 @@ FIRST_TO_NOW: Final[dict[str, Any]] = {"from": "first", "to": 0}
 BEFORE_NOW: Final[dict[str, Any]] = {"from": "first", "to": -1}
 NOW_TO_LAST: Final[dict[str, Any]] = {"from": 0, "to": "last"}
 WHOLE_RUN: Final[dict[str, Any]] = {"from": "first", "to": "last"}
+
+
+@pytest.fixture(autouse=True)
+def registries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave the process's state graph registries, and the struct types, as found."""
+    for held in ("_STATE_GRAPHS", "_STATE_GRAPH_FOLDS"):
+        monkeypatch.setattr(artefacts, held, dict(getattr(artefacts, held)))
+    monkeypatch.setattr(_shape, "_STRUCT_TYPES", dict(_shape._STRUCT_TYPES))  # noqa: SLF001
 
 
 def _aggregation(periods: dict[str, Any]) -> dict[str, Any]:
@@ -604,6 +614,7 @@ def _frame_of(case: dict[str, Any]) -> ActuarialFrame:
     )
     _register_assumptions(case)
     _register_compilation(case, frame)
+    frame = _seat_state_graph(case, frame)
     frame.answer = ExpressionProxy._from_node(op_node_from_json(case["expr"]), frame)  # noqa: SLF001
     return frame
 
@@ -709,6 +720,8 @@ def test_every_windowed_identifier_has_a_perturbation_vector() -> None:
         "finance.discount_factor",
         "list.get",
         "rollforward",
+        "state_graph",
+        "state_graph.occupancy",
     }
 
 

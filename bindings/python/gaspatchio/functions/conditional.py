@@ -24,6 +24,7 @@ from gaspatchio.column.expression_proxy import ExpressionProxy
 from gaspatchio.column.proxy_aware_expr import ProxyAwareExpr
 from gaspatchio.frame.lowering.context import context_for
 from gaspatchio.frame.lowering.ingress import to_node
+from gaspatchio.frame.lowering.lookup import is_a_flag_kind
 from gaspatchio.frame.lowering.polars import shape_of
 
 if TYPE_CHECKING:
@@ -53,6 +54,7 @@ class ConditionalProxy:
         self._conditions: list[OpNode] = [condition]
         self._values: list[OpNode] = []
         self._parent = parent
+        self._flag_columns: set[str] = set()
 
     def then(self, value: Any) -> ConditionalProxy:  # noqa: ANN401
         """Specify value when condition is true.
@@ -149,7 +151,20 @@ class ConditionalProxy:
         """
         _say_a_null_branch_is_engine_native(value, "then")
         self._values.append(to_node(value))
+        self._note_a_flag_in(value)
         return self
+
+    def _note_a_flag_in(self, value: object) -> None:
+        """Note the name of a column branch that holds flags where it was read.
+
+        A state graph writes a flag key by what it reads, and a key built off
+        the clock has no frame to ask later (``WhenThen.flag_columns``). The
+        chain's own frame is left alone: this says nothing to any formula.
+        """
+        if isinstance(value, ColumnProxy):
+            schema = getattr(value._parent, "_schema", None) or {}  # noqa: SLF001
+            if is_a_flag_kind(schema.get(value.name)):
+                self._flag_columns.add(value.name)
 
     def when(self, condition: Any) -> ConditionalProxy:  # noqa: ANN401
         """Add another condition (elif behavior).
@@ -264,7 +279,7 @@ class ConditionalProxy:
         null, taking the other branch's type. The calculation graph has no
         core literal for a null, though, so the line is recorded as an
         `engine_native` node: an engine that runs only core calculations
-        (`gspio validate --engine jax`) refuses the model. The line warns
+        (`gspio audit validate --engine jax`) refuses the model. The line warns
         with a `GaspatchioWarning` naming this. Where the blank means nothing
         paid, write `0.0` and the line stays core.
 
@@ -311,10 +326,14 @@ class ConditionalProxy:
         """
         _say_a_null_branch_is_engine_native(value, "otherwise")
         node = to_node(value)
+        self._note_a_flag_in(value)
+        flags = frozenset(self._flag_columns)
         for condition, then_value in reversed(
             list(zip(self._conditions, self._values, strict=True))
         ):
-            node = WhenThen(cond=condition, then=then_value, otherwise=node)
+            node = WhenThen(
+                cond=condition, then=then_value, otherwise=node, flag_columns=flags
+            )
         return ExpressionProxy._from_node(node, self._parent)  # noqa: SLF001
 
     def __repr__(self) -> str:
@@ -512,7 +531,7 @@ def _say_a_null_branch_is_engine_native(value: object, branch: str) -> None:
         "calculation graph has no core literal for a null, so this line is "
         "recorded as an engine_native node. It runs in Polars as written, but "
         "af.graph.tiers() lists it under engine_native and an engine that runs "
-        "only core calculations (gspio validate --engine jax) refuses the "
+        "only core calculations (gspio audit validate --engine jax) refuses the "
         f"model. If the blank stands for nothing paid or held, write "
         f".{branch}(0.0) and the line stays core. If a missing value is meant "
         "and the model must stay portable, write a sentinel the later "

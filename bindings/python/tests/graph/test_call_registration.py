@@ -38,7 +38,7 @@ def test_vocabulary_call_kinds_match_the_existing_builtin_backend() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["add", "lt", "and", "join", "projection_set", "rollforward"]
+    "name", ["add", "lt", "and", "join", "projection_set", "rollforward", "state_graph"]
 )
 def test_syntax_and_structural_records_are_not_builtin_calls(name: str) -> None:
     with pytest.raises(ValueError, match="is not a known operation"):

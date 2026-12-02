@@ -4,7 +4,7 @@
 
 """``verify`` and ``diff`` state the library versions, and decide nothing on them.
 
-A record now says which library produced its values. ``gspio verify`` holds
+A record now says which library produced its values. ``gspio audit verify`` holds
 that against what this process runs, and against a results file's own
 manifest, on a ``versions`` line that is evidence: a library that moved is
 the reason to compare two runs' numbers, never a sign that these are the
@@ -49,14 +49,14 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
 
 
 def _a_run(folder: Path, *, results: bool = True) -> tuple[Path, Path]:
-    """Export a one-line model with ``calc-graph``; return the audit file, results."""
+    """Export a one-line model with ``audit export``; return the audit file, results."""
     folder.mkdir(parents=True, exist_ok=True)
     model = folder / "model.py"
     model.write_text(_MODEL)
     points = folder / "points.parquet"
     pl.DataFrame({"policy_id": ["P1"], "sum_assured": [1e5]}).write_parquet(points)
     audit, written = folder / "model.audit.json", folder / "results.parquet"
-    arguments = ["calc-graph", str(model), str(points), "-o", str(audit)]
+    arguments = ["audit", "export", str(model), str(points), "-o", str(audit)]
     if results:
         arguments += ["--results", str(written)]
     ran = runner.invoke(app, arguments)
@@ -99,7 +99,7 @@ def test_a_record_from_another_library_is_stated_and_moves_no_exit_status(
     _doctored(audit, polars_version="0.0.1")
 
     line, verdict = _line(audit, results=results)
-    ran = runner.invoke(app, ["verify", str(audit), "--results", str(results)])
+    ran = runner.invoke(app, ["audit", "verify", str(audit), "--results", str(results)])
 
     assert line.outcome == "disagree"
     assert f"Polars 0.0.1 recorded, {pl.__version__} here" in line.detail
@@ -167,7 +167,8 @@ def test_a_record_that_withheld_its_versions_is_not_asked(tmp_path: Path) -> Non
     ran = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(folder / "model.py"),
             str(folder / "points.parquet"),
             "-o",
@@ -194,8 +195,8 @@ def test_diff_names_a_library_that_moved_and_exits_as_nothing_moved(
     after, _ = _a_run(tmp_path / "q2", results=False)
     _doctored(after, polars_version="9.9.9", extension_sha256="sha256:" + "0" * 64)
 
-    said = runner.invoke(app, ["diff", str(before), str(after)])
-    stored = runner.invoke(app, ["diff", str(before), str(after), "--json"])
+    said = runner.invoke(app, ["audit", "diff", str(before), str(after)])
+    stored = runner.invoke(app, ["audit", "diff", str(before), str(after), "--json"])
 
     assert said.exit_code == 0, said.output
     assert "nothing moved" in said.output
@@ -215,7 +216,7 @@ def test_diff_says_nothing_of_the_library_where_it_did_not_move(
     before, _ = _a_run(tmp_path / "q1", results=False)
     after, _ = _a_run(tmp_path / "q2", results=False)
 
-    said = runner.invoke(app, ["diff", str(before), str(after)])
+    said = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert said.exit_code == 0, said.output
     assert "library:" not in said.output

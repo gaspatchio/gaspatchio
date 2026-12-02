@@ -3,20 +3,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * The comparison, against the report `gspio diff` wrote over the same two files.
+ * The comparison, against the report `gspio audit diff` wrote over the same two files.
  *
  * `fixtures/compare-before.json` and `fixtures/compare-after.json` are two
  * exports of level 4 with two changes made between them and no others, and
  * both changes are known before the page is asked: one formula edited in
  * place — `maint_fee_pp`, `/ 12.0` became `/ 12.0 * 1.10` — and one assumption
  * table re-sourced, `lapse_rates` at duration 0 on `L001`, 0.03 to 0.05.
- * `fixtures/compare-report.json` is `gspio diff`'s own report between them,
+ * `fixtures/compare-report.json` is `gspio audit diff`'s own report between them,
  * committed so the agreement check has a fixed reference rather than a
  * reference it computes.
  *
  * **The agreement is over `model` and `numbers`, and it is stated that way on
  * purpose.** The page later gained a third mark, *data*, for a column
- * whose sampled values moved under an unmoved fingerprint — and `gspio diff`
+ * whose sampled values moved under an unmoved fingerprint — and `gspio audit diff`
  * carries no such kind, because a report of definitions cannot have one. So
  * the two readings are held to each other over the two kinds they both
  * express, and *data* is held separately against the fixtures' own
@@ -28,7 +28,7 @@
  * `model_points.parquet` and over `model_points_2022Q4IF.parquet` — so that
  * *data* has a pair it is the only thing in.
  *
- * `fixtures/compare-results-report.json` is the fourth: `gspio diff`'s report
+ * `fixtures/compare-results-report.json` is the fourth: `gspio audit diff`'s report
  * over `compare-before` compared with itself, each side as though its run had
  * named a different results file, so the results file is the only thing that
  * moved. The two documents are derived here rather than committed, the way the
@@ -65,7 +65,7 @@ function load(name: string): Artifact {
   return parsed.artifacts[0]!;
 }
 
-/** The committed `gspio diff` report, as JSON. */
+/** The committed `gspio audit diff` report, as JSON. */
 interface Report {
   calculations: {
     node: string;
@@ -97,7 +97,7 @@ const report = JSON.parse(
 ) as Report;
 
 /**
- * `gspio diff`'s own report over `compare-before` compared with itself, as
+ * `gspio audit diff`'s own report over `compare-before` compared with itself, as
  * though the earlier run had named `results_q1.parquet` and the later
  * `results_q2.parquet` — the two `withResults` below makes, and the two
  * `tests/graph/test_diff_results.py` makes on the Python side.
@@ -106,7 +106,7 @@ const resultsReport = JSON.parse(
   readFileSync(new URL("../fixtures/compare-results-report.json", import.meta.url), "utf8"),
 ) as Report;
 
-describe("the page's derivation and gspio diff's report", () => {
+describe("the page's derivation and gspio audit diff's report", () => {
   const comparison = compare(after, before);
 
   it("marks as a model change exactly the nodes the report calls self, added, removed or renamed", () => {
@@ -366,8 +366,8 @@ describe("what the page will not compare", () => {
     expect(refusedComparison(other, before)).toContain("gspv0-preview-1");
   });
 
-  it("compares two documents whose model files are named differently, as gspio diff does", () => {
-    // The page refuses what `gspio diff` refuses and nothing else. The diff
+  it("compares two documents whose model files are named differently, as gspio audit diff does", () => {
+    // The page refuses what `gspio audit diff` refuses and nothing else. The diff
     // report compares this pair -- last quarter's model copied into a new
     // folder of one repository -- so the page compares it too, and the two
     // readings mark the same lines.
@@ -656,10 +656,10 @@ describe("the results file each run wrote", () => {
   /** The sentence for a comparison where the `side` run recorded no results file's checksum. */
   const notCompared = (side: string): string =>
     `The results files were not compared: the ${side} run recorded no checksum of a results ` +
-    "file. If a results file from each run is to hand, run gspio compare on the later audit " +
+    "file. If a results file from each run is to hand, run gspio audit compare on the later audit " +
     "file and both of them to see whether the two results agree.";
 
-  it("finds what gspio diff found over the same two documents", () => {
+  it("finds what gspio audit diff found over the same two documents", () => {
     const comparison = compare(withResults(before, q2), withResults(before, q1));
     expect(comparison.bases).toEqual(
       resultsReport.data.map((one) => ({
@@ -742,7 +742,7 @@ describe("the results file each run wrote", () => {
     expect(resultsReport.compared).toEqual({ before: named, after: named });
   });
 
-  it("never points at gspio compare after an edit, because compare refuses that pair", () => {
+  it("never points at gspio audit compare after an edit, because compare refuses that pair", () => {
     // compare-after and compare-before are two calculations (their graph
     // fingerprints differ), so compare binds neither results file to the
     // other's artifact. The entry says so and points at what works.
@@ -750,7 +750,7 @@ describe("the results file each run wrote", () => {
     const comparison = compare(withResults(after, q2), withResults(before, q1));
     expect(comparison.bases.map((one) => one.kind)).toContain("results");
     expect(comparison.resultsMoved).toBe(RESULTS_OF_TWO_CALCULATIONS);
-    expect(comparison.resultsMoved).not.toContain("run gspio compare on");
+    expect(comparison.resultsMoved).not.toContain("run gspio audit compare on");
   });
 
   it("says what compare will and will not do where only the book moved", () => {
@@ -765,23 +765,23 @@ describe("the results file each run wrote", () => {
 
   it("does not point the not-compared line at compare after an edit", () => {
     const note = compare(after, withResults(before, q1)).resultsNote;
-    expect(note).toContain("gspio diff on the two audit files with --results");
-    expect(note).not.toContain("run gspio compare on");
+    expect(note).toContain("gspio audit diff on the two audit files with --results");
+    expect(note).not.toContain("run gspio audit compare on");
   });
 
-  it("writes the two newer sentences in the words gspio diff prints", () => {
+  it("writes the two newer sentences in the words gspio audit diff prints", () => {
     // tests/graph/test_diff_results.py holds diff.py to these exact sentences.
     expect(RESULTS_OF_TWO_CALCULATIONS).toBe(
       "The results file differs between the two runs, and so does the model: the two audit " +
         "files state different graph fingerprints, so the files hold the numbers of two " +
         "different calculations. The calculations listed above are the ones whose numbers can " +
-        "have moved. To see which did, and by how much, run gspio diff on the two audit files " +
+        "have moved. To see which did, and by how much, run gspio audit diff on the two audit files " +
         "with --results and the two results files, earlier first.",
     );
     expect(RESULTS_OVER_TWO_BOOKS).toBe(
       "The results file differs between the two runs, and so does the book the model ran over, " +
         "so the numbers can have moved with the data. To see which did, and by how much, run " +
-        "gspio diff on the two audit files with --results and the two results files, earlier " +
+        "gspio audit diff on the two audit files with --results and the two results files, earlier " +
         "first: it pairs the two books' policies and counts those only one of them holds.",
     );
     expect(RESULTS_READ).toBe(
@@ -790,12 +790,12 @@ describe("the results file each run wrote", () => {
     );
   });
 
-  it("says the file moved in the words gspio diff prints under the entry", () => {
+  it("says the file moved in the words gspio audit diff prints under the entry", () => {
     // tests/graph/test_diff_results.py holds diff.py to this exact sentence.
     expect(RESULTS_FILE_MOVED).toBe(
       "The results file differs between the two runs. A results file also records the " +
         "library versions and platform that wrote it, so this says the file moved, not that " +
-        "any number did. To see whether the two results agree, run gspio compare on the later " +
+        "any number did. To see whether the two results agree, run gspio audit compare on the later " +
         "audit file and the two results files.",
     );
   });
@@ -835,8 +835,8 @@ describe("a column whose values moved under definitions that did not", () => {
 
   const RECOMPUTE =
     "To find a line whose own operands do not give its result, recompute the model from its " +
-    "audit file on a second engine with gspio run-artifact … --every-node, and compare that " +
-    "with the model's own run, also written with --every-node, using gspio compare.";
+    "audit file on a second engine with gspio audit run … --every-node, and compare that " +
+    "with the model's own run, also written with --every-node, using gspio audit compare.";
 
   const UNEXPLAINED =
     "Nothing in the record explains the moves marked data beyond the specification's " +
@@ -1059,10 +1059,10 @@ describe("a column whose values moved under definitions that did not", () => {
   });
 });
 
-describe("the book-wide reading gspio diff carries into the page", () => {
+describe("the book-wide reading gspio audit diff carries into the page", () => {
   /**
    * The values vector: one model a fee rate apart, over a revised book, with
-   * `gspio diff`'s report taken over the two runs' results files
+   * `gspio audit diff`'s report taken over the two runs' results files
    * (`fixtures/values/export.py`). `tests/graph/test_diff_values.py` holds the
    * committed report to the code; this holds the page to the report.
    */
@@ -1130,13 +1130,13 @@ describe("the book-wide reading gspio diff carries into the page", () => {
 
   it("names the step that drills into the worst policy, for each version", () => {
     expect(drillIn("P1", comparison.sides.before, comparison.sides.after)).toEqual([
-      "gspio calc-graph model.py model_points.csv --policies id:P1 -o before.audit.json",
-      "gspio calc-graph model.py model_points.csv --policies id:P1 -o after.audit.json",
-      "gspio diff before.audit.json after.audit.json --html policy.html",
+      "gspio audit export model.py model_points.csv --policies id:P1 -o before.audit.json",
+      "gspio audit export model.py model_points.csv --policies id:P1 -o after.audit.json",
+      "gspio audit diff before.audit.json after.audit.json --html policy.html",
     ]);
   });
 
-  it("says the results files were read, in the words gspio diff prints", () => {
+  it("says the results files were read, in the words gspio audit diff prints", () => {
     expect(comparison.resultsMoved).toBe(RESULTS_READ);
     expect(compare(valuesAfter, valuesBefore).resultsMoved).toBe(RESULTS_OF_TWO_CALCULATIONS);
   });
@@ -1152,7 +1152,7 @@ describe("a hole whose stamp moved, and the model's own files", () => {
    * The 0.9 setup's join, as the record leaves it: `sum_assured` arrived from a
    * file the model joined in plain Polars, so it is a hole carrying a stamp of
    * what it held, and an edit to that file moves its stamp and its values and
-   * no node's digest. `gspio diff` names the hole as data that moved and gives
+   * no node's digest. `gspio audit diff` names the hole as data that moved and gives
    * each line under it `cause: "hole"` (§14.2); the page says the same.
    */
   const HOLE = "sum_assured";
@@ -1225,7 +1225,7 @@ describe("a hole whose stamp moved, and the model's own files", () => {
     expect(comparison.dataNote).not.toBeNull();
   });
 
-  it("lets a moved book outrank the hole, as gspio diff does", () => {
+  it("lets a moved book outrank the hole, as gspio audit diff does", () => {
     const later = holed(before, stamp("b"), UNDER);
     const rebooked: Artifact = { ...later, book: { ...later.book!, digest: stamp("c") } };
     const comparison = compare(rebooked, holed(before, stamp("a")));

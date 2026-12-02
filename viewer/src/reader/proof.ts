@@ -57,7 +57,7 @@ import { DID_NOT_FOLD, NOT_FOLDED, foldNote, isFold, unfolded } from "./fold";
 import { comparedAs, isExactInteger } from "./exact";
 import { formatFormula, formatValue, isIntegerDtype, settingsInWords } from "./format";
 import type { Index } from "./index";
-import { windowLabel } from "./periods";
+import { seesPeriods, windowLabel } from "./periods";
 import { sharesOf } from "./share";
 import type { ArtifactNode, Increment, TraceStep } from "./types";
 
@@ -310,20 +310,34 @@ function operandLines(index: Index, nodeId: string, period: number): ProofLine[]
   for (const source of operandsOf(index, nodeId)) {
     const operand = index.nodes.get(source);
     if (operand === undefined) continue;
-    const offset = index.offsetOf(nodeId, source);
-    const at = period + (offset ?? 0);
-    const line: ProofLine = {
-      kind: "substitution",
-      text: `${subscripted(index, source, at)} = ${heldOrNotFolded(index, operand, valueAt(index, operand, at))}`,
-      operand: source,
-    };
-    if (offset !== undefined) line.offset = offset;
+    // One line per period the read reached: a read at this period and the
+    // last is two values, and a line for the first alone would hide the other.
+    // A read stating neither a period nor a window is read at this period,
+    // except on a node whose periods cannot be seen (`seesPeriods`), where it
+    // states none and no value is put beside it.
+    const offsets = index.offsetsOf(nodeId, source);
     const windows = index
       .windowsOf(nodeId, source)
       .map(windowLabel)
       .filter((label): label is string => label !== null);
-    if (windows.length > 0) line.window = windows.join(", ");
-    lines.push(line);
+    const bare = windows.length === 0 && seesPeriods(index.nodes.get(nodeId)) ? [0] : [];
+    const reached = offsets.length > 0 ? offsets : bare;
+    const line = (offset: number, window?: string): ProofLine => {
+      const row = period + offset;
+      const written: ProofLine = {
+        kind: "substitution",
+        text: `${subscripted(index, source, row)} = ${heldOrNotFolded(index, operand, valueAt(index, operand, row))}`,
+        operand: source,
+      };
+      if (offset !== 0) written.offset = offset;
+      if (window !== undefined) written.window = window;
+      return written;
+    };
+    for (const offset of reached) lines.push(line(offset));
+    // And one line per window, on its own: the window is a run the read
+    // reached, not a property of a shifted value beside it. The value is still
+    // the operand at this period; the label says it is one of a run.
+    for (const window of windows) lines.push(line(0, window));
   }
   return lines;
 }
@@ -465,7 +479,7 @@ function conditionalLines(index: Index, node: ArtifactNode, period: number): Pro
       {
         kind: "note",
         text:
-          "the export states only the branch that fired. Run calc-graph with --branches " +
+          "the export states only the branch that fired. Run gspio audit export with --branches " +
           "and this panel names it and shows what the other branch would have held.",
       },
     ];

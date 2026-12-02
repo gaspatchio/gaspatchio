@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""The kit's 918 cases through this engine, one outcome each.
+"""The kit's 965 cases through this engine, one outcome each.
 
 ``expectations.json`` beside this file records what *this engine* expects of
 every case. A case moving from *not-yet-lowered* to *value-pass* is then an
@@ -24,7 +24,7 @@ EXPECTATIONS = Path(__file__).with_name("expectations.json")
 
 # The kit's published case count at this edition. Stated rather than read off
 # the bundles, so a bundle that lost a case fails here.
-PUBLISHED_CASES = 918
+PUBLISHED_CASES = 965
 
 
 @pytest.fixture(scope="module")
@@ -155,7 +155,7 @@ def test_integrity_mutations_are_applied_at_the_document_layer(run) -> None:
         for case_id, outcome in run.outcomes.items()
         if outcome == "integrity-refusal-matched"
     ]
-    assert len(cases) == 10
+    assert len(cases) == 14
 
 
 def test_the_run_records_a_ratio_per_identifier_it_answered_for(run) -> None:
@@ -344,3 +344,78 @@ def test_raw_struct_requires_one_matching_structured_refusal(witness: str) -> No
     )
     assert matched.outcome == "domain-refusal-matched"
     assert matched.detail == struct.line()
+
+
+def test_a_state_graph_s_payload_becomes_its_node_and_is_folded() -> None:
+    """A section 17 payload in ``compilations`` is the product's node, and no machine.
+
+    A case keys what its call reads under the call's fingerprint, a state
+    graph's payload as a rollforward's machine. Read as a machine, the
+    payload's states -- names, not balance records -- broke the adapter. Read
+    as section 17.1 states it, the payload is the parent ``state_graph:`` node,
+    reading its basis and the horizon, and the case's door is an ordinary line
+    reading that node, which this engine folds and answers.
+    """
+    from gaspatchio_jax.engine import JaxEngine
+    from gaspatchio_jax.vectors import _one_case, normalise
+
+    bundle = json.loads(
+        (vectors_directory() / "state-graph.json").read_text(encoding="utf-8")
+    )
+    case = next(
+        one
+        for one in bundle["cases"]
+        if one["id"] == "state_graph-occupancy-pooled-at-a-rung-its-rate-proves"
+    )
+
+    built = normalise(case, "state-graph.json")
+
+    kinds = [node["kind"] for node in built.document["nodes"]]
+    assert kinds == [*("input" for _ in case["inputs"]), "state_graph", "computed"]
+    assert built.document["facets"] == {}
+    assert built.document["facets_used"] == []
+    product = built.document["nodes"][-2]
+    payload = case["compilations"][case["expr"]["attrs"]["fingerprint"]]
+    assert product["state_graph"] == payload
+    assert product["id"].startswith("state_graph:")
+    assert product["reads"] == [*payload["basis"], "num_proj_months"]
+    assert product["expr"]["attrs"] == {
+        name: case["expr"]["attrs"][name]
+        for name in ("fingerprint", "schedule", "bases")
+    }
+    assert built.document["nodes"][-1]["reads"][0] == product["id"]
+    outcome = _one_case(case, "state-graph.json", JaxEngine())
+    assert outcome.outcome == "value-pass", outcome.detail
+
+
+def test_a_rollforward_s_machine_rides_on_its_node_and_runs() -> None:
+    """A case's machine in ``compilations`` is its ``rollforward:`` node's member.
+
+    The shape the producer writes: the compiled rollforward's node carries the
+    machine as its ``rollforward`` member and the document carries no facet,
+    so this engine reads the machine where every other reader of the file
+    does, and answers the case.
+    """
+    from gaspatchio_jax.engine import JaxEngine
+    from gaspatchio_jax.vectors import _one_case, normalise
+
+    bundle = json.loads(
+        (vectors_directory() / "rollforward.json").read_text(encoding="utf-8")
+    )
+    case = next(
+        one for one in bundle["cases"] if one["id"] == "rollforward-bounded-state"
+    )
+
+    built = normalise(case, "rollforward.json")
+
+    assert built.document["facets"] == {}
+    assert built.document["facets_used"] == []
+    fingerprint = case["expr"]["attrs"]["fingerprint"]
+    machine = next(
+        node for node in built.document["nodes"] if node["kind"] == "rollforward"
+    )
+    assert machine["id"] == "rollforward:" + fingerprint.removeprefix("sha256:")[:12]
+    assert machine["expr"]["attrs"] == {"fingerprint": fingerprint}
+    assert machine["rollforward"] == case["compilations"][fingerprint]
+    outcome = _one_case(case, "rollforward.json", JaxEngine())
+    assert outcome.outcome == "value-pass", outcome.detail

@@ -209,7 +209,13 @@ Each scenario now discounts on its own basis, and the PVs separate. The record
 follows the numbers: because the curve's `source_sha` sits inside the recorded
 node, `result.graph_fingerprint_by_scenario` carries a **different** fingerprint
 per scenario, and the run-level `result.graph_fingerprint` is `None` — the honest
-answer for a run whose scenarios did not fold one calculation.
+answer for a run whose scenarios did not fold one calculation. Both are on the
+`ScenarioResult` `for_each_scenario` returns; `result.fingerprint("UP")` reads one entry
+of the map. The scenarios skill writes `result.fingerprint(sid)` on a `ScenarioRun` plan,
+where `plan.run(..., audit=True)` takes the fingerprints; outside a plan, as here,
+`capture_graph_fingerprint=True` takes them. Use a plan for shocks to tables and
+model-point columns; use this drivers shape when the variant is an object, like a
+`Curve`, that the shock dispatch cannot carry.
 
 Drivers are forwarded only at `batch_size=1`; a larger batch raises rather than
 dropping them silently. Where that per-scenario cost is unacceptable, the fallback

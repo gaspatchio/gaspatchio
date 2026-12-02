@@ -84,7 +84,8 @@ def _exported(tmp_path: Path, book: Path, out_name: str, aggregations: str) -> A
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "fold_count_model.py"),
             str(book),
             "-o",
@@ -185,7 +186,7 @@ def test_a_portfolio_fold_by_a_computed_column_counts_its_cut(
     out = tmp_path / "g.json"
     result = runner.invoke(
         app,
-        ["calc-graph", str(model), str(book), "-o", str(out), "--portfolio"],
+        ["audit", "export", str(model), str(book), "-o", str(out), "--portfolio"],
     )
     assert result.exit_code == 0, result.output
     assert _fold_sentences(json.loads(out.read_text())) == [

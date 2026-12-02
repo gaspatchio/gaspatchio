@@ -31,6 +31,7 @@ import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame, when
+from gaspatchio._semantic.ir import Call
 from gaspatchio.frame.graph import GraphExporter, fold, local_fingerprint
 from gaspatchio.frame.graph.artifact import (
     PROFILE_AUDIT,
@@ -38,7 +39,9 @@ from gaspatchio.frame.graph.artifact import (
     _expr_of,
     _tier_of,
 )
-from gaspatchio.frame.graph.op_json import op_node_from_json
+from gaspatchio.frame.graph.graph_models import GraphNode, NodeData, NodeType
+from gaspatchio.frame.graph.op_json import op_node_from_json, op_node_to_json
+from gaspatchio.frame.graph.tiers import tier_of
 from gaspatchio.rollforward import compile_rollforward
 from gaspatchio.schemas import load_schema
 
@@ -62,8 +65,13 @@ _Profile = Literal["audit", "executable"]
 _PERIODS = 12
 
 # The seven node types the byte grammar of section 12.1 tags, which are the
-# seven the schema enumerates and the seven this encoding writes.
+# seven a node's own tree may carry and the seven this encoding writes.
 _NODE_SHAPES = ("col", "lit", "binop", "call", "when_then", "state", "engine_native")
+
+# The two shapes section 17 adds, which stand only inside a state-graph
+# payload's trees and never in a node's own: the schema defines them, and no
+# export's node trees reach them.
+_PAYLOAD_ONLY_SHAPES = ("time_in", "at_entry")
 
 
 def _two_column_model() -> ActuarialFrame:
@@ -285,6 +293,33 @@ def test_a_leaf_that_never_had_a_tree_is_not_refused_for_lacking_one() -> None:
     assert _expr_of(graph, node, profile=PROFILE_AUDIT) is None
 
 
+def test_a_state_graph_node_carries_the_one_call_naming_its_product() -> None:
+    """Its tree is its product's call, read as a compiled rollforward's is.
+
+    A state graph is not a column, and it does compute: the tier is read off
+    the call naming the declared product, the executable profile writes that
+    call as the node's ``expr``, and a fold that lost it is refused, as for
+    any node that computes.
+    """
+    graph = fold(_two_column_model())
+    node_id = "state_graph:" + "ab" * 6
+    tree = Call("state_graph", (), (("fingerprint", "sha256:" + "ab" * 32),))
+    node = GraphNode.model_construct(
+        id=node_id,
+        kind=NodeType.STATE_GRAPH,
+        data=NodeData.model_construct(column=None),
+    )
+    graph.op_trees[node_id] = tree
+
+    assert _tier_of(graph, node) == tier_of(tree)
+    assert _expr_of(graph, node, profile=PROFILE_EXECUTABLE) == op_node_to_json(tree)
+    assert _expr_of(graph, node, profile=PROFILE_AUDIT) is None
+
+    del graph.op_trees[node_id]
+    with pytest.raises(ValueError, match="no operation tree behind it"):
+        _tier_of(graph, node)
+
+
 # --- the file checks itself -------------------------------------------------
 
 
@@ -421,7 +456,11 @@ def test_a_parsed_entry_date_authenticates_itself_with_its_format() -> None:
 
 
 def test_the_trees_between_them_reach_every_node_type_the_format_tags() -> None:
-    """A round-trip over six of the seven would prove the seventh nothing."""
+    """A round-trip over six of the seven would prove the seventh nothing.
+
+    The two payload-only shapes are not among them: no node's tree may carry
+    one (section 17).
+    """
     artifact = _artifact_for_a_model_covering_every_node_type(profile="executable")
 
     written = {
@@ -444,16 +483,20 @@ def test_the_schema_says_the_layer_is_unstable() -> None:
     assert schema["$defs"]["expr"]["description"].startswith("UNSTABLE.")
 
 
-def test_the_schema_defines_all_seven_shapes_rather_than_only_naming_them() -> None:
+def test_the_schema_defines_every_shape_rather_than_only_naming_it() -> None:
     """A definition that stopped at the tag would validate a tree of nothing."""
     schema = load_schema()
 
     shapes = schema["$defs"]["expr"]["oneOf"]
 
-    assert [shape["properties"]["op"]["const"] for shape in shapes] == list(
-        _NODE_SHAPES
-    )
-    assert schema["$defs"]["expr"]["properties"]["op"]["enum"] == list(_NODE_SHAPES)
+    assert [shape["properties"]["op"]["const"] for shape in shapes] == [
+        *_NODE_SHAPES,
+        *_PAYLOAD_ONLY_SHAPES,
+    ]
+    assert schema["$defs"]["expr"]["properties"]["op"]["enum"] == [
+        *_NODE_SHAPES,
+        *_PAYLOAD_ONLY_SHAPES,
+    ]
     assert all("required" in shape for shape in shapes)
 
 

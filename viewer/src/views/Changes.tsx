@@ -39,8 +39,8 @@
  * **The results file is listed apart from the bases.** It is what the run
  * wrote rather than what the model rests on, so it has a heading of its own,
  * and its entry says what its digest is evidence of: the file moved, and
- * whether the two results agree is `gspio compare`'s to say. Where only one run
- * recorded a results file's checksum, that heading carries the line `gspio diff`
+ * whether the two results agree is `gspio audit compare`'s to say. Where only one run
+ * recorded a results file's checksum, that heading carries the line `gspio audit diff`
  * prints saying the two were not compared.
  *
  * **The panel is memoised, and its rows were already.** A comparison page
@@ -100,7 +100,7 @@ export function markSaid(change: Change, comparison: Comparison): string {
 /**
  * The model's own files, where they moved: §14.2's `source`, one line each.
  *
- * Stated and never counted, as `gspio diff` prints it under its headline: the
+ * Stated and never counted, as `gspio audit diff` prints it under its headline: the
  * model file where its two digests differ, and each helper module that moved.
  */
 function SourceLines({ source }: { source: SourceMoved }): JSX.Element {
@@ -220,7 +220,7 @@ function Row({
   said: string;
   selected: boolean;
   dispatch: (action: SelectionAction) => void;
-  /** How far this line moved over the whole book, where `gspio diff` measured it. */
+  /** How far this line moved over the whole book, where `gspio audit diff` measured it. */
   book: BookLine | undefined;
   /** The commands that open this line's worst policy, on the selected entry only. */
   drill: string[] | null;
@@ -306,7 +306,7 @@ function bookNote(comparison: Comparison): string {
       ? ""
       : ` Moved in the book and not for this policy, so in no entry here: ${elsewhere.join(", ")}.`;
   return (
-    `Over the whole book, as gspio diff read the two results files: ${String(paired)} ` +
+    `Over the whole book, as gspio audit diff read the two results files: ${String(paired)} ` +
     `policies compared, ${named(joined.count, joined.policies)} joined, ` +
     `${named(left.count, left.policies)} left.${periods}${others}`
   );

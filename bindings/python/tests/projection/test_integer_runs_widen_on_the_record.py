@@ -20,6 +20,7 @@ import datetime
 import json
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -132,3 +133,48 @@ def test_a_decimal_run_is_read_as_it_stands() -> None:
     af.collect()
 
     assert _node(af, "out")["expr"]["args"][0] == {"op": "col", "name": "x"}
+
+
+# A decimal fill that is not a Python float: numpy's narrower decimals reach the
+# tree as a number literal, and an engine-native literal as engine text. Each
+# fills in doubles, so each widens the run on the record as ``0.0`` does.
+_DECIMAL_FILLS: list[tuple[str, object]] = [
+    ("np.float32(0.5)", np.float32(0.5)),
+    ("np.float16(0.5)", np.float16(0.5)),
+    ("pl.lit(0.5)", pl.lit(0.5)),
+]
+
+
+@pytest.mark.parametrize(
+    ("written", "fill"), _DECIMAL_FILLS, ids=[f[0] for f in _DECIMAL_FILLS]
+)
+def test_a_decimal_fill_of_any_spelling_widens_the_run_on_the_record(
+    written: str,  # noqa: ARG001 -- the id
+    fill: object,
+) -> None:
+    af = _frame(10)
+    af.out = af.k.projection.previous_period(fill_value=fill)
+    out = af.collect()
+
+    assert out["out"].to_list() == [[0.5, 3.0, 4.0], [0.5, 10.0, 11.0]]
+    assert out.schema["out"] == pl.List(pl.Float64)
+    node = _node(af, "out")
+    assert node["dtype"] == "list[f64]"
+    assert node["expr"]["args"][0]["name"] == "to_float"
+
+
+@pytest.mark.parametrize(
+    ("written", "fill"), _DECIMAL_FILLS, ids=[f[0] for f in _DECIMAL_FILLS]
+)
+def test_a_decimal_fill_of_any_spelling_refuses_what_no_double_names(
+    written: str,  # noqa: ARG001 -- the id
+    fill: object,
+) -> None:
+    """2**53 + 1 under ``np.float32(0.5)`` came back 2**53 on a ``list[i64]`` record."""
+    af = _frame(_PAST)
+    af.out = af.k.projection.previous_period(fill_value=fill)
+
+    with pytest.raises(
+        Exception, match=r"holds a whole number outside \[-2\*\*53, 2\*\*53\]"
+    ):
+        af.collect()

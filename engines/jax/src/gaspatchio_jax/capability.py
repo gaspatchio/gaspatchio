@@ -128,6 +128,23 @@ _SPELLED: dict[Carrier, str] = {
     "code": "text",
 }
 
+
+def carrier_outside(
+    identifier: str, carrier: Carrier, admitted: frozenset[Carrier], position: int
+) -> str:
+    """Return the sentence for an operand whose carrier this engine does not fold.
+
+    One sentence for both places that learn it: the check over the records,
+    where the operand's carrier is stated, and a lowering, where a nested
+    operand's carrier is first known (ruled 2026-11-30).
+    """
+    named = ", ".join(sorted(_SPELLED[one] for one in admitted))
+    return (
+        f"{identifier} is written over {_SPELLED[carrier]} at operand {position}, "
+        f"and this engine answers it for {named}"
+    )
+
+
 # The same table under a wider key, for the one place a carrier arrives as
 # whatever a registration wrote rather than as one of the five.
 _SPELLED_ANY: dict[str, str] = dict(_SPELLED.items())
@@ -732,13 +749,9 @@ class Capability:
                 continue
             admitted = self.carriers[min(position, len(self.carriers) - 1)]
             if carrier not in admitted:
-                named = ", ".join(sorted(_SPELLED[one] for one in admitted))
                 return (
                     f"carrier@{position}",
-                    (
-                        f"{self.identifier} is written over {_SPELLED[carrier]} at "
-                        f"operand {position}, and this engine answers it for {named}"
-                    ),
+                    carrier_outside(self.identifier, carrier, admitted, position),
                 ), unread
         if self.matched_exactly and _a_wider_bound(carried):
             named = " and ".join(sorted(_SPELLED[one] for one in carried))

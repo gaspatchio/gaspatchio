@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio calc-graph --portfolio`` folds the book as one batch, whatever the machine.
+"""``gspio audit export --portfolio`` folds the book as one batch, whatever the machine.
 
 The fold ran the model a second time through ``run_aggregated`` with the
 batch size left to the memory budget, whose seed is a tenth of the book. A
@@ -100,7 +100,8 @@ def _calc_graph(tmp_path: Path, source: str) -> tuple[Any, dict[str, Any] | None
     result = CliRunner().invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(book),
             "-o",

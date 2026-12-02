@@ -24,7 +24,7 @@
  * `branchesOf`, and every other member is read straight off the record.
  */
 
-import { statesWindow } from "./periods";
+import { seesPeriods, statesWindow } from "./periods";
 import { atPolicy, axisOf } from "./policies";
 import type {
   Artifact,
@@ -74,10 +74,25 @@ export interface Index {
   readsOf: Map<string, string[]>;
   /** source → the targets that read it. */
   readBy: Map<string, string[]>;
-  /** target → source → the facet's one narrowing for that read. */
+  /** target → source → the first narrowing the facet lists for that read. */
   narrowing: Map<string, Map<string, Narrowing>>;
-  /** The periods between a reading row and the row it read, when the facet states one. */
+  /**
+   * The periods between a reading row and the row it read, where the read
+   * reached its source at exactly one period other than its own. Undefined
+   * for a read of this period alone, and for a read at two or more periods —
+   * `offsetsOf` names those.
+   */
   offsetOf: (target: string, source: string) => number | undefined;
+  /**
+   * Every period a direct transformation without a window reached its source
+   * at, as a distance from the reading row — `0` for an entry stating no `offset`,
+   * which is the period being computed (§9) — in the facet's order: this
+   * period first, then each distance ascending. A read at two periods writes
+   * one entry per period, so this is the whole of what it read rather than
+   * the first entry's account of it. Empty where the facet states no such
+   * read.
+   */
+  offsetsOf: (target: string, source: string) => number[];
   /**
    * Every window the facet states for one read — `periods` or `position` (§9) —
    * in the facet's order, which is the strongest narrowing first. Empty where
@@ -198,6 +213,37 @@ function narrowingsOf(node: ArtifactNode): Map<string, Narrowing> {
 }
 
 /**
+ * A node's reads at a period: for each source, every distinct distance a
+ * direct transformation stating no window reached it at, `0` for no `offset`.
+ *
+ * Only a transformation, and on an `engine_native` or `opaque` node only one
+ * stating an `offset` (`seesPeriods`). Only a transformation: an aggregation
+ * states its periods as a window, and
+ * one that states none is the producer saying the window cannot be written —
+ * a shift moved it inward (§9). Counting it as a read of this period would
+ * claim a period the formula need not have read, and hide one it did.
+ */
+function offsetsIn(node: ArtifactNode): Map<string, number[]> {
+  const bySource = new Map<string, number[]>();
+  const facet = node.facets.gaspatchio_column_transformation;
+  if (!facet) return bySource;
+  const seen = seesPeriods(node);
+  for (const read of facet.reads) {
+    for (const transformation of read.transformations) {
+      if (transformation.type !== "DIRECT" || transformation.subtype !== "TRANSFORMATION") continue;
+      if (statesWindow(transformation)) continue;
+      // An engine fragment's entry with no offset states no period (§9).
+      if (!seen && transformation.offset === undefined) continue;
+      const offsets = bySource.get(read.source) ?? [];
+      const offset = transformation.offset ?? 0;
+      if (!offsets.includes(offset)) offsets.push(offset);
+      bySource.set(read.source, offsets);
+    }
+  }
+  return bySource;
+}
+
+/**
  * A node's windowed reads: every transformation that states `periods` or
  * `position`, by source.
  *
@@ -235,6 +281,7 @@ export function buildIndex(artifact: Artifact, at = 0): Index {
   const order: string[] = [];
   const narrowing = new Map<string, Map<string, Narrowing>>();
   const windows = new Map<string, Map<string, Narrowing[]>>();
+  const offsets = new Map<string, Map<string, number[]>>();
   const perPeriodColumns: string[] = [];
   const scalarColumns: string[] = [];
   const finalColumns: string[] = [];
@@ -253,6 +300,8 @@ export function buildIndex(artifact: Artifact, at = 0): Index {
     if (bySource.size > 0) narrowing.set(node.id, bySource);
     const windowed = windowsIn(node);
     if (windowed.size > 0) windows.set(node.id, windowed);
+    const atPeriods = offsetsIn(node);
+    if (atPeriods.size > 0) offsets.set(node.id, atPeriods);
 
     if (node.in_final_schema) {
       if (node.shape === "list") perPeriodColumns.push(node.id);
@@ -318,7 +367,11 @@ export function buildIndex(artifact: Artifact, at = 0): Index {
     readsOf,
     readBy,
     narrowing,
-    offsetOf: (target, source) => narrowing.get(target)?.get(source)?.offset,
+    offsetOf: (target, source) => {
+      const read = offsets.get(target)?.get(source) ?? [];
+      return read.length === 1 && read[0] !== 0 ? read[0] : undefined;
+    },
+    offsetsOf: (target, source) => offsets.get(target)?.get(source) ?? [],
     windowsOf: (target, source) => windows.get(target)?.get(source) ?? [],
     holesByColumn,
     tables,

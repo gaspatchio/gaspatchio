@@ -1,0 +1,81 @@
+{
+ "about": "the map_elements of 01 in a module the entry file imports: the finding is in pricing.py, not model.py.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "expected": "expected.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "on 3 of 3 policies",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N6",
+  "N7"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "idiom": [
+  {
+   "code": "I1",
+   "file": "pricing.py",
+   "line": 10,
+   "count": 1
+  }
+ ],
+ "idiom_note": "Idiom findings are counted beside the first line and never turn it to NO. A case's `idiom` lists one entry for each opaque step the rule names.",
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 3,
+   "match": 3,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "fee"
+   ],
+   "produced": [
+    "fee"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

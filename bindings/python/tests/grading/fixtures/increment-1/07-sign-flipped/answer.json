@@ -1,0 +1,108 @@
+{
+ "about": "Policy 101's net cashflow has its sign flipped.",
+ "design_row": "the sign of a variable flipped",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "72.2%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [],
+ "also": [
+  "N2",
+  "N3",
+  "N10"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 5,
+  "N2": 1,
+  "N3": 5,
+  "N10": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "72.2%",
+  "deciding": "N1",
+  "deciding_count": 5
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N2",
+   "N3",
+   "N10"
+  ],
+  "match_share": 0.7222222222222222,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 18,
+   "match": 13,
+   "within_tolerance": 0,
+   "over_tolerance": 5,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [
+   [
+    "101",
+    "net_cashflow"
+   ]
+  ],
+  "aggregate": {
+   "values_over": [
+    [
+     "net_cashflow",
+     0
+    ],
+    [
+     "net_cashflow",
+     1
+    ],
+    [
+     "net_cashflow",
+     2
+    ],
+    [
+     "net_cashflow",
+     4
+    ],
+    [
+     "net_cashflow",
+     5
+    ]
+   ],
+   "totals_over": [
+    "net_cashflow"
+   ]
+  },
+  "variables": {
+   "compared": [
+    "net_cashflow"
+   ],
+   "produced": [
+    "net_cashflow"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

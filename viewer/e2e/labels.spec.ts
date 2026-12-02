@@ -18,7 +18,7 @@ import { pathToFileURL } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
-/** A path at a revision, which is what `gspio diff` names a side by. */
+/** A path at a revision, which is what `gspio audit diff` names a side by. */
 const AFTER = "model.audit.json at v2026.Q2 (3f2a91c)";
 
 /** Every character that could end an attribute, open an element or close a block. */

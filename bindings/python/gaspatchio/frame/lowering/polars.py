@@ -14,12 +14,12 @@ they are expected to live. The proxy operator dunders and the
 ``when``/``then``/``otherwise`` chain have already made that move: they
 build nodes, and everything about *how* those nodes become Polars is here.
 
-Dispatch is a structural ``match`` over the seven-member ``OpNode`` union,
-terminated by ``assert_never`` so that an eighth node type added to the
+Dispatch is a structural ``match`` over the nine-member ``OpNode`` union,
+terminated by ``assert_never`` so that a tenth node type added to the
 union without a matching case here fails type-checking rather than
 silently falling through at run time -- the same discipline ``ir.walk``
 uses. ``Col``, ``Lit``, ``BinOp``, and ``WhenThen`` always lower; the
-remaining three kinds either dispatch further or refuse outright:
+remaining five kinds either dispatch further or refuse outright:
 
 - ``Call`` looks its ``name`` up in ``LOWERINGS``, the registry the rule
   modules in ``frame/lowering/rules/`` populate as accessor
@@ -34,6 +34,9 @@ remaining three kinds either dispatch further or refuse outright:
   declared engines have no Polars lowering at all.
 - ``State`` always refuses: a rollforward state name only means
   something inside a compiled rollforward, never as a bare expression.
+- ``TimeIn`` and ``AtEntry`` always refuse: a state graph's clock leaf has
+  a value only cell by cell on a clocked state's months-in-state grid
+  (section 17), never as a column of the frame.
 
 Refusal is always a loud ``LoweringError`` naming the operation and the
 fix -- never a silent fallback to a guessed value.
@@ -85,12 +88,14 @@ import polars as pl
 from gaspatchio._dtypes import I64_MAX, I64_MIN, integers_as_i64, wider_than_i64_at
 from gaspatchio._semantic.calls import register_engine_calls
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     Call,
     Col,
     EngineNative,
     Lit,
     State,
+    TimeIn,
     WhenThen,
 )
 from gaspatchio._semantic.operations import BINARY_OPERATIONS
@@ -116,6 +121,7 @@ from gaspatchio.frame.lowering._polars.unknown import (
 from gaspatchio.frame.lowering._polars.validation import (
     WIDE_ARITHMETIC_RULE,
     WIDE_CARRY_RULE,
+    amount_a_stream_reads,
     checked_numeric_predicate,
     read_as_i64_where_it_fits,
     read_in_the_finer_unit,
@@ -140,6 +146,7 @@ from gaspatchio.frame.lowering.kinds import (
     refuse_unless_a_number,
     shown,
 )
+from gaspatchio.frame.lowering.state_graph_spec import PAYMENT_READS
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -196,7 +203,7 @@ __all__ = [
 def _describe(node: OpNode) -> str:
     """Name the operation at ``node`` for use in a ``LoweringError`` message.
 
-    Covers every node kind, not only the three that can actually raise,
+    Covers every node kind, not only the five that can actually raise,
     so ``LoweringError`` reads sensibly no matter which node it is ever
     constructed with; the trailing ``assert_never`` gives that completeness
     the same type-checked guarantee ``ir.walk`` relies on.
@@ -214,6 +221,10 @@ def _describe(node: OpNode) -> str:
             description = "when/then/otherwise conditional"
         case State(name=name):
             description = f"rollforward state {name!r}"
+        case TimeIn(state=state):
+            description = f"the clock leaf time_in({state!r})"
+        case AtEntry(name=name):
+            description = f"the entry leaf at_entry({name!r})"
         case EngineNative(engine=engine):
             description = f"engine-native expression (engine={engine!r})"
         case _ as unreachable:
@@ -447,6 +458,26 @@ def lower_arg(node: OpNode, ctx: LoweringContext | None) -> tuple[pl.Expr, Shape
             node, lowered, dtype, WIDE_CARRY_RULE
         )
     return lowered.expr, lowered.shape
+
+
+def lower_value_arg(node: OpNode, ctx: LoweringContext | None) -> tuple[pl.Expr, Shape]:
+    """Lower an argument a rule uses as an amount, such as a fill or a bound.
+
+    As :func:`lower_arg`, except that a comparison held per period comes
+    back as its 0.0/1.0 indicator, the form it takes when the model stores
+    it (11.1.26). Polars has no per-period predicate, so the predicate form
+    is no amount a rule can use: ``previous_period(fill_value=af.x > 1)``
+    and ``af.b.clip(af.x > 1, 5.0)`` assigned and then failed at
+    ``collect()`` in Polars' words. A comparison per policy keeps its
+    predicate, and an argument that is a key, not an amount, takes
+    :func:`lower_arg`, where a comparison stays the flag it is.
+    """
+    if isinstance(node, BinOp) and node.op in _COMPARISON_OPS:
+        lowered = _lower(node, ctx)
+        if lowered.shape == "list":
+            indicator = _lower_indicator(node, ctx)
+            return indicator.expr, indicator.shape
+    return lower_arg(node, ctx)
 
 
 # The calls whose answer carries their operand's own integer type: a least or
@@ -703,11 +734,26 @@ def lower_binop_operands(
     return left.expr, left.shape, right.expr, right.shape
 
 
+# Why a state graph's clock leaf is refused wherever it is lowered as a
+# column: it has a value only cell by cell on a clocked state's grid.
+_A_CLOCK_LEAF_IS_NO_COLUMN: Final = (
+    "it is a value of one cell of a state graph's months-in-state grid -- the "
+    "periods a life has spent in a clocked state, or a value that state fixed "
+    "when the life entered it -- which the state graph evaluates cell by cell "
+    "inside its own rates and payment patterns (section 17). It has no value "
+    "where a line is computed at once: a column assignment, or an operation "
+    "that computes its answer at once, such as one reading the frame's other "
+    "rows or periods. For such a line, build the value as a column of the "
+    "frame -- the months since a claim began, the age at claim -- and read "
+    "that column instead."
+)
+
+
 def _lower(node: OpNode, ctx: LoweringContext | None) -> _Lowered:
     """Lower one node, carrying its resolved shape alongside the expression."""
     match node:
-        case Col(name=name):
-            return _Lowered(column_reference(name), _column_shape(name, ctx))
+        case Col() | TimeIn() | AtEntry() as name:
+            return _lower_name(name, ctx)
         case Lit(value=value):
             # A whole number is an Int64 wherever it was written, and a
             # sequence reaches Polars as the list it always did (see
@@ -730,6 +776,35 @@ def _lower(node: OpNode, ctx: LoweringContext | None) -> _Lowered:
             return _Lowered(_lower_engine_native(native), ctx=ctx)
         case _ as unreachable:
             assert_never(unreachable)
+
+
+def _lower_name(node: Col | TimeIn | AtEntry, ctx: LoweringContext | None) -> _Lowered:
+    """Lower a name a tree reads: a frame column, or a state graph's clock leaf.
+
+    Inside a cell layout either may be bound to its value at each cell (see
+    ``_bound``). Outside one, a column reads the frame, and a clock leaf, which
+    has a value only cell by cell, is refused.
+    """
+    bound = _bound(node.name if isinstance(node, Col) else node, ctx)
+    if bound is not None:
+        return bound
+    if isinstance(node, Col):
+        return _Lowered(column_reference(node.name), _column_shape(node.name, ctx))
+    raise LoweringError(node, _A_CLOCK_LEAF_IS_NO_COLUMN)
+
+
+def _bound(key: str | TimeIn | AtEntry, ctx: LoweringContext | None) -> _Lowered | None:
+    """Return what a cell binding gives ``key``, or ``None`` outside a cell layout.
+
+    A state graph's rate is lowered once per layout of cells, its per-period
+    columns and clock leaves bound to their values there (see
+    ``CellBinding``); everywhere else nothing is bound.
+    """
+    cells = None if ctx is None else ctx.cells
+    if cells is None:
+        return None
+    value = cells.columns.get(key) if isinstance(key, str) else cells.leaves.get(key)
+    return None if value is None else _Lowered(value.expr, value.shape)
 
 
 # --- shape helpers ----------------------------------------------------------
@@ -817,7 +892,7 @@ def _lower_binop(node: BinOp, ctx: LoweringContext | None) -> _Lowered:
     """
     match node.op:
         case "add" | "sub" | "mul" | "div" | "floordiv" | "mod" | "pow" as op:
-            return _lower_arithmetic(op, node, ctx)
+            return _a_line_from_nought(node, _lower_arithmetic(op, node, ctx))
         case "lt" | "le" | "gt" | "ge" | "eq" | "ne" as op:
             return _lower_comparison(op, node, ctx)
         case "and" | "or" as op:
@@ -866,6 +941,9 @@ def _lower_arithmetic(
     left, right = _flags_per_policy(
         op, node, (left, left_dtype), (right, right_dtype), ctx
     )
+    term = _a_stream_s_term(node, left, right, ctx)
+    if term is not None:
+        return term
     method = _ARITHMETIC_METHOD[op]
 
     broadcast = _broadcast_side(op, node, left.shape, right.shape)
@@ -887,6 +965,106 @@ def _lower_arithmetic(
     return _Lowered(
         getattr(left.expr, method)(right.expr), _combine(left.shape, right.shape)
     )
+
+
+def _no_signed_zero(value: pl.Expr, *, read: pl.Expr | None) -> pl.Expr:
+    """Return ``value`` with a zero written with a sign read as 0.0, on any batch.
+
+    Adding the literal 0.0 does not do this: on a batch of more than one row
+    Polars' kernel for a scalar operand hands the left side back unchanged, so
+    the sign a column came out with moved with how the book was cut. ``read`` is
+    the list the term is shaped by, whose length times 0.0 is a column of zeros
+    rather than a literal, so it is added element by element; ``None`` for one
+    value per policy, which asks.
+    """
+    if read is not None:
+        return value + (read.list.len().cast(pl.Float64) * 0.0)
+    return pl.when(value == 0.0).then(0.0).otherwise(value)
+
+
+def _a_line_from_nought(node: BinOp, lowered: _Lowered) -> _Lowered:
+    """Return ``lowered``, its zeros unsigned on a value at the start from 0.0.
+
+    A line valuing only what a product collects subtracts its first stream
+    from 0.0. One value per policy, that literal reaches Polars' kernel for a
+    scalar on the left, which negates, so 0.0 less 0.0 came out -0.0 from a
+    batch of two rows. A list is broadcast first and subtracts element by
+    element. Only that line is touched: ``sub`` itself keeps IEEE's meaning.
+    """
+    if (
+        node.op != "sub"
+        or node.left != Lit(0.0)
+        or lowered.shape == "list"
+        or not isinstance(node.right, BinOp)
+        or node.right.op != "mul"
+        or not any(
+            isinstance(side, Call) and side.name in PAYMENT_READS
+            for side in (node.right.left, node.right.right)
+        )
+    ):
+        return lowered
+    return _Lowered(_no_signed_zero(lowered.expr, read=None), lowered.shape)
+
+
+def _an_amount_read_as_a_number(amount: _Lowered, ctx: LoweringContext | None) -> bool:
+    """Say whether a stream's amount reads as the double its term multiplies.
+
+    A duration would be read as a count of its own time unit, and bytes or an
+    object as nothing, and the door refuses them all, so a record reaching here
+    keeps its own type and meets the arithmetic refusals as written. An amount
+    no probe can type is read as a number, as one on a detached formula is.
+    """
+    dtype = None if ctx is None else ctx.dtype_of_expr(amount.expr)
+    return dtype is None or dtype.is_numeric() or dtype in {pl.Boolean, pl.Null}
+
+
+def _a_stream_s_term(
+    node: BinOp, left: _Lowered, right: _Lowered, ctx: LoweringContext | None
+) -> _Lowered | None:
+    """Return one stream's amount times its read, or ``None`` for any other line.
+
+    The line valuing a product writes each stream's amount times its read, and
+    section 17.2 reads that ``mul`` by a rule of its own. Where the read is 0.0
+    the stream pays nothing and its amount is not read: the term is 0.0, never
+    the null or NaN a bad amount makes of it, which would take the policy out
+    of the whole line, nor the -0.0 a negative one makes. Where the read is not
+    0.0 the amount must be a finite number. The fold holds the read's own
+    values to being finite and never sees the amount, so this is the one place
+    the two meet. A number was checked where it was declared; an amount holding
+    a value per period is refused where the line is, so it is not asked here.
+
+    A zero written with a sign leaves as 0.0 on a batch of any size
+    (:func:`_no_signed_zero`), so the bits of a column do not depend on how the
+    book was cut.
+    """
+    if node.op != "mul":
+        return None
+    for read_node, read, amount_node, amount in (
+        (node.right, right, node.left, left),
+        (node.left, left, node.right, right),
+    ):
+        if (
+            not isinstance(read_node, Call)
+            or read_node.name not in PAYMENT_READS
+            or amount.shape != "scalar"
+            or not (
+                isinstance(amount_node, Lit) or _an_amount_read_as_a_number(amount, ctx)
+            )
+        ):
+            continue
+        held = (
+            amount.expr
+            if isinstance(amount_node, Lit)
+            else amount_a_stream_reads(
+                amount.expr,
+                read.expr,
+                per_period=read_node.name != "state_graph.value0",
+                stream=str(dict(read_node.attrs)["payment"]),
+            )
+        )
+        shaped_by = read.expr if read.shape == "list" else None
+        return _Lowered(_no_signed_zero(held * read.expr, read=shaped_by), read.shape)
+    return None
 
 
 def _refuse_arithmetic_polars_refuses(

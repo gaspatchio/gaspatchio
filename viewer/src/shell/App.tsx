@@ -197,7 +197,7 @@ export function App({
   label?: string | undefined;
   /** The name it gave the earlier one. */
   earlierLabel?: string | undefined;
-  /** How far each line moved over the whole book, where `gspio diff` measured it. */
+  /** How far each line moved over the whole book, where `gspio audit diff` measured it. */
   movement?: BookMovement | null;
 }): JSX.Element {
   // What the link this page was opened from asked for, read once. Everything

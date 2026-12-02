@@ -24,9 +24,11 @@ gspio knowledge <query> [OPTIONS]
 | `--search-type` | `-s` | hybrid | Search algorithm to use |
 | `--retrieval-mode` | `-r` | chunks | How to retrieve content |
 | `--tag` | `-T` | None | Filter by tag (can specify multiple; a result with any one matches) |
-| `--jurisdiction` | `-j` | None | Filter by jurisdiction |
+| `--jurisdiction` | | None | Filter by jurisdiction |
 | `--doc-type` | `-d` | None | Filter by document type |
 | `--answer` | `-a` | False | Generate a synthesized answer instead of search results |
+| `--json` | `-j` | False | Print the results as one JSON document on stdout instead of text |
+| `--output` | `-o` | None | Also store the report `--json` prints in this file |
 
 ## Search Types (`-s`)
 
@@ -49,8 +51,8 @@ gspio knowledge <query> [OPTIONS]
 The knowledge index stores every filter value in lower case; the CLI sends what
 you type in lower case, so `-T IFRS17` and `-T ifrs17` are the same filter. The
 values below are the ones the index uses. A value it does not use matches
-nothing: the CLI then says so on stderr, puts the same note in the JSON
-`note` field, and lists the values that exist. Run the search without the
+nothing: the CLI then says so on stderr, puts the same note in the `--json`
+document's `note` field, and lists the values that exist. Run the search without the
 filter to see each result's own `tags`, `jurisdiction` and `doc_type`.
 
 Topics such as mortality, lapse, CSM, risk adjustment or LDTI are **not** tags.
@@ -77,7 +79,7 @@ narrowing it.
 | `property` | Property and casualty insurance |
 | `general` | Material not specific to one line or framework |
 
-## Jurisdictions (`-j`)
+## Jurisdictions (`--jurisdiction`)
 
 Filter results by jurisdiction. Many documents carry no jurisdiction, and a
 jurisdiction filter leaves those out.
@@ -106,7 +108,9 @@ type filter leaves those out. All IFRS 17 material in the index is filed as
 
 ## Output Format
 
-Returns JSON with this structure:
+Prints readable text by default. Under `--json` (`-j`) it prints one JSON
+document on stdout instead, with this structure, and `-o FILE` stores the same
+document:
 
 ```json
 {
@@ -177,7 +181,7 @@ Key topics:
 - **ORSA**: Own Risk and Solvency Assessment
 
 ```bash
-gspio knowledge "technical provisions best estimate" -T solvency -j eu
+gspio knowledge "technical provisions best estimate" -T solvency --jurisdiction eu
 gspio knowledge "SCR calculation" -T solvency -T capital
 gspio knowledge "risk margin cost of capital" -T solvency
 ```
@@ -191,7 +195,7 @@ Key topics:
 - **DAC**: Deferred Acquisition Costs
 
 ```bash
-gspio knowledge "net premium ratio" -T gaap -j us
+gspio knowledge "net premium ratio" -T gaap --jurisdiction us
 gspio knowledge "market risk benefits" -T gaap
 ```
 
@@ -215,9 +219,9 @@ gspio knowledge "lapse assumptions setting" -T life
 Compare requirements across different jurisdictions:
 
 ```bash
-gspio knowledge "discount rates" -j eu      # EU approach under Solvency II
-gspio knowledge "discount rates" -j us      # US approach
-gspio knowledge "discount rates" -j international  # IFRS 17 approach
+gspio knowledge "discount rates" --jurisdiction eu      # EU approach under Solvency II
+gspio knowledge "discount rates" --jurisdiction us      # US approach
+gspio knowledge "discount rates" --jurisdiction international  # IFRS 17 approach
 ```
 
 ### Strategy 2: Rule vs Guidance
@@ -226,10 +230,10 @@ Get the rule, then the guidance on applying it:
 
 ```bash
 # The regulation itself
-gspio knowledge "principle-based reserves" -j us -d regulation
+gspio knowledge "principle-based reserves" --jurisdiction us -d regulation
 
 # Guidance on applying a requirement
-gspio knowledge "technical provisions" -j eu -d guidance
+gspio knowledge "technical provisions" --jurisdiction eu -d guidance
 ```
 
 ### Strategy 3: Combining Filters
@@ -239,7 +243,7 @@ and must then also match the jurisdiction and document type given.
 
 ```bash
 gspio knowledge "valuation" -T ifrs17 -T gaap          # IFRS 17 or US GAAP
-gspio knowledge "capital requirements" -T solvency -T capital -j eu
+gspio knowledge "capital requirements" -T solvency -T capital --jurisdiction eu
 ```
 
 ### Strategy 4: Summaries for Overview
@@ -276,13 +280,13 @@ gspio knowledge "CSM amortization pattern" -T ifrs17 -n 5
 ### EU Solvency II Technical Provisions
 
 ```bash
-gspio knowledge "technical provisions calculation" -j eu -T solvency
+gspio knowledge "technical provisions calculation" --jurisdiction eu -T solvency
 ```
 
 ### Mortality Table Information
 
 ```bash
-gspio knowledge "mortality improvement CMI" -j uk -n 10
+gspio knowledge "mortality improvement CMI" --jurisdiction uk -n 10
 ```
 
 ### Compare Risk Adjustment Approaches
@@ -300,7 +304,7 @@ gspio knowledge "insurance contract definition" -T ifrs17 -d standard
 ### Document Summaries for Topic Overview
 
 ```bash
-gspio knowledge "Solvency II" -r summaries -j eu -n 10
+gspio knowledge "Solvency II" -r summaries --jurisdiction eu -n 10
 ```
 
 ### Generate a Summary Answer
@@ -318,7 +322,7 @@ gspio knowledge "what is the difference between BBA and PAA?" --answer
 | CSM calculation | `gspio knowledge "CSM calculation" -T ifrs17` |
 | Risk adjustment methods | `gspio knowledge "risk adjustment" -T ifrs17` |
 | Discount rate methodology | `gspio knowledge "discount rates" -T ifrs17` |
-| Solvency capital | `gspio knowledge "SCR" -T solvency -j eu` |
+| Solvency capital | `gspio knowledge "SCR" -T solvency --jurisdiction eu` |
 | Mortality tables | `gspio knowledge "mortality tables" -T life` |
 | Lapse assumptions | `gspio knowledge "lapse assumptions" -T life` |
 | PAA eligibility | `gspio knowledge "PAA eligibility" -T ifrs17 -d standard` |

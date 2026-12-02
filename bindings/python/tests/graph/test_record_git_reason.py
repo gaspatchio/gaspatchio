@@ -221,7 +221,7 @@ def test_verify_reads_a_git_that_could_not_answer_as_indeterminate_and_moves_not
     audit.write_text(json.dumps(document, indent=2))
 
     report = verify_artifact(audit, model=model)
-    ran = runner.invoke(app, ["verify", str(audit), "--model", str(model)])
+    ran = runner.invoke(app, ["audit", "verify", str(audit), "--model", str(model)])
 
     git = next(check for check in report.checks if check.name == "git")
     assert git.outcome == "indeterminate"

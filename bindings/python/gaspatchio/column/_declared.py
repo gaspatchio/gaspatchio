@@ -13,7 +13,9 @@ from typing import TYPE_CHECKING, Any, Final, NoReturn
 
 from loguru import logger
 
+from gaspatchio._semantic.ir import cell_leaves
 from gaspatchio._source import display_filename
+from gaspatchio.errors.exception_utils import rewrapped
 from gaspatchio.frame.calculations import capture_source_span
 from gaspatchio.util import get_error_mode
 
@@ -149,12 +151,12 @@ _RESERVED_NAMES: Final[dict[str, str]] = {
 # What the escape costs, said wherever a message advises it. The line runs, and
 # its answer is right on Polars; what the reader is not told by the escape
 # itself is that the record now marks it, and everything downstream of it, as
-# one engine's own -- which only ``validate --engine`` would otherwise show.
+# one engine's own -- which only ``audit validate --engine`` would otherwise show.
 _ESCAPE_COST: Final = (
     " A line written through .polars_native() records as engine_native: it "
     "runs only on Polars, and so does every calculation that reads it -- "
-    "af.graph.tiers() (or gspio graph tiers) names the line, and gspio "
-    "validate --engine jax names it and every calculation that reads it."
+    "af.graph.tiers() (or gspio audit tiers) names the line, and gspio "
+    "audit validate --engine jax names it and every calculation that reads it."
 )
 
 # Undeclared names whose calculation the vocabulary does declare under another
@@ -178,10 +180,20 @@ _DECLARED_SPELLING: Final[dict[str, str]] = {
 }
 
 
-# The same, for the list namespace: an end of a policy's run is a position.
+# The same, for the list namespace: an end of a policy's run is a position,
+# and a window of its periods is a condition on the month (ruled 2026-11-30).
+_WINDOW_SPELLING: Final[str] = (
+    "A window of a policy's periods is a condition on the month, which is "
+    "declared: when((af.month >= start) & (af.month < end))"
+    ".then(af.<column>).otherwise(0.0) keeps the timeline and zeroes the "
+    "periods outside the window, and .list.sum() of it totals the window. "
+)
 _DECLARED_LIST_SPELLING: Final[dict[str, str]] = {
     "first": "A policy's first period is declared: .list.get(0). ",
     "last": "A policy's last period is declared: .list.get(-1). ",
+    "slice": _WINDOW_SPELLING,
+    "head": _WINDOW_SPELLING,
+    "tail": _WINDOW_SPELLING,
 }
 
 
@@ -557,7 +569,7 @@ class ErrorEnhancer:
         if self.is_traced_run:
             error_msg += self._source_location()
 
-        new_error = type(e)(error_msg)
+        new_error = rewrapped(e, error_msg)
         proxy_info = {
             "proxy_type": type(self.proxy).__name__,
             "method": method_name,
@@ -631,6 +643,20 @@ def _operator_coverage(
     )
 
 
+def _read_off_a_grid(receiver: object) -> bool:
+    """Say whether ``receiver``'s tree reads one of a state graph's clock leaves.
+
+    ``g.time_in(state)``, ``g.at_entry(...)`` and any tree built on one -- a
+    lookup keyed on the months in a state, a ``when()`` testing them -- have
+    a value only cell by cell on a clocked state's months-in-state grid
+    (section 17). Such a tree has no shape a frame could resolve: resolving
+    one lowers it, and the lowering refuses a clock leaf.
+    """
+    from gaspatchio.frame.lowering.ingress import to_node  # noqa: PLC0415 -- cycle
+
+    return bool(cell_leaves(to_node(receiver)))
+
+
 def _core_call_node(
     name: str,
     self_proxy: object,
@@ -655,6 +681,12 @@ def _core_call_node(
     names the explicit engine escape for a row accumulation. The
     shape is resolved only for the names that turn on it, since resolving
     one costs a schema read and every other name here is indifferent to it.
+
+    A value read off a state graph's grid has no shape to resolve, and the
+    operation a name means does not depend on one, so its operation is
+    built as written: the state graph holding the tree then refuses, by
+    name, an operation one cell of the grid cannot compute, and a column
+    assignment refuses the clock leaf itself.
     """
     from gaspatchio.frame.lowering.ingress import to_node  # noqa: PLC0415 -- cycle
     from gaspatchio.frame.lowering.methods import (  # noqa: PLC0415 -- cycle
@@ -667,10 +699,17 @@ def _core_call_node(
     if name.startswith("str."):
         return core_string_call(name[4:], to_node(self_proxy), a, kw)
     if name.startswith("list."):
-        if getattr(self_proxy, "shape", None) != "list":
+        if (
+            not _read_off_a_grid(self_proxy)
+            and getattr(self_proxy, "shape", None) != "list"
+        ):
             return None
         return core_list_call(name[5:], to_node(self_proxy), a, kw)
-    if name in ALONG_THE_PERIOD_AXIS and getattr(self_proxy, "shape", None) != "list":
+    if (
+        name in ALONG_THE_PERIOD_AXIS
+        and not _read_off_a_grid(self_proxy)
+        and getattr(self_proxy, "shape", None) != "list"
+    ):
         return None
     return core_call(name, to_node(self_proxy), a, kw)
 

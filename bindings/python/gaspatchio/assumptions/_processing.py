@@ -7,7 +7,7 @@
 A table's identity is a content hash over its processed frame in canonical
 form, and two things need the frame built the same way: ``Table`` itself, as
 it registers, and a reviewer re-reading a file on disk as the table a run
-record names (``gspio verify --assumptions``). Both take these steps, so a
+record names (``gspio audit verify --assumptions``). Both take these steps, so a
 file the table was read from reaches the fingerprint the table carried.
 Nothing here registers a table or reaches the lookup kernel: the module sits
 below the authoring surface, where a reader of a record can call it.
@@ -228,7 +228,7 @@ def content_fingerprint_of(
     The source goes through the same steps a table's construction takes --
     the dimensions, the undeclared columns set aside, the keys judged on
     their cells unless declared text, the canonical form -- and the hash is
-    the content hash over the result. It is how ``gspio verify
+    the content hash over the result. It is how ``gspio audit verify
     --assumptions`` re-reads a file on disk as the table a run record names.
 
     !!! note "When to use"

@@ -17,7 +17,7 @@ Python that read like the formulas on a spreadsheet, and a Rust core runs them.
 pip install gaspatchio              # the framework and the gspio command line
 pip install "gaspatchio[jax]"       # adds the JAX engine: run a model's exported artifact on a CPU
 pip install "jax[cuda12]"           # ...and on a GPU, with jax's CUDA wheels beside it
-pip install "gaspatchio[viewer]"    # adds the viewer: gspio calc-graph --html writes one page a reviewer opens
+pip install "gaspatchio[viewer]"    # adds the viewer: gspio audit export --html writes one page a reviewer opens
 ```
 
 The engine and the viewer are distributions of their own, `gaspatchio-jax` and
@@ -67,11 +67,11 @@ loading, the `gspio` CLI, and the projection lifecycle — is in the
   shimming reconciles scalar/list shapes automatically; Excel function semantics are preserved.
 - **Fast by default** — tight change-test-refine loops with no warmup or JIT; quick on common
   hardware, scaling to large model-point sets without extra effort.
-- **Every model shows its work** — `gspio calc-graph` exports a model as a calculation-graph
-  artifact: each column's formula, what it read, the assumption tables and data behind it, and a
-  fingerprint of each. `gspio diff` compares two exports, last quarter's and this one's, by what
+- **Every model shows its work** — `gspio audit export` exports a model as an audit file
+  (a calculation-graph artifact): each column's formula, what it read, the assumption tables and data behind it, and a
+  fingerprint of each. `gspio audit diff` compares two exports, last quarter's and this one's, by what
   changed in the calculation and what changed in the data, and, reading the results files the
-  two record, which lines' numbers moved, in how many policies and by how much. `gspio verify`
+  two record, which lines' numbers moved, in how many policies and by how much. `gspio audit verify`
   holds the files in hand against the record, and the viewer opens either export as a page.
   The same artifact runs on the JAX engine, which agrees with the Polars engine on the CPU to
   within 1e-12 of each line's scale.
@@ -111,9 +111,9 @@ per-row Python anywhere on the hot path.
 - **[`core/`](core/README.md)** — the Rust engine: assumption registry, vector/Excel plugins,
   projection kernels.
 - **[`engines/jax/`](engines/jax/README.md)** — the JAX engine (`gaspatchio-jax`), which runs a
-  model's exported executable artifact: `gspio run-artifact model.json points.parquet --engine jax`.
+  model's exported executable artifact: `gspio audit run model.json points.parquet --engine jax`.
 - **[`viewer/`](viewer/python/README.md)** — the viewer (`gaspatchio-viewer`), the page
-  `gspio calc-graph ... --html` writes.
+  `gspio audit export ... --html` writes.
 - **[`spec/`](spec/graph-artifact/v0-preview.md)** — the calculation-graph artifact's
   specification, a preview (`gaspatchio-graph/v0-preview.3`), with its schemas and conformance kit.
 - **`tutorial/`** — incremental tutorial models (hello-world → reconciled lifelib → scenarios).

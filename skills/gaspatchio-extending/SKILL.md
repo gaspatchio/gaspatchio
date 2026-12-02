@@ -60,7 +60,7 @@ Before writing anything, determine where your calculation belongs. Work through 
 | Is it a scenario stress or shock to an assumption? | Stop | Use the `scenarios/shocks` composables. Not an accessor. The current set is `MultiplicativeShock`, `AdditiveShock`, `OverrideShock`, `ClipShock`, `FilteredShock` (WHERE), `TimeConditionalShock` (WHEN), `PipelineShock` (chain), `MaxShock`, `MinShock` — each aimed with `table=` or, for a scalar, `column=` a model-point column. Most stresses compose from these. |
 | Is it a custom mergeable aggregator (skewness, weighted TVaR, a portfolio Sharpe ratio)? | Stop | Subclass `BaseAggregator` with the `@scenario_aggregator("Name")` decorator. Not an accessor. The aggregator carries its own column, alias, `.over()` partition, `.of()` polars escape, and survives YAML round-trip + parallel merge for free. See `concepts/scenarios/custom-aggregators.md` for the contract. |
 | Is it within-period state-machine logic (COI on NAR, IUL floor/cap, GMDB ratchet)? | Stop | Use `af.projection.rollforward(states={…})`. Not an accessor. The kernel handles the within-period balance dependency the loop was working around. |
-| Is it probability moving between states (disability with recovery, levels of care)? | Stop | Not the rollforward and not an accessor: one `projection.accumulate()` per state on the fixed-step axis (model-building's `recursive-patterns.md`, Pattern 6). |
+| Is it probability moving between states (disability with recovery, levels of care)? | Stop | Not the rollforward and not an accessor: `StateGraph` (`gaspatchio.multistate`), the `disability-income` tutorial. A hand-built Kolmogorov sheet being ported cell for cell is one `projection.accumulate()` per state (model-building's `recursive-patterns.md`, Pattern 6). |
 | Is it a one-off formula in a single model? | Stop | Use operators inline (`af.x * af.y`). Not an accessor. |
 | Is it too simple for an accessor (single operator like `a / b`)? | Stop | Use operators inline. Accessors are for formulas with branching, parameters, or non-obvious logic. |
 | Does it run once per model (curve fitting, table prep, data loading)? | Stop | Write a Python utility function in the model's setup phase. Not an accessor. |
@@ -104,7 +104,7 @@ Key rules:
 - Write no `__init__`: the base class takes the column or expression and keeps it as `self._proxy`
 - Return `ExpressionProxy` from every method
 - **Compose the proxy's own operations first** — `a * (b * self._proxy).exp()` handles a scalar and a list column alike and records as core operations, portable to every engine
-- Only where no declared operation exists, build a Polars expression and wrap it in `ExpressionProxy`, branching on the proxy's cached `.shape` (`proxy.shape == "list"`). That line records as `engine_native`: it runs only on Polars, and so does every calculation that reads it — `af.graph.tiers()` names the line, and `gspio validate --engine jax` names it and every calculation that reads it. On a table read it is refused outright. Say so in the docstring
+- Only where no declared operation exists, build a Polars expression and wrap it in `ExpressionProxy`, branching on the proxy's cached `.shape` (`proxy.shape == "list"`). That line records as `engine_native`: it runs only on Polars, and so does every calculation that reads it — `af.graph.tiers()` names the line, and `gspio audit validate --engine jax` names it and every calculation that reads it. On a table read it is refused outright. Say so in the docstring
 
 ### Frame Accessor (less common)
 
@@ -127,23 +127,23 @@ Templates with real code: [references/accessor-template.md](references/accessor-
 3. **Return the correct type.** Column methods return `ExpressionProxy`. Frame methods return `ActuarialFrame`.
 4. **Include a docstring with a working example.** These are tested by `uv run pytest --doctest-modules`.
 5. **Look up existing methods first.** `uv run gspio docs "<method>"` is mandatory before you start writing.
-6. **Import and registration in a single edit.** The on-save hook runs `ruff` which strips unused imports. Add the import AND the code that uses it in the same edit.
+6. **Import and registration in a single edit.** If your editor or pre-commit hook runs `ruff` with autofix, it strips an import nothing uses yet. Add the import AND the code that uses it in the same edit.
 
 ---
 
 ## Anti-Patterns
 
-These are the patterns that will make your extension 50-1000x slower. Every one of them is tempting. Every one of them is wrong.
+These are the patterns that will make your extension slower: ~14x for `map_elements`, 50-1000x for Python loops over policies and per-row dict lookups. Every one of them is tempting. Every one of them is wrong.
 
 | Anti-Pattern | Actuarial Example | Slowdown |
 |-------------|-------------------|----------|
-| Python for-loop over time | Reserve recursion, AV rollforward | 100-500x slower |
-| if/else per policy | Product-specific formulas | 50-200x slower |
-| Dict lookup per row | Mortality table query | 200-1000x slower |
-| Iterative running totals | Account value accumulation | 100-500x slower |
-| `for policy in policies` | Any per-policy processing | 1000x+ slower |
-| `map_elements` with lambda | String categorization, product mapping | 20-100x slower |
-| Python datetime loops | Duration calculation, attained age | 50-200x slower |
+| Python for-loop over time | Reserve recursion, AV rollforward | 50-1000x slower |
+| if/else per policy | Product-specific formulas | ~14x slower |
+| Dict lookup per row | Mortality table query | 50-1000x slower |
+| Iterative running totals | Account value accumulation | 50-1000x slower |
+| `for policy in policies` | Any per-policy processing | 50-1000x slower |
+| `map_elements` with lambda | String categorization, product mapping | ~14x slower |
+| Python datetime loops | Duration calculation, attained age | ~14x slower |
 
 Each entry has naive code, why it is slow, and the correct approach: [references/anti-patterns.md](references/anti-patterns.md)
 
@@ -163,7 +163,7 @@ uv run python3 -c "import gaspatchio; ..."  # inline scripts
 A local accessor file beside the model is found because gspio puts the model's directory on
 `sys.path` while it imports the model file — so import it at the top of the model file, not
 inside `main()`. Each local module the model imports is recorded in the audit file's
-`model.modules` with its sha256, and `gspio verify --model` checks it. Details:
+`model.modules` with its sha256, and `gspio audit verify --model` checks it. Details:
 [references/accessor-template.md](references/accessor-template.md).
 
 ---
@@ -184,7 +184,7 @@ Load these when working in the relevant area:
 
 | Thought | Reality |
 |---------|---------|
-| "I'll use map_elements, it's just one function" | map_elements is 14-100x slower. Compose Polars expressions. Always. |
+| "I'll use map_elements, it's just one function" | map_elements is ~14x slower. Compose Polars expressions. Always. |
 | "This is a one-off, not worth an accessor" | If the formula has branching, parameters, or non-obvious logic, it IS worth an accessor. |
 | "I'll add the accessor later" | Later never comes. Write it now while you understand the pattern. |
 | "The performance ladder is overkill for this" | 20/20 test agents followed the ladder correctly. You should too. |

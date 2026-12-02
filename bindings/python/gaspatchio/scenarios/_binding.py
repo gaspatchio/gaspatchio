@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 from gaspatchio._semantic.ir import Col
 from gaspatchio._table_lifecycle import framework_owned_tables
+from gaspatchio.frame.lowering.artefacts import state_graph_for, state_graph_named_by
 from gaspatchio.frame.lowering.context import context_for_operands
 from gaspatchio.scenarios._stack import shocked_table, stack_shocked_table
 from gaspatchio.scenarios._targets import did_you_mean, target_of
@@ -311,6 +312,11 @@ def reads_the_axis(
     scenario folded. The plan's own reads of it are left out: the axis
     operand it binds into a read of a table it stacked (``bound``), and
     the ``when`` chains its column shocks wrote (``plans_own``).
+
+    A state graph's rates, values at entry and patterns are the model's own
+    calculations too, in its declaration rather than on a line, so every tree
+    of each product the frame valued is asked: the product's identity holds
+    them whichever a line reads.
     """
     from gaspatchio.frame.calculations import (  # noqa: PLC0415 -- cycle
         CalculationRecord,
@@ -321,7 +327,13 @@ def reads_the_axis(
             continue
         if _node_reads_the_axis(entry.node, bound):
             return True
-    return False
+    valued = projected._state_graph_runs  # noqa: SLF001 -- the batch record
+    runs = {run for name in valued if (run := state_graph_named_by(name)) is not None}
+    return any(
+        _node_reads_the_axis(tree, bound)
+        for run in runs
+        for tree in state_graph_for(*run).trees
+    )
 
 
 def _node_reads_the_axis(node: object, bound: set[str]) -> bool:

@@ -36,6 +36,7 @@ import polars as pl
 from gaspatchio.engines.report import Refusal
 
 from .checks import CHECKS, spelled_position
+from .typed import EXACT_IN_DOUBLE
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -47,7 +48,9 @@ if TYPE_CHECKING:
     from .checks import Carried, FlagBook
 
 __all__ = [
+    "NULL_VALUE_CLAUSE",
     "Finding",
+    "book_move",
     "completion_refusals",
     "document_refusals",
     "domain_refusal",
@@ -123,15 +126,21 @@ def document_refusals(
 _INPUT_CLAUSE: Final = "8.2"
 
 # What a null value is: 11.1.13 keeps a null and a NaN two absences, so a
-# null read as a value is refused rather than carried as a NaN, and fill_null
-# is the model's own move. A null key cites nothing: 11.1.24 makes one a miss
+# null read as a value is refused rather than carried as a NaN. The move is
+# the book's own, since fill_null runs over a column this door has already
+# refused. A null key cites nothing: 11.1.24 makes one a miss
 # its read's own policy answers, and refusing it is a limit of this engine,
 # which can carry an absent key only as a text code. The sentence says so.
-_NULL_VALUE_CLAUSE: Final = "11.1.13"
+NULL_VALUE_CLAUSE: Final = "11.1.13"
 
 # The clause the type vocabulary rests on: every integer is ``i64``, and a
 # width wider than one is judged on its values.
 _TYPES_CLAUSE: Final = "10"
+
+# The numeric types whose gaps section 17.2 lets an amount carry as a NaN, and
+# the clause that bounds a whole number converted to a double.
+_AMOUNT_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "bool"})
+_DOUBLE_RANGE_CLAUSE: Final = "11.1.25"
 
 
 def input_missing(node_id: str, column: str) -> Refusal:
@@ -204,6 +213,7 @@ def input_mismatch(
     series: pl.Series,
     *,
     keys_only: bool = False,
+    amount_only: bool = False,
 ) -> Refusal | None:
     """Return what is wrong with one arriving column, or None if nothing is.
 
@@ -240,6 +250,23 @@ def input_mismatch(
     missing = _absent_cells(series)
     if not missing:
         return None
+    return _a_gap_refused(series, stated, missing, keys_only, amount_only)
+
+
+def _a_gap_refused(
+    series: pl.Series,
+    stated: str,
+    missing: int,
+    keys_only: bool,  # noqa: FBT001 -- as the door hands it
+    amount_only: bool,  # noqa: FBT001 -- as the door hands it
+) -> Refusal | None:
+    """Return what a column's gaps cost, or None where the read can carry them."""
+    # Section 17.2 reads an amount only where its stream pays: a gap is
+    # carried as a NaN, which refuses by the stream's name where the stream
+    # pays and is 0.0 where it does not. Whatever number the column holds, the
+    # gap is a NaN, so a whole number the double cannot name exactly stops here.
+    if amount_only and stated in _AMOUNT_CARRIED:
+        return _an_integer_past_double(series) if stated == "i64" else None
     if keys_only and stated == "str":
         return None
     if keys_only:
@@ -253,10 +280,7 @@ def input_mismatch(
                 "as a code, which only text has, so a missing number here is "
                 "a limit of this engine and not a fault in the model"
             ),
-            move=(
-                "guard the read with a when/then, or fill the gaps, so the "
-                "model says what a missing key means here"
-            ),
+            move=book_move(series.name),
             clause=None,
         )
     return Refusal(
@@ -267,11 +291,43 @@ def input_mismatch(
             f"{series.name!r} carries values that are not there, and this "
             "engine states no answer over a null"
         ),
-        move=(
-            "fill the gaps with fill_null, or drop the policies that "
-            "carry them, so the model says what a missing value means"
+        move=book_move(series.name),
+        clause=NULL_VALUE_CLAUSE,
+    )
+
+
+def book_move(column: str) -> str:
+    """Return the move that works for a gap the model's own formula cannot fill."""
+    return (
+        f"give {column!r} a value for every policy in the book before the run, "
+        "or drop the policies that carry a gap, or run this model on Polars, "
+        "which holds a null"
+    )
+
+
+def _an_integer_past_double(series: pl.Series) -> Refusal | None:
+    """Return the refusal of an amount holding a whole number no double names.
+
+    The gap is carried as a NaN, in a double, so a whole number past the range
+    a double names exactly cannot travel with it: section 11.1.25 refuses it
+    where it would be converted, by the check its name reads.
+    """
+    past = series.filter((series > EXACT_IN_DOUBLE) | (series < -EXACT_IN_DOUBLE))
+    if past.is_empty():
+        return None
+    return Refusal(
+        group="inputs",
+        where=series.name,
+        count=len(past),
+        what=(
+            f"{series.name!r} carries an integer beyond 2^53 beside values that "
+            "are not there, and an amount with a gap travels as a double"
         ),
-        clause=_NULL_VALUE_CLAUSE,
+        move=(
+            "keep the amount's values inside the range a double names every "
+            "whole number in, or run this model on Polars"
+        ),
+        clause=_DOUBLE_RANGE_CLAUSE,
     )
 
 
@@ -305,6 +361,7 @@ _DTYPE_NAMES: dict[type[pl.DataType], str] = {
 # column declared as one is refused by its type, rather than told to become
 # the type it already is.
 _NOT_CARRIED: Final[frozenset[str]] = frozenset({"datetime", "list[datetime]"})
+
 
 # The integer widths every value of which an ``i64`` holds exactly.
 _NARROWER_THAN_I64: Final[frozenset[type[pl.DataType]]] = frozenset(
@@ -586,7 +643,7 @@ def _found(check: Carried, count: int, first: int, rows: np.ndarray | None) -> F
         name=check.name,
         where=check.where or check.name,
         count=count,
-        first=spelled_position(flat, check.shape),
+        first=spelled_position(flat, check.shape, check.cells),
         at=_policy_and_period(flat, check.shape),
         note=check.note,
     )

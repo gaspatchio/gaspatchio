@@ -56,6 +56,12 @@ df = pl.read_excel("assumptions.xlsx", sheet_name="Mortality")
 df.write_parquet("mortality.parquet")
 ```
 
+Check the dtypes before you write: `pl.read_excel` can cut floats to about nine significant
+figures when a value column infers as `String` (a text header row above the data is
+enough), so every value column must read `Float64`. Where the numbers must match the
+workbook exactly, follow `gaspatchio-workbook-conversion`'s reader gate, which proves the
+reader against the sheet XML first.
+
 Then run `gspio describe --json` on the resulting parquet. This conversion step is a one-time bridge — actuaries migrating from Excel will always start here.
 
 If the user has no data files, skip to Step 3.
@@ -91,7 +97,8 @@ Based on what the user needs, recommend a tutorial:
 | "I need VaR, CTE, or Solvency II SCR aggregation" | Level 5 — Scenarios | `tutorial/level-5-scenarios/steps/03-sensitivity/` and `04-scenario-comparison/` — the `CTE` and `Quantile` aggregators on `ScenarioRun` cover this directly. |
 | "I need Monte Carlo / stochastic scenarios" | Level 5 step 05 — Stochastic | `tutorial/level-5-scenarios/steps/05-stochastic/` — `ScenarioRun(master_seed=…)` hands each scenario a deterministic seed as the `rng_seed` column, at any batch size; the model reads it like any other column. Same API runs deterministic and stochastic alike. |
 | "I have UL / IUL / VA with GMxB — charges depend on the running account balance" | Level 3 step 07 + `tutorial/patterns/rollforward-patterns/` | The `af.projection.rollforward(states={…})` state-machine kernel — declare the within-period steps (`.add`, `.charge`, `.grow`, `.deduct_nar`, `.ratchet`); the kernel runs in parallel across every policy. Start with `rollforward-patterns/01_single_state_fund.py`, then `02_multistate_ratchet.py` for VA + GMDB, then `03_lapse_stop.py` for GMWB run-off. L3 step 07 shows the migration from `cum_prod` to rollforward on the L3 mini-VA model. |
-| "My workbook has no dates — a step column 0..T and a time column written `x + A*h` (a teaching sheet, a Thiele or Kolmogorov grid)" | No tutorial level — route to `gaspatchio-model-discovery` | The fixed-step axis, `af.projection.set(n_periods=T, step_years=h)` or `steps_per_year=n`: it stamps `step` `0..T`, gives `t_years()` as `k·h` exactly, and has no dates. Probability moving between states (disability with recovery, levels of care) is one `accumulate()` per state on it, **not** the rollforward — model-building's `recursive-patterns.md`. |
+| "I have disability income / LTC / critical illness with states — rates depend on the state a life is in or the time since it entered" | `tutorial/patterns/disability-income/` | `StateGraph` (`gaspatchio.multistate`), not the rollforward: states, moves, a clock for time in state (months on claim), payments; `g.held_reserve` for the disabled life reserve and `g.grid` to reconcile cell by cell. Route to `gaspatchio-model-discovery` first. |
+| "My workbook has no dates — a step column 0..T and a time column written `x + A*h` (a teaching sheet, a Thiele or Kolmogorov grid)" | No tutorial level — route to `gaspatchio-model-discovery` | The fixed-step axis, `af.projection.set(n_periods=T, step_years=h)` or `steps_per_year=n`: it stamps `step` `0..T`, gives `t_years()` as `k·h` exactly, and has no dates. A multi-state product on it is a `StateGraph` (row above), **not** the rollforward; only a hand-built Kolmogorov sheet matched column by column stays with one `accumulate()` per state — model-building's `recursive-patterns.md`. |
 
 **Default**: If no data provided and user is just exploring, recommend **Level 1 base**.
 
@@ -104,7 +111,8 @@ Ask the user which level fits, or choose based on the data you inspected in Step
 - User explicitly mentions lifelib or platform porting -> Level 4.
 - User mentions deterministic scenarios, stress testing, or sensitivity -> Level 5.
 - User mentions UL/IUL/VA with COI on NAR, floor/cap on credits, or anniversary ratchets — anything where within-period charges depend on the running balance -> point at `tutorial/patterns/rollforward-patterns/` and L3 step 07.
-- User's workbook has a step index and no dates, or the product is multi-state occupancy -> the fixed-step axis row above; route to `gaspatchio-model-discovery`.
+- User describes disability income, long-term care, or any product whose rates depend on the state a life is in or the time since it entered -> `disability-income` (`StateGraph`); route to `gaspatchio-model-discovery`.
+- User's workbook has a step index and no dates -> the fixed-step axis row above; route to `gaspatchio-model-discovery`.
 
 ---
 
@@ -113,7 +121,7 @@ Ask the user which level fits, or choose based on the data you inspected in Step
 1. Initialize the tutorial into the user's working directory:
 
 ```bash
-uv run gspio tutorial init <level> --dest ./my-first-model
+uv run gspio tutorial init <level> -o ./my-first-model
 ```
 
 Replace `<level>` with the level chosen in Step 3 (e.g. `level-1`, `level-2`).
@@ -133,7 +141,7 @@ uv run python model.py
 3. Verify the output matches expected:
 
 ```bash
-uv run gspio tutorial verify <level>
+uv run gspio tutorial check <level>
 ```
 
 If verification passes, explain the output to the user (proceed to Step 5).
@@ -174,13 +182,13 @@ Also point the user to:
 
 | Command | What it does, and the default that surprises |
 |---|---|
-| `uv run gspio run-model model.py data.parquet --output-file results.parquet` | Runs the whole book and writes the results Parquet. |
-| `uv run gspio run-single-policy model.py data.parquet P2 --output-file p2.parquet` | One policy — the policy id is **positional**. |
+| `uv run gspio run model.py data.parquet -o results.parquet` | Runs the whole book and writes the results Parquet. |
+| `uv run gspio run model.py data.parquet --policies P2 -o p2.parquet` | One policy — `--policies` names **one** id; several are refused. |
 | `--policy-id-column COL` | Omitted, the id column is the first of `policy_id`, `policy_number`, `policy number`, `policyid`, `pol_id`, `point_id`, `id` the book carries, in any case; a book keyed by another column is refused, naming these. When one column does not name each row once — the same policy ids in two cohorts, or a scenario run — give `--policy-id-column` again for each further column; the results file records the identity it was written under, and `compare`/`diff` pair rows on it. |
-| `uv run gspio calc-graph model.py data.parquet -o model.audit.json` | Writes the audit file. It carries values for **one policy by default** (`:1`, the first row: `One policy: row 0 of 3 in data.parquet, selected by ':1'.`); `--policies all`, `--policies :30` or `--policies id:P2` choose others. The model still runs the whole book. |
-| `uv run gspio verify model.audit.json --model model.py --model-points data.parquet` | Holds the files you have against the audit file; exit 0 only when every check asked for agrees. |
+| `uv run gspio audit export model.py data.parquet -o model.audit.json` | Writes the audit file. It carries values for **one policy by default** (`:1`, the first row: `One policy: row 0 of 3 in data.parquet, selected by ':1'.`); `--policies all`, `--policies :30` or `--policies id:P2` choose others. The model still runs the whole book. |
+| `uv run gspio audit verify model.audit.json --model model.py --model-points data.parquet` | Holds the files you have against the audit file; exit 0 only when every check asked for agrees. |
 
-`gaspatchio-model-review` teaches the rest of the audit tools (`diff`, `graph`, `sheet`, `compare`).
+`gaspatchio-model-review` teaches the rest of the audit tools (`audit diff`, `audit trace` and the other graph questions, `audit sheet`, `audit compare`).
 
 ---
 
@@ -188,7 +196,7 @@ Also point the user to:
 
 | Thought | Reality |
 |---------|---------|
-| "I already know gaspatchio" | Verify with `gspio tutorial verify`. If it fails, you don't know it well enough. |
+| "I already know gaspatchio" | Verify with `gspio tutorial check`. If it fails, you don't know it well enough. |
 | "I'll figure it out as I go" | 10 minutes of quickstart saves hours of debugging wrong patterns. |
 | "The user wants to jump straight to coding" | Even experienced actuaries benefit from seeing the tutorial output first. |
 
@@ -212,7 +220,7 @@ This skill is complete when ALL of the following are true:
 
 1. `gspio tutorial init` succeeded — tutorial files are in the user's directory
 2. `uv run python model.py` produced output without errors
-3. `gspio tutorial verify <level>` confirms output matches expected
+3. `gspio tutorial check <level>` confirms output matches expected
 4. The user has been walked through what each output section means
 
 If verification fails, investigate the mismatch. Do NOT claim success without a passing verify.

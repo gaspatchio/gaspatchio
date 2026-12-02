@@ -22,7 +22,7 @@ from gaspatchio.engines.report import RunSummary
 from gaspatchio.typing import IntoExprColumn
 
 # ADDED: Import the durable calculation log's record vocabulary
-from .calculation_log import _RunScan
+from .calculation_log import _RunLaid, _RunScan
 from .calculations import (
     BoundaryRecord,
     CalculationRecord,
@@ -42,10 +42,10 @@ from .plan_writes import Origin, PlanReading
 # the nestings Polars declines to build a Series over.
 def _holds_python_objects(dtype: pl.DataType) -> bool: ...
 
-# And this one is asked for on its own by the calculation graph, which drops
-# the rollforward kernel's scratch columns from a record's references and
-# reads the prefix from here rather than repeating it.
-def _kernel_scratch_prefix() -> str: ...
+# And this one is asked for on its own: the prefixes of the kernels' working
+# columns, a compiled rollforward's struct and a state graph's fold, which
+# collect() strips, read from here rather than repeated.
+def _kernel_scratch_prefixes() -> tuple[str, ...]: ...
 
 # And this one by the accessor registry, which refuses a frame accessor under
 # a name the class already carries and says which class attribute would have
@@ -122,12 +122,14 @@ class ActuarialFrame:
     _retain_superseded: bool
     # where in the calculation log each compiled rollforward's struct went on
     _rollforward_runs: dict[str, int]
+    # where in the calculation log each state graph valuation's fold went on
+    _state_graph_runs: dict[str, _RunLaid]
     # the plan a write past the doors left, read, under its generation
     _plan_reading: tuple[int, PlanReading] | None
     # the reads a state's increments and captures handed out, by node identity
     _held_reads: dict[int, tuple[OpNode, str]]
     # how far the log has been read for each run, and each record's columns
-    _rollforward_scans: dict[str, _RunScan]
+    _run_scans: dict[str, _RunScan]
     _record_roots: dict[int, tuple[CalculationRecord, frozenset[str]]]
     # ADDED: Accessor instance cache stubs
     _date_accessor_instance: DateFrameAccessor | None
@@ -154,9 +156,16 @@ class ActuarialFrame:
     def __setattr__(self, name: str, value: object) -> None: ...
     def __dir__(self) -> list[str]: ...
     def _convert_to_expr(self, value: object) -> pl.Expr: ...
+    def _let_its_values_go(self) -> None: ...
     def _set_plan(self, new_df: pl.LazyFrame | None) -> None: ...
-    def _refuse_a_door_past_a_break(self, door: str) -> None: ...
+    def _refuse_a_door_past_a_break(
+        self, door: str, *, said: str | None = None
+    ) -> None: ...
+    def _refuse_a_selection_over_a_fold(
+        self, expr: pl.Expr, *, under: str | None = None, written: bool = True
+    ) -> None: ...
     def _calculation_records(self) -> list[CalculationRecord]: ...
+    def _roots_of(self, record: CalculationRecord) -> frozenset[str]: ...
     def _live_entries(self) -> dict[str, CalculationRecord | OverwriteRecord]: ...
     def _attribution_ops(self) -> list[CalculationRecord]: ...
     def _unaccounted_columns(self) -> frozenset[str]: ...

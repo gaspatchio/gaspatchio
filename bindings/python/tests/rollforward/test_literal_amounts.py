@@ -22,6 +22,7 @@ import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame
+from gaspatchio.frame.graph.rollforward_ir import machine_body
 from gaspatchio.rollforward import compile_rollforward
 
 if TYPE_CHECKING:
@@ -157,10 +158,18 @@ def test_a_bare_string_amount_is_refused_at_the_step() -> None:
 
 
 def test_a_number_still_opens_a_state() -> None:
-    """An opening value takes a number already; that is unchanged."""
+    """An opening value takes a number already, and records it as the number.
+
+    A number opening is a literal the record can state, so the machine is
+    portable: it used to be bound to Polars for not being an expression.
+    """
     af = _frame()
     b = af.projection.rollforward(states={"av": 1000.0})
     b["av"].grow(af["rate"], label="growth")
-    af.av = compile_rollforward(b).expr_for("av")
+    compiled = compile_rollforward(b)
+    af.av = compiled.expr_for("av")
 
     assert af.collect()["av"].to_list()[0] == pytest.approx([1010.0, 1020.1])
+    body = machine_body(compiled.ir)
+    assert body["states"] == [{"name": "av", "init": {"op": "lit", "value": 1000.0}}]
+    assert body["engine_binding"] == "portable"

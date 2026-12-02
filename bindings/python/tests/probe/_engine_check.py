@@ -64,7 +64,7 @@ def _load_model_main(model_path: Path) -> Callable[..., Any]:
 def build_final_plan(model_path: Path, data_path: Path) -> pl.LazyFrame:
     """Import `model_path`, run its `main()` over `data_path`, return the lazy plan.
 
-    Mirrors what `gspio run-model` does before it collects: wrap the data
+    Mirrors what `gspio run` does before it collects: wrap the data
     file in an `ActuarialFrame` and call the model's `main()`. The returned
     frame is never collected here — only its plan is inspected.
     """

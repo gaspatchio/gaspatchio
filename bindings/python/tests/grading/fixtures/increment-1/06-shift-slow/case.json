@@ -1,0 +1,315 @@
+{
+ "about": "Every policy's account value comes out one period early. It moves 0.5% a period, so every value is within tolerance and none matches to rounding.",
+ "design_row": "a timeline shifted by one period, on a series that moves less than 1% a period",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "account_value": [
+     10050.0,
+     10100.25,
+     10150.75,
+     10201.51,
+     10252.51,
+     10303.78,
+     10355.29,
+     10407.07,
+     10459.11,
+     10511.4,
+     10563.96,
+     10616.78
+    ]
+   },
+   {
+    "policy_id": 102,
+    "account_value": [
+     25125.0,
+     25250.62,
+     25376.88,
+     25503.76,
+     25631.28,
+     25759.44,
+     25888.23,
+     26017.68,
+     26147.76,
+     26278.5,
+     26409.9,
+     26541.95
+    ]
+   },
+   {
+    "policy_id": 103,
+    "account_value": [
+     15075.0,
+     15150.37,
+     15226.13,
+     15302.26,
+     15378.77,
+     15455.66,
+     15532.94,
+     15610.61,
+     15688.66,
+     15767.1,
+     15845.94,
+     15925.17
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "account_value",
+    0,
+    10000.0
+   ],
+   [
+    "101",
+    "account_value",
+    1,
+    10050.0
+   ],
+   [
+    "101",
+    "account_value",
+    2,
+    10100.25
+   ],
+   [
+    "101",
+    "account_value",
+    3,
+    10150.75
+   ],
+   [
+    "101",
+    "account_value",
+    4,
+    10201.51
+   ],
+   [
+    "101",
+    "account_value",
+    5,
+    10252.51
+   ],
+   [
+    "101",
+    "account_value",
+    6,
+    10303.78
+   ],
+   [
+    "101",
+    "account_value",
+    7,
+    10355.29
+   ],
+   [
+    "101",
+    "account_value",
+    8,
+    10407.07
+   ],
+   [
+    "101",
+    "account_value",
+    9,
+    10459.11
+   ],
+   [
+    "101",
+    "account_value",
+    10,
+    10511.4
+   ],
+   [
+    "101",
+    "account_value",
+    11,
+    10563.96
+   ],
+   [
+    "102",
+    "account_value",
+    0,
+    25000.0
+   ],
+   [
+    "102",
+    "account_value",
+    1,
+    25125.0
+   ],
+   [
+    "102",
+    "account_value",
+    2,
+    25250.62
+   ],
+   [
+    "102",
+    "account_value",
+    3,
+    25376.88
+   ],
+   [
+    "102",
+    "account_value",
+    4,
+    25503.76
+   ],
+   [
+    "102",
+    "account_value",
+    5,
+    25631.28
+   ],
+   [
+    "102",
+    "account_value",
+    6,
+    25759.44
+   ],
+   [
+    "102",
+    "account_value",
+    7,
+    25888.23
+   ],
+   [
+    "102",
+    "account_value",
+    8,
+    26017.68
+   ],
+   [
+    "102",
+    "account_value",
+    9,
+    26147.76
+   ],
+   [
+    "102",
+    "account_value",
+    10,
+    26278.5
+   ],
+   [
+    "102",
+    "account_value",
+    11,
+    26409.9
+   ],
+   [
+    "103",
+    "account_value",
+    0,
+    15000.0
+   ],
+   [
+    "103",
+    "account_value",
+    1,
+    15075.0
+   ],
+   [
+    "103",
+    "account_value",
+    2,
+    15150.37
+   ],
+   [
+    "103",
+    "account_value",
+    3,
+    15226.13
+   ],
+   [
+    "103",
+    "account_value",
+    4,
+    15302.26
+   ],
+   [
+    "103",
+    "account_value",
+    5,
+    15378.77
+   ],
+   [
+    "103",
+    "account_value",
+    6,
+    15455.66
+   ],
+   [
+    "103",
+    "account_value",
+    7,
+    15532.94
+   ],
+   [
+    "103",
+    "account_value",
+    8,
+    15610.61
+   ],
+   [
+    "103",
+    "account_value",
+    9,
+    15688.66
+   ],
+   [
+    "103",
+    "account_value",
+    10,
+    15767.1
+   ],
+   [
+    "103",
+    "account_value",
+    11,
+    15845.94
+   ]
+  ]
+ }
+}

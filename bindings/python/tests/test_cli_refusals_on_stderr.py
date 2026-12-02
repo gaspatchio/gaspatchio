@@ -9,8 +9,7 @@ printed there is read as one. Each refusal below is one sentence on stderr,
 with the command's status; stdout holds none of it. The artifact readers --
 validate, verify, diff and compare -- are held to this by
 ``test_cli_reading_refusals.py``; this file holds every other command that
-refuses: run-artifact, calc-graph, run-model, run-single-policy, docs and
-knowledge.
+refuses: audit run, audit export, run, run --policies, docs and knowledge.
 """
 
 from __future__ import annotations
@@ -58,7 +57,7 @@ def _refused_on_stderr(result: Result, status: int, sentence: str) -> None:
     assert _needle(sentence) not in _unwrapped(result.stdout), result.stdout
 
 
-# --- run-artifact ----------------------------------------------------------
+# --- audit run ----------------------------------------------------------
 
 
 @pytest.fixture
@@ -72,7 +71,7 @@ def folding() -> Iterator[None]:
 
 
 def _run_artifact(tmp_path: Path, case: str) -> list[str]:
-    """Return a run-artifact command line that meets the refusal ``case`` names."""
+    """Return a audit run command line that meets the refusal ``case`` names."""
     artifact, book = _artifact(tmp_path)
     spec = _spec(tmp_path, [{"alias": "bel", "kind": "Sum", "column": "pv"}])
     folding = [str(artifact), str(book), "--engine", "folding"]
@@ -114,18 +113,18 @@ def _run_artifact(tmp_path: Path, case: str) -> list[str]:
 def test_run_artifact_refuses_on_stderr(
     tmp_path: Path, case: str, status: int, sentence: str
 ) -> None:
-    result = runner.invoke(app, ["run-artifact", *_run_artifact(tmp_path, case)])
+    result = runner.invoke(app, ["audit", "run", *_run_artifact(tmp_path, case)])
 
     _refused_on_stderr(result, status, sentence)
 
 
-# --- calc-graph ------------------------------------------------------------
+# --- audit export ------------------------------------------------------------
 
 
 def _calc_graph(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> list[str]:
-    """Return a calc-graph command line that meets the refusal ``case`` names."""
+    """Return a audit export command line that meets the refusal ``case`` names."""
     model, points = _model_and_points(tmp_path)
     written = ["-o", str(tmp_path / "graph.json")]
     exported = GraphExporter.export
@@ -165,10 +164,10 @@ def _calc_graph(
 @pytest.mark.parametrize(
     ("case", "status", "sentence"),
     [
-        ("scenarios", 3, "--scenarios already folds the book"),
+        ("scenarios", 2, "--scenarios already folds the book"),
         ("policy", 3, "NOT-A-POLICY"),
         ("model", 1, "Error running model"),
-        ("ceiling", 3, "--max-size"),
+        ("ceiling", 2, "--max-size"),
         ("tier", 1, "is a calculation and carries no tier"),
         ("export", 1, "Unexpected error building graph"),
         ("page", 2, 'pip install "gaspatchio[viewer]"'),
@@ -183,12 +182,12 @@ def test_calc_graph_refuses_on_stderr(
 ) -> None:
     arguments = _calc_graph(tmp_path, monkeypatch, case)
 
-    result = runner.invoke(app, ["calc-graph", *arguments])
+    result = runner.invoke(app, ["audit", "export", *arguments])
 
     _refused_on_stderr(result, status, sentence)
 
 
-# --- run-model -------------------------------------------------------------
+# --- gspio run -------------------------------------------------------------
 
 
 def test_run_model_refuses_every_node_without_the_frame_on_stderr(
@@ -206,11 +205,11 @@ def test_run_model_refuses_every_node_without_the_frame_on_stderr(
     result = runner.invoke(
         app,
         [
-            "run-model",
+            "run",
             str(model),
             str(points),
             "--every-node",
-            "--results",
+            "--output",
             str(tmp_path / "results.parquet"),
         ],
     )
@@ -232,14 +231,14 @@ def test_run_model_says_on_stderr_that_a_manifest_could_not_be_built(
     results = tmp_path / "results.parquet"
 
     result = runner.invoke(
-        app, ["run-model", str(model), str(points), "--results", str(results)]
+        app, ["run", str(model), str(points), "--output", str(results)]
     )
 
     _refused_on_stderr(result, 0, "Saved without a manifest: building it failed")
     assert results.is_file()
 
 
-# --- run-single-policy -----------------------------------------------------
+# --- run --policies --------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -251,7 +250,9 @@ def test_run_model_says_on_stderr_that_a_manifest_could_not_be_built(
         ({"scenario": ["BASE", "Lapse Shock"]}, "BASE", [], "--policy-id-column"),
         ({"variant_id": ["v1", "v2"]}, "v1", [], "['variant_id', 'sum_assured']"),
         ({"scenario": ["BASE"]}, "BASE", [], "looked for ['policy_id'"),
-        ({"policy_id": ["A"]}, "B", [], "Policy ID 'B' not found"),
+        # A plain run says the policy is not in the book, naming the column
+        # it read, rather than audit export's words for a policy axis.
+        ({"policy_id": ["A"]}, "B", [], "Policy 'B' is not in the book"),
         ({"policy_id": ["A"]}, "A", ["--policy-id-column", "nope"], "'nope' not found"),
     ],
 )
@@ -264,7 +265,7 @@ def test_run_single_policy_refuses_a_policy_it_cannot_find_on_stderr(
 ) -> None:
     """No identifier column, or an id it does not hold, is a refusal, not a stack.
 
-    The model never started, so the status is calc-graph's for a selection
+    The model never started, so the status is audit export's for a selection
     that names nothing, and the sentence is on stderr with nothing of a
     traceback through the runner around it.
     """
@@ -274,7 +275,7 @@ def test_run_single_policy_refuses_a_policy_it_cannot_find_on_stderr(
     pl.DataFrame({**book, "sum_assured": [100_000.0] * rows}).write_parquet(points)
 
     result = runner.invoke(
-        app, ["run-single-policy", str(model), str(points), asked, *flag]
+        app, ["run", str(model), str(points), "--policies", asked, *flag]
     )
 
     _refused_on_stderr(result, 3, sentence)
@@ -297,4 +298,5 @@ def test_a_search_the_api_cannot_answer_is_refused_on_stderr(
 
     result = runner.invoke(app, [command, "reserves"])
 
-    _refused_on_stderr(result, 1, "API unavailable")
+    # The service out of reach is no answer (2), not a finding.
+    _refused_on_stderr(result, 2, "API unavailable")

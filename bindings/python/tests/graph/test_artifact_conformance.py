@@ -108,11 +108,6 @@ _A_LEAF_CARRIES_NO_TREE: Final[str] = (
     "``local_fingerprint`` read rather than recomputed"
 )
 
-# The deep reading's note on a compiled rollforward whose machine the file
-# does not carry -- every one, in the audit profile -- so its identity was read
-# as published (spec 13). One per compilation, and about the profile, not a fault.
-_A_MACHINE_READ_ON_TRUST: Final[str] = "read as published rather than recomputed"
-
 # The model whose artifact the two comparison claims are made about. Big
 # enough to be a real projection -- 72 nodes over a full monthly timeline,
 # reading a mortality table, an investment-return table and a schedule --
@@ -267,8 +262,6 @@ def _remark(finding: Finding) -> str:
     """
     if _A_LEAF_CARRIES_NO_TREE in finding.message:
         return _A_LEAF_CARRIES_NO_TREE
-    if finding.severity == "warning" and _A_MACHINE_READ_ON_TRUST in finding.message:
-        return _A_MACHINE_READ_ON_TRUST
     return f"{finding.severity}: {finding.message}"
 
 
@@ -298,20 +291,14 @@ def test_a_shipped_export_is_read_deep_with_only_the_one_structural_remark(
     """The identity layer adds exactly one, and it is about this build.
 
     Named rather than counted: a second remark fails here in its own words,
-    and this one disappearing fails here as well. An audit document of a
-    model holding a compiled rollforward also names each compilation whose
-    machine it does not carry, once each, because that identity was read
-    rather than recomputed (spec 13); the executable profile carries the
-    machine and recomputes it, so it has none.
+    and this one disappearing fails here as well. A compiled rollforward adds
+    none in either profile: both carry its machine on its node, so its
+    identity is recomputed rather than read as published (spec 12.1).
     """
-    artifact = _export_shipped_model(model, profile)
-    report = validate_artifact(artifact, deep=True)
-    compilations = sum(node["kind"] == "rollforward" for node in artifact["nodes"])
-    on_trust = compilations if profile == "audit" else 0
+    report = validate_artifact(_export_shipped_model(model, profile), deep=True)
 
     assert [_remark(finding) for finding in report.findings] == [
-        _A_LEAF_CARRIES_NO_TREE,
-        *[_A_MACHINE_READ_ON_TRUST] * on_trust,
+        _A_LEAF_CARRIES_NO_TREE
     ]
 
 

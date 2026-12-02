@@ -26,7 +26,7 @@ on the account value that *would* have gone negative.
 
 ``main(af)`` takes the frame ``gspio`` builds from
 ``01_model_points.parquet``, so the same three Ops run under the CLI ——
-``gspio calc-graph 01_single_state_fund.py 01_model_points.parquet`` ——
+``gspio audit export 01_single_state_fund.py 01_model_points.parquet`` ——
 and the artifact carries what each step moved. Running the file directly
 does the same thing over the same points and checks the closed form.
 

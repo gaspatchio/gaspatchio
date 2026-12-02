@@ -128,3 +128,11 @@ path = ["bindings/python/third-party-notices.txt"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Opio Inc."
 SPDX-License-Identifier = "Apache-2.0 AND BSD-2-Clause AND BSD-2-Clause-Views AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Unicode-3.0 AND Unicode-DFS-2016 AND Zlib"
+
+# The grading command's planted-flaw cases: each model.py is a fixture whose
+# expected findings cite its file and line, so a header would move every one.
+[[annotations]]
+path = ["bindings/python/tests/grading/fixtures/**.py"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Opio Inc."
+SPDX-License-Identifier = "Apache-2.0"

@@ -1722,6 +1722,152 @@
       "structural_covers": [
         "rollforward"
       ]
+    },
+    {
+      "id": "rollforward-opens-at-a-number",
+      "covers": [
+        "rollforward.state"
+      ],
+      "inputs": {
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.01
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "rollforward.state",
+        "args": [
+          {
+            "op": "lit",
+            "value": 1000.0
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          },
+          {
+            "op": "state",
+            "name": "fund@eop"
+          }
+        ],
+        "attrs": {
+          "fingerprint": "sha256:ecd1d44596e1500de964d91cf2c77bbabab3b8f86efe8519faf1f328da70f0ef",
+          "schedule": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18",
+          "state": "fund",
+          "point": "eop",
+          "shared": true
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1010.0,
+            1020.1
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 1e-12
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "source_sha": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "n_periods": 2,
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "anchor": "month_end",
+            "start_date": "2024-01-31"
+          }
+        }
+      ],
+      "compilations": {
+        "sha256:ecd1d44596e1500de964d91cf2c77bbabab3b8f86efe8519faf1f328da70f0ef": {
+          "points": [
+            "bop",
+            "eop"
+          ],
+          "states": [
+            {
+              "name": "fund",
+              "init": {
+                "op": "lit",
+                "value": 1000.0
+              }
+            }
+          ],
+          "increments": [
+            {
+              "label": "growth",
+              "operation": "Grow",
+              "target": "fund@eop",
+              "reads_running_balance": true,
+              "operands": [
+                {
+                  "op": "col",
+                  "name": "rate"
+                },
+                {
+                  "op": "state",
+                  "name": "fund@eop"
+                }
+              ],
+              "settings": {
+                "round_charge": null
+              }
+            }
+          ],
+          "track_increments": false,
+          "lapse_when_all_non_positive": [],
+          "contract_boundary": null,
+          "engine_binding": "portable",
+          "batch_axes": [
+            "policy"
+          ],
+          "schedule": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18"
+        }
+      },
+      "producer_build": {
+        "states": {
+          "fund": 1000.0
+        },
+        "steps": [
+          {
+            "state": "fund",
+            "method": "grow",
+            "operand": "rate",
+            "label": "growth"
+          }
+        ],
+        "schedule": {
+          "kind": "from_calendar_grid",
+          "n_periods": 2,
+          "frequency": "1M",
+          "calendar": "NullCalendar",
+          "convention": "Unadjusted",
+          "day_count": "OneTwelfth",
+          "anchor": "month_end",
+          "start_date": "2024-01-31"
+        },
+        "track_increments": false
+      },
+      "structural_covers": [
+        "rollforward"
+      ]
     }
   ]
 }

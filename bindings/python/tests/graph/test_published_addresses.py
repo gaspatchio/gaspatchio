@@ -51,6 +51,7 @@ _ADDRESS: Final = re.compile(
     r"https://gaspatchio\.dev/(?:spec|schemas)/[^\s\"'`<>()\[\],;\\]+"
 )
 _ROW: Final = re.compile(r"^\| `(https://gaspatchio\.dev/[^`]+)` \| `([^`]+)` \|$")
+_GRAPH_SCHEMA: Final = "https://gaspatchio.dev/schemas/gaspatchio-graph-v0.schema.json"
 
 
 def _published() -> dict[str, Path]:
@@ -238,29 +239,70 @@ def test_every_facet_the_producer_writes_validates_against_its_published_schema(
         assert errors == [], name
 
 
+def _graph_schema(registry: Registry) -> jsonschema.Draft202012Validator:
+    """Return the validator for the artifact schema, read from its published file."""
+    resolved = registry.resolver().lookup(_GRAPH_SCHEMA).contents
+    return jsonschema.Draft202012Validator(resolved, registry=registry)
+
+
+def _machine_document(profile: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return an export of the machine model, and the machine its node carries."""
+    artifact = json.loads(
+        GraphExporter(_machine_model(boundary=True)).export(profile=profile)
+    )
+    (node,) = [node for node in artifact["nodes"] if node["kind"] == "rollforward"]
+    return artifact, node["rollforward"]
+
+
+@pytest.mark.parametrize("profile", ["audit", "executable"])
+def test_the_machine_on_its_node_validates_against_the_published_schema(
+    profile: str,
+) -> None:
+    artifact, _ = _machine_document(profile)
+
+    assert list(_graph_schema(_registry()).iter_errors(artifact)) == []
+
+
 def test_a_movement_the_producer_cannot_classify_validates() -> None:
     """``reads_running_balance`` is null where the amount's expression is opaque.
 
     The producer writes ``None`` for an expression the tree cannot classify,
-    and the artifact's own increment summary allows the null; the facet that
-    carries the machine has to allow it too, or a document the producer wrote
-    would fail against the schema it names.
+    and the artifact's own increment summary allows the null; the machine on
+    the node has to allow it too, or a document the producer wrote would fail
+    against the schema it names.
     """
-    artifact = json.loads(
-        GraphExporter(_machine_model(boundary=False)).export(profile="executable")
-    )
-    facet = artifact["facets"]["gaspatchio_rollforward_ir"]
-    (machine,) = facet["compilations"].values()
+    artifact, machine = _machine_document("audit")
     machine["increments"][0]["reads_running_balance"] = None
-    registry = _registry()
+    validator = _graph_schema(_registry())
 
-    errors = [
-        error.message for error in _schema_for(facet, registry).iter_errors(facet)
-    ]
-
-    assert errors == []
+    assert [error.message for error in validator.iter_errors(artifact)] == []
     machine["increments"][0]["reads_running_balance"] = "unknown"
-    assert list(_schema_for(facet, registry).iter_errors(facet))
+    assert list(validator.iter_errors(artifact))
+
+
+@pytest.mark.parametrize(
+    "edit",
+    ["a-bare-body", "an-opening-value-in-engine-text", "a-member-it-never-writes"],
+)
+def test_the_published_schema_refuses_a_machine_the_producer_never_writes(
+    edit: str,
+) -> None:
+    artifact, machine = _machine_document("audit")
+    if edit == "a-bare-body":
+        for member in list(machine):
+            if member != "points":
+                del machine[member]
+    elif edit == "an-opening-value-in-engine-text":
+        machine["states"][0]["init"] = {
+            "op": "engine_native",
+            "engine": "polars",
+            "text": 'col("av_init").round()',
+            "deps": ["av_init"],
+        }
+    else:
+        machine["compiled_by"] = "another producer"
+
+    assert list(_graph_schema(_registry()).iter_errors(artifact))
 
 
 _FACET: Final = {"_producer": PRODUCER_URI}
@@ -286,13 +328,8 @@ _FACET: Final = {"_producer": PRODUCER_URI}
                 }
             ],
         },
-        {
-            **_FACET,
-            "_schemaURL": SCHEMA_URL_TEMPLATE.format(name="gaspatchio_rollforward_ir"),
-            "compilations": {"sha256:0": {"points": ["bop", "eop"]}},
-        },
     ],
-    ids=["lowered-without-text", "a-direct-read-narrowed-by-a-join", "a-bare-body"],
+    ids=["lowered-without-text", "a-direct-read-narrowed-by-a-join"],
 )
 def test_a_published_facet_schema_refuses_what_the_producer_never_writes(
     facet: dict[str, Any],

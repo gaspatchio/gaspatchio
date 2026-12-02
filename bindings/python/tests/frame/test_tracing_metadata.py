@@ -11,7 +11,7 @@
 A traced run under verbose logging prints what the model calculated, in
 order, each step followed by the line of the user's own source that asked
 for it. The steps come from the frame's durable calculation log -- the same
-records error attribution and the calc-graph export read -- so there is one
+records error attribution and the audit export export read -- so there is one
 account of what a model did, not a parallel one kept for logging.
 """
 

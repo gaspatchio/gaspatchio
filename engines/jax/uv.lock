@@ -340,7 +340,7 @@ wheels = [
 
 [[package]]
 name = "gaspatchio"
-version = "1.0.0rc3"
+version = "1.0.0rc4"
 source = { editable = "../../bindings/python" }
 dependencies = [
     { name = "altair" },
@@ -406,8 +406,8 @@ provides-extras = ["jax", "viewer", "pandas", "numpy", "pyarrow", "excel", "reci
 
 [package.metadata.requires-dev]
 benchmark = [
-    { name = "lifelib", specifier = ">=0.11.0" },
-    { name = "modelx", specifier = ">=0.28.1" },
+    { name = "lifelib", specifier = "==0.17.2" },
+    { name = "modelx", specifier = "==0.33.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "psutil", specifier = ">=5.9.0" },
@@ -434,7 +434,7 @@ evals = [{ name = "pydantic-ai", specifier = ">=0.2.16" }]
 
 [[package]]
 name = "gaspatchio-jax"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 source = { editable = "." }
 dependencies = [
     { name = "gaspatchio" },

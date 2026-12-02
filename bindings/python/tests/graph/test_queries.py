@@ -29,6 +29,8 @@ quietly:
 from __future__ import annotations
 
 import datetime
+import json
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -950,6 +952,38 @@ def test_the_node_line_counts_every_compiled_rollforward() -> None:
     )
 
 
+def test_the_node_line_names_a_state_graph_only_where_the_model_holds_one() -> None:
+    """A product of states is counted under its own kind, so the parts add up.
+
+    It is not an account of a column, and a model that declares no product of
+    states holds none, so it is named only where there is one.
+    """
+    nodes = [
+        {"kind": "input"},
+        {"kind": "computed"},
+        {"kind": "computed"},
+        {"kind": "state_graph"},
+    ]
+
+    assert node_accounting(nodes) == (
+        "4 nodes: 1 input, 2 computed, 1 state graph, 0 unaccounted for"
+    )
+
+
+def test_the_node_line_reads_the_state_graph_example() -> None:
+    """``gspio audit export`` prints this line over a document holding a state graph.
+
+    A kind outside the line's words stopped the command with an error naming
+    the node; the example section 17 stands behind is now counted whole.
+    """
+    example = Path(__file__).parent / "goldens" / "state_graph_example.json"
+    nodes = json.loads(example.read_text("utf-8"))["nodes"]
+
+    assert node_accounting(nodes) == (
+        "17 nodes: 9 inputs, 7 computed, 1 state graph, 0 unaccounted for"
+    )
+
+
 def test_the_node_line_has_words_for_every_kind_the_format_defines() -> None:
     """A kind added to the format is named on the line before it can be counted."""
     assert {kind for kind, *_ in _NODE_LINE} == set(NodeType)
@@ -959,7 +993,7 @@ def test_the_node_line_refuses_a_kind_the_format_does_not_define() -> None:
     """A node it cannot place would leave the parts short of the total."""
     nodes = [{"id": "death_claims@1", "kind": "computed"}, {"id": "x", "kind": "misc"}]
 
-    with pytest.raises(ValueError, match=r"'x'.*'misc'.*gspio validate"):
+    with pytest.raises(ValueError, match=r"'x'.*'misc'.*gspio audit validate"):
         node_accounting(nodes)
 
 

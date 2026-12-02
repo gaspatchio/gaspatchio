@@ -175,7 +175,7 @@ jobs:
       #
       # A FIFTH measurement since 2026-09-19, in the commit that added the comparison page:
       # the same scrub on the two-document comparison page, which is the shape
-      # `gspio diff --html` writes. Same budget, no new threshold — the budget
+      # `gspio audit diff --html` writes. Same budget, no new threshold — the budget
       # is for THE PAGE, and a ceiling covering only the cheaper of the two
       # shapes would leave the expensive one free to sit above it.
       #

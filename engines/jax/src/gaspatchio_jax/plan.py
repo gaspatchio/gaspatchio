@@ -68,11 +68,11 @@ from __future__ import annotations
 import datetime
 import platform
 import traceback
-from collections import Counter, deque
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal, assert_never, cast
 
 import jax
 import jax.numpy as jnp
@@ -82,6 +82,7 @@ import pyarrow as pa
 
 from gaspatchio.engines.format import (
     SHA256_PREFIX,
+    AtEntry,
     BinOp,
     Call,
     Col,
@@ -89,11 +90,14 @@ from gaspatchio.engines.format import (
     Lit,
     SelectionRefusedError,
     State,
+    TimeIn,
     WhenThen,
     apply_selection,
+    canonical_bytes,
     inspect_execution,
     join_key_sides,
     op_node_from_json,
+    payload_tree_from_json,
 )
 from gaspatchio.engines.protocol import (
     VALUE_BEARING,
@@ -116,6 +120,7 @@ from .batching import (
 )
 from .cache import CacheOutcome, report_key, unusable, watching
 from .capability import NodeRecord
+from .cells import clock_leaf, gathered
 from .checks import (
     FlagBook,
     Flagged,
@@ -129,11 +134,18 @@ from .domains import check_inputs
 from .horizon import BUCKETS, Horizon, bucket_of, periods_of, trim
 from .interning import Dictionary
 from .lowerings import LOWERINGS, SIZINGS, STEPS, load, refused_by_name
-from .lowerings.curves import CURVE_READS, refuse_a_parametric_curve_read
+from .lowerings.curves import (
+    CURVE_READS,
+    refuse_a_curve_read_outside_the_domain,
+    refuse_a_parametric_curve_read,
+)
 from .lowerings.rollforward import (
-    FACET,
+    BODY_MEMBER,
     MACHINE,
     MACHINE_DOORS,
+    NO_RECIPE,
+    NO_RECIPE_MOVE,
+    ROLLFORWARD_DOORS,
     ROLLFORWARD_KIND,
     STATE_KIND,
     body_of,
@@ -141,8 +153,31 @@ from .lowerings.rollforward import (
     fingerprint_of,
     inspect_machine,
     machine_tree,
+    no_recipe,
     outside_the_subset,
     outside_the_types,
+    without_recipe,
+)
+from .lowerings.state_graph import (
+    AMOUNT_READS,
+    Door,
+    InspectionContext,
+    from_nought,
+    horizon_read,
+    inspect_product,
+    is_stream_term,
+    product_id,
+    stream_term,
+    trees_read_by_a_fold,
+)
+from .lowerings.state_graph import (
+    DOORS as STATE_GRAPH_DOORS,
+)
+from .lowerings.state_graph import (
+    KIND as STATE_GRAPH_KIND,
+)
+from .lowerings.state_graph import (
+    Finding as ProductFinding,
 )
 from .lowerings.tables import KEYED_READS, inspect_payload, keys_all_arrived
 from .preflight import (
@@ -181,6 +216,7 @@ if TYPE_CHECKING:
     )
     from gaspatchio.engines.protocol import Sink
 
+    from .cells import CellLeaves
     from .checks import Carried
     from .lowerings import Steps
     from .tables import Storage
@@ -291,6 +327,7 @@ class PreparedInputs:
     rows: int
     dictionary: Dictionary
     handed: pl.DataFrame | None = None
+    gapped_amounts: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -346,6 +383,9 @@ class Settled:
         dictionary: The run's interning table.
         flags: What the axis-sizing operations flagged, which reaches
             completion with the program's own.
+        counted: Per axis-sizing call, this batch's cells on the host, so a
+            schedule reading a state graph door carries as an operand can
+            answer inside the program, where its width can no longer be asked.
 
     """
 
@@ -353,6 +393,7 @@ class Settled:
     values: dict[str, Value]
     dictionary: Dictionary
     flags: FlagBook
+    counted: Mapping[str, np.ndarray] = field(default_factory=dict)
 
     @property
     def count(self) -> int:
@@ -592,6 +633,9 @@ class LoweringContext:
         self.dictionary = dictionary
         self.rows = rows
         self.machines = {} if machines is None else machines
+        # The cells a state graph's tree is being lowered over, for the
+        # duration of that one tree, and None everywhere else.
+        self.cells: CellLeaves | None = None
         self._widths: Mapping[str, np.ndarray] = {} if widths is None else widths
         self._by_column = {
             plan.records[read].column: read
@@ -624,6 +668,59 @@ class LoweringContext:
     def record(self, node_id: str) -> NodeRecord:
         """Return one graph node's record -- its declared type and shape."""
         return self._plan.records[node_id]
+
+    def on_node(self, node_id: str) -> LoweringContext:
+        """Return this pass's context standing in another node of the run.
+
+        A product's trees are bound through the product node's own versioned
+        reads, not through the line that reads it (section 17.1): the line
+        reads the node, and the columns behind it are the node's.
+        """
+        return LoweringContext(
+            self._plan,
+            self._plan.records[node_id],
+            self._values,
+            self.dictionary,
+            self.rows,
+            on_the_host=self.on_the_host,
+            machines=self.machines,
+            widths=self._widths,
+        )
+
+    def doors_reading(self, node_id: str) -> Sequence[Door]:
+        """Return the lines of this run reading one product's fold, in run order."""
+        return self._plan.product_doors().get(node_id, ())
+
+    def is_held(self, node_id: str) -> bool:
+        """Return whether this pass holds one node's value."""
+        return node_id in self._values
+
+    def held(self, node_id: str) -> Value:
+        """Return one node's value as this pass holds it."""
+        return self._values[node_id]
+
+    def state_graph_payload(self, node_id: str) -> dict[str, Any]:
+        """Return the section 17 payload one product's node carries.
+
+        Raises:
+            DomainRefused: If the document carries no such node.
+
+        """
+        for node in self.document.get("nodes", ()):
+            if node.get("id") == node_id and isinstance(
+                node.get(STATE_GRAPH_KIND), dict
+            ):
+                payload: dict[str, Any] = node[STATE_GRAPH_KIND]
+                return payload
+        raise DomainRefused(
+            what=f"this line reads the product {node_id}, and the document has none",
+            move="export the artifact again from the run that read the product",
+            clause="17.1",
+        )
+
+    def version_read(self, name: str) -> str | None:
+        """Return the node one column name resolves to in this node's own reads."""
+        return self._by_column.get(name)
 
     def column(self, name: str) -> Value:
         """Return the value standing under one column name, as this node reads it.
@@ -662,7 +759,20 @@ class LoweringContext:
                 clause="8.2",
             )
         absent = self._values.get(absence_of(node_id))
-        return self._values[node_id], None if absent is None else absent.array
+        value = self._values[node_id]
+        cells = self.cells
+        if cells is not None and value.shape == "list":
+            # On a cell, a per-period column is its value at that cell's period.
+            value = gathered(
+                value,
+                cells.plan.period,
+                cells.axis,
+                own_cells=cells.own_cells,
+                boundaries=cells.boundaries,
+                written=f"the column {name!r}",
+                on_a_clock=cells.plan.on_a_clock,
+            )
+        return value, None if absent is None else absent.array
 
     def key_column(self, name: str, *, role: str) -> Value:
         """Return the value standing under one column name at this point in the run.
@@ -750,10 +860,9 @@ class LoweringContext:
 
         Where the document carries no such node the binding is the extracting
         node's own reads, which is the same rule read at the only other place
-        it can be: a producer that cannot reach the compiled artefact emits
-        neither the compilation's node nor the reference to it (§16), and a
-        one-node document -- a published vector case -- carries the machine in
-        the facet and the columns on the line that reads it.
+        it can be. A machine is only ever read off its node's own
+        ``rollforward`` member, so a run reaching here has that node; the
+        fallback stays for a caller asking about an identity no node names.
         """
         for record in self._plan.records.values():
             if record.kind != ROLLFORWARD_KIND:
@@ -1007,9 +1116,20 @@ class ExecutionPlan:
         refusals = list(self.tree_refusals)
         statuses = list(self.statuses)
         dictionary = Dictionary()
+        findings = self._inspect_products()
         for index, status in enumerate(statuses):
             record = self.records[status.node_id]
             if status.status == "refused":
+                continue
+            found = findings.get(record.node_id)
+            if found is not None:
+                refused_by = domain_refusal(
+                    record.node_id, DomainRefused(found.what, found.move, found.clause)
+                )
+                refusals.append(refused_by)
+                statuses[index] = NodeStatus(
+                    refused_by.where, "refused", refused_by.what, refused_by.clause
+                )
                 continue
             context = LoweringContext(self, record, {}, dictionary, 0)
             try:
@@ -1033,6 +1153,111 @@ class ExecutionPlan:
                 statuses[index] = NodeStatus(one.where, "refused", one.what, one.clause)
         self.statuses = tuple(statuses)
         self.tree_refusals = tuple(refusals)
+
+    def _inspect_products(self) -> dict[str, ProductFinding]:
+        """Return the first thing this engine refuses about each product and its lines.
+
+        Before the book is read: the product's own node reads a tree the
+        engine cannot evaluate on its cells, or a line reading it asks for a
+        valuation the product does not hold (:func:`inspect_product`). Keyed
+        by the node each finding is about, so the report names that node.
+        """
+        reading = self.product_doors()
+        findings: dict[str, ProductFinding] = {}
+        for node in self.document.get("nodes") or ():
+            if (
+                node.get("kind") != STATE_GRAPH_KIND
+                or node.get("id") not in self.records
+            ):
+                continue
+            context = InspectionContext(
+                self.records[str(node["id"])], reading.get(str(node["id"]), [])
+            )
+            for finding in inspect_product(node, context):
+                findings.setdefault(finding.where, finding)
+            for finding in self._operand_findings(node, context.record, context.doors):
+                findings.setdefault(finding.where, finding)
+        return findings
+
+    def _operand_findings(
+        self,
+        node: Mapping[str, Any],
+        record: NodeRecord,
+        doors: Sequence[Door],
+    ) -> list[ProductFinding]:
+        """Return what the run refuses in a product's trees, read as a line's.
+
+        A value at entry, a seed and a discount are lowered on the frame, each
+        an ordinary tree whose operations are held to what an ordinary line's
+        are, so a refusal is reported here rather than met while the fold is
+        being traced. A rate or a pattern is resolved for the recipe the run's
+        reading would refuse only where some read's fold reaches its state: a
+        fold skips a state its lives never stand in, and so does this.
+        """
+        payload = cast("Mapping[str, Any]", node[STATE_GRAPH_KIND])
+        found: list[ProductFinding] = []
+        if doors:
+            for entry in payload["entries"]:
+                found.extend(self._status_findings(entry["expr"], record))
+                found.extend(self._curve_findings(entry["expr"], record))
+        for tree in trees_read_by_a_fold(payload, doors):
+            found.extend(self._curve_findings(tree, record))
+        for door in doors:
+            door_record = self.records[door.node_id]
+            for operand in _door_operands(door_record.expr, door.call.name):
+                found.extend(self._status_findings(operand, door_record))
+                found.extend(self._curve_findings(operand, door_record))
+        return found
+
+    def _status_findings(
+        self, tree: Mapping[str, Any], record: NodeRecord
+    ) -> list[ProductFinding]:
+        """Return the first refused status of a tree, read as a line's own would be."""
+        for status in _statuses_inside(tree, record, self.records):
+            if status.status == "refused":
+                refusal = _refusal_from(status, record)
+                return [
+                    ProductFinding(
+                        record.node_id,
+                        refusal.what,
+                        refusal.move,
+                        refusal.clause or "17",
+                    )
+                ]
+        return []
+
+    def _curve_findings(
+        self, tree: Mapping[str, Any], record: NodeRecord
+    ) -> list[ProductFinding]:
+        """Return the refusal of a curve in a tree whose recipe the run would refuse."""
+        context = LoweringContext(self, record, {}, Dictionary(), 0)
+        for call in _calls_inside(payload_tree_from_json(tree)):
+            if call.name not in CURVE_READS:
+                continue
+            try:
+                refuse_a_curve_read_outside_the_domain(call, context)
+            except DomainRefused as refused:
+                return [
+                    ProductFinding(
+                        record.node_id, refused.what, refused.move, refused.clause
+                    )
+                ]
+        return []
+
+    def product_doors(self) -> dict[str, list[Door]]:
+        """Return, per product node, the lines of this run that read its fold."""
+        reading: dict[str, list[Door]] = {}
+        for node_id in self.order:
+            record = self.records[node_id]
+            if record.expr is None:
+                continue
+            for call in _calls_inside(op_node_from_json(record.expr)):
+                if call.name in STATE_GRAPH_DOORS:
+                    attrs = dict(call.attrs)
+                    reading.setdefault(
+                        product_id(str(attrs.get("fingerprint", ""))), []
+                    ).append(Door(node_id, call, record.read_dtypes))
+        return reading
 
     def _inspect_sizing(
         self, record: NodeRecord, call: Call, dictionary: Dictionary
@@ -1079,7 +1304,7 @@ class ExecutionPlan:
         return [
             str(dict(call.attrs)["fingerprint"])
             for call in _calls_inside(op_node_from_json(record.expr))
-            if (call.name == MACHINE or call.name in MACHINE_DOORS)
+            if (call.name == MACHINE or call.name in ROLLFORWARD_DOORS)
             and isinstance(dict(call.attrs).get("fingerprint"), str)
         ]
 
@@ -1102,6 +1327,8 @@ class ExecutionPlan:
         held = dict(zip(inputs.columns, inputs.dtypes, strict=True))
         dictionary = Dictionary()
         key_only = _key_only_columns(self.document, self.records, self.order)
+        amount_only = _amount_only_columns(self.records, self.order)
+        gapped: set[str] = set()
         for requirement in self.inspection.required_inputs:
             if requirement.node_id not in self.records:
                 continue
@@ -1110,7 +1337,10 @@ class ExecutionPlan:
                 refusals.append(input_missing(requirement.node_id, column))
                 continue
             refusal = input_mismatch(
-                requirement, inputs[column], keys_only=column in key_only
+                requirement,
+                inputs[column],
+                keys_only=column in key_only,
+                amount_only=column in amount_only,
             )
             if refusal is not None:
                 refusals.append(refusal)
@@ -1118,11 +1348,24 @@ class ExecutionPlan:
             missing = int(inputs[column].null_count())
             if missing:
                 self.notes.append(
-                    f"{column!r} carries {missing} keys that are not there, "
+                    f"{column!r} carries {missing} amounts that are not there, "
+                    "and every read of it is a payment stream's amount: the "
+                    "stream is refused for a policy it pays and reads nothing "
+                    "for one it does not"
+                    if column in amount_only
+                    else f"{column!r} carries {missing} keys that are not there, "
                     "and every read of it is a key: each one is a miss under "
                     "the read's own policy"
                 )
-            columns[column] = _carried(inputs[column], requirement.dtype, dictionary)
+            carried = inputs[column]
+            stated = requirement.dtype
+            if missing and column in amount_only:
+                gapped.add(column)
+                if stated != "f64":
+                    # A gap in an amount travels as a NaN, whatever number the
+                    # book holds it in: an integer or a flag has no NaN.
+                    carried, stated = carried.cast(pl.Float64), "f64"
+            columns[column] = _carried(carried, stated, dictionary)
         if refusals:
             raise EngineRefusal(RunReport(refusals=tuple(refusals), notes=()))
         self.notes.extend(_nulls_nothing_reads(inputs, set(columns)))
@@ -1132,6 +1375,7 @@ class ExecutionPlan:
             rows=inputs.height,
             dictionary=dictionary,
             handed=handed if handed is not inputs else None,
+            gapped_amounts=frozenset(gapped),
         )
 
     def _selected(self, inputs: pl.DataFrame) -> pl.DataFrame:
@@ -1385,6 +1629,8 @@ class ExecutionPlan:
             for name, value in prepared.columns.items()
             if value.horizon is not None
         }
+        for node_id, product_count in self._product_counts(settled).items():
+            found[f"{node_id}/{STATE_GRAPH_KIND}"] = product_count
         for node_id, call in self._axis_sizing_calls():
             record = self.records[node_id]
             context = LoweringContext(
@@ -1417,6 +1663,30 @@ class ExecutionPlan:
                 # swallowing it would turn it into a book grouped on one axis
                 # fewer, which is a wrong answer arrived at quietly.
                 continue
+        return found
+
+    def _product_counts(self, settled: Mapping[str, Value]) -> dict[str, np.ndarray]:
+        """Return each product's boundary count per policy, read on the host.
+
+        A product's horizon is the column its ``time_axis`` names, held to at
+        least nought: its bucket decides which policies are one program.
+        """
+        found: dict[str, np.ndarray] = {}
+        for node_id in self.order:
+            record = self.records[node_id]
+            if record.kind != STATE_GRAPH_KIND:
+                continue
+            read = horizon_read(
+                record, self.records, _payload_of(self.document, node_id)
+            )
+            if read is None or read not in settled:
+                continue
+            value = settled[read]
+            if value.shape != "scalar":
+                continue
+            with jax.ensure_compile_time_eval():
+                counts = np.asarray(value.array, dtype=np.int64)
+            found[node_id] = np.maximum(counts, 0)
         return found
 
     def _axis_sizing_calls(self) -> list[tuple[str, Call]]:
@@ -1526,8 +1796,19 @@ class ExecutionPlan:
                 arriving[node_id] = prepared.axis[node_id]
         settled = _rows_of(arriving, rows)
         sizing = self._axis_sizing_calls()
-        generated = {node_id for node_id, _ in sizing}
+        generated = {
+            node_id
+            for node_id, _ in sizing
+            if any(
+                call.name in SIZINGS
+                for call in _calls_inside(
+                    op_node_from_json(self.records[node_id].expr or {}),
+                    into_doors=False,
+                )
+            )
+        }
         counted = _host_widths(sizing, prepared.widths, rows)
+        self._settle_products(settled, prepared, rows)
         refusals: list[Refusal] = []
         with recording() as flags:
             for node_id in self.order:
@@ -1561,7 +1842,41 @@ class ExecutionPlan:
             values=settled,
             dictionary=prepared.dictionary,
             flags=flags,
+            counted=counted,
         )
+
+    def _settle_products(
+        self,
+        settled: dict[str, Value],
+        prepared: Prepared,
+        rows: np.ndarray,
+    ) -> None:
+        """Stand each product's boundary axis in the batch's values.
+
+        A product is no column of the model, and an axis is what its node
+        answers: the width and the count of the boundaries its reads stand
+        on, handed to the program as every other axis is. Its lists are padded
+        to a bucket of the same grid every other axis rounds to, read from
+        the count the host took at preparation.
+        """
+        for node_id in self.order:
+            if self.records[node_id].kind != STATE_GRAPH_KIND:
+                continue
+            key = f"{node_id}/{STATE_GRAPH_KIND}"
+            if key not in prepared.widths:
+                continue
+            counts = prepared.widths[key][rows]
+            width = _width_of(counts)
+            axis = Horizon.over(
+                jnp.asarray(counts, dtype=np.int64), bucket=width, host=counts
+            )
+            settled[node_id] = Value(
+                jnp.zeros((rows.size, width), dtype=bool),
+                "bool",
+                "list",
+                "list[bool]",
+                axis,
+            )
 
     def compile_for(
         self, settled: Settled, returns: frozenset[str] | None = None
@@ -1729,10 +2044,16 @@ class ExecutionPlan:
             )
             for (name, value), array in zip(settled.values.items(), arrays, strict=True)
         }
-        return standing, self._regions(held, settled.count, settled.dictionary)
+        return standing, self._regions(
+            held, settled.count, settled.dictionary, settled.counted
+        )
 
     def _regions(
-        self, settled: Mapping[str, Value], rows: int, dictionary: Dictionary
+        self,
+        settled: Mapping[str, Value],
+        rows: int,
+        dictionary: Dictionary,
+        widths: Mapping[str, np.ndarray] | None = None,
     ) -> Computed:
         """Lower every node the run needs, carrying each check as a bounded flag.
 
@@ -1767,11 +2088,21 @@ class ExecutionPlan:
                     # node, and each of those asks the machine for it. Run
                     # here it would be run twice.
                     continue
+                if record.kind == STATE_GRAPH_KIND:
+                    # As the machine: a product's value is what its reads
+                    # answer, each from one fold of its valuation.
+                    continue
                 tree = self.tree_of(record)
                 if tree is None:
                     continue
                 context = LoweringContext(
-                    self, record, values, dictionary, rows, machines=machines
+                    self,
+                    record,
+                    values,
+                    dictionary,
+                    rows,
+                    machines=machines,
+                    widths=widths,
                 )
                 raised = len(flags.entries)
                 try:
@@ -2118,7 +2449,13 @@ class ExecutionPlan:
                         )
                         opened = True
                     sink.write_batch(
-                        _published(batched.values, batched.dictionary, batched.columns),
+                        self._with_gaps_as_handed_in(
+                            _published(
+                                batched.values, batched.dictionary, batched.columns
+                            ),
+                            prepared.inputs,
+                            batched,
+                        ),
                         rows=batched.rows,
                     )
                 except Exception as error:  # noqa: BLE001 -- held for completion, which raises it unless a refusal is the answer
@@ -2132,6 +2469,27 @@ class ExecutionPlan:
             # through it.
             del batched
         return Streamed(findings=tuple(found), fault=fault)
+
+    def _with_gaps_as_handed_in(
+        self, frame: pl.DataFrame, inputs: PreparedInputs, batched: Batched
+    ) -> pl.DataFrame:
+        """Return a batch's frame with each gapped amount as the book carried it.
+
+        The gap travels as a NaN only inside the run: an input node's own
+        published column is the book's, in the type the artifact declares,
+        with a null where the book holds none.
+        """
+        if not inputs.gapped_amounts:
+            return frame
+        restored = [
+            inputs.frame[str(self.records[node_id].column)]
+            .gather(batched.rows)
+            .alias(column)
+            for node_id, column in batched.columns.items()
+            if self.records[node_id].kind == "input"
+            and self.records[node_id].column in inputs.gapped_amounts
+        ]
+        return frame.with_columns(restored) if restored else frame
 
     def _batch_for(
         self,
@@ -2321,6 +2679,16 @@ class ExecutionPlan:
                 this is a defect in the agreement between the two.
 
         """
+        if is_stream_term(node):
+            return stream_term(cast("BinOp", node), context)
+        if _is_a_line_from_nought(node):
+            return from_nought(cast("BinOp", node), self._ordinary(node, context))
+        return self._ordinary(node, context)
+
+    def _ordinary(  # noqa: PLR0911 -- one arm per member of the closed union
+        self, node: OpNode, context: LoweringContext
+    ) -> Value:
+        """Return the value one tree stands for, by its ordinary rule."""
         stepped = _in_steps_at(node)
         if stepped is not None:
             return self._in_steps(*stepped, context)
@@ -2349,7 +2717,9 @@ class ExecutionPlan:
                     move=f"run this model on {engine}",
                     clause="8.2",
                 )
-        raise AssertionError(node)  # pragma: no cover -- the union above is closed
+            case TimeIn() | AtEntry():
+                return clock_leaf(node, context.cells)
+        assert_never(node)  # pragma: no cover -- the union above is closed
 
     def _in_steps(self, call: Call, steps: Steps, context: LoweringContext) -> Value:
         """Return one call's value, driving its steps and its operands' from a stack.
@@ -2513,6 +2883,8 @@ def _in_steps_at(node: OpNode) -> tuple[Call, Steps] | None:
     entry has been replaced by a lowering that is not -- which is then lowered
     as that entry says (:func:`_dispatch`).
     """
+    if is_stream_term(node) or _is_a_line_from_nought(node):
+        return None
     match node:
         case BinOp(op=operator, left=left, right=right):
             call = Call(operator, (left, right))
@@ -2525,6 +2897,16 @@ def _in_steps_at(node: OpNode) -> tuple[Call, Steps] | None:
     found = LOWERINGS.get(call.name)
     steps = STEPS.get(found[0]) if found is not None else None
     return None if steps is None else (call, steps)
+
+
+def _is_a_line_from_nought(node: OpNode) -> bool:
+    """Return whether a tree subtracts a stream's term from 0.0 (section 17.2)."""
+    return (
+        isinstance(node, BinOp)
+        and node.op == "sub"
+        and node.left == Lit(0.0)
+        and is_stream_term(node.right)
+    )
 
 
 def _too_deep(tree: Mapping[str, Any]) -> DomainRefused:
@@ -2589,18 +2971,22 @@ def _dispatch(call: Call, context: LoweringContext) -> Value:
     return found[0](call, context)
 
 
-# Where the producer's own inspector reports on the compiled rollforward
-# facet, and under which check. A finding of that check about that facet is
-# the same bytes this engine reads for itself.
-_COMPILATIONS: Final = f"/facets/{FACET}/compilations/"
+# Where the producer's own inspector reports on a node, and on a compiled
+# rollforward's machine on its node, and under which check. A finding of that
+# check about that machine, or about a node of a kind this engine refuses by
+# name, is the same bytes this engine reads for itself.
+_NODES: Final = "/nodes/"
+_MACHINE: Final = f"/{BODY_MEMBER}"
 _STRUCTURE: Final = "portable_structure"
+_PAYLOADS: Final = "declared_payloads"
 
 
 def _read_here(refusal: Refusal, document: Mapping[str, Any]) -> bool:
     """Return whether this engine takes its own reading of what a finding is about.
 
-    One place and one facet. The producer's inspector reports on a compiled
-    rollforward's body, and so does this engine: :func:`outside_the_subset`
+    Two places. The first is a compiled rollforward's machine, its node's
+    ``rollforward`` member: the producer's inspector reports on that body,
+    and so does this engine: :func:`outside_the_subset`
     is 16.1's own list of conditions and it is the stricter of the two
     readings -- it requires the body's fields to be exactly the nine the
     subsection names, the points, the binding and the axes it fixes, and
@@ -2615,12 +3001,37 @@ def _read_here(refusal: Refusal, document: Mapping[str, Any]) -> bool:
     subset. Nothing goes unsaid: a body the producer would call incomplete
     and 16.1 admits runs, and one that 16.1 does not admit refuses here with
     the clause.
+
+    **A node carrying no machine at all** is read here too, both findings the
+    producer makes about it: that the machine is missing, and that its
+    schedule cannot be discovered without it. They are one fact, and this
+    engine's own status says it whole -- naming the rollforward and its
+    states, that the recipe is not in the file because the compilation was
+    out of the exporting process's reach, and both moves, export again where
+    the compilation is reachable or run on Polars. A payload finding about a
+    machine the node *does* carry is a fact about the file's payloads, and is
+    passed on.
+
+    The second is a node of a kind this engine refuses by name: a nested
+    valuation. The producer's inspector says only that the node
+    supplies no calculation, and its next move -- export the artifact again --
+    produces the identical document. This engine's own status for the node
+    says why, with the clause, and every line reading it is refused by its
+    own identifier, naming the column the model wrote.
     """
-    return (
-        refusal.clause == _STRUCTURE
-        and refusal.where.startswith(_COMPILATIONS)
-        and body_of(document, refusal.where.removeprefix(_COMPILATIONS)) is not None
+    if not refusal.where.startswith(_NODES):
+        return False
+    node_id, machine, inside = refusal.where.removeprefix(_NODES).partition(_MACHINE)
+    node = next(
+        (one for one in document.get("nodes", ()) if one.get("id") == node_id), None
     )
+    if node is None:
+        return False
+    if machine and node.get("kind") == ROLLFORWARD_KIND:
+        if isinstance(node.get(BODY_MEMBER), dict):
+            return refusal.clause == _STRUCTURE
+        return not inside and refusal.clause in (_STRUCTURE, _PAYLOADS)
+    return refusal.clause == _STRUCTURE and node.get("kind") in _REFUSED_KINDS
 
 
 def _state_owner(
@@ -2778,22 +3189,68 @@ def _key_only_columns(
     A column read as a key *and* as a value is not in this set: one value use
     is enough for the null to need a representation the trace has not got.
     """
-    keys: set[str] = set()
-    values: set[str] = set()
-    for node_id in order:
-        tree = records[node_id].expr
-        if isinstance(tree, dict):
-            _reads_inside(tree, keys, values)
+    keys, _amounts, values = _reads_by_kind(records, order)
     del document
     return frozenset(keys - values)
 
 
-def _reads_inside(tree: Mapping[str, Any], keys: set[str], values: set[str]) -> None:
-    """Collect the columns one tree reads, keeping key reads apart from value ones."""
+def _amount_only_columns(
+    records: Mapping[str, NodeRecord], order: Sequence[str]
+) -> frozenset[str]:
+    """Return the columns this run reads only as a stream's amount (section 17.2).
+
+    A stream's amount is read only where the stream pays, so a null there is
+    no defect the door can see: it is carried as a NaN, and the term refuses
+    it by the stream's name on a policy the stream pays and reads 0.0 on one
+    it does not. A column a formula, a rate or a key reads as well is not in
+    this set: one use of the value is enough for a null to need a meaning.
+    """
+    keys, amounts, values = _reads_by_kind(records, order)
+    return frozenset(amounts - keys - values)
+
+
+def _reads_by_kind(
+    records: Mapping[str, NodeRecord], order: Sequence[str]
+) -> tuple[set[str], set[str], set[str]]:
+    """Return the columns a run reads as keys, as amounts, and as values."""
+    keys: set[str] = set()
+    amounts: set[str] = set()
+    values: set[str] = set()
+    for node_id in order:
+        record = records[node_id]
+        tree = record.expr
+        if isinstance(tree, dict):
+            _reads_inside(tree, keys, values, _AmountReads(amounts, record.read_dtypes))
+        if record.kind == STATE_GRAPH_KIND:
+            values |= {
+                str(records[read].column)
+                for read in record.reads
+                if read in records and records[read].column is not None
+            }
+    return keys, amounts, values
+
+
+@dataclass(frozen=True, slots=True)
+class _AmountReads:
+    """The columns a run reads as a stream's amount, and one line's read types."""
+
+    columns: set[str]
+    read_dtypes: Mapping[str, str]
+
+
+def _reads_inside(
+    tree: Mapping[str, Any],
+    keys: set[str],
+    values: set[str],
+    amounts: _AmountReads | None = None,
+) -> None:
+    """Collect the columns one tree reads, keeping keys and amounts from values."""
     kind = tree.get("op")
     name = str(tree.get("name") or "")
     if kind == "col":
         values.add(name)
+        return
+    if _reads_a_stream_term(tree, keys, values, amounts):
         return
     written = [one for one in (tree.get("args") or ()) if isinstance(one, dict)]
     if kind == "call" and name in _KEYED_BY_OPERAND:
@@ -2801,35 +3258,137 @@ def _reads_inside(tree: Mapping[str, Any], keys: set[str], values: set[str]) -> 
             if argument.get("op") == "col":
                 keys.add(str(argument.get("name")))
             else:
-                _reads_inside(argument, keys, values)
+                _reads_inside(argument, keys, values, amounts)
         return
     if kind == "call" and name == "join":
         keys |= set(join_key_sides((tree.get("attrs") or {}).get("on"))[0])
         return
     for argument in written:
-        _reads_inside(argument, keys, values)
+        _reads_inside(argument, keys, values, amounts)
     for key in ("left", "right", "cond", "then", "otherwise"):
         child = tree.get(key)
         if isinstance(child, dict):
-            _reads_inside(child, keys, values)
+            _reads_inside(child, keys, values, amounts)
 
 
-def _calls_inside(node: OpNode) -> list[Call]:
-    """Return every call one operation tree names, outermost first."""
+_AMOUNT_ARITHMETIC: Final[frozenset[str]] = frozenset({"add", "sub", "mul", "div"})
+# A flag in arithmetic is its 0.0 or 1.0 indicator (11.1.26), so a double's lane.
+_COLUMN_LANES: Final[dict[str, Literal["whole", "double"]]] = {
+    "i64": "whole",
+    "f64": "double",
+    "bool": "double",
+}
+
+
+def _reads_a_stream_term(
+    tree: Mapping[str, Any],
+    keys: set[str],
+    values: set[str],
+    amounts: _AmountReads | None,
+) -> bool:
+    """Read one stream's amount as an amount, and report whether the tree was one."""
+    if tree.get("op") != "binop" or tree.get("kind") != "mul":
+        return False
+    left, right = tree["left"], tree["right"]
+    for read, other in ((left, right), (right, left)):
+        if read.get("op") == "call" and read.get("name") in AMOUNT_READS:
+            if (
+                amounts is not None
+                and _amount_lane(other, amounts.read_dtypes) is not None
+            ):
+                amounts.columns.update(_columns_of(other))
+            else:
+                _reads_inside(other, keys, values, amounts)
+            _reads_inside(read, keys, values, amounts)
+            return True
+    return False
+
+
+def _amount_lane(
+    tree: Mapping[str, Any], read_dtypes: Mapping[str, str]
+) -> Literal["whole", "double"] | None:
+    """Return the lane an amount computes in, or None if a gap cannot travel in it.
+
+    Section 17.2's amount is read only where its stream pays, so a gap in one
+    of its columns is carried as a NaN, which plain arithmetic carries on and
+    which is refused by the stream's name where the stream pays. An amount
+    that tests the gap (``fill_null``, ``is_null``, a ``when``) would answer
+    one thing over a null and another over a NaN, so it is not one of these.
+    Nor is a whole number meeting a whole number at any depth: that arithmetic
+    is exact in ``i64`` on every other side and held to its range here, and a
+    column carried as a double for its gap would silently be neither. A bare
+    whole-number column, or one meeting a double, converts where any side
+    would convert it.
+    """
+    kind = tree.get("op")
+    if kind == "col":
+        return _COLUMN_LANES.get(read_dtypes.get(str(tree["name"]), ""))
+    if kind == "lit":
+        written = tree.get("value")
+        if type(written) is int:
+            return "whole"
+        return "double" if isinstance(written, (float, bool)) else None
+    if kind != "binop" or tree.get("kind") not in _AMOUNT_ARITHMETIC:
+        return None
+    left = _amount_lane(tree["left"], read_dtypes)
+    right = _amount_lane(tree["right"], read_dtypes)
+    if left is None or right is None or (left, right) == ("whole", "whole"):
+        return None
+    return "double"
+
+
+def _columns_of(tree: Mapping[str, Any]) -> set[str]:
+    """Return the columns one arithmetic amount reads."""
+    kind = tree.get("op")
+    if kind == "col":
+        return {str(tree["name"])}
+    if kind == "binop":
+        return _columns_of(tree["left"]) | _columns_of(tree["right"])
+    return set()
+
+
+def _door_operands(
+    tree: Mapping[str, Any] | None, name: str
+) -> Iterator[Mapping[str, Any]]:
+    """Yield every operand a state graph door ``name`` carries in a line's tree."""
+    if tree is None:
+        return
+    if tree.get("op") == "call" and tree.get("name") == name:
+        for argument in tree.get("args") or ():
+            if isinstance(argument, dict):
+                yield argument
+    for key in ("left", "right", "cond", "then", "otherwise"):
+        child = tree.get(key)
+        if isinstance(child, dict):
+            yield from _door_operands(child, name)
+    for argument in tree.get("args") or ():
+        if isinstance(argument, dict):
+            yield from _door_operands(argument, name)
+
+
+def _calls_inside(node: OpNode, *, into_doors: bool = True) -> list[Call]:
+    """Return every call one operation tree names, outermost first.
+
+    ``into_doors`` False leaves a state graph door's operands out: a seed or a
+    discount it carries is a value the fold reads inside the program, and any
+    schedule reading among them is a value of the fold's and sizes no axis of
+    the line's own.
+    """
     found: list[Call] = []
     match node:
-        case Call(args=args):
+        case Call(name=name, args=args):
             found.append(node)
-            for argument in args:
-                found.extend(_calls_inside(argument))
+            if into_doors or name not in STATE_GRAPH_DOORS:
+                for argument in args:
+                    found.extend(_calls_inside(argument, into_doors=into_doors))
         case BinOp(left=left, right=right):
             found.append(Call(node.op, (left, right)))
-            found.extend(_calls_inside(left))
-            found.extend(_calls_inside(right))
+            found.extend(_calls_inside(left, into_doors=into_doors))
+            found.extend(_calls_inside(right, into_doors=into_doors))
         case WhenThen(cond=condition, then=then, otherwise=otherwise):
             found.append(Call("when_then", (condition, then, otherwise)))
             for child in (condition, then, otherwise):
-                found.extend(_calls_inside(child))
+                found.extend(_calls_inside(child, into_doors=into_doors))
         case _:
             pass
     return found
@@ -2893,6 +3452,7 @@ def _pre_axis(
         stated = attrs.get("until_value") if isinstance(attrs, dict) else None
         if isinstance(stated, str):
             named.add(stated)
+    named |= _product_horizons(document, records, order)
     wanted = _sizing_operands(records, order)
     for node_id in reversed(order):
         record = records[node_id]
@@ -2900,6 +3460,31 @@ def _pre_axis(
             wanted.add(node_id)
             wanted |= {read for read in record.reads if read in records}
     return tuple(node_id for node_id in order if node_id in wanted)
+
+
+def _product_horizons(
+    document: Mapping[str, Any],
+    records: Mapping[str, NodeRecord],
+    order: Sequence[str],
+) -> set[str]:
+    """Return the columns each product in this run names as its horizon.
+
+    A product's arrays are as wide as its bucket and a bucket is settled on
+    the host, so the column ``time_axis.periods`` names joins the columns a
+    width is read from: it is settled before the program is built.
+    """
+    return {
+        str(_payload_of(document, node_id)["time_axis"]["periods"])
+        for node_id in order
+        if records[node_id].kind == STATE_GRAPH_KIND
+    }
+
+
+def _payload_of(document: Mapping[str, Any], node_id: str) -> dict[str, Any]:
+    """Return one product node's payload as the document writes it."""
+    node = next(one for one in document["nodes"] if one.get("id") == node_id)
+    payload: dict[str, Any] = node[STATE_GRAPH_KIND]
+    return payload
 
 
 def _sizing_operands(
@@ -2916,7 +3501,8 @@ def _sizing_operands(
         tree = records[node_id].expr
         if tree is None:
             continue
-        if any(call.name in SIZINGS for call in _calls_inside(op_node_from_json(tree))):
+        calls = _calls_inside(op_node_from_json(tree), into_doors=False)
+        if any(call.name in SIZINGS for call in calls):
             found |= {read for read in records[node_id].reads if read in records}
     return found
 
@@ -2947,23 +3533,41 @@ def _call_name(record: NodeRecord) -> str | None:
     return str(name) if isinstance(name, str) else None
 
 
-# The two kinds section 17 designs and does not emit, each with what a reader
-# porting a model needs to hear rather than the bare word. Neither carries an
-# operation tree at all -- what a second engine would have to run is the
-# payload, and this preview states no portable semantics for either.
-_REFUSED_KINDS: Final[dict[str, str]] = {
-    "state_graph": (
-        "a product whose states are the product, whose transitions are "
-        "declared and simultaneous rather than ordered and applied; section "
-        "17 designs the payload and nothing emits one, so there is no "
-        "portable calculation here to run"
-    ),
+# A kind section 17 reserves a payload for and nothing emits: a nested
+# valuation is the one left, with what a reader porting a model needs to hear
+# rather than the bare word and the clause it rests on. It carries no
+# operation tree this engine runs.
+_REFUSED_KINDS: Final[dict[str, tuple[str, str]]] = {
     "nested_valuation": (
-        "a valuation struck inside the projection by an inner model; section "
-        "17 designs the payload and nothing emits one, so there is no "
-        "portable calculation here to run"
+        (
+            "a valuation struck inside the projection by an inner model; "
+            "section 17 designs the payload and nothing emits one, so there is "
+            "no portable calculation here to run"
+        ),
+        "17",
     ),
 }
+
+
+def _refused_kind(record: NodeRecord, document: Mapping[str, Any]) -> NodeStatus:
+    """Return the refusal of a node of a kind this engine refuses by name.
+
+    A payload that names itself -- a state graph is declared under a name --
+    is named in the sentence too, so a reader meets the product they wrote
+    rather than only its id.
+    """
+    sentence, clause = _REFUSED_KINDS[record.kind]
+    payload = next(
+        (
+            node.get(record.kind)
+            for node in document.get("nodes", ())
+            if node.get("id") == record.node_id
+        ),
+        None,
+    )
+    name = payload.get("name") if isinstance(payload, Mapping) else None
+    condition = f"'{name}' is {sentence}" if isinstance(name, str) else sentence
+    return NodeStatus(record.node_id, "refused", condition, clause)
 
 
 def _status_of(  # noqa: PLR0911 -- one return per kind of node this engine meets
@@ -2976,21 +3580,15 @@ def _status_of(  # noqa: PLR0911 -- one return per kind of node this engine meet
         return NodeStatus(record.node_id, "lowered", None, "8.2")
     if record.kind == ROLLFORWARD_KIND:
         return _machine_status(record, document)
+    if record.kind == STATE_GRAPH_KIND:
+        return LOWERINGS[STATE_GRAPH_KIND][1].status_of(record.expr or {}, record)
     if record.kind == STATE_KIND:
         # A running state is not a column and section 10 resolves no type for
         # it; what answers it is the machine that declares it, and 16.1 states
         # the type of the balance that machine carries. So the status is the
         # compilation's, read where the state's own record says nothing.
         if _state_owner(record, records, document) is None:
-            return NodeStatus(
-                record.node_id,
-                "refused",
-                (
-                    "this state has no unique declaring compilation; "
-                    "give each machine distinct state names"
-                ),
-                "16.1",
-            )
+            return _unowned_state(record, records, document)
         return NodeStatus(
             record.node_id,
             "lowered",
@@ -3000,9 +3598,9 @@ def _status_of(  # noqa: PLR0911 -- one return per kind of node this engine meet
     if record.kind in _REFUSED_KINDS:
         # Before the type, because neither of these is a column and section
         # 10 was never asked to resolve one: what a reader needs to hear is
-        # that the payload behind the node is designed and not emitted, not
-        # that its type is unknown.
-        return NodeStatus(record.node_id, "refused", _REFUSED_KINDS[record.kind], "17")
+        # that the payload behind the node is one this engine has no
+        # calculation for, not that its type is unknown.
+        return _refused_kind(record, document)
     if record.dtype == "unknown":
         return NodeStatus(
             record.node_id,
@@ -3031,12 +3629,63 @@ def _status_of(  # noqa: PLR0911 -- one return per kind of node this engine meet
     return _worst(_statuses_inside(tree, record, records), record)
 
 
+def _unowned_state(
+    record: NodeRecord, records: Mapping[str, NodeRecord], document: Mapping[str, Any]
+) -> NodeStatus:
+    """Return the refusal of a running state no one carried machine declares.
+
+    Three causes, told apart because each has its own move. A machine whose
+    recipe is not in the file declares nothing this engine can read, so its
+    state is refused naming that machine, with the move its own refusal
+    gives. Two carried machines declaring one name is the ambiguity section
+    16 forbids. And a state no carried machine declares at all names a
+    balance nothing in the file computes.
+    """
+    reference = record.node_id.partition(":")[2]
+    missing = without_recipe(document, reference)
+    if missing:
+        return NodeStatus(
+            record.node_id,
+            "refused",
+            (
+                f"this state is declared by the compiled rollforward "
+                f"{', '.join(missing)}, and {NO_RECIPE}"
+            ),
+            "16.1",
+        )
+    claiming = [
+        one.node_id
+        for one in records.values()
+        if one.kind == ROLLFORWARD_KIND
+        and declares(document, fingerprint_of(one.expr), reference)
+    ]
+    if len(claiming) > 1:
+        return NodeStatus(
+            record.node_id,
+            "refused",
+            (
+                f"this state has no unique declaring compilation: "
+                f"{len(claiming)} compiled rollforwards declare it "
+                f"({', '.join(claiming)}), so a read of it selects none of "
+                "them; give each machine distinct state names"
+            ),
+            "16.1",
+        )
+    return NodeStatus(
+        record.node_id,
+        "refused",
+        "no compiled rollforward in this file declares this state",
+        "16.1",
+    )
+
+
 def _machine_status(record: NodeRecord, document: Mapping[str, Any]) -> NodeStatus:
     """Return what this engine does with one compiled rollforward's own node.
 
     Read from the *body* and not from the call: the node's whole tree is the
     identifier and a fingerprint (§12.1), and everything that decides whether
-    a machine is inside 16.1's executable subset travels in the facet. Asked
+    a machine is inside 16.1's executable subset travels in the node's own
+    ``rollforward`` member. Asked
     here, so a machine this engine will not run refuses before the book is
     opened rather than half way through a trace.
     """
@@ -3045,13 +3694,7 @@ def _machine_status(record: NodeRecord, document: Mapping[str, Any]) -> NodeStat
     body = body_of(document, fingerprint)
     if body is None:
         return NodeStatus(
-            record.node_id,
-            "refused",
-            (
-                f"this artifact carries no machine under {fingerprint}, and a "
-                "fingerprint is an identity rather than a recipe"
-            ),
-            "16.1",
+            record.node_id, "refused", no_recipe(document, fingerprint), "16.1"
         )
     outside = outside_the_subset(body) or outside_the_types(body, record.read_dtypes)
     if outside is not None:
@@ -3105,8 +3748,10 @@ def _statuses_inside(
         # 12.1 says outright that the three doors carry the *compilation's*
         # own operand run rather than a call's argument list -- which is why
         # a running state stands among them, and why nothing here lowers one.
-        # What such a call can do is a fact about the machine in the facet,
-        # and the status above is read from there.
+        # What such a call can do is a fact about the machine on its node,
+        # and the status above is read from there. A product's door's arguments
+        # are its valuation's seeds and discount, which the product's
+        # inspection reads with the valuation they belong to.
         return found
     for argument in tree.get("args") or ():
         if isinstance(argument, dict):
@@ -3130,8 +3775,11 @@ def _worst(statuses: Sequence[NodeStatus], record: NodeRecord) -> NodeStatus:
 
 
 # What a tree refusal names where the reference producer answers the form:
-# Polars has a lowering this engine has not.
+# Polars has a lowering this engine has not. A node that is no column of the
+# model -- a product, a valuation struck inside the projection -- has no
+# column to keep out of the artifact, so its move is the engine alone.
 _ON_POLARS: Final = "run this model on Polars, or keep the column out of the artifact"
+_ON_POLARS_ALONE: Final = "run this model on Polars"
 
 
 def _refusal_from(status: NodeStatus, record: NodeRecord) -> Refusal:
@@ -3143,12 +3791,21 @@ def _refusal_from(status: NodeStatus, record: NodeRecord) -> Refusal:
     registration states instead (:attr:`Capability.refused_alike`), because
     sending a reader to an engine that refuses the same line is no move at all.
     """
+    on_polars = _ON_POLARS_ALONE if record.column is None else _ON_POLARS
+    if record.kind in (ROLLFORWARD_KIND, STATE_KIND) and NO_RECIPE in (
+        status.condition or ""
+    ):
+        # A machine the file names and does not carry -- and a state it
+        # declares -- has a second move besides Polars: the process that can
+        # reach the compilation can write the file again with the machine on
+        # its node.
+        on_polars = NO_RECIPE_MOVE
     return Refusal(
         group="tree",
         where=status.node_id,
         count=None,
         what=status.condition or "this engine has no lowering for it",
-        move=_move_alike(status, record, record.expr) or _ON_POLARS,
+        move=_move_alike(status, record, record.expr) or on_polars,
         clause=status.clause,
     )
 
@@ -3494,18 +4151,22 @@ def _host_widths(
     """Return each axis-sizing call's cell counts for one batch, as the host holds them.
 
     Cut from what preparation counted over the whole book, and keyed as it
-    keys them: by the node and the operation's name. **A key two calls of one
-    node share is left out.** Preparation keeps one count under such a key,
-    so it would stand for either call; handed to the wrong one it would be a
-    timeline the model never laid. A call left out reads its count back off
-    the device, which is slower and right. So does a sizing that refused,
-    which preparation never counted.
+    keys them: by the node and the operation's name. **A key two different
+    calls of one node share is left out.** Preparation keeps one count under
+    such a key, so it would stand for either call; handed to the wrong one it
+    would be a timeline the model never laid. A call left out reads its count
+    back off the device, which is slower and right. So does a sizing that
+    refused, which preparation never counted. The same call written twice is
+    one timeline: a reserve carries its discount's reading once per stream,
+    and the count stands for every one of them.
     """
-    keys = Counter(f"{node_id}/{call.name}" for node_id, call in sizing)
+    calls: dict[str, set[bytes]] = {}
+    for node_id, call in sizing:
+        calls.setdefault(f"{node_id}/{call.name}", set()).add(canonical_bytes(call))
     return {
         key: widths[key][rows]
-        for key, many in keys.items()
-        if many == 1 and key in widths
+        for key, written in calls.items()
+        if len(written) == 1 and key in widths
     }
 
 

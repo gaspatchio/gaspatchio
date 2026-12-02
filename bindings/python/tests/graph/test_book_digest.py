@@ -553,7 +553,7 @@ def test_the_reason_is_the_sentence_the_audit_view_writes() -> None:
     """The comparison page reads the two books by the same rule, in the same words.
 
     ``viewer/test/compare.test.ts`` holds the page to this exact sentence, so
-    a reviewer reading the page and one reading ``gspio diff`` read one text.
+    a reviewer reading the page and one reading ``gspio audit diff`` read one text.
     """
     written = build_artifact(fold(_claims_model(_BOOK)))
 

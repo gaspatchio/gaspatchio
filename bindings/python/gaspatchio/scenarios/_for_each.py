@@ -747,7 +747,7 @@ def refuse_a_door_model(model_fn: Callable[..., object]) -> None:
     """Refuse a shocks plan's model that still takes the plan's old door.
 
     A shocks plan runs the frame-only model the modeller reconciled -- the
-    ``main(af)`` ``gspio run-model`` runs -- and reaches its tables through
+    ``main(af)`` ``gspio run`` runs -- and reaches its tables through
     their reads. A function that requires ``tables`` or ``drivers`` keyword
     arguments was written to be handed them, which a shocks plan no longer
     does, so it is refused naming the move rather than called and left to

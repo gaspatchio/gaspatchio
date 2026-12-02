@@ -6,7 +6,7 @@
 
 ``af.smoker * 100.0`` computed a Float64 and the frame's schema stated
 ``Unknown`` for it -- Polars widens a Boolean beside an untyped decimal only
-when the frame runs -- so ``gspio calc-graph`` refused to export the model:
+when the frame runs -- so ``gspio audit export`` refused to export the model:
 "Column 'a' has type Unknown, which the calculation graph has no name for".
 The decimal is now held as the Float64 it was written as, which the answer
 already was, so the schema states the type and the record carries it.

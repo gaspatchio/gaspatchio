@@ -41,7 +41,7 @@ step is a declared operation.
 **Build a Polars expression only where no declared operation exists.** The template below
 builds `pl.Expr` and wraps it in `ExpressionProxy`. The same numbers come out, but a line
 written that way records as `engine_native`: it runs only on Polars, and so does every
-calculation that reads it — `af.graph.tiers()` names the line, and `gspio validate --engine jax`
+calculation that reads it — `af.graph.tiers()` names the line, and `gspio audit validate --engine jax`
 names it and every calculation that reads it. On a table read it is refused outright: the read would sit inside an expression
 the framework cannot see into, so the model's fingerprint would not move when the table did.
 Say so in the method's docstring when you take this route.
@@ -391,7 +391,7 @@ def main(af: ActuarialFrame, params=None) -> ActuarialFrame:
 **Important notes for local accessors:**
 - The `# noqa: F401` comment prevents ruff from stripping the "unused" import. The import IS used — it triggers registration as a side effect.
 - gspio puts the model's directory on `sys.path` while it imports the model file, so a helper beside the model, imported at the top of the model file, is found from any working directory; an import made first inside `main()` runs later and finds it only when you happen to run from the model's own directory — import helpers at the top.
-- Each local module the model imports is recorded in the audit file's `model.modules` with its sha256, and `gspio verify --model` checks it: an edited `my_accessors.py` reads `✗ modules differs`.
+- Each local module the model imports is recorded in the audit file's `model.modules` with its sha256, and `gspio audit verify --model` checks it: an edited `my_accessors.py` reads `✗ modules differs`.
 - If two local accessor files register the same namespace name, the second import will raise `ValueError`. Use unique namespace names.
 - Test with `uv run python3 -c "import my_accessors; print('OK')"` to verify importability.
 

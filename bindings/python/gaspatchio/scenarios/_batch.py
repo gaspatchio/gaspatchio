@@ -6,13 +6,20 @@
 
 from __future__ import annotations
 
+import re
 import threading
-from typing import TYPE_CHECKING, Literal
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import polars as pl
 import polars.selectors as cs
 
 from gaspatchio.errors import _handle_execution_error
+from gaspatchio.frame.lowering.artefacts import (
+    folding_a_batch,
+    has_state_graph_folds,
+)
+from gaspatchio.frame.lowering.state_graph_spec import STATE_GRAPH_PREFIX
 from gaspatchio.rollforward import _registry as _rollforward_registry
 from gaspatchio.scenarios._auto_batch import process_rss_bytes
 
@@ -61,26 +68,121 @@ def _safe_rss_bytes() -> int | None:
         return None
 
 
-def _measure_peak_delta(
+_CLEAR_REFS = Path("/proc/self/clear_refs")
+_STATUS = Path("/proc/self/status")
+_HIGH_WATER = re.compile(r"^VmHWM:\s+(\d+)\s+kB", re.MULTILINE)
+
+
+def _reset_high_water() -> bool:
+    """Set the kernel's record of this process's peak memory to what it holds now.
+
+    Linux keeps the most memory a process has held (``VmHWM``) and resets it
+    on writing ``5`` to ``/proc/self/clear_refs``. Elsewhere, or where the
+    write is refused, there is no record to reset and the peak is sampled.
+    """
+    try:
+        _CLEAR_REFS.write_text("5")
+    except OSError:
+        return False
+    return True
+
+
+def _high_water_bytes() -> int | None:
+    """Return the most memory this process has held since the last reset, or None."""
+    try:
+        found = _HIGH_WATER.search(_STATUS.read_text())
+    except OSError:
+        return None
+    return None if found is None else int(found.group(1)) * 1024
+
+
+class _Depth:
+    """How many measurements are under way in this process, under a lock.
+
+    The kernel keeps one record of the process's peak. A measurement inside
+    another -- a scenario fold a model runs inside a seed -- leaves it to
+    the outer one: reset there, it would leave the outer measurement only
+    what followed, called exact. The inner one samples.
+    """
+
+    def __init__(self) -> None:
+        """Start with none under way."""
+        self.depth = 0
+        self._lock = threading.Lock()
+
+    def __enter__(self) -> None:
+        """Hold the lock."""
+        self._lock.acquire()
+
+    def __exit__(self, *_exc: object) -> None:
+        """Let the lock go."""
+        self._lock.release()
+
+
+_NESTING = _Depth()
+
+
+class _Peak(NamedTuple):
+    """The most memory a piece of work held over what was held before it."""
+
+    bytes: int
+    exact: bool
+
+
+def _measure_peak(
     work: Callable[[], object],
     *,
     rss_reader: Callable[[], int | None] = _safe_rss_bytes,
     interval: float = 0.005,
-) -> int:
-    """Run ``work`` while sampling RSS; return peak-over-baseline in bytes.
+    reset_high_water: Callable[[], bool] = _reset_high_water,
+    read_high_water: Callable[[], int | None] = _high_water_bytes,
+) -> _Peak:
+    """Run ``work`` and return the most memory it held over the baseline.
 
-    The auto-probe needs the *transient* peak working set of a batch — the
-    spike Polars allocates during materialisation, which risks OOM — not the
-    steady-state RSS that lingers after those temporaries are freed. Reading
-    ``rss_after - rss_before`` misses that spike entirely (it is gone by the
-    time ``rss_after`` is read), so a background thread samples RSS during the
-    call and the maximum is returned.
+    The auto-probe needs the *transient* peak working set of a batch -- the
+    spike Polars allocates during materialisation, which risks OOM -- not
+    the steady state left once those temporaries are freed. Where the
+    kernel keeps the process's peak (Linux), it is reset before the work
+    and read after, and the peak is exact: a 200 MB spike freed between two
+    samples is still all there. A measurement inside another samples only,
+    and leaves the record to the outer one. A background thread samples RSS as well,
+    and is the only measure elsewhere; a sample can miss the top of a
+    spike, so a sampled peak says so (``exact`` False).
 
     Measurement must never abort a run: if RSS is unreadable (``None``), this
     returns 0 and the caller falls back to its noise floor.
     """
     before = rss_reader()
     peak = before if before is not None else 0
+    with _NESTING:
+        outermost = not _NESTING.depth
+        _NESTING.depth += 1
+    try:
+        return _measure_within(
+            work,
+            before=before,
+            peak=peak,
+            rss_reader=rss_reader,
+            interval=interval,
+            exact=outermost and reset_high_water(),
+            read_high_water=read_high_water,
+        )
+    finally:
+        with _NESTING:
+            _NESTING.depth -= 1
+
+
+def _measure_within(  # noqa: PLR0913 -- the measurement's parts, passed through
+    work: Callable[[], object],
+    *,
+    before: int | None,
+    peak: int,
+    rss_reader: Callable[[], int | None],
+    interval: float,
+    exact: bool,
+    read_high_water: Callable[[], int | None],
+) -> _Peak:
+    """Run ``work`` with RSS sampled; read the kernel's record after if ``exact``."""
     stop = threading.Event()
 
     def _sample() -> None:
@@ -102,9 +204,28 @@ def _measure_peak_delta(
     after = rss_reader()
     if after is not None and after > peak:
         peak = after
+    high_water = read_high_water() if exact else None
+    if high_water is not None and high_water > peak:
+        peak = high_water
     if before is None:
-        return 0
-    return max(0, peak - before)
+        return _Peak(0, exact=False)
+    return _Peak(max(0, peak - before), exact=high_water is not None)
+
+
+def _measure_peak_delta(
+    work: Callable[[], object],
+    *,
+    rss_reader: Callable[[], int | None] = _safe_rss_bytes,
+    interval: float = 0.005,
+    reset_high_water: Callable[[], bool] = _reset_high_water,
+) -> int:
+    """Return the bytes ``work`` peaked at over the baseline (`_measure_peak`)."""
+    return _measure_peak(
+        work,
+        rss_reader=rss_reader,
+        interval=interval,
+        reset_high_water=reset_high_water,
+    ).bytes
 
 
 def _without_working_columns(lazy: pl.LazyFrame, af: ActuarialFrame) -> pl.LazyFrame:
@@ -141,12 +262,18 @@ def _without_working_columns(lazy: pl.LazyFrame, af: ActuarialFrame) -> pl.LazyF
     rollforward, every later plan carries the drop, matching nothing and
     costing no schema resolve, but carried all the same. It is a plan node,
     not a resolve, which is the cost this helper exists to avoid.
+
+    A state graph's valuation folds into hidden columns of its own the same
+    way, under its own prefix, and comes off behind the same kind of guard: once
+    any valuation is laid out in the process.
     """
     held = af._retained_columns  # noqa: SLF001 -- the frame's own record
     if held:
         lazy = lazy.drop(held, strict=False)
     if _rollforward_registry.has_entries():
         lazy = lazy.drop(cs.starts_with(_rollforward_registry.HIDDEN_PREFIX))
+    if has_state_graph_folds():
+        lazy = lazy.drop(cs.starts_with(STATE_GRAPH_PREFIX))
     return lazy
 
 
@@ -199,7 +326,8 @@ def _collect_batch(
         msg = "model_fn returned an ActuarialFrame with no underlying frame."
         raise ValueError(msg)
     try:
-        return _collect_with_peak(_without_working_columns(lazy, af), engine=engine)
+        with folding_a_batch():
+            return _collect_with_peak(_without_working_columns(lazy, af), engine=engine)
     except Exception as error:
         _handle_execution_error(af, error)
         raise  # Preserve the original failure if a custom handler returns.

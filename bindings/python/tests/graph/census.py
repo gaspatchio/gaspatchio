@@ -412,6 +412,14 @@ ALLOWLIST: Final[dict[str, frozenset[str]]] = {
             # scan of the whole book per entry of the axis.
             "frame/graph/row_identity.py",
             "frame/graph/value_extractor.py",
+            # Not a model expression: the grade compares a run's finished
+            # values to an expected table -- reading the table a batch at a
+            # time, exploding the output's timelines, classifying each value
+            # and wording the report. No Col leaf, nothing a model writes.
+            "grading/_delivery.py",
+            "grading/_expected.py",
+            "grading/_report.py",
+            "grading/_rule.py",
             "runner.py",
             "scenarios/_aggregated.py",
             "scenarios/_aggregators.py",
@@ -430,6 +438,9 @@ ALLOWLIST: Final[dict[str, frozenset[str]]] = {
             # every value is missing, where Polars' own sum answers 0.0. It is
             # a driver reduction over the projected frame, not a model
             # expression, in the file already allowlisted for raw pl.col.
+            # The grade's measures over finished values (see raw_pl_col).
+            "grading/_expected.py",
+            "grading/_rule.py",
             "scenarios/_aggregators.py",
             "scenarios/shocks.py",
         }
@@ -824,6 +835,9 @@ EXPR_RETURNING_DEF_ALLOWLIST: Final[dict[str, frozenset[str]]] = {
     "frame/base.py": frozenset({"fill_series"}),
     "functions/conditional.py": frozenset({"otherwise", "then", "when"}),
     "mortality/_mortality_table.py": frozenset({"at"}),
+    "multistate/graph.py": frozenset(
+        {"at_entry", "cashflow", "held_reserve", "occupancy", "reserve", "time_in"}
+    ),
     "rollforward/_compiled.py": frozenset({"expr_for", "increment_for", "plugin_expr"}),
     "rollforward/_passes.py": frozenset({"lower"}),
     "rollforward/_registry.py": frozenset({"plugin_expr_for"}),
@@ -985,7 +999,11 @@ ALLOWLIST_CEILINGS: Final[dict[str, int]] = {
     # sum that answers null for a scenario with no values, where Polars' own
     # sum answers 0.0. A driver reduction, not a model expression, in a file
     # already listed for raw pl.col; no lowering exists for driver folds.
-    "ALLOWLIST": 34,
+    # 40: grading/_delivery.py, _expected.py, _report.py and _rule.py under
+    # raw_pl_col, _expected.py and _rule.py under raw_pl_when -- gspio
+    # grade's comparison of finished values to the expected table, which
+    # builds no model expression.
+    "ALLOWLIST": 40,
     # 120: assumptions/_api.py::fingerprint -- a table's public content
     # identity, the digest spec section 15 says the record carries. It
     # returns that string and builds no expression; it is listed only
@@ -998,7 +1016,21 @@ ALLOWLIST_CEILINGS: Final[dict[str, int]] = {
     # builds no expression; it is listed because every public name on the
     # af.graph accessor is.
     "ACCESSOR_METHOD_ALLOWLIST": 124,
-    "EXPR_RETURNING_DEF_ALLOWLIST": 113,
+    # 114, 115: multistate/graph.py::time_in and ::at_entry -- a state graph's
+    # two clock values, each returned as an expression proxy carrying its leaf
+    # (TimeIn, AtEntry) so that lookups, when() and arithmetic build trees over
+    # it. Neither lowers anything, and both are refused by name if assigned as
+    # a column of the frame.
+    # 116: multistate/graph.py::occupancy -- the expected lives in a state,
+    # returned as an expression proxy carrying its state_graph.occupancy call.
+    # It lowers nothing itself: the call's own lowering reads the product's
+    # fold, and assigning the column is what puts the fold on the frame.
+    # 117, 118, 119: multistate/graph.py::cashflow, ::held_reserve and ::reserve
+    # -- a product's payments valued on a frame, each returned as an expression
+    # proxy whose tree multiplies each stream's state_graph.cashflow,
+    # state_graph.held or state_graph.value0 call by the stream's amount. None
+    # lowers anything itself: each call's own lowering reads the fold.
+    "EXPR_RETURNING_DEF_ALLOWLIST": 119,
 }
 
 

@@ -1,7 +1,7 @@
 {
   "schema": "gaspatchio-engine-coverage/v0-preview.1",
   "engine": "jax",
-  "engine_version": "0.1.0rc3",
+  "engine_version": "0.1.0rc4",
   "operations": [
     {
       "identifier": "add",
@@ -402,7 +402,7 @@
     {
       "identifier": "projection.at_period",
       "status": "lowered",
-      "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per policy; relative_period a whole number; the boundary is that policy's own last period, not the grid's",
+      "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; relative_period a whole number; the boundary is that policy's own last period, not the grid's",
       "clause": "11.1.19"
     },
     {
@@ -420,13 +420,13 @@
     {
       "identifier": "projection.next_period",
       "status": "lowered",
-      "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per policy; the boundary is that policy's own last period, not the grid's",
+      "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; the boundary is that policy's own last period, not the grid's",
       "clause": "11.1.19"
     },
     {
       "identifier": "projection.previous_period",
       "status": "lowered",
-      "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per policy; the boundary is that policy's own last period, not the grid's",
+      "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; the boundary is that policy's own last period, not the grid's",
       "clause": "11.1.19"
     },
     {
@@ -574,6 +574,36 @@
       "clause": "11.1.12"
     },
     {
+      "identifier": "state_graph",
+      "status": "lowered",
+      "condition": "0 operands; fingerprint stated; schedule stated; bases stated; the product itself: its fold is the answer of a read of it, so this node is the axis those reads stand on and no calculation of its own",
+      "clause": "17.1"
+    },
+    {
+      "identifier": "state_graph.cashflow",
+      "status": "lowered",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "clause": "17.2"
+    },
+    {
+      "identifier": "state_graph.held",
+      "status": "lowered",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "clause": "17.2"
+    },
+    {
+      "identifier": "state_graph.occupancy",
+      "status": "lowered",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "clause": "17.1"
+    },
+    {
+      "identifier": "state_graph.value0",
+      "status": "lowered",
+      "condition": "answering one value per policy; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "clause": "17.2"
+    },
+    {
       "identifier": "str.to_date",
       "status": "lowered-off-trace",
       "condition": "operands are inputs or literals; 1 operand; operands carried as text; operands carrying one value per policy; strict=True; exact=True; format stated",
@@ -611,7 +641,7 @@
     }
   ],
   "counts": {
-    "lowered": 96,
+    "lowered": 101,
     "refused": 3,
     "lowered-off-trace": 2
   }

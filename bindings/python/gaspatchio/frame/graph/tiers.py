@@ -57,6 +57,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, assert_never
 
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     Call,
     Col,
@@ -64,6 +65,7 @@ from gaspatchio._semantic.ir import (
     Lit,
     OpNode,
     State,
+    TimeIn,
     WhenThen,
     walk,
 )
@@ -106,16 +108,17 @@ _CENSUS_ORDER: Final[tuple[OpTier, ...]] = tuple(
 # The kinds of node a document writes a tier on, because they are the kinds
 # that compute: every kind section 8 does not call a leaf. A calculation the
 # frame recorded and a compiled rollforward are the two this package writes.
-# A state graph and a nested valuation are the two payload sections section
-# 17 reserves, which no producer here writes and a document may still carry,
-# each with a tree of its own and a tier stated over it. A leaf -- an
+# A state graph, which this package writes for every product a model values,
+# and a nested valuation, which nothing here writes and a document may still
+# carry, are the two payload sections section 17 reserves, each with a tree of
+# its own and a tier stated over it. A leaf -- an
 # arriving column, a column nothing accounts for, a running state -- has
 # nothing to execute, and the document says so with a null tier.
 _KINDS_THAT_COMPUTE: Final[frozenset[str]] = frozenset(
     {
         NodeType.COMPUTED.value,
         NodeType.ROLLFORWARD.value,
-        "state_graph",
+        NodeType.STATE_GRAPH.value,
         "nested_valuation",
     }
 )
@@ -245,7 +248,7 @@ def _census_of(tiered: Iterable[tuple[NodeId, object]]) -> TierCensus:
                 f"every calculation carries one of {', '.join(_CENSUS_ORDER)}. "
                 "Counting it nowhere would understate the model, and counting "
                 "it anywhere would be a guess. Check the document with gspio "
-                "validate, which names every field that departs from the format."
+                "audit validate, which names every field that departs from the format."
             )
             raise ValueError(msg)
         at[tier].append(node_id)
@@ -279,13 +282,15 @@ def _census_of_document(nodes: Iterable[Mapping[str, Any]]) -> TierCensus:
 def _tier_reached(node: OpNode) -> OpTier:
     """Return the tier this one node reaches, its children left to the walk.
 
-    A conditional and the three leaves that name no operation -- a column
-    reference, a literal, a running rollforward state -- are ``core``: each
-    is a node the byte grammar tags in its own right rather than an
-    operation an implementation would have to be told about separately.
+    A conditional and the five leaves that name no operation -- a column
+    reference, a literal, a running rollforward state, and a state graph's
+    two clock leaves -- are ``core``: each is a node the format names in its
+    own right (the byte grammar tags all but the clock leaves, which section
+    17's payload names) rather than an operation an implementation would
+    have to be told about separately.
 
-    The final case is unreachable for any real node; it exists so that an
-    eighth node type added to the union without a decision about what it
+    The final case is unreachable for any real node; it exists so that a
+    tenth node type added to the union without a decision about what it
     costs to execute fails the type checkers rather than silently
     defaulting to the strongest claim.
     """
@@ -296,7 +301,7 @@ def _tier_reached(node: OpNode) -> OpTier:
             return TIERS.get(op, "opaque")
         case Call(name=name):
             return TIERS.get(name, "opaque")
-        case Col() | Lit() | State() | WhenThen():
+        case Col() | Lit() | State() | TimeIn() | AtEntry() | WhenThen():
             return "core"
         case _ as unreachable:
             assert_never(unreachable)

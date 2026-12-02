@@ -23,6 +23,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+# Script mode under -I omits its directory from sys.path. Add only this
+# reader's own directory; no producer package is imported or discovered.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from masking import masked
+
 
 def varint(value: int) -> bytes:
     result = bytearray()
@@ -131,59 +137,6 @@ def conditional(
 
 def stamp(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
-
-
-# 12.6's content attributes: the ones whose value names a value object's
-# content, by the identifier carrying them. Each is replaced by the text
-# "masked", whatever it held, a null included; nothing else in a tree moves.
-_MASKED_BY_NAME: dict[str, tuple[str, ...]] = {
-    "lookup": ("table_fingerprint",),
-    "join": ("right_fingerprint",),
-    "mortality.at": ("mortality", "table_fingerprint"),
-    "injected": ("content", "origin"),
-}
-
-
-def masked_attributes(name: str, attrs: dict[str, Any]) -> set[str]:
-    """Return the keys of a call's attributes that 12.6 masks."""
-    if name in _MASKED_BY_NAME:
-        return set(_MASKED_BY_NAME[name])
-    if name == "projection_set":
-        # The start and the frequency are the schedule's own content written
-        # out again, so they go with its digest -- only on a call carrying it.
-        restated = {"start", "frequency"} if "schedule_source_sha" in attrs else set()
-        return {"schedule_source_sha", *restated}
-    families = (
-        (("curve.",), "curve"),
-        (("schedule.", "projection_frame.", "rollforward."), "schedule"),
-    )
-    hidden = {key for prefixes, key in families if name.startswith(prefixes)}
-    return hidden | ({"schedule"} if name == "rollforward" else set())
-
-
-def masked(tree: dict[str, Any]) -> dict[str, Any]:
-    """Return the tree with every content attribute's value replaced by "masked"."""
-    kind = tree["op"]
-    if kind == "binop":
-        return {**tree, "left": masked(tree["left"]), "right": masked(tree["right"])}
-    if kind == "when_then":
-        return {
-            **tree,
-            **{key: masked(tree[key]) for key in ("cond", "then", "otherwise")},
-        }
-    if kind == "call":
-        hidden = masked_attributes(tree["name"], tree["attrs"])
-        return {
-            **tree,
-            "args": [masked(arg) for arg in tree["args"]],
-            # A key the call does not carry stays absent: whether a
-            # conditional key is present at all is part of the tree.
-            "attrs": {
-                key: "masked" if key in hidden else value
-                for key, value in tree["attrs"].items()
-            },
-        }
-    return tree
 
 
 def corpus_trees() -> dict[str, dict[str, Any]]:

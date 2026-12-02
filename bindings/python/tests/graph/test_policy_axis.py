@@ -11,9 +11,8 @@ having one.
 **A single-policy document is what it always was.** Every enrichment field is
 the value itself rather than an array of one, so a consumer written against
 the edition before the axis reads it unchanged. That is checked here by
-exporting one policy two ways -- the older ``--policy-id`` spelling and the
-newer ``--policies`` one -- and holding the two documents to each other field
-by field.
+exporting one policy two ways -- a bare id and the same id behind ``id:`` --
+and holding the two documents to each other field by field.
 
 **A selection says what it selected, and refuses what it cannot select
 honestly.** Each refusal below has a test that reads the sentence and not
@@ -143,10 +142,10 @@ def _advised_filter(said: str) -> str:
 
 
 def _export(model: Path, out: Path, *extra: str) -> Any:  # noqa: ANN401 -- the runner's own result
-    """Run ``calc-graph`` over the awkward book and return the runner result."""
+    """Run ``audit export`` over the awkward book and return the runner result."""
     return runner.invoke(
         app,
-        ["calc-graph", str(model), str(_BOOK), "-o", str(out), *extra],
+        ["audit", "export", str(model), str(_BOOK), "-o", str(out), *extra],
     )
 
 
@@ -384,16 +383,16 @@ def test_a_spread_walks_the_ordered_book_at_even_spacing() -> None:
 def test_one_policy_is_written_exactly_as_it_was_before_the_axis(
     model: Path, tmp_path: Path
 ) -> None:
-    """The older spelling and the newer one produce the same document.
+    """A bare id and the same id behind ``id:`` produce the same document.
 
-    ``--policy-id 7`` is ``--policies 7``, and the enrichment on every node
+    ``--policies 7`` is ``--policies id:7``, and the enrichment on every node
     is the value itself rather than an array of one. Everything but the
     three fields that cannot be equal -- when it was written, and the two
     digests over that -- is held byte for byte.
     """
     old = tmp_path / "old.json"
     new = tmp_path / "new.json"
-    assert _export(model, old, "--policy-id", "POL-000343").exit_code == 0
+    assert _export(model, old, "--policies", "id:POL-000343").exit_code == 0
     assert _export(model, new, "--policies", "POL-000343").exit_code == 0
 
     before = json.loads(old.read_text())
@@ -486,7 +485,9 @@ def test_a_document_over_the_ceiling_names_its_weight_and_the_flag(
     out = tmp_path / "graph.json"
     result = _export(model, out, "--policies", "all", "--max-size", "1024")
 
-    assert result.exit_code == 3
+    # No answer, not "nothing selected": the policies are in the book, and it
+    # is the file they would make that is over the limit (GSP-264).
+    assert result.exit_code == 2
     assert "--max-size" in result.output
     assert "1,024 bytes" in result.output
     assert not out.exists()
@@ -513,14 +514,12 @@ def test_a_selection_never_narrows_the_model_run(model: Path, tmp_path: Path) ->
             tmp_path / "a.json",
             "--policies",
             ":2",
-            "--output-file",
+            "--results",
             str(selected),
         ).exit_code
         == 0
     )
-    assert (
-        _export(model, tmp_path / "b.json", "--output-file", str(whole)).exit_code == 0
-    )
+    assert _export(model, tmp_path / "b.json", "--results", str(whole)).exit_code == 0
 
     assert pl.read_parquet(selected).height == len(_IDS)
     assert pl.read_parquet(whole).height == len(_IDS)

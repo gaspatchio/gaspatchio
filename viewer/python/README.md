@@ -1,6 +1,6 @@
 # gaspatchio-viewer
 
-The built page behind `gspio calc-graph model.py points.parquet --html out.html`.
+The built page behind `gspio audit export model.py points.parquet --html out.html`.
 
 One artifact in, one HTML file out: bundle, styles, three font faces and the
 soup can, all inside the file. The page fetches nothing, computes nothing and

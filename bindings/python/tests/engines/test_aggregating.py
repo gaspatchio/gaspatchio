@@ -4,7 +4,7 @@
 
 """Folding on a second engine: the seam, the two doors, and what they leave behind.
 
-``run_aggregated(engine=...)`` and ``gspio run-artifact --aggregate`` hand the
+``run_aggregated(engine=...)`` and ``gspio audit run --aggregate`` hand the
 executable artifact, the book and the caller's own aggregators to an engine
 that folds. Every test here runs with no engine installed -- a stub
 stands in for one -- because what is under test is the door: what the engine
@@ -522,7 +522,7 @@ def test_over_names_columns_and_nothing_else() -> None:
 
 
 # ---------------------------------------------------------------------------
-# The file door: gspio run-artifact --aggregate
+# The file door: gspio audit run --aggregate
 # ---------------------------------------------------------------------------
 
 
@@ -562,14 +562,15 @@ def test_the_file_door_writes_the_totals_and_the_record_that_places_them(
     finished = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
             "folding",
             "--aggregate",
             str(spec),
-            "--results",
+            "--output",
             str(out),
         ],
     )
@@ -600,7 +601,8 @@ def test_the_file_door_refuses_rows_and_totals_asked_for_together(
     finished = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
@@ -624,14 +626,15 @@ def test_the_file_door_refuses_an_engine_that_cannot_fold_and_prints_why(
     finished = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
             "running",
             "--aggregate",
             str(spec),
-            "--results",
+            "--output",
             str(out),
         ],
     )
@@ -667,7 +670,8 @@ def test_the_file_door_refuses_a_spec_it_cannot_read(
     finished = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
@@ -694,14 +698,15 @@ def test_the_file_door_guards_an_inception_aligned_artifact_as_the_frame_does(
     artifact.write_text(json.dumps(document))
     spec = _spec(tmp_path, [{"alias": "bel", "kind": "Sum", "column": "pv"}])
     common = [
-        "run-artifact",
+        "audit",
+        "run",
         str(artifact),
         str(book),
         "--engine",
         "folding",
         "--aggregate",
         str(spec),
-        "--results",
+        "--output",
         str(tmp_path / "totals.json"),
     ]
 
@@ -737,14 +742,15 @@ def test_the_file_door_refuses_an_inception_aligned_artifact_that_never_reads_it
     finished = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
             "folding",
             "--aggregate",
             str(spec),
-            "--results",
+            "--output",
             str(tmp_path / "totals.json"),
         ],
     )
@@ -759,14 +765,15 @@ def test_align_without_aggregate_is_a_usage_error(tmp_path: Path) -> None:
     finished = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
             "folding",
             "--align",
             "duration",
-            "--results",
+            "--output",
             str(tmp_path / "rows.parquet"),
         ],
     )

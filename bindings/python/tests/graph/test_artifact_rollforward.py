@@ -39,6 +39,7 @@ from gaspatchio.frame.graph.graph_builder import CalcGraph
 from gaspatchio.frame.graph.graph_models import (
     ROLLFORWARD_NAMESPACE,
     ROLLFORWARD_OPERATIONS,
+    STATE_GRAPH_NAMESPACE,
     STATE_NAMESPACE,
 )
 from gaspatchio.frame.graph.validate import validate_artifact
@@ -488,15 +489,17 @@ def test_no_node_reads_nothing_while_its_formula_names_a_reference(
     params=[
         f"{STATE_NAMESPACE}fund_value@eop",
         f"{ROLLFORWARD_NAMESPACE}7be2aa108f31",
+        f"{STATE_GRAPH_NAMESPACE}4f0c9d2e81ab",
     ],
-    ids=["state", "rollforward"],
+    ids=["state", "rollforward", "state_graph"],
 )
 def reserved(request: pytest.FixtureRequest) -> str:
     """Return a column name in each reserved namespace, spelled as the format does.
 
-    One of each, because the rule is the namespace's and not one namespace's:
-    a producer that guarded ``state:`` and let ``rollforward:`` through would
-    be enforcing half a sentence of section 8.1.
+    One of each node namespace, because the rule is the namespace's and not
+    one namespace's: a producer that guarded ``state:`` and let
+    ``rollforward:`` or ``state_graph:`` through would be enforcing part of a
+    sentence of section 8.1.
     """
     return str(request.param)
 
@@ -1285,6 +1288,78 @@ def test_a_column_naming_a_balance_the_compilation_does_not_carry_is_refused(
     assert "'surrender_value'" in finding.message
 
 
+def test_a_balance_naming_a_stream_is_refused(
+    multistate_ratchet: dict[str, Any],
+) -> None:
+    """A stream is a state graph's; a rollforward's balance names its state alone."""
+    document = copy.deepcopy(multistate_ratchet)
+    _node(document, "gmdb@1")["extracts"]["payment"] = "benefit"
+
+    result = validate_artifact(document)
+
+    assert not result.ok
+    (finding,) = [
+        found
+        for found in result.findings
+        if found.section == "semantic" and "names the stream" in found.message
+    ]
+    assert finding.where == "gmdb@1"
+    assert "'benefit'" in finding.message
+
+
+def test_a_balance_naming_a_product_s_quantity_is_refused(
+    multistate_ratchet: dict[str, Any],
+) -> None:
+    """Only a declared product's quantities are named; a rollforward is no product."""
+    document = copy.deepcopy(multistate_ratchet)
+    _node(document, "gmdb@1")["extracts"]["quantity"] = "held"
+
+    result = validate_artifact(document)
+
+    assert not result.ok
+    (finding,) = [
+        found
+        for found in result.findings
+        if found.section == "semantic" and "not a declared state graph" in found.message
+    ]
+    assert finding.where == "gmdb@1"
+    assert "the quantity 'held'" in finding.message
+
+
+def test_a_column_naming_no_balance_of_a_compilation_is_refused(
+    multistate_ratchet: dict[str, Any],
+) -> None:
+    """A record with no state says nothing of which balance came back: it is read."""
+    document = copy.deepcopy(multistate_ratchet)
+    del _node(document, "gmdb@1")["extracts"]["state"]
+
+    result = validate_artifact(document)
+
+    assert not result.ok
+    (finding,) = [
+        found
+        for found in result.findings
+        if found.section == "semantic" and "names no balance" in found.message
+    ]
+    assert finding.where == "gmdb@1"
+
+
+def test_a_column_naming_no_balance_and_not_reading_the_compilation_prints_no_none(
+    multistate_ratchet: dict[str, Any],
+) -> None:
+    document = copy.deepcopy(multistate_ratchet)
+    node = _node(document, "gmdb@1")
+    node["reads"].remove(node["extracts"]["compilation"])
+    del node["extracts"]["state"]
+
+    result = validate_artifact(document)
+
+    said = [f.message for f in result.findings if "is not among" in f.message]
+    assert said
+    assert "materialises a running balance of" in said[0]
+    assert "None" not in said[0]
+
+
 def test_a_compilation_that_declares_no_states_is_checked_against_nothing(
     multistate_ratchet: dict[str, Any],
 ) -> None:
@@ -1567,11 +1642,12 @@ _PATTERNS = Path(gaspatchio.__file__).parent / "tutorials/patterns/rollforward-p
 
 
 def _exported(model: str, points: str, out: Path, *extra: str) -> dict[str, Any]:
-    """Run ``calc-graph`` over one shipped pattern and return its document."""
+    """Run ``audit export`` over one shipped pattern and return its document."""
     result = CliRunner().invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(_PATTERNS / model),
             str(_PATTERNS / points),
             "-o",

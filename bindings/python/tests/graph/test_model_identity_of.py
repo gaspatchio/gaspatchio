@@ -4,7 +4,7 @@
 
 """The version block a Python export writes, filled in from the model file.
 
-``gspio calc-graph`` has always said which model an audit file is an account
+``gspio audit export`` has always said which model an audit file is an account
 of: the file, its bytes, the revision it sat at and the policy data it was
 run over. A model exported from Python said none of it unless the caller
 built the block by hand, so the audit file a notebook wrote carried a block of
@@ -98,10 +98,10 @@ def _exported_from_python(model: Path, points: Path) -> dict[str, Any]:
 def _exported_from_the_command_line(
     model: Path, points: Path, out: Path, *options: str
 ) -> dict[str, Any]:
-    """Export the same model through ``gspio calc-graph`` and read it back."""
+    """Export the same model through ``gspio audit export`` and read it back."""
     out.parent.mkdir(parents=True, exist_ok=True)
     result = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(out), *options]
+        app, ["audit", "export", str(model), str(points), "-o", str(out), *options]
     )
     assert result.exit_code == 0, result.output
     return cast("dict[str, Any]", json.loads(out.read_text()))
@@ -180,7 +180,7 @@ def test_a_named_file_that_is_not_there_is_refused_by_name(
     """A typo is not a run that wrote no file, and the block must not say it was.
 
     Left out, ``results`` says the run wrote no results file at all -- and a
-    reader who then runs ``gspio verify`` is told to name the very file the
+    reader who then runs ``gspio audit verify`` is told to name the very file the
     caller did name.
     """
     model = tmp_path / "project" / "model.py"

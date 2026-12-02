@@ -8,13 +8,13 @@ A scenario run's sidecar states the library its numbers passed through --
 core and extension versions, the extension's digest, Polars, Python, the
 platform, ddsketch -- and those strings name one desk's build. A sidecar
 committed as a golden therefore moved with whoever regenerated it, and
-``gspio calc-graph --no-versions`` withheld the versions in the document
+``gspio audit export --no-versions`` withheld the versions in the document
 while the run's own record, written by the same command, went on stating
 them. A committed golden must never carry a string that moves with the
 machine that wrote it, so the record takes section 6.1's withheld form on
 the same switch the document does: ``versions="withheld"`` on
 ``ScenarioRun.run`` and ``run_aggregated``, and ``--no-versions`` through
-``calc-graph --scenarios``. It is never the default.
+``audit export --scenarios``. It is never the default.
 """
 
 from __future__ import annotations
@@ -197,7 +197,8 @@ def test_calc_graph_withholds_in_both_records_of_a_run(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "sidecar_versions_model.py"),
             str(book),
             "-o",

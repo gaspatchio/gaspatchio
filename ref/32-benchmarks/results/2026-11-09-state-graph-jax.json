@@ -1,0 +1,2238 @@
+{
+  "date": "2026-11-09",
+  "environment": {
+    "backend": "cpu",
+    "device_kinds": [
+      "cpu"
+    ],
+    "x64": true,
+    "jax": "0.11.2",
+    "jaxlib": "0.11.2",
+    "polars": "1.42.1",
+    "python": "3.13.14",
+    "extension_sha256_16": "025fe3c1d911059e",
+    "core_extension_sha256_16": "025fe3c1d911059e",
+    "core_imported_from": "the checkout",
+    "core_venv": "bindings/python/.venv",
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+    "cpu_count": 4,
+    "xla_flags": "",
+    "preallocate": "",
+    "commit": "not recorded",
+    "dirty": false,
+    "probe_sha256_16": "efd184eccc8313b9"
+  },
+  "rows": [
+    {
+      "key": "simple:24:1000",
+      "book": "simple",
+      "grid": 24,
+      "grid_label": "24",
+      "policies": 1000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          0.63134765625,
+          0.5029296875,
+          1.2548828125
+        ],
+        "load_after": [
+          0.71533203125,
+          0.53564453125,
+          1.24072265625
+        ]
+      },
+      "cohorts": 36,
+      "policy_months": 272128,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 7,
+        "seconds_compiling": 7.228,
+        "seconds_loading": 0,
+        "seconds_in_programs": 7.228,
+        "from_compiler": 7,
+        "from_persistent_cache": 0,
+        "pass_s": 12.264,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 280,
+            "batch_policies": 280,
+            "batches": 1,
+            "bytes_per_policy": 610853,
+            "bytes_per_policy_sized": 610853,
+            "width": 25,
+            "cells_per_row": 9025,
+            "one_history_mb": 0.06885528564453125
+          },
+          {
+            "bucket": 480,
+            "group_policies": 286,
+            "batch_policies": 286,
+            "batches": 1,
+            "bytes_per_policy": 814884,
+            "bytes_per_policy_sized": 814884,
+            "width": 25,
+            "cells_per_row": 12025,
+            "one_history_mb": 0.09174346923828125
+          },
+          {
+            "bucket": 240,
+            "group_policies": 130,
+            "batch_policies": 130,
+            "batches": 1,
+            "bytes_per_policy": 407557,
+            "bytes_per_policy_sized": 407557,
+            "width": 25,
+            "cells_per_row": 6025,
+            "one_history_mb": 0.04596710205078125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 51,
+            "batch_policies": 51,
+            "batches": 1,
+            "bytes_per_policy": 139717,
+            "bytes_per_policy_sized": 139717,
+            "width": 25,
+            "cells_per_row": 2125,
+            "one_history_mb": 0.01621246337890625
+          },
+          {
+            "bucket": 120,
+            "group_policies": 93,
+            "batch_policies": 93,
+            "batches": 1,
+            "bytes_per_policy": 202795,
+            "bytes_per_policy_sized": 202795,
+            "width": 25,
+            "cells_per_row": 3025,
+            "one_history_mb": 0.02307891845703125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 135,
+            "batch_policies": 135,
+            "batches": 1,
+            "bytes_per_policy": 304798,
+            "bytes_per_policy_sized": 304798,
+            "width": 25,
+            "cells_per_row": 4525,
+            "one_history_mb": 0.03452301025390625
+          },
+          {
+            "bucket": 600,
+            "group_policies": 25,
+            "batch_policies": 25,
+            "batches": 1,
+            "bytes_per_policy": 1018987,
+            "bytes_per_policy_sized": 1018987,
+            "width": 25,
+            "cells_per_row": 15025,
+            "one_history_mb": 0.11463165283203125
+          }
+        ],
+        "peak_rss_mb": 760.6,
+        "device_peak_mb": null,
+        "process_s": 13.549,
+        "process_peak_rss_mb": 760.6
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 7,
+        "seconds_compiling": 0,
+        "seconds_loading": 0.653,
+        "seconds_in_programs": 0.653,
+        "from_compiler": 0,
+        "from_persistent_cache": 7,
+        "pass_s": 2.738,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 280,
+            "batch_policies": 280,
+            "batches": 1,
+            "bytes_per_policy": 610853,
+            "bytes_per_policy_sized": 610853,
+            "width": 25,
+            "cells_per_row": 9025,
+            "one_history_mb": 0.06885528564453125
+          },
+          {
+            "bucket": 480,
+            "group_policies": 286,
+            "batch_policies": 286,
+            "batches": 1,
+            "bytes_per_policy": 814884,
+            "bytes_per_policy_sized": 814884,
+            "width": 25,
+            "cells_per_row": 12025,
+            "one_history_mb": 0.09174346923828125
+          },
+          {
+            "bucket": 240,
+            "group_policies": 130,
+            "batch_policies": 130,
+            "batches": 1,
+            "bytes_per_policy": 407557,
+            "bytes_per_policy_sized": 407557,
+            "width": 25,
+            "cells_per_row": 6025,
+            "one_history_mb": 0.04596710205078125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 51,
+            "batch_policies": 51,
+            "batches": 1,
+            "bytes_per_policy": 139717,
+            "bytes_per_policy_sized": 139717,
+            "width": 25,
+            "cells_per_row": 2125,
+            "one_history_mb": 0.01621246337890625
+          },
+          {
+            "bucket": 120,
+            "group_policies": 93,
+            "batch_policies": 93,
+            "batches": 1,
+            "bytes_per_policy": 202795,
+            "bytes_per_policy_sized": 202795,
+            "width": 25,
+            "cells_per_row": 3025,
+            "one_history_mb": 0.02307891845703125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 135,
+            "batch_policies": 135,
+            "batches": 1,
+            "bytes_per_policy": 304798,
+            "bytes_per_policy_sized": 304798,
+            "width": 25,
+            "cells_per_row": 4525,
+            "one_history_mb": 0.03452301025390625
+          },
+          {
+            "bucket": 600,
+            "group_policies": 25,
+            "batch_policies": 25,
+            "batches": 1,
+            "bytes_per_policy": 1018987,
+            "bytes_per_policy_sized": 1018987,
+            "width": 25,
+            "cells_per_row": 15025,
+            "one_history_mb": 0.11463165283203125
+          }
+        ],
+        "peak_rss_mb": 694.5,
+        "device_peak_mb": null,
+        "process_s": 3.859,
+        "process_peak_rss_mb": 694.5
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.005369,
+        "warm_runs_s": [
+          0.008694,
+          0.01137,
+          0.005295,
+          0.005194,
+          0.005369
+        ],
+        "warm_batch_policies": 25,
+        "warm_bucket": 600,
+        "region_s": 2.44,
+        "region_loading_s": 0.528,
+        "region_net_s": 1.912,
+        "region_batches": 7,
+        "peak_rss_mb": 822.2,
+        "device_peak_mb": null,
+        "process_s": 3.958,
+        "process_peak_rss_mb": 822.2
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 815.7,
+        "device_peak_mb": null,
+        "process_s": 4.211,
+        "process_peak_rss_mb": 815.7,
+        "wall_s": 4.211
+      },
+      "polars": {
+        "wall_s": 0.802,
+        "wall_peak_rss_mb": 233.4,
+        "k": 36,
+        "fold_s": 0.0590530950576067,
+        "model_s": 0.07903293997514993,
+        "collect_s": 0.07136393000837415,
+        "fold_peak_rss_mb": 238.1,
+        "anchor_gaps": {
+          "dlr": 1.2264108149434536e-16,
+          "benefit": 1.2053413277331363e-16
+        }
+      },
+      "agreement": {
+        "outcome": "measured",
+        "policies": 1000,
+        "lines": 11,
+        "worst_ratio": 0.0,
+        "worst_node": "benefit_outgo@1",
+        "verdict": "agree",
+        "missing": [],
+        "same_inputs": true,
+        "disagreeing": [],
+        "band": 1e-12,
+        "negative_zeros": 0,
+        "negative_zeros_by_column": {},
+        "device_peak_mb": null,
+        "process_s": 4.111,
+        "process_peak_rss_mb": 797.8
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "simple:24:10000",
+      "book": "simple",
+      "grid": 24,
+      "grid_label": "24",
+      "policies": 10000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          0.71533203125,
+          0.53564453125,
+          1.24072265625
+        ],
+        "load_after": [
+          1.32958984375,
+          0.763671875,
+          1.271484375
+        ]
+      },
+      "cohorts": 36,
+      "policy_months": 2725396,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 11,
+        "seconds_compiling": 20.18,
+        "seconds_loading": 0,
+        "seconds_in_programs": 20.18,
+        "from_compiler": 11,
+        "from_persistent_cache": 0,
+        "pass_s": 28.284,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 2781,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 610849,
+            "bytes_per_policy_sized": 744711,
+            "width": 25,
+            "cells_per_row": 9025,
+            "one_history_mb": 0.06885528564453125
+          },
+          {
+            "bucket": 480,
+            "group_policies": 2822,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 814877,
+            "bytes_per_policy_sized": 993487,
+            "width": 25,
+            "cells_per_row": 12025,
+            "one_history_mb": 0.09174346923828125
+          },
+          {
+            "bucket": 240,
+            "group_policies": 1378,
+            "batch_policies": 1378,
+            "batches": 1,
+            "bytes_per_policy": 407541,
+            "bytes_per_policy_sized": 407541,
+            "width": 25,
+            "cells_per_row": 6025,
+            "one_history_mb": 0.04596710205078125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 529,
+            "batch_policies": 529,
+            "batches": 1,
+            "bytes_per_policy": 139663,
+            "bytes_per_policy_sized": 139663,
+            "width": 25,
+            "cells_per_row": 2125,
+            "one_history_mb": 0.01621246337890625
+          },
+          {
+            "bucket": 120,
+            "group_policies": 865,
+            "batch_policies": 865,
+            "batches": 1,
+            "bytes_per_policy": 202774,
+            "bytes_per_policy_sized": 202774,
+            "width": 25,
+            "cells_per_row": 3025,
+            "one_history_mb": 0.02307891845703125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 1341,
+            "batch_policies": 1341,
+            "batches": 1,
+            "bytes_per_policy": 304783,
+            "bytes_per_policy_sized": 304783,
+            "width": 25,
+            "cells_per_row": 4525,
+            "one_history_mb": 0.03452301025390625
+          },
+          {
+            "bucket": 600,
+            "group_policies": 284,
+            "batch_policies": 284,
+            "batches": 1,
+            "bytes_per_policy": 1018912,
+            "bytes_per_policy_sized": 1018912,
+            "width": 25,
+            "cells_per_row": 15025,
+            "one_history_mb": 0.11463165283203125
+          }
+        ],
+        "peak_rss_mb": 1560.7,
+        "device_peak_mb": null,
+        "process_s": 29.653,
+        "process_peak_rss_mb": 1560.7
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 11,
+        "seconds_compiling": 0,
+        "seconds_loading": 2.851,
+        "seconds_in_programs": 2.851,
+        "from_compiler": 0,
+        "from_persistent_cache": 11,
+        "pass_s": 6.544,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 2781,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 610849,
+            "bytes_per_policy_sized": 744711,
+            "width": 25,
+            "cells_per_row": 9025,
+            "one_history_mb": 0.06885528564453125
+          },
+          {
+            "bucket": 480,
+            "group_policies": 2822,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 814877,
+            "bytes_per_policy_sized": 993487,
+            "width": 25,
+            "cells_per_row": 12025,
+            "one_history_mb": 0.09174346923828125
+          },
+          {
+            "bucket": 240,
+            "group_policies": 1378,
+            "batch_policies": 1378,
+            "batches": 1,
+            "bytes_per_policy": 407541,
+            "bytes_per_policy_sized": 407541,
+            "width": 25,
+            "cells_per_row": 6025,
+            "one_history_mb": 0.04596710205078125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 529,
+            "batch_policies": 529,
+            "batches": 1,
+            "bytes_per_policy": 139663,
+            "bytes_per_policy_sized": 139663,
+            "width": 25,
+            "cells_per_row": 2125,
+            "one_history_mb": 0.01621246337890625
+          },
+          {
+            "bucket": 120,
+            "group_policies": 865,
+            "batch_policies": 865,
+            "batches": 1,
+            "bytes_per_policy": 202774,
+            "bytes_per_policy_sized": 202774,
+            "width": 25,
+            "cells_per_row": 3025,
+            "one_history_mb": 0.02307891845703125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 1341,
+            "batch_policies": 1341,
+            "batches": 1,
+            "bytes_per_policy": 304783,
+            "bytes_per_policy_sized": 304783,
+            "width": 25,
+            "cells_per_row": 4525,
+            "one_history_mb": 0.03452301025390625
+          },
+          {
+            "bucket": 600,
+            "group_policies": 284,
+            "batch_policies": 284,
+            "batches": 1,
+            "bytes_per_policy": 1018912,
+            "bytes_per_policy_sized": 1018912,
+            "width": 25,
+            "cells_per_row": 15025,
+            "one_history_mb": 0.11463165283203125
+          }
+        ],
+        "peak_rss_mb": 1866.1,
+        "device_peak_mb": null,
+        "process_s": 7.867,
+        "process_peak_rss_mb": 1866.1
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.131305,
+        "warm_runs_s": [
+          0.11128,
+          0.133632,
+          0.131305,
+          0.130671,
+          0.132789
+        ],
+        "warm_batch_policies": 284,
+        "warm_bucket": 600,
+        "region_s": 8.166,
+        "region_loading_s": 2.602,
+        "region_net_s": 5.564,
+        "region_batches": 11,
+        "peak_rss_mb": 2156.9,
+        "device_peak_mb": null,
+        "process_s": 10.691,
+        "process_peak_rss_mb": 2156.9
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 2088.8,
+        "device_peak_mb": null,
+        "process_s": 10.285,
+        "process_peak_rss_mb": 2088.8,
+        "wall_s": 10.285
+      },
+      "polars": {
+        "wall_s": 1.154,
+        "wall_peak_rss_mb": 565.1,
+        "k": 36,
+        "fold_s": 0.061096215969882905,
+        "model_s": 0.16247531794942915,
+        "collect_s": 0.15451644000131637,
+        "fold_peak_rss_mb": 616.6,
+        "anchor_gaps": {
+          "dlr": 0.0,
+          "benefit": 1.9036348135732942e-16
+        }
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "simple:24:100000",
+      "book": "simple",
+      "grid": 24,
+      "grid_label": "24",
+      "policies": 100000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          1.32958984375,
+          0.763671875,
+          1.271484375
+        ],
+        "load_after": [
+          2.140625,
+          1.40185546875,
+          1.4326171875
+        ]
+      },
+      "cohorts": 36,
+      "policy_months": 27100828,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 21,
+        "seconds_compiling": 38.378,
+        "seconds_loading": 0,
+        "seconds_in_programs": 38.378,
+        "from_compiler": 21,
+        "from_persistent_cache": 0,
+        "pass_s": 54.762,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 27911,
+            "batch_policies": 1024,
+            "batches": 28,
+            "bytes_per_policy": 610849,
+            "bytes_per_policy_sized": 744711,
+            "width": 25,
+            "cells_per_row": 9025,
+            "one_history_mb": 0.06885528564453125
+          },
+          {
+            "bucket": 480,
+            "group_policies": 27728,
+            "batch_policies": 1024,
+            "batches": 28,
+            "bytes_per_policy": 814877,
+            "bytes_per_policy_sized": 993487,
+            "width": 25,
+            "cells_per_row": 12025,
+            "one_history_mb": 0.09174346923828125
+          },
+          {
+            "bucket": 240,
+            "group_policies": 13716,
+            "batch_policies": 4096,
+            "batches": 4,
+            "bytes_per_policy": 494498,
+            "bytes_per_policy_sized": 494498,
+            "width": 25,
+            "cells_per_row": 6025,
+            "one_history_mb": 0.04596710205078125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 5611,
+            "batch_policies": 4096,
+            "batches": 2,
+            "bytes_per_policy": 139576,
+            "bytes_per_policy_sized": 139658,
+            "width": 25,
+            "cells_per_row": 2125,
+            "one_history_mb": 0.01621246337890625
+          },
+          {
+            "bucket": 120,
+            "group_policies": 8397,
+            "batch_policies": 4096,
+            "batches": 3,
+            "bytes_per_policy": 202772,
+            "bytes_per_policy_sized": 246442,
+            "width": 25,
+            "cells_per_row": 3025,
+            "one_history_mb": 0.02307891845703125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 13830,
+            "batch_policies": 4096,
+            "batches": 4,
+            "bytes_per_policy": 304782,
+            "bytes_per_policy_sized": 370470,
+            "width": 25,
+            "cells_per_row": 4525,
+            "one_history_mb": 0.03452301025390625
+          },
+          {
+            "bucket": 600,
+            "group_policies": 2807,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 1018905,
+            "bytes_per_policy_sized": 1242260,
+            "width": 25,
+            "cells_per_row": 15025,
+            "one_history_mb": 0.11463165283203125
+          }
+        ],
+        "peak_rss_mb": 2746.8,
+        "device_peak_mb": null,
+        "process_s": 56.357,
+        "process_peak_rss_mb": 2746.8
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 21,
+        "seconds_compiling": 0,
+        "seconds_loading": 5.615,
+        "seconds_in_programs": 5.615,
+        "from_compiler": 0,
+        "from_persistent_cache": 21,
+        "pass_s": 13.94,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 27911,
+            "batch_policies": 1024,
+            "batches": 28,
+            "bytes_per_policy": 610849,
+            "bytes_per_policy_sized": 744711,
+            "width": 25,
+            "cells_per_row": 9025,
+            "one_history_mb": 0.06885528564453125
+          },
+          {
+            "bucket": 480,
+            "group_policies": 27728,
+            "batch_policies": 1024,
+            "batches": 28,
+            "bytes_per_policy": 814877,
+            "bytes_per_policy_sized": 993487,
+            "width": 25,
+            "cells_per_row": 12025,
+            "one_history_mb": 0.09174346923828125
+          },
+          {
+            "bucket": 240,
+            "group_policies": 13716,
+            "batch_policies": 4096,
+            "batches": 4,
+            "bytes_per_policy": 494498,
+            "bytes_per_policy_sized": 494498,
+            "width": 25,
+            "cells_per_row": 6025,
+            "one_history_mb": 0.04596710205078125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 5611,
+            "batch_policies": 4096,
+            "batches": 2,
+            "bytes_per_policy": 139576,
+            "bytes_per_policy_sized": 139658,
+            "width": 25,
+            "cells_per_row": 2125,
+            "one_history_mb": 0.01621246337890625
+          },
+          {
+            "bucket": 120,
+            "group_policies": 8397,
+            "batch_policies": 4096,
+            "batches": 3,
+            "bytes_per_policy": 202772,
+            "bytes_per_policy_sized": 246442,
+            "width": 25,
+            "cells_per_row": 3025,
+            "one_history_mb": 0.02307891845703125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 13830,
+            "batch_policies": 4096,
+            "batches": 4,
+            "bytes_per_policy": 304782,
+            "bytes_per_policy_sized": 370470,
+            "width": 25,
+            "cells_per_row": 4525,
+            "one_history_mb": 0.03452301025390625
+          },
+          {
+            "bucket": 600,
+            "group_policies": 2807,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 1018905,
+            "bytes_per_policy_sized": 1242260,
+            "width": 25,
+            "cells_per_row": 15025,
+            "one_history_mb": 0.11463165283203125
+          }
+        ],
+        "peak_rss_mb": 3448.2,
+        "device_peak_mb": null,
+        "process_s": 15.434,
+        "process_peak_rss_mb": 3448.2
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.483166,
+        "warm_runs_s": [
+          0.408671,
+          0.507003,
+          0.493108,
+          0.475239,
+          0.483166
+        ],
+        "warm_batch_policies": 1024,
+        "warm_bucket": 600,
+        "region_s": 37.589,
+        "region_loading_s": 4.842,
+        "region_net_s": 32.746,
+        "region_batches": 72,
+        "peak_rss_mb": 3801.7,
+        "device_peak_mb": null,
+        "process_s": 42.914,
+        "process_peak_rss_mb": 3801.7
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 3771.6,
+        "device_peak_mb": null,
+        "process_s": 43.839,
+        "process_peak_rss_mb": 3771.6,
+        "wall_s": 43.839
+      },
+      "polars": {
+        "wall_s": 4.661,
+        "wall_peak_rss_mb": 2759.9,
+        "k": 36,
+        "fold_s": 0.06179634504951537,
+        "model_s": 1.0295906990068033,
+        "collect_s": 1.020142614026554,
+        "fold_peak_rss_mb": 3297.4,
+        "anchor_gaps": {
+          "dlr": 0.0,
+          "benefit": 0.0
+        }
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "rated:60:1000",
+      "book": "rated",
+      "grid": 60,
+      "grid_label": "60",
+      "policies": 1000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          2.140625,
+          1.40185546875,
+          1.4326171875
+        ],
+        "load_after": [
+          1.91748046875,
+          1.4404296875,
+          1.44482421875
+        ]
+      },
+      "cohorts": 597,
+      "policy_months": 272128,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 9,
+        "seconds_compiling": 9.123,
+        "seconds_loading": 0,
+        "seconds_in_programs": 9.123,
+        "from_compiler": 9,
+        "from_persistent_cache": 0,
+        "pass_s": 15.792,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 280,
+            "batch_policies": 280,
+            "batches": 1,
+            "bytes_per_policy": 1821337,
+            "bytes_per_policy_sized": 1821337,
+            "width": 61,
+            "cells_per_row": 22021,
+            "one_history_mb": 0.16800689697265625
+          },
+          {
+            "bucket": 480,
+            "group_policies": 286,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 2518978,
+            "bytes_per_policy_sized": 2518980,
+            "width": 61,
+            "cells_per_row": 29341,
+            "one_history_mb": 0.22385406494140625
+          },
+          {
+            "bucket": 240,
+            "group_policies": 130,
+            "batch_policies": 130,
+            "batches": 1,
+            "bytes_per_policy": 1194534,
+            "bytes_per_policy_sized": 1194534,
+            "width": 61,
+            "cells_per_row": 14701,
+            "one_history_mb": 0.11215972900390625
+          },
+          {
+            "bucket": 84,
+            "group_policies": 51,
+            "batch_policies": 51,
+            "batches": 1,
+            "bytes_per_policy": 391694,
+            "bytes_per_policy_sized": 391694,
+            "width": 61,
+            "cells_per_row": 5185,
+            "one_history_mb": 0.03955841064453125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 93,
+            "batch_policies": 93,
+            "batches": 1,
+            "bytes_per_policy": 584682,
+            "bytes_per_policy_sized": 584682,
+            "width": 61,
+            "cells_per_row": 7381,
+            "one_history_mb": 0.05631256103515625
+          },
+          {
+            "bucket": 180,
+            "group_policies": 135,
+            "batch_policies": 135,
+            "batches": 1,
+            "bytes_per_policy": 888201,
+            "bytes_per_policy_sized": 888201,
+            "width": 61,
+            "cells_per_row": 11041,
+            "one_history_mb": 0.08423614501953125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 25,
+            "batch_policies": 25,
+            "batches": 1,
+            "bytes_per_policy": 3331067,
+            "bytes_per_policy_sized": 3331067,
+            "width": 61,
+            "cells_per_row": 36661,
+            "one_history_mb": 0.27970123291015625
+          }
+        ],
+        "peak_rss_mb": 844.9,
+        "device_peak_mb": null,
+        "process_s": 17.126,
+        "process_peak_rss_mb": 844.9
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 9,
+        "seconds_compiling": 0,
+        "seconds_loading": 0.573,
+        "seconds_in_programs": 0.573,
+        "from_compiler": 0,
+        "from_persistent_cache": 9,
+        "pass_s": 3.511,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 280,
+            "batch_policies": 280,
+            "batches": 1,
+            "bytes_per_policy": 1821337,
+            "bytes_per_policy_sized": 1821337,
+            "width": 61,
+            "cells_per_row": 22021,
+            "one_history_mb": 0.16800689697265625
+          },
+          {
+            "bucket": 480,
+            "group_policies": 286,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 2518978,
+            "bytes_per_policy_sized": 2518980,
+            "width": 61,
+            "cells_per_row": 29341,
+            "one_history_mb": 0.22385406494140625
+          },
+          {
+            "bucket": 240,
+            "group_policies": 130,
+            "batch_policies": 130,
+            "batches": 1,
+            "bytes_per_policy": 1194534,
+            "bytes_per_policy_sized": 1194534,
+            "width": 61,
+            "cells_per_row": 14701,
+            "one_history_mb": 0.11215972900390625
+          },
+          {
+            "bucket": 84,
+            "group_policies": 51,
+            "batch_policies": 51,
+            "batches": 1,
+            "bytes_per_policy": 391694,
+            "bytes_per_policy_sized": 391694,
+            "width": 61,
+            "cells_per_row": 5185,
+            "one_history_mb": 0.03955841064453125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 93,
+            "batch_policies": 93,
+            "batches": 1,
+            "bytes_per_policy": 584682,
+            "bytes_per_policy_sized": 584682,
+            "width": 61,
+            "cells_per_row": 7381,
+            "one_history_mb": 0.05631256103515625
+          },
+          {
+            "bucket": 180,
+            "group_policies": 135,
+            "batch_policies": 135,
+            "batches": 1,
+            "bytes_per_policy": 888201,
+            "bytes_per_policy_sized": 888201,
+            "width": 61,
+            "cells_per_row": 11041,
+            "one_history_mb": 0.08423614501953125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 25,
+            "batch_policies": 25,
+            "batches": 1,
+            "bytes_per_policy": 3331067,
+            "bytes_per_policy_sized": 3331067,
+            "width": 61,
+            "cells_per_row": 36661,
+            "one_history_mb": 0.27970123291015625
+          }
+        ],
+        "peak_rss_mb": 722.8,
+        "device_peak_mb": null,
+        "process_s": 4.709,
+        "process_peak_rss_mb": 722.8
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.031841,
+        "warm_runs_s": [
+          0.025605,
+          0.031841,
+          0.031794,
+          0.032566,
+          0.032781
+        ],
+        "warm_batch_policies": 25,
+        "warm_bucket": 600,
+        "region_s": 3.655,
+        "region_loading_s": 0.467,
+        "region_net_s": 3.188,
+        "region_batches": 8,
+        "peak_rss_mb": 1162.6,
+        "device_peak_mb": null,
+        "process_s": 5.417,
+        "process_peak_rss_mb": 1162.6
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 1149.0,
+        "device_peak_mb": null,
+        "process_s": 5.415,
+        "process_peak_rss_mb": 1149.0,
+        "wall_s": 5.415
+      },
+      "polars": {
+        "wall_s": 1.604,
+        "wall_peak_rss_mb": 437.2,
+        "k": 597,
+        "fold_s": 0.7793806520057842,
+        "model_s": 0.8026434410130605,
+        "collect_s": 0.7930992820765823,
+        "fold_peak_rss_mb": 349.5,
+        "anchor_gaps": {
+          "dlr": 0.0,
+          "benefit": 1.1673195220570436e-16
+        }
+      },
+      "agreement": {
+        "outcome": "measured",
+        "policies": 1000,
+        "lines": 16,
+        "worst_ratio": 5.305385760342082e-16,
+        "worst_node": "dlr@1",
+        "verdict": "agree",
+        "missing": [],
+        "same_inputs": true,
+        "disagreeing": [],
+        "band": 1e-12,
+        "negative_zeros": 0,
+        "negative_zeros_by_column": {},
+        "device_peak_mb": null,
+        "process_s": 5.362,
+        "process_peak_rss_mb": 1140.1
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "rated:60:10000",
+      "book": "rated",
+      "grid": 60,
+      "grid_label": "60",
+      "policies": 10000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          1.91748046875,
+          1.4404296875,
+          1.44482421875
+        ],
+        "load_after": [
+          2.1689453125,
+          1.65234375,
+          1.5205078125
+        ]
+      },
+      "cohorts": 856,
+      "policy_months": 2725396,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 17,
+        "seconds_compiling": 17.44,
+        "seconds_loading": 0,
+        "seconds_in_programs": 17.44,
+        "from_compiler": 17,
+        "from_persistent_cache": 0,
+        "pass_s": 30.478,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 2781,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 1778983,
+            "bytes_per_policy_sized": 1778982,
+            "width": 61,
+            "cells_per_row": 22021,
+            "one_history_mb": 0.16800689697265625
+          },
+          {
+            "bucket": 480,
+            "group_policies": 2822,
+            "batch_policies": 256,
+            "batches": 12,
+            "bytes_per_policy": 2518978,
+            "bytes_per_policy_sized": 2518974,
+            "width": 61,
+            "cells_per_row": 29341,
+            "one_history_mb": 0.22385406494140625
+          },
+          {
+            "bucket": 240,
+            "group_policies": 1378,
+            "batch_policies": 1024,
+            "batches": 2,
+            "bytes_per_policy": 1194514,
+            "bytes_per_policy_sized": 1185662,
+            "width": 61,
+            "cells_per_row": 14701,
+            "one_history_mb": 0.11215972900390625
+          },
+          {
+            "bucket": 84,
+            "group_policies": 529,
+            "batch_policies": 529,
+            "batches": 1,
+            "bytes_per_policy": 409305,
+            "bytes_per_policy_sized": 409305,
+            "width": 61,
+            "cells_per_row": 5185,
+            "one_history_mb": 0.03955841064453125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 865,
+            "batch_policies": 865,
+            "batches": 1,
+            "bytes_per_policy": 584657,
+            "bytes_per_policy_sized": 584657,
+            "width": 61,
+            "cells_per_row": 7381,
+            "one_history_mb": 0.05631256103515625
+          },
+          {
+            "bucket": 180,
+            "group_policies": 1341,
+            "batch_policies": 1024,
+            "batches": 2,
+            "bytes_per_policy": 883358,
+            "bytes_per_policy_sized": 883359,
+            "width": 61,
+            "cells_per_row": 11041,
+            "one_history_mb": 0.08423614501953125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 284,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 3330974,
+            "bytes_per_policy_sized": 3330976,
+            "width": 61,
+            "cells_per_row": 36661,
+            "one_history_mb": 0.27970123291015625
+          }
+        ],
+        "peak_rss_mb": 1240.4,
+        "device_peak_mb": null,
+        "process_s": 31.945,
+        "process_peak_rss_mb": 1240.4
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 17,
+        "seconds_compiling": 0,
+        "seconds_loading": 1.015,
+        "seconds_in_programs": 1.015,
+        "from_compiler": 0,
+        "from_persistent_cache": 17,
+        "pass_s": 7.292,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 2781,
+            "batch_policies": 1024,
+            "batches": 3,
+            "bytes_per_policy": 1778983,
+            "bytes_per_policy_sized": 1778982,
+            "width": 61,
+            "cells_per_row": 22021,
+            "one_history_mb": 0.16800689697265625
+          },
+          {
+            "bucket": 480,
+            "group_policies": 2822,
+            "batch_policies": 256,
+            "batches": 12,
+            "bytes_per_policy": 2518978,
+            "bytes_per_policy_sized": 2518974,
+            "width": 61,
+            "cells_per_row": 29341,
+            "one_history_mb": 0.22385406494140625
+          },
+          {
+            "bucket": 240,
+            "group_policies": 1378,
+            "batch_policies": 1024,
+            "batches": 2,
+            "bytes_per_policy": 1194514,
+            "bytes_per_policy_sized": 1185662,
+            "width": 61,
+            "cells_per_row": 14701,
+            "one_history_mb": 0.11215972900390625
+          },
+          {
+            "bucket": 84,
+            "group_policies": 529,
+            "batch_policies": 529,
+            "batches": 1,
+            "bytes_per_policy": 409305,
+            "bytes_per_policy_sized": 409305,
+            "width": 61,
+            "cells_per_row": 5185,
+            "one_history_mb": 0.03955841064453125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 865,
+            "batch_policies": 865,
+            "batches": 1,
+            "bytes_per_policy": 584657,
+            "bytes_per_policy_sized": 584657,
+            "width": 61,
+            "cells_per_row": 7381,
+            "one_history_mb": 0.05631256103515625
+          },
+          {
+            "bucket": 180,
+            "group_policies": 1341,
+            "batch_policies": 1024,
+            "batches": 2,
+            "bytes_per_policy": 883358,
+            "bytes_per_policy_sized": 883359,
+            "width": 61,
+            "cells_per_row": 11041,
+            "one_history_mb": 0.08423614501953125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 284,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 3330974,
+            "bytes_per_policy_sized": 3330976,
+            "width": 61,
+            "cells_per_row": 36661,
+            "one_history_mb": 0.27970123291015625
+          }
+        ],
+        "peak_rss_mb": 1123.3,
+        "device_peak_mb": null,
+        "process_s": 8.567,
+        "process_peak_rss_mb": 1123.3
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.343955,
+        "warm_runs_s": [
+          0.267234,
+          0.344197,
+          0.343955,
+          0.340915,
+          0.356294
+        ],
+        "warm_batch_policies": 256,
+        "warm_bucket": 600,
+        "region_s": 12.988,
+        "region_loading_s": 0.859,
+        "region_net_s": 12.129,
+        "region_batches": 23,
+        "peak_rss_mb": 2332.5,
+        "device_peak_mb": null,
+        "process_s": 16.812,
+        "process_peak_rss_mb": 2332.5
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 2274.7,
+        "device_peak_mb": null,
+        "process_s": 15.804,
+        "process_peak_rss_mb": 2274.7,
+        "wall_s": 15.804
+      },
+      "polars": {
+        "wall_s": 2.559,
+        "wall_peak_rss_mb": 626.4,
+        "k": 856,
+        "fold_s": 1.0932614400517195,
+        "model_s": 1.2120434530079365,
+        "collect_s": 1.2019528800155967,
+        "fold_peak_rss_mb": 630.8,
+        "anchor_gaps": {
+          "dlr": 0.0,
+          "benefit": 1.8797541932185334e-16
+        }
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "rated:60:100000",
+      "book": "rated",
+      "grid": 60,
+      "grid_label": "60",
+      "policies": 100000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          2.1689453125,
+          1.65234375,
+          1.5205078125
+        ],
+        "load_after": [
+          2.58984375,
+          2.2548828125,
+          1.81640625
+        ]
+      },
+      "cohorts": 856,
+      "policy_months": 27100828,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 21,
+        "seconds_compiling": 21.67,
+        "seconds_loading": 0,
+        "seconds_in_programs": 21.67,
+        "from_compiler": 21,
+        "from_persistent_cache": 0,
+        "pass_s": 45.995,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 27911,
+            "batch_policies": 1024,
+            "batches": 28,
+            "bytes_per_policy": 1778983,
+            "bytes_per_policy_sized": 1778982,
+            "width": 61,
+            "cells_per_row": 22021,
+            "one_history_mb": 0.16800689697265625
+          },
+          {
+            "bucket": 480,
+            "group_policies": 27728,
+            "batch_policies": 256,
+            "batches": 109,
+            "bytes_per_policy": 2518978,
+            "bytes_per_policy_sized": 2518974,
+            "width": 61,
+            "cells_per_row": 29341,
+            "one_history_mb": 0.22385406494140625
+          },
+          {
+            "bucket": 240,
+            "group_policies": 13716,
+            "batch_policies": 1024,
+            "batches": 14,
+            "bytes_per_policy": 1194514,
+            "bytes_per_policy_sized": 1168867,
+            "width": 61,
+            "cells_per_row": 14701,
+            "one_history_mb": 0.11215972900390625
+          },
+          {
+            "bucket": 84,
+            "group_policies": 5611,
+            "batch_policies": 4096,
+            "batches": 2,
+            "bytes_per_policy": 409299,
+            "bytes_per_policy_sized": 409299,
+            "width": 61,
+            "cells_per_row": 5185,
+            "one_history_mb": 0.03955841064453125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 8397,
+            "batch_policies": 1024,
+            "batches": 9,
+            "bytes_per_policy": 584654,
+            "bytes_per_policy_sized": 555614,
+            "width": 61,
+            "cells_per_row": 7381,
+            "one_history_mb": 0.05631256103515625
+          },
+          {
+            "bucket": 180,
+            "group_policies": 13830,
+            "batch_policies": 1024,
+            "batches": 14,
+            "bytes_per_policy": 883358,
+            "bytes_per_policy_sized": 888181,
+            "width": 61,
+            "cells_per_row": 11041,
+            "one_history_mb": 0.08423614501953125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 2807,
+            "batch_policies": 256,
+            "batches": 11,
+            "bytes_per_policy": 3330974,
+            "bytes_per_policy_sized": 3330970,
+            "width": 61,
+            "cells_per_row": 36661,
+            "one_history_mb": 0.27970123291015625
+          }
+        ],
+        "peak_rss_mb": 5497.1,
+        "device_peak_mb": null,
+        "process_s": 47.571,
+        "process_peak_rss_mb": 5497.1
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 21,
+        "seconds_compiling": 0,
+        "seconds_loading": 1.251,
+        "seconds_in_programs": 1.251,
+        "from_compiler": 0,
+        "from_persistent_cache": 21,
+        "pass_s": 17.255,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 27911,
+            "batch_policies": 1024,
+            "batches": 28,
+            "bytes_per_policy": 1778983,
+            "bytes_per_policy_sized": 1778982,
+            "width": 61,
+            "cells_per_row": 22021,
+            "one_history_mb": 0.16800689697265625
+          },
+          {
+            "bucket": 480,
+            "group_policies": 27728,
+            "batch_policies": 256,
+            "batches": 109,
+            "bytes_per_policy": 2518978,
+            "bytes_per_policy_sized": 2518974,
+            "width": 61,
+            "cells_per_row": 29341,
+            "one_history_mb": 0.22385406494140625
+          },
+          {
+            "bucket": 240,
+            "group_policies": 13716,
+            "batch_policies": 1024,
+            "batches": 14,
+            "bytes_per_policy": 1194514,
+            "bytes_per_policy_sized": 1168867,
+            "width": 61,
+            "cells_per_row": 14701,
+            "one_history_mb": 0.11215972900390625
+          },
+          {
+            "bucket": 84,
+            "group_policies": 5611,
+            "batch_policies": 4096,
+            "batches": 2,
+            "bytes_per_policy": 409299,
+            "bytes_per_policy_sized": 409299,
+            "width": 61,
+            "cells_per_row": 5185,
+            "one_history_mb": 0.03955841064453125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 8397,
+            "batch_policies": 1024,
+            "batches": 9,
+            "bytes_per_policy": 584654,
+            "bytes_per_policy_sized": 555614,
+            "width": 61,
+            "cells_per_row": 7381,
+            "one_history_mb": 0.05631256103515625
+          },
+          {
+            "bucket": 180,
+            "group_policies": 13830,
+            "batch_policies": 1024,
+            "batches": 14,
+            "bytes_per_policy": 883358,
+            "bytes_per_policy_sized": 888181,
+            "width": 61,
+            "cells_per_row": 11041,
+            "one_history_mb": 0.08423614501953125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 2807,
+            "batch_policies": 256,
+            "batches": 11,
+            "bytes_per_policy": 3330974,
+            "bytes_per_policy_sized": 3330970,
+            "width": 61,
+            "cells_per_row": 36661,
+            "one_history_mb": 0.27970123291015625
+          }
+        ],
+        "peak_rss_mb": 5312.3,
+        "device_peak_mb": null,
+        "process_s": 18.644,
+        "process_peak_rss_mb": 5312.3
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.330239,
+        "warm_runs_s": [
+          0.267286,
+          0.338616,
+          0.339219,
+          0.330239,
+          0.329959
+        ],
+        "warm_batch_policies": 256,
+        "warm_bucket": 600,
+        "region_s": 81.102,
+        "region_loading_s": 1.055,
+        "region_net_s": 80.047,
+        "region_batches": 187,
+        "peak_rss_mb": 5433.5,
+        "device_peak_mb": null,
+        "process_s": 85.596,
+        "process_peak_rss_mb": 5433.5
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 5377.8,
+        "device_peak_mb": null,
+        "process_s": 91.02,
+        "process_peak_rss_mb": 5377.8,
+        "wall_s": 91.02
+      },
+      "polars": {
+        "wall_s": 8.672,
+        "wall_peak_rss_mb": 2699.2,
+        "k": 856,
+        "fold_s": 1.084189850022085,
+        "model_s": 2.0886888940585777,
+        "collect_s": 2.0790836421074346,
+        "fold_peak_rss_mb": 2904.1,
+        "anchor_gaps": {
+          "dlr": 2.0939473778099615e-16,
+          "benefit": 1.5049777114979197e-16
+        }
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "simple:full:1000",
+      "book": "simple",
+      "grid": null,
+      "grid_label": "full",
+      "policies": 1000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          2.58984375,
+          2.2548828125,
+          1.81640625
+        ],
+        "load_after": [
+          1.82470703125,
+          2.11767578125,
+          1.80126953125
+        ]
+      },
+      "cohorts": 36,
+      "policy_months": 272128,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 11,
+        "seconds_compiling": 17.228,
+        "seconds_loading": 0,
+        "seconds_in_programs": 17.228,
+        "from_compiler": 11,
+        "from_persistent_cache": 0,
+        "pass_s": 24.922,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 280,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 8596364,
+            "bytes_per_policy_sized": 8596368,
+            "width": 361,
+            "cells_per_row": 130321,
+            "one_history_mb": 0.9942703247070312
+          },
+          {
+            "bucket": 480,
+            "group_policies": 286,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 15277828,
+            "bytes_per_policy_sized": 15277834,
+            "width": 481,
+            "cells_per_row": 231361,
+            "one_history_mb": 1.7651443481445312
+          },
+          {
+            "bucket": 240,
+            "group_policies": 130,
+            "batch_policies": 130,
+            "batches": 1,
+            "bytes_per_policy": 3362604,
+            "bytes_per_policy_sized": 3362604,
+            "width": 241,
+            "cells_per_row": 58081,
+            "one_history_mb": 0.44312286376953125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 51,
+            "batch_policies": 51,
+            "batches": 1,
+            "bytes_per_policy": 413650,
+            "bytes_per_policy_sized": 413650,
+            "width": 85,
+            "cells_per_row": 7225,
+            "one_history_mb": 0.05512237548828125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 93,
+            "batch_policies": 93,
+            "batches": 1,
+            "bytes_per_policy": 842519,
+            "bytes_per_policy_sized": 842519,
+            "width": 121,
+            "cells_per_row": 14641,
+            "one_history_mb": 0.11170196533203125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 135,
+            "batch_policies": 135,
+            "batches": 1,
+            "bytes_per_policy": 1892856,
+            "bytes_per_policy_sized": 1892856,
+            "width": 181,
+            "cells_per_row": 32761,
+            "one_history_mb": 0.24994659423828125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 25,
+            "batch_policies": 25,
+            "batches": 1,
+            "bytes_per_policy": 20992164,
+            "bytes_per_policy_sized": 20992164,
+            "width": 601,
+            "cells_per_row": 361201,
+            "one_history_mb": 2.7557449340820312
+          }
+        ],
+        "peak_rss_mb": 1397.8,
+        "device_peak_mb": null,
+        "process_s": 26.241,
+        "process_peak_rss_mb": 1397.8
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 11,
+        "seconds_compiling": 0,
+        "seconds_loading": 1.976,
+        "seconds_in_programs": 1.976,
+        "from_compiler": 0,
+        "from_persistent_cache": 11,
+        "pass_s": 5.377,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 280,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 8596364,
+            "bytes_per_policy_sized": 8596368,
+            "width": 361,
+            "cells_per_row": 130321,
+            "one_history_mb": 0.9942703247070312
+          },
+          {
+            "bucket": 480,
+            "group_policies": 286,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 15277828,
+            "bytes_per_policy_sized": 15277834,
+            "width": 481,
+            "cells_per_row": 231361,
+            "one_history_mb": 1.7651443481445312
+          },
+          {
+            "bucket": 240,
+            "group_policies": 130,
+            "batch_policies": 130,
+            "batches": 1,
+            "bytes_per_policy": 3362604,
+            "bytes_per_policy_sized": 3362604,
+            "width": 241,
+            "cells_per_row": 58081,
+            "one_history_mb": 0.44312286376953125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 51,
+            "batch_policies": 51,
+            "batches": 1,
+            "bytes_per_policy": 413650,
+            "bytes_per_policy_sized": 413650,
+            "width": 85,
+            "cells_per_row": 7225,
+            "one_history_mb": 0.05512237548828125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 93,
+            "batch_policies": 93,
+            "batches": 1,
+            "bytes_per_policy": 842519,
+            "bytes_per_policy_sized": 842519,
+            "width": 121,
+            "cells_per_row": 14641,
+            "one_history_mb": 0.11170196533203125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 135,
+            "batch_policies": 135,
+            "batches": 1,
+            "bytes_per_policy": 1892856,
+            "bytes_per_policy_sized": 1892856,
+            "width": 181,
+            "cells_per_row": 32761,
+            "one_history_mb": 0.24994659423828125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 25,
+            "batch_policies": 25,
+            "batches": 1,
+            "bytes_per_policy": 20992164,
+            "bytes_per_policy_sized": 20992164,
+            "width": 601,
+            "cells_per_row": 361201,
+            "one_history_mb": 2.7557449340820312
+          }
+        ],
+        "peak_rss_mb": 1675.1,
+        "device_peak_mb": null,
+        "process_s": 6.565,
+        "process_peak_rss_mb": 1675.1
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 0.213678,
+        "warm_runs_s": [
+          0.17237,
+          0.207042,
+          0.214979,
+          0.213678,
+          0.213771
+        ],
+        "warm_batch_policies": 25,
+        "warm_bucket": 600,
+        "region_s": 7.421,
+        "region_loading_s": 1.511,
+        "region_net_s": 5.91,
+        "region_batches": 9,
+        "peak_rss_mb": 4535.0,
+        "device_peak_mb": null,
+        "process_s": 10.53,
+        "process_peak_rss_mb": 4535.0
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 4390.4,
+        "device_peak_mb": null,
+        "process_s": 9.585,
+        "process_peak_rss_mb": 4390.4,
+        "wall_s": 9.585
+      },
+      "polars": {
+        "wall_s": 0.852,
+        "wall_peak_rss_mb": 257.9,
+        "k": 36,
+        "fold_s": 0.11907137208618224,
+        "model_s": 0.13823204999789596,
+        "collect_s": 0.13046118791680783,
+        "fold_peak_rss_mb": 254.1,
+        "anchor_gaps": {
+          "dlr": 1.2264108149434536e-16,
+          "benefit": 0.0
+        }
+      },
+      "agreement": {
+        "outcome": "measured",
+        "policies": 1000,
+        "lines": 11,
+        "worst_ratio": 0.0,
+        "worst_node": "benefit_outgo@1",
+        "verdict": "agree",
+        "missing": [],
+        "same_inputs": true,
+        "disagreeing": [],
+        "band": 1e-12,
+        "negative_zeros": 0,
+        "negative_zeros_by_column": {},
+        "device_peak_mb": null,
+        "process_s": 9.577,
+        "process_peak_rss_mb": 4376.2
+      },
+      "outcome": "measured"
+    },
+    {
+      "key": "simple:full:10000",
+      "book": "simple",
+      "grid": null,
+      "grid_label": "full",
+      "policies": 10000,
+      "environment": {
+        "backend": "cpu",
+        "device_kinds": [
+          "cpu"
+        ],
+        "x64": true,
+        "jax": "0.11.2",
+        "jaxlib": "0.11.2",
+        "polars": "1.42.1",
+        "python": "3.13.14",
+        "extension_sha256_16": "025fe3c1d911059e",
+        "core_extension_sha256_16": "025fe3c1d911059e",
+        "core_imported_from": "the checkout",
+        "core_venv": "bindings/python/.venv",
+        "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+        "cpu_count": 4,
+        "xla_flags": "",
+        "preallocate": "",
+        "commit": "not recorded",
+        "dirty": false,
+        "probe_sha256_16": "efd184eccc8313b9",
+        "load_before": [
+          1.82470703125,
+          2.11767578125,
+          1.80126953125
+        ],
+        "load_after": [
+          2.4345703125,
+          2.23583984375,
+          1.89501953125
+        ]
+      },
+      "cohorts": 36,
+      "policy_months": 2725396,
+      "cold": {
+        "outcome": "measured",
+        "programs_compiled": 17,
+        "seconds_compiling": 27.66,
+        "seconds_loading": 0,
+        "seconds_in_programs": 27.66,
+        "from_compiler": 17,
+        "from_persistent_cache": 0,
+        "pass_s": 39.75,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 2781,
+            "batch_policies": 256,
+            "batches": 11,
+            "bytes_per_policy": 8596364,
+            "bytes_per_policy_sized": 8596362,
+            "width": 361,
+            "cells_per_row": 130321,
+            "one_history_mb": 0.9942703247070312
+          },
+          {
+            "bucket": 480,
+            "group_policies": 2822,
+            "batch_policies": 256,
+            "batches": 12,
+            "bytes_per_policy": 15277828,
+            "bytes_per_policy_sized": 15277826,
+            "width": 481,
+            "cells_per_row": 231361,
+            "one_history_mb": 1.7651443481445312
+          },
+          {
+            "bucket": 240,
+            "group_policies": 1378,
+            "batch_policies": 256,
+            "batches": 6,
+            "bytes_per_policy": 3362585,
+            "bytes_per_policy_sized": 3821464,
+            "width": 241,
+            "cells_per_row": 58081,
+            "one_history_mb": 0.44312286376953125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 529,
+            "batch_policies": 529,
+            "batches": 1,
+            "bytes_per_policy": 413592,
+            "bytes_per_policy_sized": 413592,
+            "width": 85,
+            "cells_per_row": 7225,
+            "one_history_mb": 0.05512237548828125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 865,
+            "batch_policies": 865,
+            "batches": 1,
+            "bytes_per_policy": 842498,
+            "bytes_per_policy_sized": 842498,
+            "width": 121,
+            "cells_per_row": 14641,
+            "one_history_mb": 0.11170196533203125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 1341,
+            "batch_policies": 256,
+            "batches": 6,
+            "bytes_per_policy": 1892837,
+            "bytes_per_policy_sized": 2150596,
+            "width": 181,
+            "cells_per_row": 32761,
+            "one_history_mb": 0.24994659423828125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 284,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 23867292,
+            "bytes_per_policy_sized": 23867300,
+            "width": 601,
+            "cells_per_row": 361201,
+            "one_history_mb": 2.7557449340820312
+          }
+        ],
+        "peak_rss_mb": 1992.4,
+        "device_peak_mb": null,
+        "process_s": 41.235,
+        "process_peak_rss_mb": 1992.4
+      },
+      "cached": {
+        "outcome": "measured",
+        "programs_compiled": 17,
+        "seconds_compiling": 0,
+        "seconds_loading": 4.561,
+        "seconds_in_programs": 4.561,
+        "from_compiler": 0,
+        "from_persistent_cache": 17,
+        "pass_s": 10.407,
+        "groups": [
+          {
+            "bucket": 360,
+            "group_policies": 2781,
+            "batch_policies": 256,
+            "batches": 11,
+            "bytes_per_policy": 8596364,
+            "bytes_per_policy_sized": 8596362,
+            "width": 361,
+            "cells_per_row": 130321,
+            "one_history_mb": 0.9942703247070312
+          },
+          {
+            "bucket": 480,
+            "group_policies": 2822,
+            "batch_policies": 256,
+            "batches": 12,
+            "bytes_per_policy": 15277828,
+            "bytes_per_policy_sized": 15277826,
+            "width": 481,
+            "cells_per_row": 231361,
+            "one_history_mb": 1.7651443481445312
+          },
+          {
+            "bucket": 240,
+            "group_policies": 1378,
+            "batch_policies": 256,
+            "batches": 6,
+            "bytes_per_policy": 3362585,
+            "bytes_per_policy_sized": 3821464,
+            "width": 241,
+            "cells_per_row": 58081,
+            "one_history_mb": 0.44312286376953125
+          },
+          {
+            "bucket": 84,
+            "group_policies": 529,
+            "batch_policies": 529,
+            "batches": 1,
+            "bytes_per_policy": 413592,
+            "bytes_per_policy_sized": 413592,
+            "width": 85,
+            "cells_per_row": 7225,
+            "one_history_mb": 0.05512237548828125
+          },
+          {
+            "bucket": 120,
+            "group_policies": 865,
+            "batch_policies": 865,
+            "batches": 1,
+            "bytes_per_policy": 842498,
+            "bytes_per_policy_sized": 842498,
+            "width": 121,
+            "cells_per_row": 14641,
+            "one_history_mb": 0.11170196533203125
+          },
+          {
+            "bucket": 180,
+            "group_policies": 1341,
+            "batch_policies": 256,
+            "batches": 6,
+            "bytes_per_policy": 1892837,
+            "bytes_per_policy_sized": 2150596,
+            "width": 181,
+            "cells_per_row": 32761,
+            "one_history_mb": 0.24994659423828125
+          },
+          {
+            "bucket": 600,
+            "group_policies": 284,
+            "batch_policies": 256,
+            "batches": 2,
+            "bytes_per_policy": 23867292,
+            "bytes_per_policy_sized": 23867300,
+            "width": 601,
+            "cells_per_row": 361201,
+            "one_history_mb": 2.7557449340820312
+          }
+        ],
+        "peak_rss_mb": 2818.3,
+        "device_peak_mb": null,
+        "process_s": 11.773,
+        "process_peak_rss_mb": 2818.3
+      },
+      "warm": {
+        "outcome": "measured",
+        "warm_median_s": 2.172118,
+        "warm_runs_s": [
+          1.688531,
+          2.187551,
+          2.172118,
+          2.168742,
+          2.176743
+        ],
+        "warm_batch_policies": 256,
+        "warm_bucket": 600,
+        "region_s": 39.221,
+        "region_loading_s": 4.457,
+        "region_net_s": 34.764,
+        "region_batches": 39,
+        "peak_rss_mb": 8052.3,
+        "device_peak_mb": null,
+        "process_s": 51.896,
+        "process_peak_rss_mb": 8052.3
+      },
+      "wall": {
+        "outcome": "measured",
+        "peak_rss_mb": 8030.7,
+        "device_peak_mb": null,
+        "process_s": 41.541,
+        "process_peak_rss_mb": 8030.7,
+        "wall_s": 41.541
+      },
+      "polars": {
+        "wall_s": 1.153,
+        "wall_peak_rss_mb": 565.7,
+        "k": 36,
+        "fold_s": 0.1342850539367646,
+        "model_s": 0.23639674892183393,
+        "collect_s": 0.22819686599541456,
+        "fold_peak_rss_mb": 627.0,
+        "anchor_gaps": {
+          "dlr": 0.0,
+          "benefit": 1.9036348135732942e-16
+        }
+      },
+      "outcome": "measured"
+    }
+  ]
+}

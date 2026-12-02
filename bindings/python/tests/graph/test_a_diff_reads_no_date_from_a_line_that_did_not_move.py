@@ -4,7 +4,7 @@
 
 """A diff refuses a date past the calendar only where it reads one.
 
-``gspio diff --results`` refused any compared column holding a date outside
+``gspio audit diff --results`` refused any compared column holding a date outside
 the years 1 to 9999, a line whose values did not move included. Such a line
 is measured by equality as the two files hold it -- no cell of it is read as
 a value, written as a worst cell or read for the declared policy -- so the
@@ -118,6 +118,7 @@ def test_the_cli_compares_past_a_line_that_held(
     ran = CliRunner().invoke(
         app,
         [
+            "audit",
             "diff",
             str(tmp_path / "a.json"),
             str(tmp_path / "b.json"),

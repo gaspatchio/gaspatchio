@@ -4,7 +4,7 @@
 
 """Section 11.1.12's rule for one line, read in one Polars pass.
 
-``gspio compare`` reads every line through :func:`read_line`, and a comparison
+``gspio audit compare`` reads every line through :func:`read_line`, and a comparison
 of two versions of a model is to call it too. These cases pin what one line's
 reading says, apart from any report: which exact aspect parts a float line and
 where, what the policies before the first parted one come to, which cell

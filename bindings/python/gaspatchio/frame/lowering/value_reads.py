@@ -89,17 +89,18 @@ _READS: dict[str, ValueRead] = {}
 _HIDDEN: dict[int, tuple[ValueRead, ...]] = {}
 
 
-# The family whose calls name a schedule without being a schedule read: a
-# compiled rollforward's own node and the calls reading it back out.
-_COMPILATION_FAMILY: Final = "rollforward"
+# The families whose calls name a schedule without being a schedule read: a
+# compiled rollforward's own node and the calls reading it back out, and a
+# declared state graph's node and the calls reading its lives.
+_COMPILATION_FAMILIES: Final = ("rollforward", "state_graph")
 
 
 def value_read_of(node: OpNode, *, framed: bool = True) -> ValueRead | None:
     """Return the read ``node`` is, or ``None`` where it reads no value object."""
     if not isinstance(node, Call):
         return None
-    if node.name == _COMPILATION_FAMILY or node.name.startswith(
-        f"{_COMPILATION_FAMILY}."
+    if node.name in _COMPILATION_FAMILIES or node.name.startswith(
+        tuple(f"{family}." for family in _COMPILATION_FAMILIES)
     ):
         return None
     attrs = dict(node.attrs)

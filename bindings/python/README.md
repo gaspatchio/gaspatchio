@@ -51,37 +51,38 @@ model and on to scenarios.
 Run models from the command line:
 
 ```bash
-gspio run-model model.py model-points.parquet                  # run all policies
-gspio run-single-policy model.py model-points.parquet 12345    # debug one policy (transposed output)
-gspio run-model model.py data.parquet --mode optimize          # skip tracing and profiling
-gspio --install-completion                                     # shell tab-completion
+gspio run model.py model-points.parquet                     # run all policies
+gspio run model.py model-points.parquet --policies 12345    # debug one policy (transposed output)
+gspio run model.py data.parquet --mode optimize             # skip tracing and profiling
+gspio --install-completion                                  # shell tab-completion
 ```
 
 - `--policy-id-column` sets the policy-identifier column (auto-detected if omitted).
 - `--mode {debug,optimize}` plus display flags (`--rows/-r`, `--first-n/-f`, `--last-n/-l`,
   `--start-at/-s`) control execution and terminal output.
 
-Use `--results` for calculated values across `run-model`, `run-single-policy`,
-`calc-graph` and `run-artifact`. For a review, one export can write the values,
-their calculation record and an HTML viewer:
+`-o/--output` names the file a command makes: the results on `run` and
+`audit run`, the audit file on `audit export`. Every command takes `--json` for
+its own answer, one document alone on stdout. For a review, one export can write
+the values, their calculation record and an HTML viewer:
 
 ```bash
-gspio calc-graph model.py data.parquet \
-  --results results.parquet --artifact audit.json --html review.html
+gspio audit export model.py data.parquet \
+  -o audit.json --results results.parquet --html review.html
 ```
 
-`--artifact` names the JSON calculation graph; `--html` needs the viewer extra,
-`pip install "gaspatchio[viewer]"`.
-The graph names its results file by path and content hash. Existing flags keep
-their meanings: `--output-file` still names results on the model/export commands;
-`--output` and `-o` still name the artifact on `calc-graph`, and results on
-`run-artifact`. `-o` also remains a results alias on the two model commands.
+`-o` names the audit file and `--results` the values beside it; `--html` needs
+the viewer extra, `pip install "gaspatchio[viewer]"`. The audit file names its
+results file by path and content hash. Every command that reads an audit file
+sits under `gspio audit`: `validate`, `verify`, `diff`, `sheet`, `run`,
+`compare`, and the questions `trace`, `precedents`, `dependents`, `affected`,
+`unused`, `holes`, `tiers`.
 
 Diagnostic mode and execution engine are separate choices. `--mode debug` traces
 and profiles the Python model; `--mode optimize` skips that work. Both model
-commands use Polars. `run-artifact --engine jax` selects the optional JAX engine,
+commands use Polars. `audit run --engine jax` selects the optional JAX engine,
 which `pip install "gaspatchio[jax]"` installs, over an artifact exported with
-`calc-graph --profile executable`; JAX configuration selects its device. Choosing
+`audit export --profile executable`; JAX configuration selects its device. Choosing
 JAX does not itself select a GPU.
 
 **Full CLI reference, with every flag and the single-policy result transposition →

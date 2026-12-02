@@ -37,7 +37,7 @@ class TestResolveIdColumn:
 
         The L3, L3-typed, and L4 tutorial model-point files name their ID
         column point_id (the L2 steps use policy_id), and every documented
-        run-single-policy command relies on auto-detection finding it.
+        gspio run --policies command relies on auto-detection finding it.
         """
         assert _resolve_id_column(["point_id", "age"], None) == "point_id"
 

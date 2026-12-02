@@ -2,11 +2,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# ABOUTME: `--mode` on run-model and run-single-policy is debug or optimize, or refused.
+# ABOUTME: `--mode` on run, whole book or --policies, is debug or optimize, or refused.
 # ABOUTME: A misspelt mode used to run debug with no word.
 """``--mode`` names one of two modes; anything else is refused, not run as debug.
 
-``gspio run-model ... --mode optimise`` (the British spelling) or ``--mode
+``gspio run ... --mode optimise`` (the British spelling) or ``--mode
 zzz`` ran with profiling on and exit 0: the CLI replaced any value it did not
 know with ``debug`` and said nothing. The two modes change diagnostics, not
 numbers, so the run was right and the request silently ignored. Both run
@@ -42,19 +42,20 @@ def _files(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def _door(command: str, model: Path, book: Path) -> list[str]:
-    if command == "run-model":
-        return ["run-model", str(model), str(book)]
+    if command == "run":
+        return ["run", str(model), str(book)]
     return [
-        "run-single-policy",
+        "run",
         str(model),
         str(book),
+        "--policies",
         "A",
         "--policy-id-column",
         "policy_id",
     ]
 
 
-@pytest.mark.parametrize("command", ["run-model", "run-single-policy"])
+@pytest.mark.parametrize("command", ["run", "run --policies"])
 @pytest.mark.parametrize(("mode", "hint"), [("optimise", "optimize"), ("zzz", None)])
 def test_an_unknown_mode_is_refused(
     tmp_path: Path, command: str, mode: str, hint: str | None
@@ -68,7 +69,7 @@ def test_an_unknown_mode_is_refused(
         assert f"Did you mean '{hint}'?" in said
 
 
-@pytest.mark.parametrize("command", ["run-model", "run-single-policy"])
+@pytest.mark.parametrize("command", ["run", "run --policies"])
 @pytest.mark.parametrize("mode", ["debug", "optimize"])
 def test_the_two_modes_run(tmp_path: Path, command: str, mode: str) -> None:
     model, book = _files(tmp_path)

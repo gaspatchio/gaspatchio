@@ -64,6 +64,7 @@ def load() -> None:
         rounding,
         schedule,
         selection,
+        state_graph,
         strings,
     )
 

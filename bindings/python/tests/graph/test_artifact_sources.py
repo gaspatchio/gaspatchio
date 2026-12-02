@@ -113,7 +113,8 @@ def _exported(model: Path, *options: str) -> dict[str, Any]:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(model.parent / "points.parquet"),
             "-o",
@@ -287,9 +288,7 @@ def test_a_source_over_the_inline_budget_states_what_fetching_it_would_cost(
     model = _a_model_at(tmp_path)
     exporter = GraphExporter(_a_frame_from(model))
 
-    document = json.loads(
-        exporter.export(source_root=tmp_path, table_payload_limit=10)
-    )
+    document = json.loads(exporter.export(source_root=tmp_path, table_payload_limit=10))
 
     entry = _by_path(document)["model.py"]
     assert entry["payload"]["omitted"] == "size"

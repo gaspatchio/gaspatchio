@@ -1,0 +1,94 @@
+{
+ "about": "Policy 102's present value of premiums, one value for the policy, is 3% high.",
+ "design_row": "added for the grade; not a row of the design's table",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "97.4%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [],
+ "also": [
+  "N2",
+  "N3",
+  "N10"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 1,
+  "N2": 1,
+  "N3": 1,
+  "N10": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "97.4%",
+  "deciding": "N1",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N2",
+   "N3",
+   "N10"
+  ],
+  "match_share": 0.9743589743589743,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 39,
+   "match": 38,
+   "within_tolerance": 0,
+   "over_tolerance": 1,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [
+   [
+    "102",
+    "pv_premium"
+   ]
+  ],
+  "aggregate": {
+   "values_over": [
+    [
+     "pv_premium",
+     null
+    ]
+   ],
+   "totals_over": [
+    "pv_premium"
+   ]
+  },
+  "variables": {
+   "compared": [
+    "claims",
+    "pv_premium"
+   ],
+   "produced": [
+    "claims",
+    "pv_premium"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

@@ -6,7 +6,7 @@
 
 The escape runs, and on Polars its answer is right. What it does not say on
 its own is that the record now marks the line, and every calculation reading
-it, as one engine's own: only ``validate --engine`` showed that, after the
+it, as one engine's own: only ``audit validate --engine`` showed that, after the
 model was built. So each message that advises the escape names the cost and
 where to see it, and where the vocabulary declares the calculation under
 another spelling -- ``is_between`` is two comparisons -- that spelling comes
@@ -26,8 +26,8 @@ from gaspatchio import ActuarialFrame
 _COST = (
     "A line written through .polars_native() records as engine_native: it "
     "runs only on Polars, and so does every calculation that reads it -- "
-    "af.graph.tiers() (or gspio graph tiers) names the line, and gspio "
-    "validate --engine jax names it and every calculation that reads it."
+    "af.graph.tiers() (or gspio audit tiers) names the line, and gspio "
+    "audit validate --engine jax names it and every calculation that reads it."
 )
 
 

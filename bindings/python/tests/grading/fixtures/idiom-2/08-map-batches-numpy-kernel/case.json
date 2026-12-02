@@ -1,0 +1,210 @@
+{
+ "about": "a hand-written NumPy kernel stepping a fund and a loan forward together, period by period, handed to the engine with pl.map_batches over several columns. The coupled recursion has no gaspatchio primitive, so the finding's sentence says so.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "fund": [
+     130.0,
+     260.325,
+     390.3258125,
+     519.3500020312499,
+     646.7451229738281,
+     771.8619817086064,
+     894.0579069753525
+    ]
+   },
+   {
+    "policy_id": 102,
+    "fund": [
+     310.0,
+     621.0333333333333,
+     931.5534444444445,
+     1240.003455925926,
+     1544.8238668901236,
+     1844.4603286112388,
+     2137.3714592036404
+    ]
+   },
+   {
+    "policy_id": 103,
+    "fund": [
+     150.0,
+     300.375,
+     450.37593749999996,
+     599.2500023437499,
+     746.2443726621093,
+     890.6099788945459,
+     1031.6052772792527
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "fund",
+    0,
+    130.0
+   ],
+   [
+    "101",
+    "fund",
+    1,
+    260.325
+   ],
+   [
+    "101",
+    "fund",
+    2,
+    390.3258125
+   ],
+   [
+    "101",
+    "fund",
+    3,
+    519.3500020312499
+   ],
+   [
+    "101",
+    "fund",
+    4,
+    646.7451229738281
+   ],
+   [
+    "101",
+    "fund",
+    5,
+    771.8619817086064
+   ],
+   [
+    "101",
+    "fund",
+    6,
+    894.0579069753525
+   ],
+   [
+    "102",
+    "fund",
+    0,
+    310.0
+   ],
+   [
+    "102",
+    "fund",
+    1,
+    621.0333333333333
+   ],
+   [
+    "102",
+    "fund",
+    2,
+    931.5534444444445
+   ],
+   [
+    "102",
+    "fund",
+    3,
+    1240.003455925926
+   ],
+   [
+    "102",
+    "fund",
+    4,
+    1544.8238668901236
+   ],
+   [
+    "102",
+    "fund",
+    5,
+    1844.4603286112388
+   ],
+   [
+    "102",
+    "fund",
+    6,
+    2137.3714592036404
+   ],
+   [
+    "103",
+    "fund",
+    0,
+    150.0
+   ],
+   [
+    "103",
+    "fund",
+    1,
+    300.375
+   ],
+   [
+    "103",
+    "fund",
+    2,
+    450.37593749999996
+   ],
+   [
+    "103",
+    "fund",
+    3,
+    599.2500023437499
+   ],
+   [
+    "103",
+    "fund",
+    4,
+    746.2443726621093
+   ],
+   [
+    "103",
+    "fund",
+    5,
+    890.6099788945459
+   ],
+   [
+    "103",
+    "fund",
+    6,
+    1031.6052772792527
+   ]
+  ]
+ }
+}

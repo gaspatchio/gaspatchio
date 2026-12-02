@@ -4,11 +4,8 @@
 
 from typing import NoReturn
 
-from gaspatchio._warning import GaspatchioWarning
+from gaspatchio._warning import PerformanceWarning as PerformanceWarning
 from gaspatchio.frame.base import ActuarialFrame
-
-# Docstrings live in formatting_errors.py, which the API reference reads.
-class PerformanceWarning(GaspatchioWarning): ...
 
 def _extract_missing_column_robust(error_str: str) -> str | None: ...
 def _find_similar_columns(

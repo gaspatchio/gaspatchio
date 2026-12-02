@@ -94,7 +94,7 @@ Uses 202312 assumptions via synthetic run_id=11 in gaspatchio-models (lifelib's 
 **Model points**: `base/model_points_2022Q4IF.parquet`
 
 ```bash
-uv run gspio run-model tutorial/level-4-lifelib/base/model.py \
+uv run gspio run tutorial/level-4-lifelib/base/model.py \
     tutorial/level-4-lifelib/base/model_points_2022Q4IF.parquet
 ```
 

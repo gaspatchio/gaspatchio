@@ -39,7 +39,9 @@ UNARY_MATH = {
     "abs": abs,
     # 11.1.12: the sign of a NaN is NaN -- it is neither below nought nor
     # above it nor at it.
-    "sign": lambda value: value if math.isnan(value) else float((value > 0) - (value < 0)),
+    "sign": lambda value: (
+        value if math.isnan(value) else float((value > 0) - (value < 0))
+    ),
     "sqrt": math.sqrt,
     "cbrt": math.cbrt,
     "exp": math.exp,
@@ -304,7 +306,9 @@ def whole_sig_figs(value: int, digits: int) -> int:
     return held_whole(kept * step if value >= 0 else -(kept * step))
 
 
-def interval_label(value: float, breaks: list, labels: list, *, attrs: dict) -> str | None:
+def interval_label(
+    value: float, breaks: list, labels: list, *, attrs: dict
+) -> str | None:
     # 11.1.4: a NaN lies in no interval -- it is neither above a breakpoint
     # nor below it -- so it takes none and is null, as a null value is.
     if isinstance(value, float) and math.isnan(value):
@@ -693,16 +697,28 @@ def projection_values(name: str, operands: list[Column], attrs: dict) -> Column:
     offset = {"projection.previous_period": -1, "projection.next_period": 1}.get(
         name, attrs.get("relative_period", 0)
     )
-    return Column(
-        "list[f64]",
-        [
+    # 11.1.19: a per-period fill stands at each exposed position with its own
+    # value there; a literal or per-policy fill stands at every one. A
+    # per-period fill has the run's own periods, as any two per-period operands
+    # of one line do, and a fill run missing for a policy is missing where it
+    # lands.
+    per_period_fill = operands[1].listed
+    result = []
+    for row, fill in zip(operands[0].values, operands[1].values):
+        cells = fill
+        if per_period_fill:
+            cells = [None] * len(row) if fill is None else fill
+            if len(cells) != len(row):
+                raise DomainRefusal("period-count-mismatch")
+        result.append(
             [
-                row[t + offset] if 0 <= t + offset < len(row) else fill
+                row[t + offset]
+                if 0 <= t + offset < len(row)
+                else (cells[t] if per_period_fill else cells)
                 for t in range(len(row))
             ]
-            for row, fill in zip(operands[0].values, operands[1].values)
-        ],
-    )
+        )
+    return Column("list[f64]", result)
 
 
 def accumulation_values(operands: list[Column], *, reverse: bool = False) -> Column:

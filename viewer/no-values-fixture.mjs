@@ -8,10 +8,10 @@
  * The page has a refusal for a file that carries no values: the cone and
  * the inspector still render, and the grid and the proof each say one line. To
  * test it there has to be such a file, and the command line has no door that
- * writes one — `calc-graph`'s options are `--policy-id`,
- * `--policy-id-column`, `--period`, `--filter`, `--branches`, `--profile`,
- * `--retain-superseded`, `--output`, `--output-file` and `--html`, and every
- * one of them runs the model and samples the frame it produced.
+ * writes one — `gspio audit export` runs the model whatever it is told
+ * (`--policies`, `--period`, `--filter`, `--branches`, `--profile`,
+ * `--retain-superseded`, `-o`, `--results`, `--html`, …) and samples the frame
+ * it produced.
  *
  * The published conformance corpus **is** such an artifact. It is the format's
  * own worked example, written to show the members and not a run:

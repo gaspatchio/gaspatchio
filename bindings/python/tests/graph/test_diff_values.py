@@ -2,18 +2,18 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``gspio diff`` reads the two runs' results files: what moved, and by how much.
+"""``gspio audit diff`` reads the two runs' results files: what moved, and by how much.
 
-Seven rooms converting workbooks each wrote the same script: run ``gspio diff``,
+Seven rooms converting workbooks each wrote the same script: run ``gspio audit diff``,
 then read the two results files and join them on the policy id to see which of
 the flagged calculations actually moved a number. These fixtures are the cases
 those scripts were written for, each asserted in both directions -- the later
 run against the earlier and the earlier against the later -- because a
 comparison that only reads one way round is two different comparisons.
 
-Every quarter here is a real run: ``gspio calc-graph --results`` over a model
+Every quarter here is a real run: ``gspio audit export --results`` over a model
 file and a book, which writes the results file and the audit file naming it, so
-``gspio diff`` finds the two files the way it does for a reviewer.
+``gspio audit diff`` finds the two files the way it does for a reviewer.
 
 - (a) a table row no policy reaches, edited: flagged, and no number moved;
 - (b) a formula edited over a zero multiplicand: an edit that moved no number;
@@ -129,7 +129,7 @@ def _version(
     book: pl.DataFrame = _BOOK,
     rates: pl.DataFrame | None = None,
 ) -> tuple[Path, Path]:
-    """Run ``source`` over ``book`` with ``calc-graph``, its results file named."""
+    """Run ``source`` over ``book`` with ``audit export``, its results file named."""
     folder.mkdir()
     model = folder / "model.py"
     model.write_text(source)
@@ -142,7 +142,8 @@ def _version(
     ran = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",
@@ -156,8 +157,10 @@ def _version(
 
 
 def _diff(before: Path, after: Path, *flags: str) -> tuple[int, dict[str, Any]]:
-    """Run ``gspio diff --json`` and return its exit status and its report."""
-    ran = runner.invoke(app, ["diff", str(before), str(after), "--json", *flags])
+    """Run ``gspio audit diff --json`` and return its exit status and its report."""
+    ran = runner.invoke(
+        app, ["audit", "diff", str(before), str(after), "--json", *flags]
+    )
     assert ran.exit_code in (0, 1), ran.output
     return ran.exit_code, json.loads(ran.stdout)
 
@@ -393,7 +396,16 @@ def test_f_the_command_names_the_unexplained_line_in_a_sentence(
     written = _rewritten(results, tmp_path / "written.parquet", "reserve", 1.1)
 
     ran = runner.invoke(
-        app, ["diff", str(audit), str(audit), "--results", str(results), str(written)]
+        app,
+        [
+            "audit",
+            "diff",
+            str(audit),
+            str(audit),
+            "--results",
+            str(results),
+            str(written),
+        ],
     )
 
     said = " ".join(ran.output.split())
@@ -454,7 +466,7 @@ def test_a_results_file_rewritten_since_its_run_is_not_read_and_the_line_says_wh
     _rewritten(q2[1], q2[1], "reserve", 1.0)
     pl.read_parquet(q2[1]).write_parquet(q2[1], compression="uncompressed")
 
-    ran = runner.invoke(app, ["diff", str(q1[0]), str(q2[0])])
+    ran = runner.invoke(app, ["audit", "diff", str(q1[0]), str(q2[0])])
 
     said = " ".join(ran.output.split())
     assert ran.exit_code == 1
@@ -471,7 +483,7 @@ def test_a_results_file_gone_from_where_it_was_written_says_where_it_looked(
     q2 = _version(tmp_path / "q2", _PLAIN.format(factor="0.8"))
     q1[1].unlink()
 
-    ran = runner.invoke(app, ["diff", str(q1[0]), str(q2[0]), "--json"])
+    ran = runner.invoke(app, ["audit", "diff", str(q1[0]), str(q2[0]), "--json"])
 
     assert ran.exit_code == 1
     assert json.loads(ran.stdout)["values"] is None
@@ -486,6 +498,7 @@ def test_results_and_no_results_together_are_refused(tmp_path: Path) -> None:
     ran = runner.invoke(
         app,
         [
+            "audit",
             "diff",
             str(q1[0]),
             str(q1[0]),
@@ -508,7 +521,8 @@ def test_a_named_file_of_another_artifact_exits_2_naming_its_side(
     q2 = _version(tmp_path / "q2", _PLAIN.format(factor="0.8"))
 
     ran = runner.invoke(
-        app, ["diff", str(q1[0]), str(q2[0]), "--results", str(q2[1]), str(q1[1])]
+        app,
+        ["audit", "diff", str(q1[0]), str(q2[0]), "--results", str(q2[1]), str(q1[1])],
     )
 
     said = " ".join(ran.output.split())
@@ -530,11 +544,13 @@ def test_two_files_recording_no_identity_over_two_books_are_not_paired(
         write_with_manifest(pl.read_parquet(results), anonymous, results)
 
     ran = runner.invoke(
-        app, ["diff", str(q1[0]), str(q2[0]), "--results", str(q1[1]), str(q2[1])]
+        app,
+        ["audit", "diff", str(q1[0]), str(q2[0]), "--results", str(q1[1]), str(q2[1])],
     )
     told = runner.invoke(
         app,
         [
+            "audit",
             "diff",
             str(q1[0]),
             str(q2[0]),
@@ -564,10 +580,10 @@ def test_the_floor_cuts_the_printed_list_and_never_the_json(tmp_path: Path) -> N
     q1 = _version(tmp_path / "q1", _PLAIN.format(factor="0.9"))
     q2 = _version(tmp_path / "q2", _PLAIN.format(factor="0.9 * 1.000001"))
 
-    shown = runner.invoke(app, ["diff", str(q1[0]), str(q2[0])])
-    cut = runner.invoke(app, ["diff", str(q1[0]), str(q2[0]), "--floor", "1"])
+    shown = runner.invoke(app, ["audit", "diff", str(q1[0]), str(q2[0])])
+    cut = runner.invoke(app, ["audit", "diff", str(q1[0]), str(q2[0]), "--floor", "1"])
     stored = runner.invoke(
-        app, ["diff", str(q1[0]), str(q2[0]), "--floor", "1", "--json"]
+        app, ["audit", "diff", str(q1[0]), str(q2[0]), "--floor", "1", "--json"]
     )
 
     assert "Moved, largest relative move first" in shown.output
@@ -593,9 +609,18 @@ def test_the_page_carries_the_book_s_reading_where_the_values_were_read(
     read = tmp_path / "read.html"
     unread = tmp_path / "unread.html"
 
-    runner.invoke(app, ["diff", str(q1[0]), str(q2[0]), "--html", str(read)])
+    runner.invoke(app, ["audit", "diff", str(q1[0]), str(q2[0]), "--html", str(read)])
     runner.invoke(
-        app, ["diff", str(q1[0]), str(q2[0]), "--no-results", "--html", str(unread)]
+        app,
+        [
+            "audit",
+            "diff",
+            str(q1[0]),
+            str(q2[0]),
+            "--no-results",
+            "--html",
+            str(unread),
+        ],
     )
     _, report = _diff(q1[0], q2[0])
 

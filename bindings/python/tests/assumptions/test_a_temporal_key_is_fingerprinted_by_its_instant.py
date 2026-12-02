@@ -8,7 +8,7 @@ The lookup kernel holds a date-like key as the whole number of its unit, and
 the table's fingerprint used to be taken over that bare count: one instant
 kept in milliseconds, microseconds and nanoseconds gave three fingerprints,
 while five milliseconds, five microseconds, five nanoseconds, day five, the
-integer five and any zone all shared one. ``gspio verify`` then said every
+integer five and any zone all shared one. ``gspio audit verify`` then said every
 check agreed over a run whose claims differed, because swapping a table
 keyed in milliseconds for one keyed in microseconds with the same counts
 moved neither the table's fingerprint nor the graph's.
@@ -255,12 +255,15 @@ def test_verify_does_not_agree_over_a_table_keyed_in_another_unit(
     pl.DataFrame(
         {"ts": _counts([0, 5], pl.Datetime("ms")), "v": [0.01, 0.02]}
     ).write_parquet(rates)
-    assert _gspio("calc-graph", model, book, "-o", audit, "--profile", "audit") == 0
+    assert (
+        _gspio("audit", "export", model, book, "-o", audit, "--profile", "audit") == 0
+    )
     pl.DataFrame(
         {"ts": _counts([0, 5], pl.Datetime("us")), "v": [0.01, 0.02]}
     ).write_parquet(rates)
 
     status = _gspio(
+        "audit",
         "verify",
         audit,
         "--model",

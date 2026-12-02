@@ -4,12 +4,12 @@
   "fingerprint_algorithm": "gspv0-preview-3",
   "producer": {
     "name": "gaspatchio",
-    "version": "1.0.0",
+    "version": "0.9.0",
     "versions": {
       "omitted": "withheld"
     }
   },
-  "created_at": "2026-11-02T01:25:20Z",
+  "created_at": "2026-10-19T14:57:40Z",
   "model": {
     "label": null,
     "source_path": "model.py",
@@ -22,7 +22,7 @@
     },
     "results": {
       "path": "results.parquet",
-      "fingerprint": "sha256:9b073b4a7eb49f957de7a3b6103ba324917fe0bd5733ca428a8251a8ea399eea"
+      "fingerprint": "sha256:3dc609587aef5dd54a440b56546a8bcd9a1fa22e395341da5016801e9b0411f4"
     }
   },
   "graph_fingerprint": "sha256:8cfe2d951a67e281b481d9eb9beedccacd8b2a92a82f04a6bbf7a64c19ffc62e",
@@ -699,5 +699,5 @@
     }
   ],
   "facets": {},
-  "document_digest": "sha256:44f7e9a5c7c15e22fd09620c82a57dfa3bbd6e2c3e99871fb9eff95ec2448d89"
+  "document_digest": "sha256:e0639ca7c69acbaba488496b2ba5c8f57f5031be1c8292912107fc43a38515c5"
 }

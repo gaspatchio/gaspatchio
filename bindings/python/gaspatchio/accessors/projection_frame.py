@@ -735,6 +735,13 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             )
             raise ValueError(msg)
 
+        # A horizon read from the policies is a calculation like any other:
+        # a selection in it could take in a state graph's valuation.
+        if isinstance(until_value, pl.Expr):
+            self._frame._refuse_a_selection_over_a_fold(  # noqa: SLF001 -- its own frame
+                until_value, written=False
+            )
+
         # A horizon is a whole number: a term, or an attained age. A whole
         # number held as a double reads as that number; one that is not whole,
         # text and a flag are refused here rather than truncated or read as 1.
@@ -1471,7 +1478,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
     def rollforward(  # noqa: PLR0913 — mirrors RollforwardBuilder; a config dict would lose call-site readability
         self,
         *,
-        states: dict[str, ExprLike],
+        states: dict[str, ExprLike | float],
         points: Iterable[str] | None = None,
         track_increments: bool = False,
         lapse_when_all_non_positive: Iterable[str] = (),

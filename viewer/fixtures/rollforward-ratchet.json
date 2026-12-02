@@ -9,7 +9,7 @@
       "omitted": "withheld"
     }
   },
-  "created_at": "2026-10-31T12:02:11Z",
+  "created_at": "2026-11-13T23:11:03Z",
   "model": {
     "label": null,
     "source_path": "02_multistate_ratchet.py",
@@ -757,6 +757,78 @@
           "reads_running_balance": true
         }
       ],
+      "rollforward": {
+        "points": [
+          "bop",
+          "eop"
+        ],
+        "states": [
+          {
+            "name": "fund",
+            "init": {
+              "op": "col",
+              "name": "fund_init"
+            }
+          },
+          {
+            "name": "gmdb",
+            "init": {
+              "op": "col",
+              "name": "gmdb_init"
+            }
+          }
+        ],
+        "increments": [
+          {
+            "label": "fund_growth",
+            "operation": "Grow",
+            "target": "fund@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "col",
+                "name": "rate"
+              },
+              {
+                "op": "state",
+                "name": "fund@eop"
+              }
+            ],
+            "settings": {
+              "round_charge": null
+            }
+          },
+          {
+            "label": "GMDB_ratchet",
+            "operation": "Ratchet",
+            "target": "gmdb@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "state",
+                "name": "fund@eop"
+              },
+              {
+                "op": "col",
+                "name": "anniv"
+              },
+              {
+                "op": "state",
+                "name": "gmdb@eop"
+              }
+            ],
+            "settings": {}
+          }
+        ],
+        "track_increments": false,
+        "lapse_when_all_non_positive": [],
+        "contract_boundary": null,
+        "engine_binding": "portable",
+        "batch_axes": [
+          "policy"
+        ],
+        "schedule": "sha256:c6904608c8c948b19fd131ac5e33f2824cb1f834b102810a2fe39b4ad4608d15"
+      },
       "movements": {
         "fund_growth": [
           800.0,
@@ -1183,5 +1255,5 @@
     }
   ],
   "facets": {},
-  "document_digest": "sha256:71b94aafee6ace8e4c12c7589035ac007c612ffb1430d792b236d9aa71105e48"
+  "document_digest": "sha256:3108dde48238fdbccdb7e814c78cef1707edd883e3fb1bb319bf91c2becb1f5a"
 }

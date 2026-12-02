@@ -34,9 +34,10 @@ from typing import TYPE_CHECKING, Final
 
 import polars as pl
 
-from gaspatchio._semantic.ir import Col, Lit
+from gaspatchio._semantic.ir import AtEntry, Col, Lit, TimeIn
 from gaspatchio.assumptions._data import _declared_text_columns
 from gaspatchio.assumptions._dimensions import DataDimension
+from gaspatchio.frame.lowering._polars.once import ANSWER_AS_WRITTEN
 from gaspatchio.frame.lowering.artefacts import table_named, table_schema
 from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
 from gaspatchio.frame.lowering.rules import _SPEC_PATH, _counted, _listed
@@ -370,6 +371,9 @@ def _text_key_on_numbers(
             f"    dimensions={{{dimension!r}: "
             f"DataDimension(column={source!r}, dtype=pl.String)}}"
         )
+    leaf = _leaf_conversion(arg)
+    if leaf is not None:
+        return msg + leaf
     return msg + (
         "\n\nIf they are numbers, convert the key column while setting up "
         "the model points, before the projection: "
@@ -401,6 +405,9 @@ def _number_key_on_text(
         if key_dtype.is_float()
         else ".cast(pl.String)"
     )
+    leaf = _leaf_conversion(arg)
+    if leaf is not None:
+        return msg + leaf
     return msg + (
         "\n\nIf the key's values are the labels the table holds, convert the "
         "key column to text while setting up the model points, before the "
@@ -410,7 +417,38 @@ def _number_key_on_text(
 
 def _key_name(arg: OpNode) -> str:
     """Name a key the way the formula wrote it, where it has a name."""
-    return f"af.{arg.name}" if isinstance(arg, Col) else "the key"
+    match arg:
+        case Col(name=name):
+            return f"af.{name}"
+        case TimeIn(state=state):
+            return f"g.time_in('{state}')"
+        case AtEntry(name=name):
+            return f"the value at entry '{name}'"
+        case _:
+            return "the key"
+
+
+def _leaf_conversion(arg: OpNode) -> str | None:
+    """Say where to convert a key a state graph's clock gives; ``None`` for any other.
+
+    A cast on the model points converts a frame column; the periods in a state
+    and a value at entry are not columns, so the advice says what is.
+    """
+    match arg:
+        case TimeIn():
+            return (
+                "\n\nThe periods a life has spent in a state are a whole number "
+                "the state graph counts, so key the table on a dimension held as "
+                "numbers."
+            )
+        case AtEntry():
+            return (
+                "\n\nA value at entry is fixed from a frame column: convert that "
+                "column while setting up the model points, before the projection, "
+                "and fix the value from it."
+            )
+        case _:
+            return None
 
 
 def _dimension_spelling(table: TableData, column: str) -> tuple[str, str]:
@@ -419,6 +457,13 @@ def _dimension_spelling(table: TableData, column: str) -> tuple[str, str]:
         if isinstance(dim, DataDimension) and (dim.rename_to or dim.column) == column:
             return name, dim.column
     return column, column
+
+
+def _named_for_a_miss(table: TableData, column: str, key: pl.Expr) -> pl.Expr:
+    """Return a key the lowering's wrapper named under its dimension, or as it is."""
+    if key.meta.output_name(raise_if_undetermined=False) != ANSWER_AS_WRITTEN:
+        return key
+    return key.alias(_dimension_spelling(table, column)[0])
 
 
 def _key_column_hint(arg: OpNode) -> str:
@@ -475,6 +520,14 @@ def _lower_lookup(node: Call, ctx: LoweringContext | None) -> pl.Expr:
         _read_in_the_table_s_kind(table, column, arg, lower_arg(arg, ctx)[0], ctx)
         for column, arg in zip(key_columns, node.args, strict=True)
     ]
+    # A key on a state graph's cells that is a flag's arithmetic is named by
+    # the wrapper it was lowered in, and a miss says a key by its name. Only
+    # there: a lookup on the frame keeps the plan text it has always had.
+    if ctx is not None and ctx.cells is not None:
+        key_exprs = [
+            _named_for_a_miss(table, column, expr)
+            for column, expr in zip(key_columns, key_exprs, strict=True)
+        ]
 
     return register_plugin_function(
         plugin_path=_get_lib(),

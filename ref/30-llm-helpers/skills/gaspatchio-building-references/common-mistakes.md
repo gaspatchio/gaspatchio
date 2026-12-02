@@ -79,14 +79,14 @@ uv run python3 -c "import polars as pl; ..."
 
 ---
 
-## 7. `--policy-id` Flag vs Positional Argument
+## 7. `--policy-id` Flag vs `--policies`
 
 ```bash
 # WRONG — "No such option: --policy-id"
-uv run gspio run-single-policy model.py data.parquet --policy-id 123
+uv run gspio run model.py data.parquet --policy-id 123
 
-# RIGHT — POLICY_ID is positional
-uv run gspio run-single-policy model.py data.parquet 123
+# RIGHT — one policy is --policies
+uv run gspio run model.py data.parquet --policies 123
 ```
 
 `--policy-id-column` is a separate option that specifies which column contains the policy identifier.
@@ -316,7 +316,7 @@ If you need interpolation, pre-compute the interpolated values and include them 
 
 ---
 
-## 23. `Table` with Multi-String-Key Dimensions Silently Returns NaN
+## 21. `Table` with Multi-String-Key Dimensions Silently Returns NaN
 
 If your Table has 2+ string-type dimension columns (e.g., `sex`, `smoker`, `product_code`), the default `storage_mode="auto"` silently returns NaN on lookup. No error, no warning — the model runs but produces wrong results.
 
@@ -337,7 +337,7 @@ mort = Table(name="mortality", source=df,
 
 ---
 
-## 21. Writing Running Totals or Account Values with Python Loops
+## 22. Writing Running Totals or Account Values with Python Loops
 
 ```python
 # WRONG — Python loops over periods, defeats vectorization
@@ -360,7 +360,7 @@ Polars parallelises across policies automatically. See Level 3 Step 06 and Level
 
 ---
 
-## 22. Using Python stdlib or raw Polars Instead of Gaspatchio Methods
+## 23. Using Python stdlib or raw Polars Instead of Gaspatchio Methods
 
 Gaspatchio wraps common numeric operations to work on both scalar and list columns. These are available on any AF column or expression via the proxy dispatch.
 

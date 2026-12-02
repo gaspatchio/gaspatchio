@@ -48,10 +48,11 @@ recomputed from the published pairs, the published assumption hashes and the
 published hole columns; every inlined assumption payload is re-hashed against
 the fingerprint written next to it; and, where the artifact carries operation
 trees, every ``local_fingerprint`` is recomputed from the tree it was taken
-over. What that buys a reader is the pair of questions a quarter-over-quarter
-review asks -- which node changed on its own, and which inherited a change
-from upstream -- as facts they checked rather than a story the producer told
-about its own file.
+over; and every state graph's product fingerprint is recomputed from the
+payload both profiles carry. What that buys a reader is the pair of questions
+a quarter-over-quarter review asks -- which node changed on its own, and which
+inherited a change from upstream -- as facts they checked rather than a story
+the producer told about its own file.
 
 **And the seal, which answers the other question.** Every reading above is a
 reading of the *calculation*: an identity moves when the computation moves
@@ -107,12 +108,14 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, get_args
 
 import polars as pl
 
+from gaspatchio._canonical import short_fingerprint
 from gaspatchio._identity import SHA256_PREFIX, content_sha_of, source_sha_of
 from gaspatchio._semantic.ir import Call
+from gaspatchio._semantic.vocabulary import VOCABULARY
 from gaspatchio.schemas import SCHEMA_IDENTIFIERS, load_schema
 
 from .artifact import (
@@ -124,6 +127,7 @@ from .artifact import (
     book_of,
     document_digest_of,
 )
+from .assumptions import _NAME_DIGITS, ArtefactKind
 from .fingerprint import (
     HANDED_OVER_FORMULAS_LOCAL,
     HEX_WIDTH,
@@ -136,16 +140,17 @@ from .fingerprint import (
     local_fingerprint,
     selection_local,
     selection_section,
+    state_graph_fingerprint,
 )
 from .graph_models import (
-    ROLLFORWARD_FINGERPRINT_ATTR,
     ROLLFORWARD_NAMESPACE,
     SELECTION_NAMESPACE,
+    STATE_GRAPH_CALL,
+    STATE_GRAPH_NAMESPACE,
     STATE_NAMESPACE,
 )
 from .op_json import op_node_from_json
-from .rollforward_ir import FACET_NAME as _ROLLFORWARD_IR_FACET
-from .rollforward_ir import compilation_disagreements
+from .rollforward_ir import compilation_disagreements, schedule_disagreements
 from .tiers import _KINDS_THAT_COMPUTE, tier_of
 from .trace_generator import _minimal_clean
 
@@ -219,7 +224,7 @@ REPORT_VERSION: Final[str] = "gaspatchio-graph-validation/v0-preview.1"
 # a list that will: a facet this package emits and this set had forgotten
 # would refuse an artifact this package produced.
 KNOWN_FACETS: Final[frozenset[str]] = frozenset(
-    {_COLUMN_TRANSFORMATION_FACET, _LOWERED_FACET, _ROLLFORWARD_IR_FACET}
+    {_COLUMN_TRANSFORMATION_FACET, _LOWERED_FACET}
 )
 
 # What each reserved id namespace names. A node found in one is not a column
@@ -230,6 +235,10 @@ _RESERVED_NAMESPACES: Final[tuple[tuple[str, str], ...]] = (
     (STATE_NAMESPACE, "one running rollforward state"),
     (ROLLFORWARD_NAMESPACE, "one compiled rollforward"),
     (SELECTION_NAMESPACE, "one step that chose which rows the model values"),
+    (
+        STATE_GRAPH_NAMESPACE,
+        "one product declared as states and the moves between them",
+    ),
 )
 
 # Where a finding sits when it is about the artifact as a whole rather than
@@ -423,6 +432,12 @@ _TABLE_KIND: Final[str] = "table"
 _JOIN_KIND: Final[str] = "join"
 _CONTENT_KINDS: Final[frozenset[str]] = frozenset({_TABLE_KIND, _JOIN_KIND})
 _RECIPE_KINDS: Final[frozenset[str]] = frozenset({"schedule", "curve"})
+
+# Every kind the exporter may name after its contents when the author named
+# it nothing (``assumptions._after_its_contents``). Taken from the producer's
+# own list so a kind added there is held to its name here without a second
+# edit.
+_DERIVED_NAME_KINDS: Final[frozenset[str]] = frozenset(get_args(ArtefactKind))
 
 # What a consumer holding a table payload builds each column back as. Neutral
 # names in, storage types out: the content grammar collapses width
@@ -1112,8 +1127,9 @@ def _tree_roots(
 ) -> list[tuple[list[str | int], dict[str, Any]]]:
     """Return each operation tree the document holds, with where it sits.
 
-    A node's ``expr``, and the ``intensity`` of each transition a node's
-    ``state_graph`` states: the two places the schema puts a tree.
+    A node's ``expr``, and in a node's ``state_graph`` each transition's
+    ``intensity`` or ``probability``, each entry's ``expr`` and each
+    payment's ``pattern``: the places the schema puts a tree.
     """
     roots: list[tuple[list[str | int], dict[str, Any]]] = []
     nodes = document.get("nodes")
@@ -1124,20 +1140,21 @@ def _tree_roots(
         if isinstance(tree, dict):
             roots.append((["nodes", index, "expr"], tree))
         graph = node.get("state_graph")
-        transitions = graph.get("transitions") if isinstance(graph, dict) else None
-        for at, transition in enumerate(
-            transitions if isinstance(transitions, list) else ()
-        ):
-            intensity = (
-                transition.get("intensity") if isinstance(transition, dict) else None
-            )
-            if isinstance(intensity, dict):
-                roots.append(
-                    (
-                        ["nodes", index, "state_graph", "transitions", at, "intensity"],
-                        intensity,
-                    )
-                )
+        if not isinstance(graph, dict):
+            continue
+        at: list[str | int] = ["nodes", index, "state_graph"]
+        places = (
+            ("transitions", ("intensity", "probability")),
+            ("entries", ("expr",)),
+            ("payments", ("pattern",)),
+        )
+        for section, members in places:
+            items = graph.get(section)
+            for position, item in enumerate(items if isinstance(items, list) else ()):
+                for member in members:
+                    tree = item.get(member) if isinstance(item, dict) else None
+                    if isinstance(tree, dict):
+                        roots.append(([*at, section, position, member], tree))
     return roots
 
 
@@ -1247,11 +1264,12 @@ def _stray_tree_key_findings(
 ) -> list[Finding]:
     """Return a finding for every key a tree node's branch does not declare.
 
-    The seven branches are closed, so the schema refuses these; what the
+    The nine branches are closed, so the schema refuses these; what the
     schema cannot do is say which key it refused them for. ``oneOf`` reports
     a refusal as "is not valid under any of the given schemas", which names
-    no key and leaves a producer comparing its document against seven
-    branches by eye. The schema is what refuses; this is what says why.
+    no key and leaves a producer comparing its document against nine
+    branches by eye. The schema is what refuses; this is what says why, in
+    every tree the schema places: a node's own and a state graph's.
 
     The case this is written for is not a typo. A ``call`` relabelled to
     ``state``, with its arguments and its configuration left in place,
@@ -1262,11 +1280,8 @@ def _stray_tree_key_findings(
     """
     declared = _declared_tree_keys(schema)
     findings: list[Finding] = []
-    for index, node in enumerate(_objects(document.get("nodes"))):
-        tree = node.get("expr")
-        if not isinstance(tree, dict):
-            continue
-        findings.extend(_stray_keys_in(tree, declared, ["nodes", index, "expr"]))
+    for path, tree in _tree_roots(document):
+        findings.extend(_stray_keys_in(tree, declared, path))
     return findings
 
 
@@ -1387,12 +1402,12 @@ def _semantic_findings(document: dict[str, Any]) -> list[Finding]:
     Read in the order a reader would want them: an id that is not one first,
     because every other reference resolves through it, then the references
     themselves and whether the two records of them agree, then what each node
-    may claim about itself, then what the shape of the resolved graph says,
-    then the two declaration lists, then whether a compilation's amounts are
-    the run its balance came off, then the definitions that read nothing at
-    all, then the retention a node claims for itself, then the answers the
-    document states no type for, and last what the document as a whole is
-    short of.
+    may claim about itself, then what a state graph's trees read off its grid,
+    then what the shape of the resolved graph says, then the two declaration
+    lists, then whether a compilation's amounts are the run its balance came
+    off, then the definitions that read nothing at all, then the retention a
+    node claims for itself, then the answers the document states no type for,
+    and last what the document as a whole is short of.
     """
     nodes = _objects(document.get("nodes"))
     edges = _objects(document.get("edges"))
@@ -1410,6 +1425,7 @@ def _semantic_findings(document: dict[str, Any]) -> list[Finding]:
         *_movement_findings(nodes),
         *_retrack_findings(document, nodes),
         *_extraction_findings(nodes),
+        *_state_graph_findings(nodes),
         *_cycle_findings(nodes, edges, known),
         *_facet_findings(document, nodes),
         *_period_offset_findings(nodes),
@@ -2084,6 +2100,327 @@ def _reserved_namespace_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
     return findings
 
 
+# The two leaves section 17 adds to an operation tree, which stand only in the
+# trees of a state graph's clocked states.
+_CELL_LEAVES: Final[frozenset[str]] = frozenset({"time_in", "at_entry"})
+
+# What a cell-domain tree may compute with: the rows section 11.1 marks as
+# acting on one value. An operator is a binop's kind, anything else a call's
+# name, and a name the vocabulary does not hold carries no mark.
+_ONE_VALUE: Final[frozenset[str]] = frozenset(
+    entry.identifier for entry in VOCABULARY if entry.one_value
+)
+
+# A tree node that is no value of one cell, by its op, named as a reader
+# would say it.
+_NOT_A_CELL_VALUE: Final[dict[str, str]] = {
+    "state": "a rollforward state reference",
+    "engine_native": "an engine-native fragment",
+}
+
+
+def _subtrees(tree: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Yield ``tree`` and every tree below it, in document order, without recursing."""
+    waiting = [tree]
+    while waiting:
+        node = waiting.pop()
+        yield node
+        waiting.extend(child for _, child in reversed(_child_trees(node)))
+
+
+def _leaf_named(node: dict[str, Any]) -> str:
+    """Return how a message names one cell leaf: ``time_in('disabled')``."""
+    if node.get("op") == "time_in":
+        return f"time_in({node.get('state')!r})"
+    return f"at_entry({node.get('name')!r})"
+
+
+def _is_cell_leaf(node: dict[str, Any]) -> bool:
+    """Whether one tree node is ``time_in`` or ``at_entry``.
+
+    An ``op`` of the wrong JSON kind is the schema layer's finding, and a set
+    cannot be asked whether it holds one.
+    """
+    op = node.get("op")
+    return isinstance(op, str) and op in _CELL_LEAVES
+
+
+def _cell_finding(node_id: str, message: str) -> Finding:
+    return Finding(section="semantic", severity="error", where=node_id, message=message)
+
+
+# The way out for a tree of an unclocked state, which a clock would put on a
+# grid: the tree of a move out of one, or of a payment made while in one.
+_GIVE_IT_A_CLOCK: Final = (
+    "Give the state a clock and read the value there, or read a column of the "
+    "frame instead."
+)
+
+
+def _off_the_grid(
+    node_id: str, tree: dict[str, Any], place: str, why: str, remedy: str
+) -> list[Finding]:
+    """Return a finding for every cell leaf in a tree no grid evaluates.
+
+    ``why`` says why no grid evaluates the tree and ``remedy`` what to write
+    instead, each for where the tree sits. The way out for the tree of an
+    unclocked state, to give the state a clock, fits neither a value at
+    entry, whose state keeps one already, nor a payment on a move, which has
+    no state to give one.
+    """
+    return [
+        _cell_finding(
+            node_id,
+            f"{place} reads {_leaf_named(leaf)}, but {why}. The periods a life "
+            "has spent in a state, and the values fixed on entry to it, exist "
+            "only in the trees of that state's own moves and of the payments "
+            f"made while in it (section 17). {remedy}",
+        )
+        for leaf in _subtrees(tree)
+        if _is_cell_leaf(leaf)
+    ]
+
+
+def _on_the_grid(
+    node_id: str,
+    tree: dict[str, Any],
+    place: str,
+    state: str,
+    entries: dict[str, str],
+) -> list[Finding]:
+    """Return a finding for every node of a cell-domain tree it may not hold."""
+    grid = f"{state!r}'s months-in-state grid"
+    findings: list[Finding] = []
+    for node in _subtrees(tree):
+        op = node.get("op")
+        named = node.get("kind" if op == "binop" else "name")
+        # An op or a name of the wrong JSON kind is the schema layer's
+        # finding, and neither a set nor a mapping can be asked about one.
+        if not isinstance(op, str) or not isinstance(named, str | None):
+            continue
+        if op == "time_in" and node.get("state") != state:
+            findings.append(
+                _cell_finding(
+                    node_id,
+                    f"{place} reads {_leaf_named(node)}, but it is evaluated on "
+                    f"the grid of {state!r}, and a tree reads only its own "
+                    "state's clock (section 17). The format carries no count "
+                    "of a stay in another state: where the tree turns on how "
+                    f"long a life spent in {node.get('state')!r}, read a column "
+                    "of the frame that holds that duration.",
+                )
+            )
+        elif op == "at_entry" and node.get("name") not in entries:
+            findings.append(
+                _cell_finding(
+                    node_id,
+                    f"{place} reads at_entry({node.get('name')!r}), and the "
+                    "payload declares no entry of that name. Declare it in "
+                    f"entries, as a value fixed on entry to {state!r}, or "
+                    "correct the name (section 17).",
+                )
+            )
+        elif op == "at_entry" and entries[str(node.get("name"))] != state:
+            findings.append(
+                _cell_finding(
+                    node_id,
+                    f"{place} reads at_entry({node.get('name')!r}), which is "
+                    f"fixed on entry to {entries[str(node.get('name'))]!r}, but "
+                    f"the tree is evaluated on the grid of {state!r} (section "
+                    f"17). Declare the value as an entry of {state!r}.",
+                )
+            )
+        elif op in _NOT_A_CELL_VALUE:
+            findings.append(
+                _cell_finding(
+                    node_id,
+                    f"{place} carries {_NOT_A_CELL_VALUE[str(op)]}, which is no "
+                    f"value of one cell of {grid} (section 17). Build the value "
+                    "as a column of the frame and read the column here.",
+                )
+            )
+        elif op in ("call", "binop"):
+            name = node.get("name") if op == "call" else node.get("kind")
+            if name not in _ONE_VALUE:
+                findings.append(
+                    _cell_finding(
+                        node_id,
+                        f"{place} uses {name!r}, which section 11.1 does not "
+                        "mark as acting on one value. The tree is evaluated on "
+                        f"{grid}, one cell per projection period and periods "
+                        "in the state, where an operation that reads another "
+                        "value -- the previous period, a running total, a "
+                        "policy's mean -- has no single meaning (section 17). "
+                        "Build that part as a column of the frame first and "
+                        "read the column in the tree.",
+                    )
+                )
+    return findings
+
+
+def _payload_tree_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return what a state graph's own trees read wrongly (section 17)."""
+    clocks = graph.get("clocks")
+    clocked = set(clocks) if isinstance(clocks, dict) else set()
+    findings, entries = _entry_tree_findings(node_id, graph)
+    return [
+        *findings,
+        *_transition_tree_findings(node_id, graph, clocked, entries),
+        *_payment_tree_findings(node_id, graph, clocked, entries),
+    ]
+
+
+def _entry_tree_findings(
+    node_id: str, graph: dict[str, Any]
+) -> tuple[list[Finding], dict[str, str]]:
+    """Return what a state graph's entries read wrongly, and the state of each.
+
+    The second member names, for each entry, the state it is fixed on entry
+    to: what the trees of the rates and the payments read it against.
+    """
+    findings: list[Finding] = []
+    entries: dict[str, str] = {}
+    for entry in _objects(graph.get("entries")):
+        name = entry.get("name")
+        if not isinstance(name, str):
+            continue
+        if name in entries:
+            findings.append(
+                _cell_finding(
+                    node_id,
+                    f"Node {node_id!r} declares the entry {name!r} twice. A "
+                    "value fixed on entry is read by name, so each needs its "
+                    "own (section 17).",
+                )
+            )
+        entries.setdefault(name, str(entry.get("state")))
+        tree = entry.get("expr")
+        if isinstance(tree, dict):
+            findings.extend(
+                _off_the_grid(
+                    node_id,
+                    tree,
+                    f"In node {node_id!r}, the value at entry {name!r}",
+                    "a value at entry is fixed from the frame's columns, in "
+                    "the life's first period in the state",
+                    "Build the value from the frame's columns alone, and read "
+                    "the clock and the other values at entry in the trees of "
+                    "the state's own moves and payments.",
+                )
+            )
+    return findings, entries
+
+
+def _transition_tree_findings(
+    node_id: str,
+    graph: dict[str, Any],
+    clocked: set[str],
+    entries: dict[str, str],
+) -> list[Finding]:
+    """Return what the rates of a state graph's moves read wrongly."""
+    findings: list[Finding] = []
+    for transition in _objects(graph.get("transitions")):
+        source = transition.get("from")
+        place = (
+            f"In node {node_id!r}, the rate of the move from {source!r} to "
+            f"{transition.get('to')!r}"
+        )
+        for member in ("intensity", "probability"):
+            tree = transition.get(member)
+            if not isinstance(tree, dict):
+                continue
+            if isinstance(source, str) and source in clocked:
+                findings.extend(
+                    _on_the_grid(node_id, tree, place, str(source), entries)
+                )
+            else:
+                findings.extend(
+                    _off_the_grid(
+                        node_id,
+                        tree,
+                        place,
+                        f"{source!r} has no clock, so the rates out of it are "
+                        "evaluated per projection period",
+                        _GIVE_IT_A_CLOCK,
+                    )
+                )
+    return findings
+
+
+def _payment_tree_findings(
+    node_id: str,
+    graph: dict[str, Any],
+    clocked: set[str],
+    entries: dict[str, str],
+) -> list[Finding]:
+    """Return what the patterns of a state graph's payments read wrongly."""
+    findings: list[Finding] = []
+    for payment in _objects(graph.get("payments")):
+        tree = payment.get("pattern")
+        if not isinstance(tree, dict):
+            continue
+        place = (
+            f"In node {node_id!r}, the pattern of the payment {payment.get('name')!r}"
+        )
+        state = payment.get("while_in")
+        if isinstance(state, str) and state in clocked:
+            findings.extend(_on_the_grid(node_id, tree, place, state, entries))
+            continue
+        if isinstance(state, str):
+            why = (
+                f"{state!r} has no clock, so a payment made in it is valued "
+                "per projection period"
+            )
+            remedy = _GIVE_IT_A_CLOCK
+        else:
+            why = (
+                "a payment on a move is made per projection period, off no "
+                "state's clock"
+            )
+            remedy = (
+                "Build the pattern from the frame's columns alone, reading a "
+                "column of the frame that holds what it needs."
+            )
+        findings.extend(_off_the_grid(node_id, tree, place, why, remedy))
+    return findings
+
+
+def _state_graph_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
+    """Return a finding for every tree that reads a months-in-state grid wrongly.
+
+    Section 17's two rules, read off the document because both are static:
+    the leaves ``time_in`` and ``at_entry`` stand only in the trees of a
+    clocked state's own moves and payments, and those trees use only the
+    operations section 11.1 marks as acting on one value.
+    """
+    findings: list[Finding] = []
+    for node in nodes:
+        node_id = node.get("id")
+        if not isinstance(node_id, str):
+            continue
+        tree = node.get("expr")
+        if isinstance(tree, dict):
+            findings.extend(
+                _cell_finding(
+                    node_id,
+                    f"Node {node_id!r} reads {_leaf_named(leaf)} in its own "
+                    "operation tree. The periods a life has spent in a state "
+                    "and the values fixed on entry to it exist only on that "
+                    "state's months-in-state grid, inside the state_graph "
+                    "payload that declares its clock (section 17), and a "
+                    "column's tree is evaluated per projection period. Read "
+                    "the value through the state graph's own rates or "
+                    "payments, or build a per-period column instead.",
+                )
+                for leaf in _subtrees(tree)
+                if _is_cell_leaf(leaf)
+            )
+        graph = node.get("state_graph")
+        if isinstance(graph, dict):
+            findings.extend(_payload_tree_findings(node_id, graph))
+    return findings
+
+
 def _leaf_tier_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
     """Return a finding for every node whose tier contradicts what the node is.
 
@@ -2107,7 +2444,7 @@ def _leaf_tier_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
     rollforward and the two payload sections of section 17 also carry a null
     version, and each of them does have a tree and does state a tier -- a
     reading that went by the version would refuse three of the models this
-    package ships and both of the hand-built examples.
+    package ships and both of section 17's examples.
     """
     findings = [
         Finding(
@@ -2785,7 +3122,9 @@ def _extraction_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
     ``reads`` entry are one claim said twice, the second being what an edge
     walk follows, and a column pointing a reader at a node its own edges do
     not connect it to is worse than one that said nothing. And the state it
-    names must be one the compilation **declares**: a compilation carries
+    names must be one the compilation **declares** -- or, for a column
+    holding a declared product's quantity, the quantity's own shape, and a
+    state and a stream the product's payload declares: a compilation carries
     the balances in its ``states`` and no others.
 
     The second reading is skipped where the compilation states no ``states``
@@ -2829,32 +3168,57 @@ def _one_extraction_findings(
     stated: dict[str, dict[str, Any]],
     where: str,
 ) -> list[Finding]:
-    """Return both readings of one extraction a column states."""
+    """Return both readings of one extraction a column states.
+
+    Every record is read: one naming no state is a product's cash or value at
+    the start, or a record that names nothing it holds, and neither is passed
+    unread.
+    """
     compilation = extraction.get("compilation")
-    state = extraction.get("state")
-    if not isinstance(compilation, str) or not isinstance(state, str):
+    if not isinstance(compilation, str):
         return []
+    state = extraction.get("state")
     findings: list[Finding] = []
-    if compilation not in _strings(node.get("reads")):
+    parent = stated.get(compilation, {})
+    product = parent.get("state_graph") if parent.get("kind") == "state_graph" else None
+    reads = _strings(node.get("reads"))
+    held = _quantity_said(extraction)
+    if held is None and isinstance(product, dict):
+        held = "a quantity"
+    if compilation not in reads:
         findings.append(
-            Finding(
-                section="semantic",
-                severity="error",
-                where=where,
-                message=_extracts_what_it_does_not_read(
-                    compilation, state, _strings(node.get("reads"))
+            _semantic_finding(
+                where,
+                _extracts_what_it_does_not_read(
+                    compilation,
+                    state if isinstance(state, str) else None,
+                    reads,
+                    held=held,
                 ),
             )
         )
+    if isinstance(product, dict) or "quantity" in extraction:
+        findings.extend(
+            _a_product_s_extraction_findings(extraction, product, compilation, where)
+        )
+        return findings
+    if "payment" in extraction:
+        findings.append(
+            _semantic_finding(
+                where,
+                _extracts_a_stream_of_a_balance(compilation, extraction["payment"]),
+            )
+        )
+    if not isinstance(state, str):
+        findings.append(_semantic_finding(where, _extracts_no_balance(compilation)))
+        return findings
     declared, _, _ = state.partition("@")
-    carried = stated.get(compilation, {}).get("states")
+    carried = parent.get("states")
     if isinstance(carried, list) and declared not in carried:
         findings.append(
-            Finding(
-                section="semantic",
-                severity="error",
-                where=where,
-                message=_extracts_a_balance_the_compilation_does_not_carry(
+            _semantic_finding(
+                where,
+                _extracts_a_balance_the_compilation_does_not_carry(
                     compilation, state, declared, _strings(carried)
                 ),
             )
@@ -2862,14 +3226,149 @@ def _one_extraction_findings(
     return findings
 
 
+# What each of a product's quantities names: (a state, a stream).
+_QUANTITY_SHAPES: Final[dict[str, tuple[bool, bool]]] = {
+    "occupancy": (True, False),
+    "cashflow": (False, True),
+    "held": (True, True),
+    "value0": (False, True),
+}
+# The rule each quantity's shape follows, as a refusal says it.
+_QUANTITY_RULES: Final[dict[str, str]] = {
+    "occupancy": (
+        "the lives a column holds are in one state and are no stream's: "
+        "occupancy names a state and no stream"
+    ),
+    "cashflow": (
+        "a stream's cash is the product's whole, struck in no one state: "
+        "cashflow names a stream and no state"
+    ),
+    "held": (
+        "a reserve is held in one state for one stream: held names both the "
+        "state its reserve is held in and the stream"
+    ),
+    "value0": (
+        "a stream's value at the start is the product's whole, struck in no "
+        "one state: value0 names a stream and no state"
+    ),
+}
+
+
+def _semantic_finding(where: str, message: str) -> Finding:
+    """Return one error of the semantic layer at ``where``."""
+    return Finding(section="semantic", severity="error", where=where, message=message)
+
+
+def _quantity_said(extraction: dict[str, Any]) -> str | None:
+    """Say what a product's extraction holds, as its members name it; None else."""
+    quantity = extraction.get("quantity")
+    if quantity is None:
+        return None
+    state, payment = extraction.get("state"), extraction.get("payment")
+    within = f" in {state!r}" if isinstance(state, str) else ""
+    stream = repr(payment) if isinstance(payment, str) else "a stream"
+    if quantity == "occupancy":
+        return f"the lives{within}"
+    if quantity == "held":
+        return f"the reserve held{within} for {stream}"
+    if quantity == "cashflow":
+        return f"the cash of {stream}"
+    if quantity == "value0":
+        return f"the value at the start of {stream}"
+    return f"the quantity {quantity!r}"
+
+
+def _a_product_s_extraction_findings(
+    extraction: dict[str, Any],
+    product: dict[str, Any] | None,
+    compilation: str,
+    where: str,
+) -> list[Finding]:
+    """Hold one extraction of a declared product to the product's payload.
+
+    The record names its quantity, and the state and the stream as that
+    quantity takes them -- a state for the lives and for a reserve, a stream
+    for the cash, a reserve and the value at the start -- and each is one the
+    payload declares.
+    """
+    quantity = extraction.get("quantity")
+    state, payment = extraction.get("state"), extraction.get("payment")
+    if not isinstance(product, dict):
+        return [
+            _semantic_finding(
+                where, _extracts_a_quantity_of_no_product(compilation, str(quantity))
+            )
+        ]
+    shape = _QUANTITY_SHAPES.get(quantity) if isinstance(quantity, str) else None
+    if shape is None:
+        return [_semantic_finding(where, _extracts_no_quantity(compilation))]
+    names_a_state, names_a_stream = shape
+    if (
+        isinstance(state, str) != names_a_state
+        or isinstance(payment, str) != names_a_stream
+    ):
+        return [
+            _semantic_finding(
+                where,
+                _extracts_a_quantity_out_of_shape(
+                    compilation, str(quantity), state, payment
+                ),
+            )
+        ]
+    findings: list[Finding] = []
+    said = _quantity_said(extraction) or ""
+    declared = product.get("states")
+    if names_a_state and isinstance(declared, list) and state not in declared:
+        findings.append(
+            _semantic_finding(
+                where,
+                _extracts_lives_the_product_does_not_declare(
+                    compilation, said, _strings(declared)
+                ),
+            )
+        )
+    # A product paying nothing may leave the member out: no stream is one of its.
+    streams = product.get("payments")
+    names = (
+        [one.get("name") for one in streams if isinstance(one, dict)]
+        if isinstance(streams, list)
+        else []
+    )
+    if names_a_stream and payment not in names:
+        findings.append(
+            _semantic_finding(
+                where,
+                _extracts_a_stream_the_product_does_not_pay(
+                    compilation, said, str(payment), _strings(names)
+                ),
+            )
+        )
+    return findings
+
+
 def _extracts_what_it_does_not_read(
-    compilation: str, state: str, reads: Sequence[str]
+    compilation: str,
+    state: str | None,
+    reads: Sequence[str],
+    *,
+    held: str | None = None,
 ) -> str:
-    """Explain that a column names a compilation its own edges do not reach."""
+    """Explain that a column names a node its own edges do not reach."""
     named = ", ".join(repr(read) for read in reads) or "nothing"
+    if held is not None:
+        return (
+            f"This column states that it holds {held} of the state graph "
+            f"{compilation!r}, and {compilation!r} is not among what it reads: "
+            f"{named}. A column holding a product's quantity reads the product's "
+            "node, and the two records are one claim said twice -- the ``reads`` "
+            "entry is what an edge walk follows, and this field is what says "
+            "which quantity came back along it. Export the model again rather "
+            "than editing either half of the claim here."
+        )
+    balance = "a running balance" if state is None else f"the running balance {state!r}"
     return (
-        f"This column states that it materialises the running balance "
-        f"{state!r} of {compilation!r}, and {compilation!r} is not among "
+        f"This column states that it materialises {balance} of "
+        f"{compilation!r}, and {compilation!r} is not among "
         f"what it reads: {named}. A column that materialises a balance "
         "reads the compilation carrying it, and the two records are one "
         "claim said twice -- the ``reads`` entry is what an edge walk "
@@ -2878,6 +3377,97 @@ def _extracts_what_it_does_not_read(
         "balance moves is sent to a node this document does not connect "
         "this column to. Export the model again rather than editing "
         "either half of the claim here."
+    )
+
+
+def _extracts_lives_the_product_does_not_declare(
+    product: str, held: str, declared: Sequence[str]
+) -> str:
+    """Explain that a column holds a quantity in a state its product lacks."""
+    named = ", ".join(repr(one) for one in declared) or "none"
+    return (
+        f"This column states that it holds {held} of the state graph "
+        f"{product!r}, and {product!r} declares no such state: its states are "
+        f"{named}. A product's lives, and the reserves held on them, are in the "
+        "states it declares and no others, so a reader asking what this column "
+        "holds is pointed at a state the record does not carry. Export the "
+        "model again rather than editing the record here."
+    )
+
+
+def _extracts_a_stream_the_product_does_not_pay(
+    product: str, held: str, payment: str, streams: Sequence[str]
+) -> str:
+    """Explain that a column values a stream its product does not pay or collect."""
+    named = ", ".join(repr(one) for one in streams) or "none"
+    return (
+        f"This column states that it holds {held} of the state graph "
+        f"{product!r}, and {product!r} pays and collects no stream named "
+        f"{payment!r}: its streams are {named}. A line values the streams its "
+        "product declares and no others, so a reader asking what this column "
+        "holds is pointed at a stream the record does not carry. Export the "
+        "model again rather than editing the record here."
+    )
+
+
+def _extracts_a_quantity_out_of_shape(
+    product: str, quantity: str, state: object, payment: object
+) -> str:
+    """Explain that an extraction names a state or a stream its quantity lacks."""
+    named = "".join(
+        [
+            f" in {state!r}" if isinstance(state, str) else "",
+            f" for {payment!r}" if isinstance(payment, str) else "",
+        ]
+    )
+    return (
+        f"This column states that it holds the quantity {quantity!r} of the state "
+        f"graph {product!r}{named}, and {_QUANTITY_RULES[quantity]}. A record naming "
+        "one more or one less than its quantity takes says nothing a reader can "
+        "check. Export the model again rather than editing the record here."
+    )
+
+
+def _extracts_no_quantity(product: str) -> str:
+    """Explain that a column reading a product back out names no quantity."""
+    return (
+        f"This column states that it reads the state graph {product!r} back out "
+        "and names no quantity it holds. A line reading a declared product says "
+        "which of its quantities it holds -- occupancy, cashflow, held or value0 "
+        "-- since a state alone does not say whether the column holds lives or a "
+        "reserve held there. Export the model again rather than editing the "
+        "record here."
+    )
+
+
+def _extracts_a_quantity_of_no_product(compilation: str, quantity: str) -> str:
+    """Explain that a column names a product's quantity of a node that is no product."""
+    return (
+        f"This column states that it holds the quantity {quantity!r} of "
+        f"{compilation!r}, which is not a declared state graph: {compilation!r} "
+        "carries no state graph payload. Only a declared product's quantities are "
+        "named so; a compiled rollforward's balance is named by its state alone. "
+        "Export the model again rather than editing the record here."
+    )
+
+
+def _extracts_a_stream_of_a_balance(compilation: str, payment: object) -> str:
+    """Explain that a column reading a compilation back out names a stream."""
+    return (
+        f"This column names the stream {payment!r} of {compilation!r}, and only a "
+        "line valuing a declared state graph names a stream, since a compiled "
+        "rollforward's balance is named by its state alone: export the model "
+        "again rather than editing the record here."
+    )
+
+
+def _extracts_no_balance(compilation: str) -> str:
+    """Explain that a column reading a compilation back out names no balance."""
+    return (
+        f"This column states that it reads {compilation!r} back out and names no "
+        "balance it holds. A column materialising a compilation's running "
+        "balance names it as the state reference (fund@eop). Export the model "
+        "again rather than editing the record here."
     )
 
 
@@ -4169,10 +4759,12 @@ def _identity_findings(document: dict[str, Any]) -> list[Finding]:
     document and this is the one that says whether the document is the one
     those fields were written into. Then the propagation, which is the
     reading an ``audit`` artifact can always be asked for; then the
-    assumption payloads and the model's own source, both verifiable from
-    either profile; then the local fingerprints and the formulas-only
-    digest, which need the operation trees only the ``executable`` profile
-    carries.
+    assumption payloads, the names formed from their fingerprints, and the
+    model's own source, all verifiable from either profile; then the local
+    fingerprints and the formulas-only digest, which need the operation
+    trees only the ``executable`` profile carries. A compiled rollforward's
+    machine and a state graph's product are taken again beside them, each
+    from the body the file publishes.
 
     Every digest is taken through the fingerprint module's own functions and
     the framework's own content grammar rather than through a second reading
@@ -4185,9 +4777,11 @@ def _identity_findings(document: dict[str, Any]) -> list[Finding]:
         *_document_seal_findings(document),
         *_propagation_findings(document, nodes),
         *_assumption_payload_findings(document),
+        *_derived_name_findings(document),
         *_source_payload_findings(document),
         *_local_fingerprint_findings(document, nodes),
         *_compilation_findings(document, nodes),
+        *_state_graph_identity_findings(document, nodes),
         *_formulas_fingerprint_findings(document, nodes),
     ]
 
@@ -4195,89 +4789,252 @@ def _identity_findings(document: dict[str, Any]) -> list[Finding]:
 def _compilation_findings(
     document: dict[str, Any], nodes: list[dict[str, Any]]
 ) -> list[Finding]:
-    """Return what each compiled rollforward's published machine says when hashed again.
+    """Return what each compiled rollforward's machine says when hashed again.
 
     A compilation's identity is the section 12.3 recipe-grammar hash of the
-    body its facet publishes, less the body's ``schedule`` (section 12.1), so a
-    reader holding the body recomputes the identity of the machine and holds
-    the node's movement summary to it: either disagreeing is an error. A
-    compilation the file does not carry -- every one, in the ``audit``
-    profile -- has its identity read as published, and is named here so a
-    reader knows which machine they took on trust (section 13).
+    machine its node carries as ``rollforward``, less the machine's
+    ``schedule`` (section 12.1), and both profiles carry the machine, so a
+    reader recomputes the identity from the file and holds to it what the
+    node states -- the twelve hexadecimal digits of its id always, and the
+    ``fingerprint`` of its call wherever it has one -- and holds the node's
+    movement summary to the machine. The machine's ``schedule``, outside the
+    identity, is held to the schedule the node names: the entry its
+    ``reads_assumptions`` names, and its call's ``schedule`` wherever it has
+    one. Any of them disagreeing is an error.
+
+    **A node with no machine is named, not passed in silence.** Its identity
+    was read as published rather than recomputed, so a clean reading says
+    nothing about it: a warning names each such node, the way the leaves
+    read rather than recomputed are named. **A file still carrying the
+    retired facet an earlier gaspatchio wrote the machines into is refused**,
+    once, in place of those warnings: no reader looks there any more, so an
+    edit made there and resealed would pass every check this one makes.
     """
-    facet = (document.get("facets") or {}).get(_ROLLFORWARD_IR_FACET)
-    held = facet.get("compilations") if isinstance(facet, dict) else None
-    bodies: dict[str, Any] = held if isinstance(held, dict) else {}
+    retired = _retired_rollforward_facet(document)
+    entries = _objects(document.get("assumptions"))
     findings: list[Finding] = []
-    checked: set[str] = set()
+    if retired is not None:
+        findings.append(
+            Finding(
+                section="semantic",
+                severity="error",
+                where=retired,
+                message=_retired_rollforward_facet_refusal(),
+            )
+        )
     for node in nodes:
         node_id = node.get("id")
-        if not isinstance(node_id, str) or not node_id.startswith(
-            ROLLFORWARD_NAMESPACE
-        ):
+        body = node.get("rollforward")
+        if node.get("kind") != "rollforward" or not isinstance(node_id, str):
             continue
-        fingerprint = _compiled_fingerprint_of(node, node_id, bodies)
-        body = bodies.get(fingerprint) if fingerprint is not None else None
-        if fingerprint is None or not isinstance(body, dict):
-            findings.append(
-                Finding(
-                    section="semantic",
-                    severity="warning",
-                    where=node_id,
-                    message=_compilation_read_as_published(node_id),
+        if not isinstance(body, dict):
+            if retired is None:
+                findings.append(
+                    Finding(
+                        section="semantic",
+                        severity="warning",
+                        where=node_id,
+                        message=_compilation_read_as_published(node_id),
+                    )
                 )
-            )
             continue
-        checked.add(fingerprint)
-        findings.extend(_compilation_disagreement_findings(node, fingerprint, body))
-    for fingerprint, body in bodies.items():
-        if fingerprint not in checked and isinstance(body, dict):
-            findings.extend(_compilation_disagreement_findings({}, fingerprint, body))
+        where = f"/nodes/{node_id}/rollforward"
+        findings.extend(
+            Finding(
+                section="semantic",
+                severity="error",
+                where=where + inside,
+                message=message,
+            )
+            for inside, message in (
+                *compilation_disagreements(node, body),
+                *schedule_disagreements(node, body, entries),
+            )
+        )
     return findings
 
 
-def _compiled_fingerprint_of(
-    node: dict[str, Any], node_id: str, bodies: dict[str, Any]
-) -> str | None:
-    """Return the identity a compilation's node names, from its call or its id."""
-    tree = node.get("expr")
-    if isinstance(tree, dict):
-        attrs = tree.get("attrs")
-        stated = (
-            attrs.get(ROLLFORWARD_FINGERPRINT_ATTR) if isinstance(attrs, dict) else None
-        )
-        if isinstance(stated, str):
-            return stated
-    # Without a tree the id names its compilation by the identity's first
-    # twelve hex digits (section 8.1); a body keyed so is the one meant.
-    short = node_id.removeprefix(ROLLFORWARD_NAMESPACE)
-    named = [key for key in bodies if key.removeprefix(SHA256_PREFIX)[:12] == short]
-    return named[0] if len(named) == 1 else None
+# The envelope facet a gaspatchio before the machine rode on its node wrote
+# every compilation's machine into. Named so a file carrying it is refused
+# by name: nothing reads it, so nothing there is checked.
+RETIRED_ROLLFORWARD_FACET: Final[str] = "gaspatchio_rollforward_ir"
 
 
-def _compilation_disagreement_findings(
-    node: dict[str, Any], fingerprint: str, body: dict[str, Any]
-) -> list[Finding]:
-    """Return the errors for a published machine its identity does not name."""
-    where = f"/facets/{_ROLLFORWARD_IR_FACET}/compilations/{fingerprint}"
-    return [
-        Finding(
-            section="semantic", severity="error", where=where + inside, message=message
-        )
-        for inside, message in compilation_disagreements(node, fingerprint, body)
-    ]
+def _retired_rollforward_facet(document: dict[str, Any]) -> str | None:
+    """Return where a document carries the retired rollforward facet, else None."""
+    facets = document.get("facets")
+    if isinstance(facets, dict) and RETIRED_ROLLFORWARD_FACET in facets:
+        return f"/facets/{RETIRED_ROLLFORWARD_FACET}"
+    for listed in ("facets_used", "facets_required"):
+        if RETIRED_ROLLFORWARD_FACET in _strings(document.get(listed)):
+            return _ENVELOPE
+    return None
+
+
+def _retired_rollforward_facet_refusal() -> str:
+    """Return the refusal for a file still carrying the retired rollforward facet."""
+    return (
+        f"This file carries the facet {RETIRED_ROLLFORWARD_FACET!r}, which "
+        "an earlier gaspatchio wrote each compiled rollforward's machine into. "
+        "A machine now rides on its own rollforward: node, and no reader "
+        "looks in that facet any more, so no machine in this file had its "
+        "identity recomputed -- a floor or a rate edited there and the file "
+        "resealed would read as conforming. Export the model again with "
+        "this gaspatchio, so each compilation's node carries its machine."
+    )
 
 
 def _compilation_read_as_published(node_id: str) -> str:
-    """Return the note for a compilation whose machine the file does not carry."""
+    """Return the note for a compilation whose node does not carry its machine."""
     return (
-        f"The machine behind {node_id!r} is not in this file, so its identity "
-        "was read as published rather than recomputed: the "
-        "gaspatchio_rollforward_ir facet carries a compilation only in the "
-        "executable profile, or where the exporting process held it. Every "
-        "other digest of the node follows from that identity as stated. To "
-        "check the machine itself, export the model with --profile executable "
-        "and validate that file with --deep."
+        f"The machine behind {node_id!r} is not on its node, so its identity "
+        "was read as published rather than recomputed: the compilation was "
+        "out of reach of the process that wrote the file -- compiled in "
+        "another process, or released before the export -- or the file was "
+        "written by a gaspatchio from before a machine rode on its node. "
+        "Every other digest of the node follows from that identity as "
+        "stated. To check the machine itself, export the model again with "
+        "this gaspatchio, in a process that compiles it, and validate that "
+        "file with --deep."
+    )
+
+
+def _state_graph_identity_findings(
+    document: dict[str, Any], nodes: list[dict[str, Any]]
+) -> list[Finding]:
+    """Return what each state graph's payload says of the product its node names.
+
+    A product's fingerprint is taken over its payload (section 17.1), and both
+    profiles carry the payload, so a reader recomputes it from the file and
+    holds to it everything the node states: the twelve hexadecimal digits of
+    its id always, and the ``fingerprint`` of its call wherever it has one. A
+    payload that does not take it there is another product under the same name
+    -- a rate, a clock or a payment edited after export -- and every line
+    valuing the product would be read against a basis it was not valued on.
+
+    The profile says whether a call is owed. The ``executable`` profile writes
+    one on every state graph, and the node's digests are read off it, so a node
+    with none is refused rather than read as ``audit`` reads its own, which
+    writes no call. ``bases`` digests what the trees read from outside the
+    file, and is read as published.
+    """
+    owes_a_call = document.get("profile") != _PROFILE_AUDIT
+    findings: list[Finding] = []
+    for node in nodes:
+        node_id = node.get("id")
+        product = node.get("state_graph")
+        if (
+            node.get("kind") != "state_graph"
+            or not isinstance(node_id, str)
+            or not isinstance(product, dict)
+        ):
+            continue
+        name = product.get("name")
+        called = _stated_product_fingerprint(node)
+        if called is None and owes_a_call:
+            findings.append(
+                _state_graph_finding(node_id, _state_graph_no_call(node_id, name))
+            )
+        try:
+            taken = state_graph_fingerprint(product)
+        except (KeyError, TypeError, ValueError, RecursionError) as error:
+            findings.append(
+                _state_graph_finding(
+                    node_id, _state_graph_unreadable(node_id, name, error)
+                )
+            )
+            continue
+        disagreeing = _statements_against(node_id, called, taken)
+        if disagreeing:
+            findings.append(
+                _state_graph_finding(
+                    node_id,
+                    _state_graph_not_its_identity(
+                        node_id, name, " and ".join(disagreeing), taken
+                    ),
+                )
+            )
+    return findings
+
+
+def _state_graph_finding(node_id: str, message: str) -> Finding:
+    """Return an identity refusal at a state graph's node."""
+    return Finding(section="semantic", severity="error", where=node_id, message=message)
+
+
+def _stated_product_fingerprint(node: dict[str, Any]) -> str | None:
+    """Return the fingerprint a state graph node's call states, or None with no call."""
+    tree = node.get("expr")
+    if (
+        not isinstance(tree, dict)
+        or tree.get("op") != "call"
+        or tree.get("name") != STATE_GRAPH_CALL
+    ):
+        return None
+    attrs = tree.get("attrs")
+    stated = attrs.get("fingerprint") if isinstance(attrs, dict) else None
+    return stated if isinstance(stated, str) else None
+
+
+def _statements_against(node_id: str, called: str | None, taken: str) -> list[str]:
+    """Return, as a sentence reads them, what a node states against ``taken``."""
+    short = node_id.removeprefix(STATE_GRAPH_NAMESPACE)
+    return [
+        *(
+            [f"an id naming sha256:{short}…"]
+            if short != short_fingerprint(taken)
+            else []
+        ),
+        *([f"a call stating {called}"] if called not in {None, taken} else []),
+    ]
+
+
+def _state_graph_no_call(node_id: str, name: object) -> str:
+    """Explain that an ``executable`` state graph carries no call naming its product."""
+    return (
+        f"The state graph {name!r} at {node_id!r} carries no call naming its "
+        "product. The executable profile writes a call to state_graph on every "
+        "state graph, stating the product's fingerprint, and the node's "
+        "local_fingerprint and the file's formulas_fingerprint are taken over "
+        "it, so without one neither can be taken again. Export the model again "
+        "rather than editing the file."
+    )
+
+
+def _state_graph_not_its_identity(
+    node_id: str, name: object, stated: str, taken: str
+) -> str:
+    """Explain that a payload does not take the fingerprint its node states."""
+    return (
+        f"The state graph {name!r} at {node_id!r} does not hold the product its "
+        f"identity names: its payload, taken as section 17.1 takes a product's "
+        f"fingerprint, gives {taken}, and the node states {stated}. A rate, a "
+        "clock, a value at entry or a payment edited after export is another "
+        "product under the same name, and every line valuing it would be read "
+        "against a basis it was not valued on. Export the model again rather "
+        "than editing the payload."
+    )
+
+
+def _why_unreadable(error: Exception) -> str:
+    """Return, in fixed words, the kind of thing that stopped a payload being read."""
+    if isinstance(error, KeyError):
+        return "a member section 17 writes is missing"
+    if isinstance(error, TypeError):
+        return "a member is not of the type section 17 writes it in"
+    if isinstance(error, RecursionError):
+        return "a tree is nested deeper than this reading follows"
+    return "a tree or a value holds what section 17 cannot write"
+
+
+def _state_graph_unreadable(node_id: str, name: object, error: Exception) -> str:
+    """Explain that a payload cannot be read back into the product it records."""
+    return (
+        f"The state graph {name!r} at {node_id!r} cannot be read back into a "
+        f"product ({_why_unreadable(error)}), so the identity its node states "
+        "cannot be taken again from it. Its fingerprint is taken over the "
+        "payload's members and trees as section 17 writes them. Export the "
+        "model again rather than editing the payload."
     )
 
 
@@ -4639,6 +5396,54 @@ def _assumption_payload_findings(document: dict[str, Any]) -> list[Finding]:
                     message=_payload_disagrees(named, declared, taken),
                 )
             )
+    return findings
+
+
+def _derived_name_findings(document: dict[str, Any]) -> list[Finding]:
+    """Return every base named after its contents whose name no longer matches.
+
+    A base that states no name of its own -- a schedule, a curve -- is named
+    ``<kind>:<first eight digits of its fingerprint>`` by the exporter, so the
+    name is the identity a reviewer reads off the page and searches for. The
+    payload re-hash holds the values to the fingerprint and nothing held the
+    name to either: an entry could carry one schedule's contents
+    under another schedule's name, every digest agreeing, and pass. A name in
+    any other form is the author's own and claims nothing about the digest.
+    """
+    findings: list[Finding] = []
+    for index, entry in enumerate(_objects(document.get("assumptions"))):
+        kind, name, declared = (
+            entry.get("kind"),
+            entry.get("name"),
+            entry.get("fingerprint"),
+        )
+        if kind not in _DERIVED_NAME_KINDS or not isinstance(name, str):
+            continue
+        if not isinstance(declared, str):
+            continue
+        formed = re.fullmatch(rf"{re.escape(kind)}:([0-9a-f]{{{_NAME_DIGITS}}})", name)
+        if formed is None:
+            continue
+        digits = declared.removeprefix(SHA256_PREFIX)[:_NAME_DIGITS]
+        if formed.group(1) == digits:
+            continue
+        findings.append(
+            Finding(
+                section="semantic",
+                severity="error",
+                where=f"/assumptions/{index}",
+                message=(
+                    f"The {kind} {name!r} is named after a fingerprint "
+                    f"beginning {formed.group(1)}, and the entry declares "
+                    f"{declared}. A name of this form is taken from the "
+                    "first eight digits of the base's own identity, so the "
+                    "two disagreeing means the values here are not the "
+                    "base the name was given to: a reviewer looking the "
+                    f"name up would be shown a different {kind}. Export the "
+                    "model again from the run it describes."
+                ),
+            )
+        )
     return findings
 
 

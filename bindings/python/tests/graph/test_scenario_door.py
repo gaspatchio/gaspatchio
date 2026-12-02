@@ -6,7 +6,7 @@
 
 The model reads ``scenario_id`` and dispatches on it; the *plan* is what
 cross-joins the axis, stacks the shocked bases and folds each scenario's
-total. So ``calc-graph`` running the model alone could write no account of a
+total. So ``audit export`` running the model alone could write no account of a
 scenario run at all, and ``--scenarios run_scenarios.py`` is the door that
 runs the plan the modeller already wrote.
 
@@ -52,9 +52,15 @@ if TYPE_CHECKING:
 
 runner = CliRunner()
 
-# The exit code a refused command line carries, shared with the selector and
-# the fold: the model never started, so this is not a run that failed.
-_REFUSED = 3
+# The exit code a refused run script carries: no answer, since the script
+# lacks what the export needs to run a plan from it (GSP-264). The model never
+# started, so this is not a run that failed either.
+_REFUSED = 2
+
+# What a selection the scenario axis makes ambiguous is refused with: no
+# answer, as an id two rows answer to is on any other book. The id names
+# something -- one row a scenario -- so it is not a selection of nothing (3).
+_A_SELECTION_REFUSED = 2
 
 # The model the plan is run against. `shocked_rate` dispatches on the axis
 # column, which is the ordinary shape of a scenario model and the reason the
@@ -140,10 +146,10 @@ def _script_declaring(tmp_path: Path, declaration: str) -> Path:
 
 
 def _export(model: Path, book: Path, out: Path, *extra: str) -> Any:  # noqa: ANN401 -- the runner's own result
-    """Run ``calc-graph`` and return the runner result, whatever it was."""
+    """Run ``audit export`` and return the runner result, whatever it was."""
     return runner.invoke(
         app,
-        ["calc-graph", str(model), str(book), "-o", str(out), *extra],
+        ["audit", "export", str(model), str(book), "-o", str(out), *extra],
     )
 
 
@@ -156,10 +162,12 @@ def _exported(model: Path, book: Path, script: Path, *extra: str) -> dict[str, A
     return document
 
 
-def _refusal(model: Path, book: Path, out: Path, *extra: str) -> str:
+def _refusal(
+    model: Path, book: Path, out: Path, *extra: str, status: int = _REFUSED
+) -> str:
     """Return the sentence one refused export was refused with."""
     result = _export(model, book, out, *extra)
-    assert result.exit_code == _REFUSED, result.output
+    assert result.exit_code == status, result.output
     return " ".join(result.output.split())
 
 
@@ -320,6 +328,7 @@ def test_an_id_a_cross_joined_frame_answers_to_twice_is_refused(
         str(script),
         "--policies",
         "P1",
+        status=_A_SELECTION_REFUSED,
     )
 
     assert "more than one answer" in sentence
@@ -347,6 +356,7 @@ def test_the_refusals_own_filter_is_a_command_that_works(
         str(script),
         "--policies",
         "P1",
+        status=_A_SELECTION_REFUSED,
     )
     _, _, rest = sentence.partition("--filter ")
     advised = rest.split('"')[1]

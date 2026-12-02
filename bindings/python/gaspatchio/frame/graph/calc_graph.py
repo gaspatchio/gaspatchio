@@ -16,7 +16,7 @@ definition. This module is what reads those nodes back:
   identity.
 - :class:`GraphExporter` writes the same graph out as JSON, enriched with
   sample values and per-node traces from a collected frame, for the
-  ``gspio calc-graph`` command and anything that visualizes a model.
+  ``gspio audit export`` command and anything that visualizes a model.
 
 Nothing on the accessor runs the model. Every answer comes from the log
 and the frame's schema, so asking how a number was made never costs
@@ -628,6 +628,13 @@ def _what_each_node_held(graph: CalcGraph) -> dict[NodeId, dict[str, Any]]:
     missing from another's would leave the two arrays a different length
     from the axis they are read against.
 
+    **Not from a declared product's node.** It is no column and holds nothing
+    for any policy, in a one-policy document or a many-policy one, so it
+    takes no array: an array of nulls on a node the frame never held is
+    section 8's value on a superseded definition, and a reader is refused
+    it. A running state stands differently, with a null column and a
+    balance per policy, so the test is the node's kind and never its column.
+
     ``branches`` is taken only where the node states them. Absent says one
     of the three things section 8 lists -- nobody asked, the node is not a
     conditional, the producer could not evaluate a branch -- and a null
@@ -636,6 +643,8 @@ def _what_each_node_held(graph: CalcGraph) -> dict[NodeId, dict[str, Any]]:
     """
     held: dict[NodeId, dict[str, Any]] = {}
     for node_id, node in graph.nodes.items():
+        if node.kind is NodeType.STATE_GRAPH:
+            continue
         one: dict[str, Any] = {
             "value_sample": node.data.value_sample,
             "trace": node.data.trace,
@@ -2348,6 +2357,7 @@ class GraphExporter:
             f"({stats['input_nodes']} inputs, {stats['computed_nodes']} computed, "
             f"{stats['hole_nodes']} unaccounted for, "
             f"{stats['rollforward_nodes']} compiled rollforwards, "
+            f"{stats['state_graph_nodes']} state graphs, "
             f"{stats['state_nodes']} running states), "
             f"{stats['total_edges']} edges"
         )
@@ -2364,16 +2374,18 @@ class GraphExporter:
 
 # How the node line names each kind of node an exported document carries, in
 # the order it states them: the kind, its singular and its plural, and whether
-# the line states it when the model holds none. A compiled rollforward and its
-# running states are not accounts of a column, and a model that never
-# escalated to a state machine holds neither, so they are named only where
-# there are any and that model's line reads as it always did. A column nothing
-# accounts for is always stated, because "0 unaccounted for" is the claim.
+# the line states it when the model holds none. A compiled rollforward, its
+# running states and a state graph are not accounts of a column, and a model
+# that never escalated to a state machine and declared no product of states
+# holds none of them, so they are named only where there are any and that
+# model's line reads as it always did. A column nothing accounts for is always
+# stated, because "0 unaccounted for" is the claim.
 _NODE_LINE: Final[tuple[tuple[NodeType, str, str, bool], ...]] = (
     (NodeType.INPUT, "input", "inputs", True),
     (NodeType.COMPUTED, "computed", "computed", True),
     (NodeType.ROLLFORWARD, "compiled rollforward", "compiled rollforwards", False),
     (NodeType.STATE, "running state", "running states", False),
+    (NodeType.STATE_GRAPH, "state graph", "state graphs", False),
     (NodeType.HOLE, "unaccounted for", "unaccounted for", True),
 )
 
@@ -2381,17 +2393,18 @@ _NODE_LINE: Final[tuple[tuple[NodeType, str, str, bool], ...]] = (
 def node_accounting(nodes: list[dict[str, Any]]) -> str:
     """Return the one-line node census of an exported graph.
 
-    Every node is one of five kinds -- a column the data arrived with, a
-    calculation, a compiled rollforward, one of its running states, or a
-    column nothing accounts for -- and every node is counted under its kind,
-    so the parts add up to the total. A breakdown that silently left a kind
-    out would send a reader subtracting to find what it omitted, and a model
-    holding columns it cannot account for is the one fact nobody should have
-    to work out for themselves.
+    Every node is one of six kinds -- a column the data arrived with, a
+    calculation, a compiled rollforward, one of its running states, a state
+    graph, or a column nothing accounts for -- and every node is counted
+    under its kind, so the parts add up to the total. A breakdown that
+    silently left a kind out would send a reader subtracting to find what it
+    omitted, and a model holding columns it cannot account for is the one
+    fact nobody should have to work out for themselves.
 
-    The two kinds that are not an account of a column are named only where
+    The three kinds that are not an account of a column are named only where
     the model holds one, so the line for a model that never escalated to a
-    state machine is the line it always was.
+    state machine and declared no product of states is the line it always
+    was.
 
     Args:
         nodes: The ``"nodes"`` list of an exported artifact, each entry
@@ -2407,7 +2420,7 @@ def node_accounting(nodes: list[dict[str, Any]]) -> str:
         worth hiding.
 
     Raises:
-        ValueError: If a node's kind is none of the five, which would leave
+        ValueError: If a node's kind is none of the six, which would leave
             the parts short of the total.
 
     Examples:
@@ -2424,7 +2437,7 @@ def node_accounting(nodes: list[dict[str, Any]]) -> str:
                 f"{node.get('id')!r} is of kind {kind!r}, which is none of the "
                 f"kinds a node can be: {', '.join(counts)}. Counting it under "
                 "none of them would leave the parts short of the total. Check "
-                "the document with gspio validate, which names every field "
+                "the document with gspio audit validate, which names every field "
                 "that departs from the format."
             )
             raise ValueError(msg)
@@ -2828,7 +2841,7 @@ class GraphFrameAccessor:
 
         The cone runs all the way down unless ``depth`` cuts it: ``depth=1``
         is the column and what it read, ``depth=2`` adds what those read,
-        and so on -- the same cut ``gspio graph trace --depth`` makes on an
+        and so on -- the same cut ``gspio audit trace --depth`` makes on an
         exported file, answered by the same walk.
 
         Args:

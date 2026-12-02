@@ -9,7 +9,7 @@
  * modules the model imports (`model.modules`), the library that produced the
  * values (`producer.versions`), why a document states no git revision
  * (`model.git`), and where each table was read from (`source_file`,
- * `shaped_by`). They are what `gspio verify --model` and `--assumptions` hold
+ * `shaped_by`). They are what `gspio audit verify --model` and `--assumptions` hold
  * against the files beside the model, so a page that left them out would show
  * a reviewer less than the verifier checks.
  *
@@ -204,7 +204,7 @@ interface Step {
 }
 
 /**
- * One reshaping step in the words `gspio verify` uses for it.
+ * One reshaping step in the words `gspio audit verify` uses for it.
  *
  * The same phrases, so the line a reviewer reads on the page and the line the
  * verifier prints about the same table are one sentence.
@@ -231,7 +231,7 @@ function stepSaid(step: Step): string {
  * What a table's recipe did to what it read, in one sentence, or nothing.
  *
  * A table whose recipe reshaped its file is not a plain read of that file, so
- * `gspio verify --assumptions` cannot hold it against the file: naming the
+ * `gspio audit verify --assumptions` cannot hold it against the file: naming the
  * file names the file and not the recipe. That is what a reviewer holding
  * the file needs to know before they try, and it is said beside the file's
  * name. An empty or absent `shaped_by` is a plain read and gets no sentence.

@@ -19,10 +19,11 @@ Fields:
     to its target (negative for charges, positive for credits, zero after a
     stop or lapse). Every Op emits: a labelled one under its label, and a
     structural one — ``Floor``, ``Round``, which carry no label field —
-    under the synthetic ``{kind}@{ordinal}`` built from its 1-based position
-    in the chain, ``floor@3``. Surfaced via
-    ``CompiledRollforward.increment_for(key)``. Requires every label-bearing
-    Op to carry a unique label, and no label to carry ``@`` (validated).
+    and a label-bearing one left unlabelled under the synthetic
+    ``{kind}@{ordinal}`` built from its 1-based position in the chain,
+    ``floor@3``, ``add@1`` (decided 2026-11-24). Surfaced via
+    ``CompiledRollforward.increment_for(key)``. Requires labels to be unique,
+    and no label to carry ``@`` (validated).
   - lapse_when_all_non_positive: tuple of state names — kernel stops
     advancing when all named states are <= 0 at end-of-period.
   - contract_boundary: optional closed-subset bool Expr — kernel stops at

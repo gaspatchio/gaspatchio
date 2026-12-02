@@ -5,7 +5,7 @@
 """The engine itself: three methods, and the plan behind all of them.
 
 ``validate_tree`` is the inputs-free half -- what this engine can do with each
-node, reading no book, which is what ``gspio validate --engine jax`` prints.
+node, reading no book, which is what ``gspio audit validate --engine jax`` prints.
 ``run`` is the whole of it. ``aggregate`` is the whole of it folded on the
 device into the aggregators ``run_aggregated`` takes, handing back totals and
 never a row. None of them holds any state between calls: a run's

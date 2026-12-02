@@ -672,8 +672,7 @@ def test_a_third_party_exporter_may_still_state_a_tier_and_no_engines() -> None:
     cannot see which engines a fragment needs can leave it out and say
     nothing, rather than emit an empty array and say something false. An
     ``audit`` artifact stating a tier and no engines is exactly that
-    exporter, and both hand-built examples this package publishes carry
-    such a record.
+    exporter, and both of section 17's examples carry such a record.
     """
     artifact = _artifact_for_a_two_column_model()
 
@@ -963,7 +962,16 @@ def test_every_policy_on_the_axis_writes_its_non_finite_sample(tmp_path: Path) -
     out = tmp_path / "graph.json"
     result = CliRunner().invoke(
         app,
-        ["calc-graph", str(model), str(points), "-o", str(out), "--policies", "all"],
+        [
+            "audit",
+            "export",
+            str(model),
+            str(points),
+            "-o",
+            str(out),
+            "--policies",
+            "all",
+        ],
     )
 
     assert result.exit_code == 0, result.output

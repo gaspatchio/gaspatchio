@@ -125,7 +125,7 @@ Numbers changed from typed Step 01 (which used a simple aggregate mortality tabl
 uv run python tutorial/level-3-mini-va-typed/steps/02-select-mort/model.py
 
 # Via CLI (single policy)
-uv run gspio run-single-policy tutorial/level-3-mini-va-typed/steps/02-select-mort/model.py tutorial/level-3-mini-va-typed/steps/02-select-mort/data/model_points.parquet 1
+uv run gspio run tutorial/level-3-mini-va-typed/steps/02-select-mort/model.py tutorial/level-3-mini-va-typed/steps/02-select-mort/data/model_points.parquet --policies 1
 ```
 
 ## Implementation notes for MortalityTable users

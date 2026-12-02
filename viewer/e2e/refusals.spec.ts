@@ -127,7 +127,7 @@ test("a file with no values opens, and the grid and the proof each say one line"
 
   const grid = await refusal(page, "values");
   expect(grid).toContain("carries no values");
-  expect(grid).toContain("--policy-id");
+  expect(grid).toContain("--policies <id>");
   await expect(page.getByTestId("grid").locator('[data-refusal="values"]')).toHaveCount(1);
   await expect(page.getByTestId("proof").locator('[data-refusal="values"]')).toHaveCount(1);
 
@@ -153,7 +153,7 @@ test("a file with no values opens, and the grid and the proof each say one line"
 test("a second artifact under another fingerprint algorithm is refused, naming both", async ({
   page,
 }) => {
-  // The one pair `gspio diff` refuses, and so the one pair this page refuses:
+  // The one pair `gspio audit diff` refuses, and so the one pair this page refuses:
   // digests taken under two byte grammars, between which there is no
   // translation. Its model file is named differently too, which is not why.
   const level4 = artifact("level4");
@@ -181,10 +181,10 @@ test("a second artifact under another fingerprint algorithm is refused, naming b
   await expect(page.locator('.inspector .tab[data-tab="changes"]')).toHaveCount(0);
 });
 
-test("a second artifact whose model file is named differently is compared, as gspio diff compares it", async ({
+test("a second artifact whose model file is named differently is compared, as gspio audit diff compares it", async ({
   page,
 }) => {
-  // Level 5 under its own source path: `gspio diff` compares the two, so the
+  // Level 5 under its own source path: `gspio audit diff` compares the two, so the
   // page does too, and says what it says — lines added, removed and changed.
   const other = { ...artifact("level5"), model: { ...artifact("level5").model, source_path: "other_model.py" } };
   writeFixture("refusal-other-path", JSON.stringify(other));

@@ -25,12 +25,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 import polars as pl
 
 from gaspatchio._authoring import emit
+from gaspatchio._semantic.ir import cell_leaves
 from gaspatchio._warning import warn
 from gaspatchio.column.proxy_aware_expr import ProxyAwareExpr
 from gaspatchio.curves._bootstrap import par_to_zero_rates
@@ -49,6 +51,9 @@ from gaspatchio.frame.lowering.artefacts import register_curve
 from gaspatchio.frame.lowering.context import context_for
 from gaspatchio.frame.lowering.polars import lower_polars
 from gaspatchio.schedule._day_count import ActualActualISDA, DayCount
+
+if TYPE_CHECKING:
+    from gaspatchio.column.expression_proxy import ExpressionProxy
 
 # Input/output type union for accessors. Implementation dispatches on
 # the concrete type at call time and returns a matching shape.
@@ -509,7 +514,14 @@ class Curve(CurveData):
     def spot_rate(
         self,
         t: TimeInput,
-    ) -> float | list[float] | npt.NDArray[np.float64] | pl.Series | pl.Expr:
+    ) -> (
+        float
+        | list[float]
+        | npt.NDArray[np.float64]
+        | pl.Series
+        | pl.Expr
+        | ExpressionProxy
+    ):
         """Spot zero rate at year fraction(s) ``t``.
 
         Dispatches on the concrete type of ``t`` and returns a matching shape:
@@ -530,6 +542,12 @@ class Curve(CurveData):
 
         Returns:
             The interpolated spot zero rate(s). Return type matches input type.
+            A time read off a state graph's months-in-state grid --
+            ``g.time_in(...)`` or ``g.at_entry(...)``, alone or inside the
+            time's own expression -- has a value only cell by cell inside
+            the state graph's rates and payment patterns, so that read is
+            returned unlowered, as an expression proxy carrying it; assigning
+            it as a column is refused by name.
 
         Raises:
             TypeError: If ``t`` is not one of the supported types.
@@ -576,7 +594,7 @@ class Curve(CurveData):
         msg = f"unsupported t type: {type(t).__name__}"
         raise TypeError(msg)
 
-    def _emit(self, name: str, times: object) -> pl.Expr:
+    def _emit(self, name: str, times: object) -> pl.Expr | ExpressionProxy:
         """Emit a curve ``Call`` over a column of times, and lower it.
 
         The node carries this curve's own ``source_sha`` rather than its
@@ -599,6 +617,11 @@ class Curve(CurveData):
         # fails as a supertype mismatch rather than as a wrong number.
         node = emit.call_node(name, (times,), (("curve", register_curve(self)),))
         parent = getattr(times, "_parent", None)
+        if cell_leaves(node):
+            # A time read off a clocked state's months-in-state grid has a
+            # value only cell by cell, so the read stays a tree, as
+            # ``Table.lookup`` keeps one, until something assigns it.
+            return emit.deferred(node, parent)
         ctx = context_for(parent)
         return ProxyAwareExpr.wrap(lower_polars(node, ctx), node=node, parent=parent)
 
@@ -639,7 +662,14 @@ class Curve(CurveData):
     def discount_factor(
         self,
         t: TimeInput,
-    ) -> float | list[float] | npt.NDArray[np.float64] | pl.Series | pl.Expr:
+    ) -> (
+        float
+        | list[float]
+        | npt.NDArray[np.float64]
+        | pl.Series
+        | pl.Expr
+        | ExpressionProxy
+    ):
         """Annually compounded discount factor: ``DF(t) = (1 + r(t))^(-t)``.
 
         Discounting is annually compounded; continuously compounded
@@ -659,7 +689,9 @@ class Curve(CurveData):
                 ``pl.Series``, or ``pl.Expr``.
 
         Returns:
-            The discount factor(s). Return type matches input type.
+            The discount factor(s). Return type matches input type. A time
+            read off a state graph's months-in-state grid is returned
+            unlowered, as :meth:`spot_rate` returns one.
 
         Raises:
             TypeError: If ``t`` is not one of the supported types.

@@ -250,7 +250,7 @@ class ScenarioRun:
 
         Model contract:
             ``model_fn`` is the frame-only model you reconciled -- the
-            ``main(af)`` that ``gspio run-model`` runs -- called once per
+            ``main(af)`` that ``gspio run`` runs -- called once per
             batch as ``model_fn(af)``, unchanged:
 
             * ``af`` is the model points cross-joined with the batch's

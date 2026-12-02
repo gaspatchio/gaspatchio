@@ -144,9 +144,8 @@ compounded to a 21% BEL gap. Match the reference's convention; do not assume it.
 Many Excel models explicitly exclude cashflows at period 0 (the projection start date):
 
 ```python
-# Common pattern: mask period 0
-af.period_zero_mask = when(af.month == 0).then(1.0).otherwise(0.0)
-af.premium = af.premium_raw * (1 - af.period_zero_mask)
+# Common pattern: no premium at period 0
+af.premium = when(af.month == 0).then(0.0).otherwise(af.premium_raw)
 ```
 
 Things often excluded at t=0: premium income, anniversary cashflows, expense cashflows. Always check the gold standard for period-0 guards.

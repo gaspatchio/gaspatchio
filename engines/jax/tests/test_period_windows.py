@@ -30,7 +30,7 @@ import pytest
 
 from gaspatchio.engines.protocol import FrameSink
 from gaspatchio_jax.engine import JaxEngine
-from gaspatchio_jax.lowerings import load
+from gaspatchio_jax.lowerings import REFUSED, load
 from gaspatchio_jax.vectors import normalise
 from tests.conftest import vectors_directory
 
@@ -42,8 +42,28 @@ def _cases() -> dict[str, dict[str, Any]]:
     return {case["id"]: case for case in bundle["cases"]}
 
 
+def _refused_here(case: dict[str, Any]) -> bool:
+    """Return whether this engine refuses, by name, an identifier the case covers."""
+    covers = [*case["covers"], *case.get("structural_covers", [])]
+    return any(identifier in REFUSED for identifier in covers)
+
+
 def _moved() -> list[dict[str, Any]]:
-    return [case for case in _cases().values() if "perturbation" in case]
+    return [
+        case
+        for case in _cases().values()
+        if "perturbation" in case and not _refused_here(case)
+    ]
+
+
+def test_the_moved_cases_left_to_the_producer_are_the_ones_refused_by_name() -> None:
+    """A case this engine refuses has no answer here to hold to a window."""
+    left = {
+        case["id"]
+        for case in _cases().values()
+        if "perturbation" in case and _refused_here(case)
+    }
+    assert left == set()
 
 
 def _answer(case: dict[str, Any]) -> list[Any]:

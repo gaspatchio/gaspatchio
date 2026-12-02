@@ -1,0 +1,172 @@
+{
+ "about": "Every claim of every policy is 2% high, so every total is.",
+ "design_row": "a bias of 2% that leans one way in every period, on a book total",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "claims": [
+     40.8,
+     44.06,
+     47.59,
+     51.4,
+     55.51,
+     59.95,
+     64.74,
+     69.92,
+     75.52,
+     81.56,
+     88.09,
+     95.14
+    ]
+   },
+   {
+    "policy_id": 102,
+    "claims": [
+     153.0,
+     165.24,
+     178.46,
+     192.74,
+     208.15,
+     224.81,
+     242.79,
+     262.21,
+     283.19,
+     305.85,
+     330.32,
+     356.75
+    ]
+   },
+   {
+    "policy_id": 103,
+    "claims": [
+     61.2,
+     66.1,
+     71.38,
+     77.09,
+     83.26,
+     89.92,
+     97.11,
+     104.89,
+     113.28,
+     122.34,
+     132.13,
+     142.7
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    null,
+    "claims",
+    0,
+    250.0
+   ],
+   [
+    null,
+    "claims",
+    1,
+    270.0
+   ],
+   [
+    null,
+    "claims",
+    2,
+    291.6
+   ],
+   [
+    null,
+    "claims",
+    3,
+    314.93
+   ],
+   [
+    null,
+    "claims",
+    4,
+    340.12
+   ],
+   [
+    null,
+    "claims",
+    5,
+    367.33
+   ],
+   [
+    null,
+    "claims",
+    6,
+    396.71
+   ],
+   [
+    null,
+    "claims",
+    7,
+    428.45
+   ],
+   [
+    null,
+    "claims",
+    8,
+    462.74
+   ],
+   [
+    null,
+    "claims",
+    9,
+    499.75
+   ],
+   [
+    null,
+    "claims",
+    10,
+    539.74
+   ],
+   [
+    null,
+    "claims",
+    11,
+    582.92
+   ]
+  ],
+  "totals_policies": 3
+ }
+}

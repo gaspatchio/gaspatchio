@@ -6,10 +6,9 @@
 
 A compiled rollforward is one node in the artifact: its identity, the columns
 and running states it reads, the states it declares, and every line that read
-it. That is what a reviewer needs in order to *follow* the model, and it is
-all the audit profile carries. What it does not carry is the machine -- which
-operation is applied to which balance, in what order, on what rate, under
-what rounding.
+it. That is what a reviewer needs in order to *follow* the model. What it
+does not say on its own is the machine -- which operation is applied to which
+balance, in what order, on what rate, under what rounding.
 
 That is the one calculation in an actuarial model a reader most wants in front
 of them. The framework escalates from a closed form to a state machine exactly
@@ -17,41 +16,39 @@ when a within-period charge depends on the running balance, so the escalation
 is never incidental: a cost of insurance struck on the net amount at risk, a
 credited rate held between a floor and a cap, a benefit base ratcheting to a
 fund's high-water mark. It is also the one part of a model a second
-implementation cannot execute from the node alone -- the node carries the
-compiler's fingerprint, and a fingerprint is an identity rather than a recipe.
-So the file carries the recipe too (*No vendor lock-in, by construction*).
-
-**It travels as a facet, and that is a deliberate limit on what it claims.**
-The base record's meaning does not change by a byte: a consumer that has never
-heard of this facet reads exactly the artifact it read before, which is why it
-is announced in ``facets_used`` and never in ``facets_required`` (§6).
+implementation cannot execute from the node's identity alone -- a fingerprint
+is an identity rather than a recipe. So the node carries the recipe too, as
+its ``rollforward`` member, in every profile (*No vendor lock-in, by
+construction*; *Audit by default, not by request*).
 
 **The body is the machine's identity, not a reading beside it (spec 12.1).** The
 compiled fingerprint is the section 12.3 recipe-grammar hash of this body
 exactly as published, less its ``schedule`` member
 (:func:`gaspatchio.rollforward._canonical.compiled_identity`), so a reader
-holding the facet recomputes the identity of the machine it is about to run
-and refuses a body that does not hash to its key. Every field the machine
-runs on has a place here: the states and their opening values, the
-operations in declared order with their operands and their configuration,
-the stopping conditions, the batch axes, and the engine binding that says
-whether the machine is portable or reaches into one engine. The schedule the
-machine runs on is here too, by its own ``source_sha()``, and is the one
-member the identity leaves out: a reader re-running the machine needs its
-period count, and the node's own call names the same schedule beside the
-fingerprint (spec 16).
+holding the node recomputes the identity of the machine it is about to run
+and refuses a body that does not hash to it. That is why the body rides on
+the node in the ``audit`` profile as well as the ``executable`` one: an audit
+file that carries an identity it cannot recompute asks its reader to take
+the machine on trust. Every field the machine runs on has a place here: the
+states and their opening values, the operations in declared order with their
+operands and their configuration, the stopping conditions, the batch axes,
+and the engine binding that says whether the machine is portable or reaches
+into one engine. The schedule the machine runs on is here too, by its own
+``source_sha()``, and is the one member the identity leaves out: a reader
+re-running the machine needs its period count, and the node's own call names
+the same schedule beside the fingerprint (spec 16).
 
 One consequence of that split is worth stating for the reader recovering which
 operand is which: an optional expression the operation *was* given travels as
 an operand, in the order the operation's own fields declare it, and one it was
 not given leaves only its ``settings`` key holding null -- so the field order
-that matches an operand to the parameter it fills is the facet schema's to
-publish, not this payload's.
+that matches an operand to the parameter it fills is the schema's to publish,
+not this payload's.
 
-A compilation this process cannot reach is left out of ``compilations``
-altogether rather than named with an empty body. The graph still carries its
-node, its identity, and everything the record said it reads; what is missing
-is the compiled artefact, and this facet is nothing but a reading of that.
+A compilation this process cannot reach leaves its node without the member
+rather than with an empty body. The graph still carries its node, its
+identity, and everything the record said it reads; what is missing is the
+compiled artefact, and the member is nothing but a reading of that.
 
 Being a reading rather than a third representation is what places this file
 against the other two modules named for an intermediate representation, which
@@ -66,30 +63,32 @@ from typing import TYPE_CHECKING, Any, Final
 
 from loguru import logger
 
+from gaspatchio._canonical import short_fingerprint
 from gaspatchio._semantic.ir import Call
 
 from .graph_models import (
     ROLLFORWARD_FINGERPRINT_ATTR,
+    ROLLFORWARD_NAMESPACE,
     ROLLFORWARD_SCHEDULE_ATTR,
     NodeType,
 )
 from .op_json import op_node_to_json
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from gaspatchio.rollforward._data import CompiledData
     from gaspatchio.rollforward._ir import IR
 
     from .graph_builder import CalcGraph
+    from .graph_models import GraphNode
 
 __all__ = [
-    "FACET_NAME",
     "compilation_disagreements",
     "compilations_in",
     "machine_body",
-    "rollforward_ir_facet",
-    "rollforward_ir_for",
+    "rollforward_body_for",
+    "schedule_disagreements",
 ]
 
 # What the node's own movement summary restates of each increment the body
@@ -101,31 +100,13 @@ _SUMMARY_FIELDS: Final[tuple[str, ...]] = (
     "reads_running_balance",
 )
 
-# The facet's name, in the prefix this package's own facets use.
-FACET_NAME: Final[str] = "gaspatchio_rollforward_ir"
-
-
-def rollforward_ir_facet(compiled: CompiledData) -> dict[str, Any]:
-    """Project a compiled rollforward into op-tree terms, for the artifact.
-
-    Args:
-        compiled: The compiled rollforward to read.
-
-    Returns:
-        The machine: its structural points, its states and their opening
-        values, every operation it applies in declared order, and the
-        configuration the compiled identity is taken over.
-
-    """
-    return machine_body(compiled.ir)
-
 
 def machine_body(ir: IR) -> dict[str, Any]:
-    """Return the compilation body the facet publishes for one machine.
+    """Return the compilation body a machine's node publishes as ``rollforward``.
 
     The one place the body is built: the producer hashes it, less its
-    ``schedule``, for the compiled fingerprint, and writes it into the facet
-    under that fingerprint, so the two can never come apart.
+    ``schedule``, for the compiled fingerprint, and writes it onto the node
+    that fingerprint names, so the two can never come apart.
 
     Args:
         ir: The machine's IR.
@@ -153,31 +134,36 @@ def machine_body(ir: IR) -> dict[str, Any]:
     }
 
 
-def rollforward_ir_for(graph: CalcGraph) -> dict[str, Any] | None:
-    """Return the facet's payload for every compilation ``graph`` holds.
+def rollforward_body_for(graph: CalcGraph, node: GraphNode) -> dict[str, Any] | None:
+    """Return the machine one compilation's node carries, or None.
 
-    Keyed by the compilation's own published fingerprint -- the same string
-    its node carries -- so that a reader holding a node reaches the machine
-    behind it without a second index, and two extractions from one
-    compilation reach one entry.
+    The body :func:`machine_body` builds, for the compilation ``node`` stands
+    for, and for nothing else: one node, one machine, in every profile.
 
     Args:
         graph: The folded calculation graph.
+        node: Any node of it.
 
     Returns:
-        The payload, or None where the graph holds no compilation this
-        process can reach. None is not an empty machine: it is nothing to
-        say, and a facet with nothing to say is a facet the artifact does
-        not carry and does not announce.
+        The body, or None on a node that is not a compiled rollforward and on
+        one whose compiled artefact this process cannot reach. None is not an
+        empty machine: it is nothing to say, and the node carries no member
+        rather than one claiming a state machine that does nothing.
 
     """
-    compilations = {
-        fingerprint: rollforward_ir_facet(compiled)
-        for _node_id, fingerprint, compiled in compilations_in(graph)
-    }
-    if not compilations:
+    from gaspatchio.frame.lowering.artefacts import (  # noqa: PLC0415 — import cycle
+        rollforward_for,
+    )
+
+    if node.kind is not NodeType.ROLLFORWARD:
         return None
-    return {"compilations": compilations}
+    fingerprint, schedule = _run_of(graph, node.id)
+    try:
+        compiled = rollforward_for(fingerprint, schedule)
+    except KeyError:
+        _out_of_reach(fingerprint)
+        return None
+    return machine_body(compiled.ir)
 
 
 def compilations_in(graph: CalcGraph) -> list[tuple[str, str, CompiledData]]:
@@ -193,8 +179,8 @@ def compilations_in(graph: CalcGraph) -> list[tuple[str, str, CompiledData]]:
 
     A node whose compiled artefact this process cannot reach is passed over
     with a line in the log rather than a refusal. The alternative is losing
-    the whole facet -- every other compilation in the model with it --
-    because one was compiled somewhere else.
+    every other compilation in the model because one was compiled somewhere
+    else.
     """
     # The lowering package imports the op-tree, so a module-scope import
     # here would close a cycle.
@@ -210,12 +196,17 @@ def compilations_in(graph: CalcGraph) -> list[tuple[str, str, CompiledData]]:
         try:
             found.append((node.id, fingerprint, rollforward_for(fingerprint, schedule)))
         except KeyError:
-            logger.debug(
-                f"No compiled rollforward is registered for {fingerprint!r} in "
-                "this process, so the artifact carries that compilation's node "
-                "and identity and says nothing about the machine behind it."
-            )
+            _out_of_reach(fingerprint)
     return found
+
+
+def _out_of_reach(fingerprint: str) -> None:
+    """Log a compilation whose compiled artefact this process does not hold."""
+    logger.debug(
+        f"No compiled rollforward is registered for {fingerprint!r} in "
+        "this process, so the artifact carries that compilation's node "
+        "and identity and says nothing about the machine behind it."
+    )
 
 
 def _run_of(graph: CalcGraph, node_id: str) -> tuple[str, str]:
@@ -245,7 +236,7 @@ def _run_of(graph: CalcGraph, node_id: str) -> tuple[str, str]:
 
 def _states(ir: IR) -> list[dict[str, Any]]:
     """Return each declared state and the opening value it starts from."""
-    # The lowering package imports the op-tree; see ``_compilations_in``.
+    # The lowering package imports the op-tree; see ``compilations_in``.
     from gaspatchio.frame.lowering.rules.rollforward import (  # noqa: PLC0415 — cycle
         classify_operand_expression,
     )
@@ -306,28 +297,30 @@ def _contract_boundary(ir: IR) -> dict[str, Any] | None:
 
 
 def compilation_disagreements(
-    node: Mapping[str, Any], fingerprint: str, body: Mapping[str, Any]
+    node: Mapping[str, Any], body: Mapping[str, Any]
 ) -> list[tuple[str, str]]:
-    """Return where a published compilation is not the machine its identity names.
+    """Return where a node's machine is not the one its identity names.
 
-    Two readings, both from the file alone (spec 12.1). **The identity**: the
-    compiled fingerprint is the section 12.3 recipe-grammar hash of the body
-    as published, less its ``schedule``, so a body that does not hash to its
-    key is a machine nobody compiled under that name -- a floor, an opening
-    value, an operation or a rounding edited after export. **The summary**:
-    the node's ``increments`` restate, in order, each operation's label,
-    kind, target and whether it reads the running balance, and the body
-    applies them; a summary that says one thing while the body runs another
-    tells a reader a movement that is not the one computed.
+    Two readings, both from the file alone and in either profile (spec 12.1).
+    **The identity**: the compiled fingerprint is the section 12.3
+    recipe-grammar hash of the body as published, less its ``schedule``, and
+    the node states that identity twice -- the twelve hexadecimal digits of
+    its id always, and the ``fingerprint`` of its call wherever it carries
+    one. A body that does not hash to what the node states is a machine
+    nobody compiled under that name: a floor, an opening value, an operation
+    or a rounding edited after export. **The summary**: the node's
+    ``increments`` restate, in order, each operation's label, kind, target
+    and whether it reads the running balance, and the body applies them; a
+    summary that says one thing while the body runs another tells a reader a
+    movement that is not the one computed.
 
-    ``validate --deep`` reports each as an error, and so refuses the run: the
-    execution reading behind ``run-artifact`` validates deeply before it
+    ``audit validate --deep`` reports each as an error, and so refuses the run: the
+    execution reading behind ``audit run`` validates deeply before it
     inspects anything.
 
     Args:
         node: The compilation's node, as the document holds it.
-        fingerprint: The identity the node names its compilation by.
-        body: The compilation body the facet publishes under that identity.
+        body: The machine the node carries as its ``rollforward`` member.
 
     Returns:
         ``(where, message)`` pairs, ``where`` relative to the body; empty
@@ -338,31 +331,161 @@ def compilation_disagreements(
         compiled_identity,
     )
 
+    node_id = str(node.get("id"))
     found: list[tuple[str, str]] = []
     try:
-        taken: str | None = compiled_identity(body)
+        taken = compiled_identity(body)
     except (TypeError, ValueError) as error:
-        taken = None
         message = (
-            f"The compilation published under {fingerprint!r} holds a value "
-            f"the recipe grammar cannot write ({error}), so its identity "
-            "cannot be taken again and the machine cannot be checked "
-            "against the name it runs under. Export the model again."
+            f"The machine on {node_id!r} holds a value the recipe grammar "
+            f"cannot write ({error}), so its identity cannot be taken again "
+            "and the machine cannot be checked against the name it runs "
+            "under. Export the model again."
         )
         found.append(("", message))
-    if taken is not None and taken != fingerprint:
-        message = (
-            f"The compilation published under {fingerprint!r} hashes to "
-            f"{taken!r}: the machine this file would run is not the one "
-            f"its identity names, which every digest of {node.get('id')!r} "
-            "and every line reading it is taken over. The body was edited "
-            "after export, or written by a producer whose compiler "
-            "disagrees with section 12.1. Export the model again from its "
-            "source rather than running this body."
-        )
-        found.append(("", message))
+    else:
+        stated = _stated_against(node, taken)
+        if stated:
+            message = (
+                f"The machine on {node_id!r} hashes to {taken!r}, and the "
+                f"node states {' and '.join(stated)}: the machine this file "
+                "would run is not the one its identity names, which every "
+                f"digest of {node_id!r} and every line reading it is taken "
+                "over. The body was edited after export, or written by a "
+                "producer whose compiler disagrees with section 12.1. Export "
+                "the model again from its source rather than running this "
+                "body."
+            )
+            found.append(("", message))
     found.extend(_summary_disagreements(node, body))
     return found
+
+
+def schedule_disagreements(
+    node: Mapping[str, Any],
+    body: Mapping[str, Any],
+    entries: Sequence[Mapping[str, Any]],
+) -> list[tuple[str, str]]:
+    """Return where a machine's ``schedule`` is not the one its node names.
+
+    The body's ninth member stands outside the compiled identity (spec 12.1):
+    the schedule is data the machine runs over, so moving it and resealing
+    keeps every digest. What says which schedule the machine runs on is the
+    node itself -- the schedule entry its ``reads_assumptions`` names, in
+    either profile, and the ``schedule`` attribute of its call wherever it
+    carries one -- so the member is held to those, by the same rule the
+    execution reading resolves a schedule by: the digest exactly as written.
+    A machine run on another schedule has another period count, and every
+    line reading it would be valued over periods the model was not.
+
+    Args:
+        node: The compilation's node, as the document holds it.
+        body: The machine the node carries as its ``rollforward`` member.
+        entries: The document's ``assumptions`` entries.
+
+    A node with no call -- every ``audit`` file -- has the one entry as its
+    only anchor, so it must name exactly one: naming none, or several, is
+    refused too, since the producer always names the one.
+
+    Returns:
+        One ``("/schedule", message)`` pair where the member disagrees with
+        any schedule the node names, or where a node with no call names no
+        one schedule entry; empty where it agrees, or where the member is not
+        a digest.
+
+    """
+    ran = body.get(ROLLFORWARD_SCHEDULE_ATTR)
+    if not isinstance(ran, str):
+        return []
+    reads = node.get("reads_assumptions") or ()
+    entries_named = [
+        entry
+        for entry in entries
+        if entry.get("kind") == "schedule" and entry.get("name") in reads
+    ]
+    tree = node.get("expr")
+    attrs = tree.get("attrs") if isinstance(tree, dict) else None
+    called = attrs.get(ROLLFORWARD_SCHEDULE_ATTR) if isinstance(attrs, dict) else None
+    if not isinstance(called, str) and len(entries_named) != 1:
+        return [
+            (
+                f"/{ROLLFORWARD_SCHEDULE_ATTR}",
+                _no_one_schedule(node, ran, entries_named),
+            )
+        ]
+    named = [
+        (
+            (
+                f"its reads_assumptions names the entry {entry['name']!r} "
+                f"({entry.get('fingerprint')})"
+            ),
+            entry.get("fingerprint"),
+        )
+        for entry in entries_named
+    ]
+    if isinstance(called, str):
+        named.append(
+            (
+                f"its call's {ROLLFORWARD_SCHEDULE_ATTR!r} attribute states {called}",
+                called,
+            )
+        )
+    against = [said for said, stated in named if stated != ran]
+    if not against:
+        return []
+    message = (
+        f"The machine on {node.get('id')!r} runs on the schedule {ran!r} -- "
+        f"its {ROLLFORWARD_SCHEDULE_ATTR!r} member -- and the node says "
+        f"otherwise: {' and '.join(against)}. The member stands outside the "
+        "machine's identity, so no digest in the file moves when it is "
+        "edited, and a machine run on another schedule has another period "
+        "count: every line reading it would be valued over periods the model "
+        "was not. Export the node and its machine from one compilation -- the "
+        "model again from its source -- rather than running this body."
+    )
+    return [(f"/{ROLLFORWARD_SCHEDULE_ATTR}", message)]
+
+
+def _no_one_schedule(
+    node: Mapping[str, Any], ran: str, named: Sequence[Mapping[str, Any]]
+) -> str:
+    """Return the refusal for a node with no call naming no one schedule entry."""
+    if named:
+        names = ", ".join(repr(entry.get("name")) for entry in named)
+        said = f"names {len(named)} schedule entries ({names})"
+    else:
+        said = "names no schedule entry"
+    return (
+        f"The machine on {node.get('id')!r} runs on the schedule {ran!r} -- "
+        f"its {ROLLFORWARD_SCHEDULE_ATTR!r} member -- and the node carries no "
+        f"call and its reads_assumptions {said}, so nothing in the file says "
+        "which schedule the machine runs on. The member stands outside the "
+        "machine's identity, so an edit to it moves no digest; a producer "
+        "names the one schedule a compilation runs on. Export the model again "
+        "from its source rather than running this body."
+    )
+
+
+def _stated_against(node: Mapping[str, Any], taken: str) -> list[str]:
+    """Return, as a sentence reads them, what a node states against ``taken``."""
+    short = str(node.get("id")).removeprefix(ROLLFORWARD_NAMESPACE)
+    tree = node.get("expr")
+    attrs = tree.get("attrs") if isinstance(tree, dict) else None
+    called = (
+        attrs.get(ROLLFORWARD_FINGERPRINT_ATTR) if isinstance(attrs, dict) else None
+    )
+    return [
+        *(
+            [f"an id naming sha256:{short}…"]
+            if short != short_fingerprint(taken)
+            else []
+        ),
+        *(
+            [f"a call stating {called}"]
+            if called is not None and called != taken
+            else []
+        ),
+    ]
 
 
 def _summary_disagreements(

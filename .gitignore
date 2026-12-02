@@ -135,3 +135,4 @@ bindings/python/gaspatchio/tutorials/**/plan.yaml
 /bindings/python/mypy.txt
 /bindings/python/pyright.json
 /bindings/python/pyright.err
+/bindings/python/gaspatchio/_internal.cpython-*-linux-gnu.so

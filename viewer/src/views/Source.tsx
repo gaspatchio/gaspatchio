@@ -100,7 +100,7 @@ function omission(entry: SourceEntry): { which: string; sentence: string } {
         `The file names ${entry.path} and stamps it, and records its text as withheld: the ` +
         `producer held the text and was asked not to disclose it, which is a decision this ` +
         `document records rather than a silence. Nothing on this page can recover it. Export ` +
-        `again with gspio calc-graph --source, which is the default, and the text travels; the ` +
+        `again with gspio audit export --source, which is the default, and the text travels; the ` +
         `digest above is what a copy you already hold can be checked against.`,
     };
   }
@@ -130,7 +130,7 @@ function omission(entry: SourceEntry): { which: string; sentence: string } {
     sentence:
       `The file names ${entry.path} and its payload carries neither text nor one of the three ` +
       `reasons this format defines for leaving text out, so this page has nothing to show and ` +
-      `nothing to say about why. Run gspio validate over the file, which is where a payload ` +
+      `nothing to say about why. Run gspio audit validate over the file, which is where a payload ` +
       `that does not match the schema is reported.`,
   };
 }
@@ -225,7 +225,7 @@ export function Source({
           `The file's sources section has no entry for ${path}, though a node names it as where ` +
           `its calculation was written. The section is built from those same locations, so a ` +
           `path present on a node and absent here is a file this document does not account for. ` +
-          `Run gspio validate over it, which is where that disagreement is reported.`
+          `Run gspio audit validate over it, which is where that disagreement is reported.`
         }
       />
     );

@@ -70,6 +70,14 @@ from gaspatchio.frame.lowering._polars.rendering import (
     quotients_as_operators,
     without_plugin_library_paths,
 )
+from gaspatchio.frame.lowering.artefacts import (
+    state_graph_fold_for,
+    state_graph_named_by,
+)
+from gaspatchio.frame.lowering.state_graph_spec import (
+    is_state_graph_column,
+    valuation_reads,
+)
 from gaspatchio.frame.lowering.value_reads import mark_hidden_reads, reads_inside
 
 # Whether a date operand becomes a literal in the op-tree, or falls through
@@ -93,9 +101,9 @@ from gaspatchio.frame.lowering.value_reads import mark_hidden_reads, reads_insid
 # which section 12.1 gives.
 DATE_LITERALS_BY_DEFAULT: Final[bool] = True
 
-# The seven node classes, as a tuple isinstance can take. OpNode is a
+# The nine node classes, as a tuple isinstance can take. OpNode is a
 # union of exactly these; deriving the tuple from the union rather than
-# retyping it means an eighth member could never be missed here.
+# retyping it means a tenth member could never be missed here.
 _OP_NODE_TYPES: tuple[type, ...] = get_args(OpNode)
 
 # id(EngineNative node) -> (that same node, its held runtime pl.Expr).
@@ -211,10 +219,34 @@ def native_node(expr: pl.Expr, deps: tuple[str, ...] | None = None) -> EngineNat
             # than inventing them.
             deps = ()
     text = quotients_as_operators(_without_machine_paths(str(expr)))
-    node = EngineNative(engine="polars", text=text, deps=deps)
+    node = EngineNative(
+        engine="polars", text=text, deps=_with_each_valuation_s_reads(deps)
+    )
     NATIVE_REFS[id(node)] = (node, expr)
     mark_hidden_reads(node, reads_inside(expr))
     return node
+
+
+def _with_each_valuation_s_reads(deps: tuple[str, ...]) -> tuple[str, ...]:
+    """Return ``deps``, each column of a fold followed by what its valuation reads.
+
+    A chain on a read of a product names the column the valuation's fold
+    writes, and that column resolves to the product's node. A valuation's seeds
+    and its discount are not the product's: they are the reading line's own
+    reads, which a call states as its operands and a fragment's text cannot. So
+    they join its reads here, and a move of a rate reaches the line. A column no
+    valuation in this process wrote adds nothing.
+    """
+    folds = [dep for dep in deps if is_state_graph_column(dep)]
+    if not folds:
+        return deps
+    own = (
+        name
+        for fold in folds
+        if state_graph_named_by(fold) is not None
+        for name in valuation_reads(state_graph_fold_for(fold))
+    )
+    return tuple(dict.fromkeys((*deps, *own)))
 
 
 class IntegerLiteralPastI64Error(ValueError):

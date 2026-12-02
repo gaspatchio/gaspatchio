@@ -4,9 +4,9 @@ This reference lists the 10 most common anti-patterns found in gaspatchio model 
 
 ---
 
-## 1. `map_elements` / `apply` in model code (Critical)
+## 1. `map_elements` / `apply` in model code (High)
 
-Using `map_elements` or `apply` defeats Polars' vectorized execution engine and causes ~14x slowdowns. There is almost never a valid reason to use these in model code.
+Using `map_elements` or `apply` defeats Polars' vectorized execution engine and causes ~14x slowdowns. There is almost never a valid reason to use these in model code. High: fix it, but it does not block a pass on the numbers.
 
 **Wrong:**
 ```python
@@ -30,9 +30,9 @@ af.status = when(af.duration > 10).then(pl.lit("lapsed")).otherwise(pl.lit("acti
 
 ---
 
-## 2. Python for-loops over data rows (Critical)
+## 2. Python for-loops over data rows (High)
 
-Iterating over rows in Python bypasses Polars entirely. The model will be orders of magnitude slower and will not scale to production workloads.
+Iterating over rows in Python bypasses Polars entirely. The model will be 50-1000x slower and will not scale to production workloads. High: fix it, but it does not block a pass on the numbers.
 
 **Wrong:**
 ```python
@@ -122,9 +122,15 @@ af = ActuarialFrame(af_df)
 
 **Right:**
 ```python
-mort = Table(name="mortality", source=mort_df, dimensions={"attained_age": "age"}, value="rate")
+mort = Table(name="mortality", source="assumptions/mortality.parquet",
+             dimensions={"age": "attained_age"}, value="rate")
 af.mort_rate = mort.lookup(age=af.age)
 ```
+
+Prefer the path when the table is a file: `gspio audit verify --assumptions` then
+holds the table to that file. A frame (`source=df`) is fine when the table is built in
+code — a grid computed in setup: its content is in the graph fingerprint, but it names
+no file for `verify` to check. Neither is wrong; the finding is the join.
 
 ---
 
@@ -161,19 +167,19 @@ af.pv = af.cashflows.projection.prospective_value(discount_rate=0.03)
 
 ---
 
-## 6. Missing `--output-file` validation (Important)
+## 6. Missing `-o` validation (Important)
 
 Parsing stdout for model validation is fragile and loses type information. Always write results to parquet and inspect with `gspio describe`.
 
 **Wrong:**
 ```bash
-uv run gspio run-single-policy model.py data.parquet 1
+uv run gspio run model.py data.parquet --policies 1
 # Then eyeball the terminal output
 ```
 
 **Right:**
 ```bash
-uv run gspio run-single-policy model.py data.parquet 1 --output-file /tmp/result.parquet
+uv run gspio run model.py data.parquet --policies 1 -o /tmp/result.parquet
 uv run gspio describe --json /tmp/result.parquet
 ```
 
@@ -194,22 +200,31 @@ af.survival = (1 - af.mort_rate).polars_native().list.eval(pl.element().cum_prod
 af.survival = af.mort_rate.projection.cumulative_survival()
 ```
 
-**Wrong:**
+**Wrong** (when the model needs a value at every period — a reserve at each duration):
 ```python
-# Manual PV calculation — error-prone and misses timing conventions
-af.pv = (af.cashflows * af.discount_factors).list.sum()
+# One time-0 sum where a value at each t is needed
+af.reserve = (af.cashflows * af.discount_factors).list.sum()
 ```
 
 **Right:**
 ```python
-af.pv = af.cashflows.projection.prospective_value(discount_rate=0.03)
+af.reserve = af.cashflows.projection.prospective_value(discount_rate=0.03)
 ```
+
+**Not a finding:** a single present value at the valuation date, from discount
+factors the model built — `curve.discount_factor(af.projection.t_years())` — is
+`(af.net_cf * af.discount_factor).list.sum()`. That line records as a `sum` over the
+multiplication, and it is the route model-building's `curves-and-scheduling.md`
+teaches. `prospective_value` answers a
+different question: the value at each period t. Check only that the factors carry the
+timing the model means — built on `t_years()`, `discount_factor[0]` is 1.0, so the
+position-0 cashflow is not discounted.
 
 ---
 
 ## 8. Hardcoded assumptions (magic numbers) (Important)
 
-Literal numbers embedded in model code are impossible to audit, difficult to change, and invisible to assumption governance. Every rate, factor, and threshold should come from a named source.
+A bare literal assumption in a formula — `0.015` with nothing saying what it is — is hard to audit, hard to change, and invisible to assumption governance. The finding is the bare, unexplained literal, and any assumption an owner changes — a rate, a loading — held in code, named or not: it belongs in a `Table` or a model-point column, where it changes, and is shocked, without an edit to the code. A named constant that is not such an assumption is not a finding, and neither is a statutory or fixed constant: `source_sha` and the graph fingerprint pin each one, so an edit to it shows.
 
 **Wrong:**
 ```python
@@ -227,11 +242,15 @@ af.lapse_charge = af.account_value * af.lapse_charge_rate
 af.expense = 250.0 + af.premium * 0.02
 ```
 
-**Right:**
+**Right** — the expense basis joined on as model-point columns in setup:
 ```python
-EXPENSE_FIXED = params["expense_per_policy"]  # from config or assumption table
-EXPENSE_PREM_RATE = params["expense_premium_rate"]
-af.expense = EXPENSE_FIXED + af.premium * EXPENSE_PREM_RATE
+af.expense = af.expense_per_policy + af.premium * af.expense_premium_rate
+```
+
+**Not a finding** — a fixed number, named once at module level:
+```python
+MONTHS_PER_YEAR = 12
+af.duration_years = af.month // MONTHS_PER_YEAR
 ```
 
 ---

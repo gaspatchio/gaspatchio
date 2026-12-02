@@ -381,13 +381,13 @@ def _not_on_the_axis(policy: str, axis: Sequence[Mapping[str, Any]]) -> str:
         return (
             f"The record carries no values, so there is no policy {policy!r} to "
             "lay out: it was exported without the frame its run produced. Export "
-            "it with values -- gspio calc-graph does -- and lay that out."
+            "it with values -- gspio audit export does -- and lay that out."
         )
     named = ", ".join(repr(_label(entry, at)) for at, entry in enumerate(axis))
     return (
         f"Policy {policy!r} is not on the record's axis, which carries {named}. "
         "The record holds values only for the policies its export sampled: "
-        f"export again with gspio calc-graph --policies id:{policy}, and lay "
+        f"export again with gspio audit export --policies id:{policy}, and lay "
         "that record out."
     )
 

@@ -3620,6 +3620,496 @@
           }
         }
       }
+    },
+    {
+      "id": "window-state_graph-occupancy",
+      "covers": [
+        "state_graph.occupancy"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.012,
+              0.014,
+              0.016,
+              0.018,
+              0.02,
+              0.022
+            ],
+            [
+              0.02,
+              0.024,
+              0.028,
+              0.032,
+              0.036,
+              0.04,
+              0.044
+            ]
+          ]
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              40.0,
+              40.083333333333336,
+              40.166666666666664,
+              40.25,
+              40.333333333333336,
+              40.416666666666664,
+              40.5
+            ],
+            [
+              41.0,
+              41.083333333333336,
+              41.166666666666664,
+              41.25,
+              41.333333333333336,
+              41.416666666666664,
+              41.5
+            ]
+          ]
+        },
+        "q": {
+          "dtype": "f64",
+          "values": [
+            0.001,
+            0.002
+          ]
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": [
+            7,
+            7
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.occupancy",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+          "given": "active",
+          "state": "disabled"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.01,
+            0.02103633333333333,
+            0.03296205894444444,
+            0.04589158031261111,
+            0.059703768366798575,
+            0.07428054055084377
+          ],
+          [
+            0.0,
+            0.02,
+            0.041708666666666665,
+            0.06474546988888888,
+            0.08928813338,
+            0.11500567844720273,
+            0.1415808131758355
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036": {
+          "name": "di_open",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "time_in",
+                    "state": "disabled"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 2
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": null
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ]
+    },
+    {
+      "id": "window-state_graph-occupancy-moved",
+      "covers": [
+        "state_graph.occupancy"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.012,
+              0.05,
+              0.016,
+              0.018,
+              0.02,
+              0.022
+            ],
+            [
+              0.02,
+              0.024,
+              0.028,
+              0.032,
+              0.036,
+              0.04,
+              0.044
+            ]
+          ]
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              40.0,
+              40.083333333333336,
+              40.166666666666664,
+              40.25,
+              40.333333333333336,
+              40.416666666666664,
+              40.5
+            ],
+            [
+              41.0,
+              41.083333333333336,
+              41.166666666666664,
+              41.25,
+              41.333333333333336,
+              41.416666666666664,
+              41.5
+            ]
+          ]
+        },
+        "q": {
+          "dtype": "f64",
+          "values": [
+            0.001,
+            0.002
+          ]
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": [
+            7,
+            7
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.occupancy",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+          "given": "active",
+          "state": "disabled"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.01,
+            0.02103633333333333,
+            0.06813206694444444,
+            0.07756217251661111,
+            0.08815862312849257,
+            0.10068894785090082
+          ],
+          [
+            0.0,
+            0.02,
+            0.041708666666666665,
+            0.06474546988888888,
+            0.08928813338,
+            0.11500567844720273,
+            0.1415808131758355
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036": {
+          "name": "di_open",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "time_in",
+                    "state": "disabled"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 2
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": null
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ],
+      "perturbation": {
+        "of": "window-state_graph-occupancy",
+        "operand": "inc",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
     }
   ]
 }

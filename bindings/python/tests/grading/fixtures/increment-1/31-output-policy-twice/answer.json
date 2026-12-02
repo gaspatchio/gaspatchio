@@ -1,0 +1,30 @@
+{
+ "about": "The model's output holds policy 102 twice.",
+ "design_row": "a model whose output holds a policy more than once",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [
+  "102"
+ ],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "the model's output holds a policy more than once",
+   "names": [
+    "102"
+   ]
+  }
+ }
+}

@@ -43,6 +43,15 @@ class GaspatchioWarning(UserWarning):
     """
 
 
+# Defined here, beside the channel that raises it, so that the lowering -- which
+# may import nothing that reaches the frame -- can raise it too.
+class PerformanceWarning(GaspatchioWarning):
+    """A pattern in the user's own code that Polars cannot run fast.
+
+    A ``GaspatchioWarning``, so a filter on either class reaches it.
+    """
+
+
 def warn(message: str, category: type[GaspatchioWarning] = GaspatchioWarning) -> None:
     """Raise ``message`` as a warning, located at the user's line that led to it.
 

@@ -9,7 +9,7 @@
  * the schema identifier is the one this page reads, that the profile is one of
  * the format's two, and that a second file can be compared with the first.
  * Whether a file means what it says — fingerprints recomputed, invariants held
- * — is `gspio validate`'s answer, and the page shows the file's own seal rather
+ * — is `gspio audit validate`'s answer, and the page shows the file's own seal rather
  * than asserting a second opinion from a second implementation.
  *
  * Every refusal is one sentence: what the file said, what this page reads, and
@@ -20,13 +20,13 @@
  * page, so it comes back as a `notice` beside the artifacts rather than in
  * place of them — the first shown, the second refused, no comparison.
  *
- * **Two blocks are a comparison.** `gspio diff --html` writes a page
+ * **Two blocks are a comparison.** `gspio audit diff --html` writes a page
  * carrying the later document first and the earlier second, and the page
  * derives what moved between them. That is why the fourth check is no longer
  * "the same graph fingerprint": a comparison whose two graphs were identical
  * would be a comparison with no model change in it, which is the uninteresting
  * half of the question this page was grown to answer. What the check asks
- * instead is the one question `gspio diff` asks before it compares: whether
+ * instead is the one question `gspio audit diff` asks before it compares: whether
  * the two digests were taken under one fingerprint algorithm —
  * `reader/compare.ts` holds that rule and the reasoning behind it.
  *
@@ -96,7 +96,7 @@ export function parseArtifacts(texts: string[]): Loaded | Refusal {
     return {
       refused: true,
       which: "block",
-      sentence: "This page carries no artifact block; export it again with gspio calc-graph --html.",
+      sentence: "This page carries no artifact block; export it again with gspio audit export --html.",
     };
   }
 
@@ -112,7 +112,7 @@ export function parseArtifacts(texts: string[]): Loaded | Refusal {
         refused: true,
         which: "json",
         sentence:
-          "The artifact block could not be read as JSON; export it again with gspio calc-graph --html.",
+          "The artifact block could not be read as JSON; export it again with gspio audit export --html.",
       };
       if (seal !== undefined) refusal.seal = seal;
       return refusal;
@@ -123,7 +123,7 @@ export function parseArtifacts(texts: string[]): Loaded | Refusal {
         refused: true,
         which: "json",
         sentence:
-          "The artifact block could not be read as JSON: it holds no object; export it again with gspio calc-graph --html.",
+          "The artifact block could not be read as JSON: it holds no object; export it again with gspio audit export --html.",
       };
     }
 
@@ -155,7 +155,7 @@ export function parseArtifacts(texts: string[]): Loaded | Refusal {
   }
 
   // Two files on one page are a comparison, and the page compares them
-  // wherever `gspio diff` would. A second file the report refuses — digests
+  // wherever `gspio audit diff` would. A second file the report refuses — digests
   // under another fingerprint algorithm — is refused here too, and the first,
   // the one the document names first, which is the exporter's own order and
   // not a preference this reader formed, is still a perfectly good page.

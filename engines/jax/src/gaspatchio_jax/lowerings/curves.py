@@ -46,11 +46,6 @@ if TYPE_CHECKING:
 
 _CURVES: Final = "11.1.31"
 
-# The two ways a tree reads a curve.
-CURVE_READS: Final[frozenset[str]] = frozenset(
-    {"curve.spot_rate", "curve.discount_factor"}
-)
-
 # The one interpolation this entry evaluates, and the one extrapolation, which
 # the canonical recipe writes by leaving the member out.
 _LINEAR: Final = "linear"
@@ -61,6 +56,11 @@ _RATE_FLOOR: Final = -1.0
 
 # The fewest knots a line can be drawn between.
 _LEAST_KNOTS: Final = 2
+
+# The two ways a tree reads a curve.
+CURVE_READS: Final[frozenset[str]] = frozenset(
+    {"curve.spot_rate", "curve.discount_factor"}
+)
 
 
 def _named(carrier: str, like: Value) -> str:
@@ -85,7 +85,7 @@ def _recipe(call: Call, ctx: LoweringContext) -> tuple[jax.Array, jax.Array]:
     """
     digest = str(dict(call.attrs)["curve"])
     payload = ctx.assumption("curve", None, digest)
-    _outside_the_domain(payload, digest)
+    refuse_a_recipe_outside_the_domain(payload, digest)
     tenors = [float(one) for one in payload["tenors"]]
     rates = [float(one) for one in payload["rates"]]
     if len(tenors) != len(rates) or len(tenors) < _LEAST_KNOTS:
@@ -113,7 +113,7 @@ def _recipe(call: Call, ctx: LoweringContext) -> tuple[jax.Array, jax.Array]:
     return jnp.asarray(tenors), jnp.asarray(rates)
 
 
-def _outside_the_domain(payload: dict[str, Any], digest: str) -> None:
+def refuse_a_recipe_outside_the_domain(payload: Mapping[str, Any], digest: str) -> None:
     """Refuse a recipe this entry states no evaluation for.
 
     Raises:
@@ -141,6 +141,31 @@ def _outside_the_domain(payload: dict[str, Any], digest: str) -> None:
             ),
             clause=_CURVES,
         )
+
+
+def _interpolated(times: jax.Array, tenors: jax.Array, rates: jax.Array) -> jax.Array:
+    """Return the spot rate at each time: linear between knots, flat outside.
+
+    Written as the reference producer writes it, ``y0 + (y1 - y0) * (t - x0)
+    / (x1 - x0)``: the product, its quotient and then the sum, each rounded.
+    ``jnp.interp`` groups the line the other way, ``(t - x0) / (x1 - x0)``
+    first, and its product and sum fuse into one multiply-add, so it parted
+    from the producer in the last place. A time at or before the first
+    tenor is the first rate, at or past the last the last rate, a NaN a NaN.
+    """
+    # The first tenor past each time, kept inside the knots; the clamps
+    # below answer the times outside them.
+    upper = jnp.clip(
+        jnp.searchsorted(tenors, times, side="right"), 1, tenors.shape[0] - 1
+    )
+    x0, x1 = tenors[upper - 1], tenors[upper]
+    y0, y1 = rates[upper - 1], rates[upper]
+    between = y0 + divided((y1 - y0) * (times - x0), x1 - x0)
+    return jnp.where(
+        times <= tenors[0],
+        rates[0],
+        jnp.where(times >= tenors[-1], rates[-1], between),
+    )
 
 
 def refuse_a_parametric_recipe(payload: Mapping[str, Any], digest: str) -> None:
@@ -184,29 +209,19 @@ def refuse_a_parametric_curve_read(call: Call, ctx: LoweringContext) -> None:
     refuse_a_parametric_recipe(ctx.assumption("curve", None, digest), digest)
 
 
-def _interpolated(times: jax.Array, tenors: jax.Array, rates: jax.Array) -> jax.Array:
-    """Return the spot rate at each time: linear between knots, flat outside.
+def refuse_a_curve_read_outside_the_domain(call: Call, ctx: LoweringContext) -> None:
+    """Refuse one curve read the run would refuse, from the recipe alone.
 
-    Written as the reference producer writes it, ``y0 + (y1 - y0) * (t - x0)
-    / (x1 - x0)``: the product, its quotient and then the sum, each rounded.
-    ``jnp.interp`` groups the line the other way, ``(t - x0) / (x1 - x0)``
-    first, and its product and sum fuse into one multiply-add, so it parted
-    from the producer in the last place. A time at or before the first
-    tenor is the first rate, at or past the last the last rate, a NaN a NaN.
+    The refusal the run meets when it lowers this call, in the same sentence
+    and under the same clause: a recipe the digest does not resolve to, and one
+    whose interpolation or extrapolation this entry states no evaluation for.
+
+    Raises:
+        DomainRefused: If the recipe is outside the bounded domain.
+
     """
-    # The first tenor past each time, kept inside the knots; the clamps
-    # below answer the times outside them.
-    upper = jnp.clip(
-        jnp.searchsorted(tenors, times, side="right"), 1, tenors.shape[0] - 1
-    )
-    x0, x1 = tenors[upper - 1], tenors[upper]
-    y0, y1 = rates[upper - 1], rates[upper]
-    between = y0 + divided((y1 - y0) * (times - x0), x1 - x0)
-    return jnp.where(
-        times <= tenors[0],
-        rates[0],
-        jnp.where(times >= tenors[-1], rates[-1], between),
-    )
+    digest = str(dict(call.attrs)["curve"])
+    refuse_a_recipe_outside_the_domain(ctx.assumption("curve", None, digest), digest)
 
 
 def _reading(name: str) -> Lowering:

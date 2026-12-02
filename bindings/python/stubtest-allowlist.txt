@@ -15,7 +15,7 @@ gaspatchio\.column\.expression_proxy\.ExpressionProxy\.projection
 gaspatchio\.frame\.graph\.assumptions\.ArtefactKind
 gaspatchio\.frame\.graph\.calc_graph\._Scope
 gaspatchio\.frame\.graph\.diff\.(ChangeKind|ChangeOrigin|DataKind)
-gaspatchio\.frame\.graph\.edges\.(EdgeSubtype|EdgeType)
+gaspatchio\.frame\.graph\.edges\.(EdgeSubtype|EdgeType|ExtractedQuantity)
 gaspatchio\.frame\.graph\.execution\.(_Check|_Status)
 gaspatchio\.frame\.graph\.graph_models\.HoleReason
 gaspatchio\.frame\.graph\.validate\.(Section|Severity)
@@ -91,8 +91,13 @@ gaspatchio\.engines\.protocol\.TreeStatus
 gaspatchio\.engines\.protocol\.Scope
 gaspatchio\.engines\.compare\.Verdict
 gaspatchio\.engines\.report\.Group
-gaspatchio\.cli\._JsonOutput
 gaspatchio\.cli\._ReportFile
+# The --json and -o option aliases every report command shares, moved into the CLI
+# contract module; and the audit theme's two Literal aliases. Same tooling limit.
+gaspatchio\._cli_contract\.JsonOutput
+gaspatchio\._cli_contract\.ReportOutput
+gaspatchio\.grading\._audit\.CheckName
+gaspatchio\.grading\._audit\.Outcome
 # The two Annotated option aliases docs and knowledge share, for the same reason.
 gaspatchio\.cli\._MaxChars
 gaspatchio\.cli\._FullTexts
@@ -107,6 +112,11 @@ gaspatchio\.engines\._versions\._import_names
 # Schedule module — Literal TypeAliases in private module (not part of public stub surface)
 gaspatchio\.schedule\._data\.Anchor
 gaspatchio\.schedule\._data\.Frequency
+
+# State-graph refusals — a Literal TypeAlias (where a rate's input is read):
+# the same tooling limit as the aliases above.
+gaspatchio\.frame\.lowering\.state_graph_refusal\.Group
+gaspatchio\.frame\.lowering\.state_graph_spec\.(PaymentTiming|Quantity)
 
 # Curves module — private submodules (not part of the public stub surface)
 gaspatchio\.curves\._.*
@@ -155,3 +165,9 @@ gaspatchio\._semantic\.vocabulary\.OpTier
 # The runtime-typed registry replaces its duplicate stub. PEP 695 alias tooling
 # limitation (not a missing implementation).
 gaspatchio\.frame\.registry\.AccessorRegistryDict
+
+# The multi-state declaration's PEP 695 aliases: what a rate, an amount or a
+# pattern may be written as, and the timing, edge-kind and sign literals. The
+# same tooling limit as the alias above: stubtest cannot match an alias against
+# the runtime object it resolves to.
+gaspatchio\.multistate\.graph\.(EdgeKind|IntoValue|Sign|Timing)

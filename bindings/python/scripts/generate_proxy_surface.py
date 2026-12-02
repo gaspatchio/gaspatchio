@@ -241,8 +241,8 @@ def _namespace_refusal(name: str, declared: str) -> str:
         '            " A line written through .polars_native() records as "\n'
         '            "engine_native: it runs only on Polars, and so does every "\n'
         '            "calculation that reads it -- af.graph.tiers() (or gspio "\n'
-        '            "graph tiers) names the line, and gspio validate --engine "\n'
-        '            "jax names it and every calculation that reads it."'
+        '            "audit tiers) names the line, and gspio audit validate "\n'
+        '            "--engine jax names it and every calculation that reads it."'
     )
     return "        msg = (\n" + opening + "\n" + closing + "\n" + cost + "\n        )"
 

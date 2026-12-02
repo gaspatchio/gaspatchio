@@ -169,12 +169,13 @@ def exported(tmp_path_factory: pytest.TempPathFactory) -> Exported:
     outcome = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",
             str(artifact),
-            "--output-file",
+            "--results",
             str(results),
         ],
     )
@@ -429,7 +430,7 @@ def test_an_artifact_naming_no_results_file_has_nothing_to_check(
     model, points = _write_model(tmp_path)
     artifact = tmp_path / "graph.json"
     outcome = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(artifact)]
+        app, ["audit", "export", str(model), str(points), "-o", str(artifact)]
     )
     assert outcome.exit_code == 0, outcome.output
 

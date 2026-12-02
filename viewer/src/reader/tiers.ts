@@ -14,7 +14,7 @@
  * came from, and a line written in an engine's own language is accounted for
  * and is still a line only that engine can run.
  *
- * It is the census `af.graph.tiers()` and `gspio calc-graph` state, read off
+ * It is the census `af.graph.tiers()` and `gspio audit export` state, read off
  * the document the page shows, and it counts what they count: every node that
  * has something to execute, each at its tier, in the order the file writes
  * them. That is every kind §8 does not call a leaf -- `computed` and
@@ -59,7 +59,7 @@ const COMPUTES = new Set(["computed", "rollforward", "state_graph", "nested_valu
 /**
  * How many calculations the page names at a tier before saying how many more.
  *
- * The command line's number, so the strip and the line `gspio calc-graph`
+ * The command line's number, so the strip and the line `gspio audit export`
  * prints name the same ones. The drawer's Model tab names every one.
  */
 export const NAMED_AT_A_TIER = 5;

@@ -15,7 +15,9 @@ import keyword
 import numbers
 from collections.abc import Iterator
 from contextvars import ContextVar
-from typing import TYPE_CHECKING, Any, Final
+from dataclasses import replace
+from functools import partial
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 from weakref import ref
 
 import numpy as np
@@ -29,7 +31,16 @@ from gaspatchio._dtypes import (
     with_integers_as_i64,
 )
 from gaspatchio._identity import content_sha_of, injected_content_sha_of
-from gaspatchio._semantic.ir import BinOp, Call, Col, EngineNative, Lit, WhenThen, walk
+from gaspatchio._semantic.ir import (
+    BinOp,
+    Call,
+    Col,
+    EngineNative,
+    Lit,
+    WhenThen,
+    col_refs,
+    walk,
+)
 from gaspatchio._semantic.join_keys import join_on_attribute, unwritable_join_keys
 from gaspatchio._shape import _resolve_expr_output_dtype
 from gaspatchio._source import display_filename
@@ -42,6 +53,7 @@ from ..column.proxy_aware_expr import ProxyAwareExpr
 
 # Import error handling
 from ..errors import _handle_execution_error, _handle_plan_lowering_panic
+from ..errors.exception_utils import rewrapped
 
 # ADDED: Import registry
 from ..frame.registry import (
@@ -74,11 +86,13 @@ from ._row_operations import (
 from .calculation_log import (
     _RETAINED_PREFIX,
     _CalculationLogMixin,
-    _kernel_scratch_prefix,
+    _kernel_scratch_prefixes,
     _refuse_reserved_column_names,
     _retained_column_name,
+    _RunLaid,
     _RunScan,
     _working_columns,
+    _working_prefixes,
 )
 from .calculations import (
     BoundaryRecord,
@@ -92,15 +106,41 @@ from .calculations import (
     with_columns_operation,
 )
 from .graph.calc_graph import GraphFrameAccessor
+from .lowering import state_graph_fold
 
 # The plugin wrappers live with the Polars lowerings; that is their one home.
 from .lowering._polars import plugins
 from .lowering._polars.expressions import literal_expression
-from .lowering.artefacts import register_join_right
+from .lowering.artefacts import (
+    has_state_graph_folds,
+    register_join_right,
+    register_state_graph_fold,
+    state_graph_fold_for,
+    state_graph_for,
+    state_graph_named_by,
+)
 from .lowering.context import context_for
 from .lowering.ingress import refuse_an_unfinished_chain, to_node, within_i64
 from .lowering.polars import lower_polars
 from .lowering.rules.rollforward import run_reading_wide_inputs_as_i64
+from .lowering.state_graph_fold import (
+    product_reads,
+    seed_moves,
+    undiscounted,
+    undiscounted_fields,
+)
+from .lowering.state_graph_spec import (
+    STATE_GRAPH_DOORS,
+    discount_reads,
+    field_said,
+    fold_column,
+    fold_columns,
+    is_payment_column,
+    is_state_graph_column,
+    seed_reads,
+    valuation_of,
+    valuation_reads,
+)
 from .lowering.value_reads import refuse_a_value_read_inside_a_fragment
 from .plan_writes import (
     ColumnWritten,
@@ -108,6 +148,7 @@ from .plan_writes import (
     Origin,
     PlanReading,
     ValuesAccount,
+    columns_selected,
     outputs_of,
     read_plan_write,
     tables_in,
@@ -124,6 +165,7 @@ if TYPE_CHECKING:
     from gaspatchio._semantic.ir import OpNode
     from gaspatchio._source import SourceSpan
     from gaspatchio.frame.lowering.context import LoweringContext
+    from gaspatchio.frame.lowering.state_graph_spec import FoldSpec
     from gaspatchio.typing import IntoExprColumn
 
     # Add forward references for accessors used in type hints
@@ -230,8 +272,9 @@ def _values_account(frame: ActuarialFrame) -> Callable[[], ValuesAccount]:
     Which of their columns a calculation on the frame produced, with the
     definition and its line, and which arrived with its data -- as they
     stood at this collect, which is what the values are. Read when a check
-    first needs it, and not at all where none does. The function holds the
-    frame's log and its arriving set, never the frame, so a frame that was
+    first needs it, and not at all where none does. The function holds what
+    the frame's log says of each column and its arriving set, never the
+    frame nor the log's records, so a frame that was
     a temporary can be let go while its values are still found.
 
     A column the frame itself arrived holding that another frame calculated
@@ -245,8 +288,22 @@ def _values_account(frame: ActuarialFrame) -> Callable[[], ValuesAccount]:
     dropped or renamed away has left that set, and a calculation that handed
     it back unchanged still holds its memory, which is the data's.
     """
-    log = frame._calculations  # noqa: SLF001 -- the frame's own log
-    logged = len(log)
+    # What each logged calculation says of its column, taken now rather than
+    # the records themselves: a record's live expression can hold the frame
+    # (a lookup's does), and a note that held the frame would keep it, and
+    # every value it collected, for as long as the process runs -- a run
+    # that collects once per batch would hold the whole book's values.
+    logged = tuple(
+        (
+            entry.column,
+            isinstance(entry, OverwriteRecord),
+            getattr(entry, "ordinal", 0),
+            getattr(entry, "node", None),
+            getattr(entry, "source", None),
+        )
+        for entry in frame._calculations  # noqa: SLF001 -- the frame's own log
+        if isinstance(entry, CalculationRecord | OverwriteRecord)
+    )
     arrived = frame._initial_columns  # noqa: SLF001 -- as above
     rebuilt = frame._rebuilt  # noqa: SLF001 -- as above
     book = frame._arrival_data  # noqa: SLF001 -- as above
@@ -257,23 +314,20 @@ def _values_account(frame: ActuarialFrame) -> Callable[[], ValuesAccount]:
         )
         from .graph.graph_utils import source_location  # noqa: PLC0415 — as above
 
-        live: dict[str, CalculationRecord | OverwriteRecord] = {}
-        for entry in log[:logged]:
-            if isinstance(entry, CalculationRecord | OverwriteRecord):
-                live[entry.column] = entry
+        live = {entry[0]: entry for entry in logged}
         defined = {
             column: origin for column, origin in rebuilt.items() if column not in live
         }
         handed = {column for column in arrived if column not in live}
-        for column, entry in live.items():
-            if isinstance(entry, OverwriteRecord):
+        for column, (_, overwritten, ordinal, node, source) in live.items():
+            if overwritten:
                 continue
-            if _is_injection(entry.node):
+            if _is_injection(node):
                 handed.add(column)
                 continue
             defined[column] = Origin(
-                node_id=f"{column}@{entry.ordinal}",
-                source_location=source_location(entry.source),
+                node_id=f"{column}@{ordinal}",
+                source_location=source_location(source),
             )
         data = tuple(
             series
@@ -786,6 +840,148 @@ def _hands_back_each(outputs: tuple[ColumnWritten, ...] | None, expr: pl.Expr) -
     return meta.is_column_selection(allow_aliasing=True) and meta.root_names() == [name]
 
 
+def _what_fold_columns_answer(names: list[str]) -> str:
+    """Say what every fold column in ``names`` answers, in the model's words.
+
+    The lives in a state, or a stream's cash, reserve held in a state or value
+    at the start, of the product the model declared. A line over several
+    streams reads one column for each, and each stream is named, product by
+    product, not the first alone.
+    """
+    by_product: dict[str, list[str]] = {}
+    for name in names:
+        product = _the_product_valued_in(name)
+        said = (
+            "the valuation"
+            if state_graph_named_by(name) is None
+            else field_said(state_graph_fold_for(name), name)
+        )
+        held = by_product.setdefault(product, [])
+        if said not in held:
+            held.append(said)
+    return " and ".join(
+        f"{_joined_with_and(fields)} of {product}"
+        for product, fields in by_product.items()
+    )
+
+
+def _joined_with_and(items: list[str]) -> str:
+    """Return ``items`` as English: ``a``, ``a and b``, ``a, b and c``."""
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
+def _the_product_valued_in(name: str) -> str:
+    """Say which declared product the fold column ``name`` values."""
+    run = state_graph_named_by(name)
+    return (
+        "a StateGraph" if run is None else f"StateGraph {state_graph_for(*run).name!r}"
+    )
+
+
+def _fold_columns_a_position_counted(
+    schema: Mapping[str, pl.DataType], expr: pl.Expr, reached: tuple[str, ...]
+) -> list[str]:
+    """Return the fold columns that moved what ``expr``'s selections reach, or none.
+
+    Only a position can reach other model columns for a fold's sitting among
+    them: a regex, a type and a name each reach the same ones with the fold
+    gone. So the selections are read again over ``schema`` without it, and a
+    position the fold did not move, such as one before it, reads the same.
+    """
+    folds = [name for name in schema if is_state_graph_column(name)]
+    if not folds:
+        return []
+    without = {
+        name: dtype for name, dtype in schema.items() if not is_state_graph_column(name)
+    }
+    return [] if set(columns_selected(without, expr)) == set(reached) else folds
+
+
+def _selection_over_a_fold_refusal(reached: tuple[str, ...], swept: list[str]) -> str:
+    """Say why a line may not read a fold's columns through a selection, and the move.
+
+    ``reached`` is every column the line's selections reach, and ``swept``
+    those a fold wrote that the line did not name. Only the product and the
+    model's own columns are said.
+    """
+    products = list(dict.fromkeys(_the_product_valued_in(name) for name in swept))
+    working = set(_working_columns(reached))
+    model = [name for name in reached if name not in working]
+    among = f" Of the model's columns it reaches {_first_few(model)}." if model else ""
+    return (
+        "This line reads a selection of columns, and the selection reaches the "
+        f"valuation of {_first_few(products)}, which the frame holds beside the "
+        "model's own columns, so the line would silently count that valuation "
+        "too. A regex, a type, pl.all() or a selector reaches everything the "
+        f"frame holds. Name the columns the line means instead.{among}"
+    )
+
+
+# What Polars names an expression whose first operand is a number.
+_THE_NAME_OF_A_NUMBER: Final = "literal"
+
+
+def _refuse_a_read_of_a_valuation_given_no_name(
+    expr: pl.Expr, *, door: str, aliasable: bool
+) -> None:
+    """Refuse a read of a state graph's lives that names no column.
+
+    Polars names an expression after the first column it reads, and a read
+    of a valuation reads a column of the frame's own working. So a line
+    handing ``with_columns`` or ``select`` a read with no name of its own has
+    no column to write: nothing a result shows could hold the answer, and a
+    name chosen for it here could land on a column of the model's. The model
+    says which column it means. Runs before the check on reserved names, so
+    the model is told about its line and never about the frame's working.
+
+    A line valuing only what a product collects starts from a number, ``0.0 -
+    premium * read``, and so does one on an amount that is a number, and each
+    takes the number's name, ``literal``. So a read of a payment under that
+    name is refused too: the door wrote that number, not the model, and the
+    line would land on a column called ``literal``, where a second such line
+    in one call would replace it.
+
+    Only a name the read would inherit is judged. An expression that names
+    several columns at once, and one whose name cannot be read, are each
+    door's to judge. Where the first column read is the model's, as in
+    ``af.age * read``, the name is that column's, and
+    :func:`_refuse_a_column_replaced_under_an_inherited_name` judges it.
+
+    Raises:
+        ValueError: If ``expr`` would take the name of a column a fold writes.
+
+    """
+    meta = expr.meta
+    if meta.has_multiple_outputs():
+        return
+    try:
+        name = meta.output_name()
+    except Exception:  # noqa: BLE001 -- each door refuses an unnamed output its own way
+        return
+    if name == _THE_NAME_OF_A_NUMBER and meta.undo_aliases().meta.eq(expr):
+        name = next(filter(is_payment_column, meta.root_names()), name)
+    if not is_state_graph_column(name):
+        return
+    read = [name] + [
+        root
+        for root in dict.fromkeys(meta.root_names())
+        if root != name and is_state_graph_column(root)
+    ]
+    move = (
+        "select(..., <new_column>=<expression>)"
+        if door == "select"
+        else "af.<new_column> = <expression>"
+    )
+    if aliasable:
+        move += f', or <expression>.alias("<new_column>") inside {door}()'
+    msg = (
+        f"This line reads {_what_fold_columns_answer(read)} but gives the "
+        "answer no name of its own, so the frame cannot say which column it "
+        f"writes. Name the column: {move}."
+    )
+    raise ValueError(msg)
+
+
 def _refuse_a_column_replaced_under_an_inherited_name(
     held: Callable[[], Mapping[str, pl.DataType]],
     expr: pl.Expr,
@@ -860,6 +1056,9 @@ def _refuse_a_column_replaced_under_an_inherited_name(
     raise ValueError(msg)
 
 
+# The ways of handing ``sort`` several keys, each key one of them.
+_SORT_KEY_COLLECTIONS: Final = (list, tuple, set, frozenset, Iterator)
+
 # How many columns a refusal names, and writes an expression for, before it
 # says how many more there are.
 _NAMED_IN_A_REFUSAL: Final = 3
@@ -872,8 +1071,17 @@ def _several_columns_refusal(outputs: tuple[ColumnWritten, ...] | None) -> str:
     expands it, and the expression to write for each: a rename or a copy
     where that is all it does, the calculation spelt for each column where
     the plan reader can spell it, and a template where it cannot. Polars'
-    own rendering of the expression is never quoted.
+    own rendering of the expression is never quoted, and the frame's own
+    working columns are never named, under their own name or a new one: a
+    regex or a type reaches them too, and they are nothing the model can
+    write an expression for.
     """
+    if outputs is not None:
+        outputs = tuple(
+            column
+            for column in outputs
+            if not _working_columns((column.name, column.kept or "", *column.reads))
+        )
     if not outputs:
         return (
             "One expression in this select writes several columns at once, and "
@@ -1130,6 +1338,25 @@ def _root_names(expr: pl.Expr) -> list[str]:
         return []
 
 
+def _contains(name: str, roots: frozenset[str]) -> bool:
+    """Return whether ``roots`` -- the columns a record reads -- hold ``name``."""
+    return name in roots
+
+
+def _lay_over_what_is_left(
+    lay: Callable[[pl.LazyFrame], pl.LazyFrame],
+    left: list[str],
+    plan: pl.LazyFrame,
+) -> pl.LazyFrame:
+    """Lay a fold on ``plan`` with what is ``left`` of its last laying taken off."""
+    return lay(plan.drop(left, strict=False))
+
+
+def _reads_the_valuation(name: str, roots: frozenset[str]) -> bool:
+    """Return whether a record reading ``roots`` reads the fold ``name``'s columns."""
+    return any(valuation_of(root) == name for root in roots)
+
+
 def _start_of_operation(log: list[LogEntry], at: int) -> int:
     """Return the first log position of the call that wrote the entry at ``at``.
 
@@ -1149,7 +1376,7 @@ def _start_of_operation(log: list[LogEntry], at: int) -> int:
     return at
 
 
-def _where(record: CalculationRecord | OverwriteRecord) -> str:
+def _where(record: CalculationRecord | OverwriteRecord | _RunLaid) -> str:
     """Return " at <file>:<line>" for where a record was written, or nothing."""
     span = record.source
     if span is None:
@@ -1157,15 +1384,236 @@ def _where(record: CalculationRecord | OverwriteRecord) -> str:
     return f" at {display_filename(span.file)}:{span.line}"
 
 
-def _moved_input_refusal(
-    first: CalculationRecord, moved: CalculationRecord | OverwriteRecord
-) -> str:
-    """Say why a read of a rollforward whose input moved is refused, and the move.
+class _RunVoice(NamedTuple):
+    """How the refusal of a read over moved inputs names one kind of run, and its moves.
 
-    ``first`` is the record where the frame first read the rollforward, and
-    ``moved`` the one that wrote one of its inputs again after it -- a
-    calculation, or a write over the input straight into the query plan.
+    A compiled rollforward is run once, as one struct on the plan, and a
+    declared state graph's valuation once, as one hidden column per field of
+    its fold; each over the inputs as they stood where the frame first read
+    it. The refusal is one sentence for both, worded in each one's terms.
     """
+
+    reads: str
+    first: str
+    present: str
+    runs: str
+    binds: str
+    later: str
+
+
+_ROLLFORWARD_VOICE: Final = _RunVoice(
+    reads="a compiled rollforward",
+    first="read the rollforward",
+    present="reads the rollforward",
+    runs="runs a compiled rollforward once",
+    binds="the rollforward",
+    later="compile a rollforward that reads that column",
+)
+
+
+def _rollforward_voice(_column: str) -> _RunVoice:
+    """Return how the refusal names a compiled rollforward, whichever input moved."""
+    return _ROLLFORWARD_VOICE
+
+
+def _state_graph_voice(
+    name: str, spec: FoldSpec, column: str, *, across: bool
+) -> _RunVoice:
+    """Return how the refusal names one valuation, for its input ``column`` moved.
+
+    ``across`` is whether the first read is the product's -- the first read
+    of any valuation of it on this frame, where the calculation graph binds
+    the product's one node to its inputs -- or this valuation's own, where
+    its seeds were read.
+
+    The move for later values depends on who reads the column. A product
+    input is read by the product's rates, so the rates are declared on the
+    later values' column, in a StateGraph of their own: another product,
+    with a node of its own. A seed is the valuation's own argument, read by
+    no rate: a rate declared on it would read a per-policy constant where it
+    reads ``g.time_in(...)`` or ``g.at_entry(...)``, which values another
+    basis. So the later values are passed as that argument instead, a
+    valuation of its own: the column itself where the seed was the column,
+    the same formula over it where the seed was a formula. A column both
+    read takes both moves. A discount is the valuation's own argument too,
+    read by no rate: a moved rate column is passed as ``discount=`` again, a
+    valuation at the later rate. A product input only payment patterns read
+    is said of those patterns, not of rates the column never feeds.
+    """
+    product, _ = _state_graph_reads(name, spec)
+    declared = _what_the_product_reads_on(spec, column)
+    both = column in product
+    seeds = seed_moves(spec, column, it="it" if both else "that column")
+    curve = spec.discount is not None and spec.discount.kind == "curve"
+    afresh = (
+        "values the claims afresh"
+        if column in seed_reads(spec)
+        else f"values the product afresh {'there' if curve else 'at the later rate'}"
+    )
+    runs = (
+        "values a product, in every valuation of it"
+        if across
+        else "folds each valuation of a product once"
+    )
+    if not seeds:
+        later = (
+            f"declare {declared} on that column in a StateGraph of "
+            f"{'their' if declared == _THE_RATES else 'its'} own, which is "
+            f"another product"
+        )
+    elif both:
+        later = (
+            f"both declare {declared} on that column and {seeds}, "
+            f"since the product and this valuation both read it"
+        )
+    else:
+        later = f"{seeds}, which {afresh} as a valuation of its own"
+    return _RunVoice(
+        reads=f"StateGraph {spec.name!r}",
+        first="valued the product",
+        present="values the product",
+        runs=runs,
+        binds="the product",
+        later=later,
+    )
+
+
+_THE_RATES: Final = "the product's rates"
+
+
+def _what_the_product_reads_on(spec: FoldSpec, column: str) -> str:
+    """Say what of the product reads ``column``: its rates, or only patterns.
+
+    A column a rate or a value at entry reads is said as the product's rates.
+    One only payment patterns read is said as those patterns, by stream.
+    """
+    by_rates = {
+        name
+        for tree in (
+            *(edge.rate for edge in spec.edges),
+            *(tree for _, tree in spec.entries.values()),
+        )
+        for name in col_refs(tree)
+    }
+    patterns = [
+        f"the pattern of {payment.name!r}"
+        for payment in spec.payments
+        if payment.pattern is not None and column in col_refs(payment.pattern)
+    ]
+    if column in by_rates or not patterns:
+        return _THE_RATES
+    return _joined_with_and(list(dict.fromkeys(patterns)))
+
+
+def _state_graph_reads(
+    name: str, spec: FoldSpec
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return what one valuation's fold reads: the product's columns, its seeds'."""
+    return product_reads(state_graph_for(*_state_graph_run_of(name))), valuation_reads(
+        spec
+    )
+
+
+def _state_graph_run_of(name: str) -> tuple[str, str, str]:
+    """Return the run of the product the valuation ``name`` folds."""
+    run = state_graph_named_by(name)
+    if run is None:
+        msg = (
+            f"internal invariant violation: the valuation folded into {name!r} "
+            "is filed without the run of its product, so the columns the "
+            "product reads cannot be checked for a move."
+        )
+        raise RuntimeError(msg)
+    return run
+
+
+def _state_graph_read_said(
+    node: OpNode | None, run: tuple[str, str, str], product: str
+) -> str:
+    """Name a line's read of one product as the model wrote it.
+
+    Each door the line read the product filed under ``run`` through, once, in
+    the order the line reads them: ``The read of g.held_reserve(...) on
+    StateGraph 'ip'``. A line reaching the product only through a raw chain on
+    a column of its fold wrote no door's call, and is said to read the product.
+    """
+    doors: list[str] = []
+    for part in () if node is None else walk(node):
+        if not isinstance(part, Call) or part.name not in STATE_GRAPH_DOORS:
+            continue
+        attrs = dict(part.attrs)
+        if (attrs.get("fingerprint"), attrs.get("schedule"), attrs.get("bases")) != run:
+            continue
+        door = f"g.{STATE_GRAPH_DOORS[part.name]}(...)"
+        if door not in doors:
+            doors.append(door)
+    if not doors:
+        return f"The read of StateGraph {product!r} on this line"
+    return f"The read of {' and '.join(doors)} on StateGraph {product!r}"
+
+
+def _reads_the_product(run: tuple[str, str, str], roots: frozenset[str]) -> bool:
+    """Return whether a record reading ``roots`` reads any valuation of ``run``."""
+    return any(
+        is_state_graph_column(root) and state_graph_named_by(root) == run
+        for root in roots
+    )
+
+
+def _position(laid: _RunLaid) -> int:
+    """Return how many log entries there were when a fold went on the plan."""
+    return laid.position
+
+
+def _state_graph_product_key(run: tuple[str, str, str]) -> str:
+    """Return the key the scan of a product's reads is kept under.
+
+    A valuation's own scan is kept under the valuation's name, which starts with
+    the hidden prefix; this one cannot be mistaken for one.
+    """
+    return "state graph run " + " ".join(run)
+
+
+def _state_graph_discount_key(name: str) -> str:
+    """Return the key the scan of a valuation's discount is kept under.
+
+    A seed written from the valuation's own lives holds: the fold stays, and
+    no read expects it to start again from there. A rate has no such footing,
+    since the next line reads as if it discounts at the later rate and the
+    fold on the plan answers at the earlier one. So the discount's columns
+    are judged by a scan of their own, which holds nothing.
+    """
+    return "state graph discount " + name
+
+
+def _state_graph_laid_again_key(name: str) -> str:
+    """Return the key the scan of a fold laid again is kept under.
+
+    The valuation's own scan has passed every write it held, so a fold going
+    on again is judged by a scan of its own, from where it first went on.
+    """
+    return "state graph laid again " + name
+
+
+def _moved_input_refusal(
+    first: CalculationRecord | _RunLaid,
+    moved: CalculationRecord | OverwriteRecord,
+    voice: _RunVoice,
+    *,
+    by_its_first_read: bool = False,
+) -> str:
+    """Say why a read of a run whose input moved is refused, and the moves.
+
+    ``first`` is where the frame first read the run -- the record, or where a
+    state graph's fold went on the plan on a line that defined no column --
+    and ``moved`` the one that wrote one of its inputs again after it -- a
+    calculation, or a write over the input straight into the query plan.
+    ``voice`` names the run in its own terms. ``by_its_first_read`` is whether
+    that first read is itself the line that moved the input, which is then
+    named once (``_moved_by_its_first_read``).
+    """
+    if by_its_first_read and isinstance(moved, CalculationRecord):
+        return _moved_by_its_first_read(moved, voice)
     column = moved.column
     if isinstance(moved, OverwriteRecord):
         how = "written again straight into the query plan"
@@ -1174,20 +1622,44 @@ def _moved_input_refusal(
     else:
         how = "written again"
     return (
-        f"This line reads a compiled rollforward whose input {column!r} was "
-        f"{how}{_where(moved)} after the frame first read the rollforward"
-        f"{_where(first)}. A frame runs a compiled rollforward once, over its "
-        "inputs as they stood at that first read -- the calculation graph it "
-        "exports binds the rollforward there, and an engine evaluates it once "
-        f"-- so this line would answer for the earlier {column!r} while "
-        "reading as if it used the later one. To read that run, write this "
-        f"line before {column!r} is written again. For a run over the later "
-        "values, write them under a name of their own and compile a "
-        f"rollforward that reads that column, or write {column!r} before the "
-        "frame first reads the rollforward. A rewrite is taken to leave the "
-        "values as they were only where that is plain from how it is written: "
-        f"af[{column!r}] itself, af[{column!r}] times one in the same type, or "
-        "projection.set stamping the same timeline again."
+        f"This line reads {voice.reads} whose input {column!r} was "
+        f"{how}{_where(moved)} after the frame first {voice.first}"
+        f"{_where(first)}. A frame {voice.runs}, over its inputs as they stood "
+        "at that first read -- the calculation graph it exports binds "
+        f"{voice.binds} there, and an engine evaluates it once -- so this line "
+        f"would answer for the earlier {column!r} while reading as if it used "
+        "the later one. To read that run, write this line before "
+        f"{column!r} is written again. For a run over the later values, write "
+        f"them under a name of their own and {voice.later}, or write "
+        f"{column!r} before the frame first {voice.present}. A rewrite is "
+        "taken to leave the values as they were only where that is plain from "
+        f"how it is written: af[{column!r}] itself, af[{column!r}] times one "
+        "in the same type, or projection.set stamping the same timeline again."
+    )
+
+
+def _moved_by_its_first_read(record: CalculationRecord, voice: _RunVoice) -> str:
+    """Say why a read is refused whose run was first read by the line that moved it.
+
+    That line both read the run and wrote one of its inputs again -- a death
+    rate adjusted by the product's own lives, or a seed by the valuation's --
+    so the record binds the run to the input as it stood before that line. It
+    is named once, and the move keeps the input as it stood. Whatever reads
+    the input is left to ``voice``: a seed or a discount is the valuation's
+    own, read by no rate of the product.
+    """
+    column = record.column
+    return (
+        f"This line reads {voice.reads} whose input {column!r} was written again "
+        f"by the line that first {voice.first}{_where(record)}: that line reads "
+        f"{voice.binds} and writes one of its inputs. A frame {voice.runs}, over "
+        f"its inputs as they stood at that first read -- the calculation graph "
+        f"it exports binds {voice.binds} there, and an engine evaluates it once "
+        f"-- so this line would answer for {column!r} as it stood before that "
+        f"line while reading as if it used the one that line wrote. Write that "
+        f"line's answer under a name of its own, so {column!r} stays as it stood "
+        f"at that first read; for a run over the values that line wrote, write "
+        f"them under a name of their own and {voice.later}."
     )
 
 
@@ -1340,11 +1812,11 @@ def _aggregate[ResultT: _AggregationResult](
         msg = f"Cannot compute {verb} on an uninitialized ActuarialFrame."
         raise ValueError(msg)
     # A whole-frame aggregation answers for the model's columns. The plan
-    # also carries the rollforward kernel's scratch struct and the output of
+    # also carries the kernels' working structs and the output of
     # any definition a later write replaced, and a row of totals with either
     # of those in it is a row nobody asked for -- one of them is not even a
     # number.
-    hidden = (_kernel_scratch_prefix(), _RETAINED_PREFIX)
+    hidden = _working_prefixes()
     working = [
         name for name in source.collect_schema().names() if name.startswith(hidden)
     ]
@@ -1389,6 +1861,12 @@ def _per_period_read(node: OpNode, context: LoweringContext) -> tuple[str, str] 
 # resolve: the error is an earlier line's, named in the message above it.
 _NOT_RUN = (
     "{door}() was not run: the plan stopped resolving at an earlier line, "
+    "named above, and that line is the one to fix."
+)
+# The note on a read of a product whose fold would have resolved the plan: the
+# read is named by the doors the line wrote, not by a door of the frame's own.
+_A_READ_NOT_VALUED = (
+    "{read} was not valued: the plan stopped resolving at an earlier line, "
     "named above, and that line is the one to fix."
 )
 
@@ -1601,13 +2079,13 @@ class ActuarialFrame(_CalculationLogMixin):
         collected without it and there is nothing to carry; say it again on
         the way in if the frame that leaves had it off.
 
-        **Two column-name prefixes belong to the frame.** ``__rollforward_``
-        and ``__gaspatchio_retained__`` name the working columns it keeps in
-        its plan -- a compiled rollforward's result, and the values of a
-        definition a later assignment replaced -- and every result leaves
-        them out. So a column of the data under either prefix is refused
-        here, as one is at an assignment, a rename or a join: rename it
-        before the frame is built.
+        **Three column-name prefixes belong to the frame.** ``__rollforward_``,
+        ``__state_graph_`` and ``__gaspatchio_retained__`` name the working
+        columns it keeps in its plan -- a compiled rollforward's result, a
+        state graph's lives, and the values of a definition a later
+        assignment replaced -- and every result leaves them out. So a column
+        of the data under any of them is refused here, as one is at an
+        assignment, a rename or a join: rename it before the frame is built.
 
         """
         self.__df: pl.LazyFrame | None = None
@@ -1782,6 +2260,12 @@ class ActuarialFrame(_CalculationLogMixin):
         # defined, and not dropped since. A struct dropped and put on again
         # is a later run, over whatever its inputs are by then.
         self._rollforward_runs: dict[str, int] = {}
+        # Where in the calculation log each state graph valuation's fold went
+        # on the plan, by the valuation's name, and the line that put it there.
+        # Kept apart from the rollforward's record: the error path replays a
+        # rollforward's opening from that one, and a fold is no kernel it
+        # knows.
+        self._state_graph_runs: dict[str, _RunLaid] = {}
         self._start_rollforward_reads()
 
         # Last, because it overwrites every field above that says what this
@@ -1864,7 +2348,7 @@ class ActuarialFrame(_CalculationLogMixin):
         # The columns of the book a batch runner or a scenario plan was
         # handed, where this frame was built while one ran the model; None
         # where nobody watched the run begin. The record reads them as
-        # ``gspio calc-graph`` hands them over, so a name this frame arrived
+        # ``gspio audit export`` hands them over, so a name this frame arrived
         # holding that the book never had is a hole, whichever door wrote the
         # record. Carried with the arrivals, through every step after.
         self._book_columns: frozenset[str] | None = book_of_the_run()
@@ -2048,6 +2532,24 @@ class ActuarialFrame(_CalculationLogMixin):
                 rescanned=written.rescanned,
             )
 
+    def _let_its_values_go(self) -> None:
+        """Drop what the last collect handed back, and keep the model it ran.
+
+        The frame's log, plan and fingerprint stay: it still states the
+        model. What goes is the collect's values, the superseded definitions
+        it set aside beside them, and the summary of the run that produced
+        them -- the three are one answer to "what did this frame compute?",
+        and none outlives the others. A batched run keeps its first batch's
+        frame to state the model and lets its values go here, or that
+        batch's values would sit beside every later batch. ``object.__setattr__``
+        because :meth:`_set_plan` calls this during ``__init__``, before the
+        attributes exist.
+        """
+        object.__setattr__(self, "_collected_values", None)
+        object.__setattr__(self, "_last_run", None)
+        object.__setattr__(self, "_retained_values", None)
+        object.__setattr__(self, "_retained_for", None)
+
     def _set_plan(self, new_df: pl.LazyFrame | None) -> None:
         """Replace _df, refresh the cached schema, bump the generation counter.
 
@@ -2064,20 +2566,14 @@ class ActuarialFrame(_CalculationLogMixin):
         ``.collect()`` time.  The generation counter is still bumped so that
         any reader knows the plan has changed.
 
-        The last collect's values are dropped here, and this is the one
-        place they are. They are kept only as an answer to "what does this
-        frame's log account for?", and a plan that has moved is a log that
-        accounts for something else — so the reference goes the moment the
-        plan does, both to keep the claim true and to bound what a frame
-        holds on to. The superseded definitions that collect set aside go
-        with them, and for the same reason: they are the same answer to the
-        same question, one step further back. ``object.__setattr__`` because
-        this runs during ``__init__``, before the attribute exists.
+        The last collect's values are dropped here, through
+        :meth:`_let_its_values_go`, which is the one place they are. They are
+        kept only as an answer to "what does this frame's log account for?",
+        and a plan that has moved is a log that accounts for something else —
+        so the reference goes the moment the plan does, both to keep the
+        claim true and to bound what a frame holds on to.
         """
-        object.__setattr__(self, "_collected_values", None)
-        object.__setattr__(self, "_last_run", None)
-        object.__setattr__(self, "_retained_values", None)
-        object.__setattr__(self, "_retained_for", None)
+        self._let_its_values_go()
         # The reading of the plan a write past the doors left, kept for the
         # next such write to start from. It is a reading of this plan only.
         object.__setattr__(self, "_plan_reading", None)
@@ -2126,7 +2622,9 @@ class ActuarialFrame(_CalculationLogMixin):
         object.__setattr__(self, "_schema_dirty", False)
         object.__setattr__(self, "_schema_unresolved", False)
 
-    def _refuse_a_door_past_a_break(self, door: str) -> None:
+    def _refuse_a_door_past_a_break(
+        self, door: str, *, said: str | None = None
+    ) -> None:
         """Raise an earlier line's break before a door that resolves the plan runs.
 
         ``projection.set``, ``select``, ``rename`` and ``drop`` resolve the
@@ -2139,13 +2637,16 @@ class ActuarialFrame(_CalculationLogMixin):
         left to the door, so an error the door's own expressions raise is
         still the door's. ``with_columns`` puts its batch in the plan first and
         records it, as its error path always has, and adds the same note.
+        ``said`` replaces the note where the door is not one of the frame's own
+        -- a state graph's fold, laid out where a line reading it is assigned,
+        names the read the line wrote.
         """
         if self._df is None or not self._schema_does_not_resolve():
             return
         try:
             self._df.collect_schema()
         except Exception as error:
-            error.add_note(_NOT_RUN.format(door=door))
+            error.add_note(_NOT_RUN.format(door=door) if said is None else said)
             _handle_execution_error(self, error)
             raise
 
@@ -2201,6 +2702,7 @@ class ActuarialFrame(_CalculationLogMixin):
         try:
             self._refuse_a_row_operation_over_periods(value)
             expr = self._convert_to_expr(value)
+            self._refuse_a_selection_over_a_fold(expr, under=key)
             # Derived BEFORE the plan is mutated: a value the op-tree refuses
             # (a NaN literal — see ir.Lit) must not leave the live plan
             # already carrying a column the log has no record of.
@@ -2226,7 +2728,7 @@ class ActuarialFrame(_CalculationLogMixin):
             # setter (~0.8ms/call on a real plan -> the plan-build bottleneck).
             new_dtype = self._resolve_assigned_dtype(expr) if do_incremental else None
 
-            # The log is RECORD-ONLY metadata (calc-graph display, query-plan
+            # The log is RECORD-ONLY metadata (audit export display, query-plan
             # logging, collect-error attribution). Every operation is applied
             # to _df exactly once here; collect()/profile() must never replay
             # the log on top of it — that would double-apply self-referential
@@ -2280,7 +2782,7 @@ class ActuarialFrame(_CalculationLogMixin):
                 f"Error setting column '{key}': {inner}. "
                 f"Value type: {type(value).__name__}"
             )
-            raise type(e)(msg) from e
+            raise rewrapped(e, msg) from e
         # No return self needed for __setitem__
 
     def _retained_alias_name(self, key: str, superseded: int) -> str | None:
@@ -2322,6 +2824,59 @@ class ActuarialFrame(_CalculationLogMixin):
             )
             return None
         return held
+
+    def _refuse_a_selection_over_a_fold(
+        self, expr: pl.Expr, *, under: str | None = None, written: bool = True
+    ) -> None:
+        """Refuse a line reaching a fold's columns through a selection.
+
+        Each field of a fold is a column of the frame, so a regex, a type,
+        ``pl.all()`` or a selector takes it in as it takes in the model's:
+        ``pl.concat_list(pl.col(pl.List(pl.Float64))).list.sum()`` would add
+        the fold's lives to the model's lists and say nothing. A selection
+        cannot be rewritten to leave them out, so the model names its
+        columns.
+
+        A column handed back as it stands (:func:`_hands_back_each`) is no
+        calculation, and carries nothing into one; ``under`` is the name the
+        door writes ``expr`` under, where it gives it one. ``written`` is
+        False for a line that writes no column, a filter's condition or a
+        sort's key: all it does with what it reaches is decide on it, so
+        nothing there is handed back. A read the line names, in a line with
+        no selection reaching a fold, runs. Named and reached, a column is
+        counted twice, so naming it excuses nothing. An expression that
+        cannot be read is left alone, for each door to judge.
+
+        A position counts the columns before it, a fold's among them, so
+        ``pl.nth(-8)`` can land on another of the model's columns, or on one
+        the model has too few columns to hold, without reaching the fold at
+        all (:func:`_fold_columns_a_position_counted`). That is refused alike.
+
+        An ordinary line pays one test of the frame and one call into
+        Polars: nothing else runs for a frame that laid no fold, or for a
+        line holding no selection.
+
+        Raises:
+            ValueError: If ``expr`` calculates from a fold's column reached
+                through a selection, named or not, or from a column a
+                position only lands on because a fold's columns are counted.
+
+        """
+        if not self._state_graph_runs or not expr.meta.has_multiple_outputs():
+            return
+        schema = self._schema
+        if schema is None:
+            return
+        reached = columns_selected(schema, expr)
+        swept = [
+            name for name in reached if is_state_graph_column(name)
+        ] or _fold_columns_a_position_counted(schema, expr, reached)
+        if not swept:
+            return
+        kept = expr if under is None else expr.alias(under)
+        if written and _hands_back_each(_outputs_or_none(schema, kept), kept):
+            return
+        raise ValueError(_selection_over_a_fold_refusal(reached, swept))
 
     def _resolve_assigned_dtype(self, expr: pl.Expr) -> pl.DataType | None:
         """Cheaply resolve the output dtype of an assigned expression.
@@ -2381,10 +2936,12 @@ class ActuarialFrame(_CalculationLogMixin):
         # the accessor methods all take an operand's node as it is. Held
         # here, beside the node, so an id is never reused while it is a key.
         self._held_reads: dict[int, tuple[OpNode, str]] = {}
-        # How far the log has been read for each run's first read and for an
-        # input written after it, and the columns each record reads, so that
-        # a read of a run looks only at what the log gained since the last.
-        self._rollforward_scans: dict[str, _RunScan] = {}
+        # How far the log has been read for each run -- a compiled
+        # rollforward's, a state graph valuation's -- for its first read and
+        # for an input written after it, and the columns each record reads,
+        # so that a read of a run looks only at what the log gained since
+        # the last.
+        self._run_scans: dict[str, _RunScan] = {}
         self._record_roots: dict[int, tuple[CalculationRecord, frozenset[str]]] = {}
 
     def _refuse_a_row_operation_over_periods(self, value: object) -> None:
@@ -2416,7 +2973,7 @@ class ActuarialFrame(_CalculationLogMixin):
         if isinstance(value, ColumnProxy):
             return pl.col(value.name)
         if isinstance(value, ExpressionProxy):
-            return self._ensure_rollforward_sources(
+            return self._ensure_kernel_structs(
                 self._lowered_against_this_frame(value),
                 node=value._node,  # noqa: SLF001
             )
@@ -2431,12 +2988,12 @@ class ActuarialFrame(_CalculationLogMixin):
             if value._parent is None:  # noqa: SLF001
                 # Built on no frame: its operands are typed by this one.
                 value = ConditionExpression._from_node(value._node, self)  # noqa: SLF001
-            return self._ensure_rollforward_sources(
+            return self._ensure_kernel_structs(
                 value._to_boolean_expr(),  # noqa: SLF001
                 node=value._node,  # noqa: SLF001
             )
         if isinstance(value, pl.Expr):
-            return self._ensure_rollforward_sources(value)
+            return self._ensure_kernel_structs(value)
         # A when() chain with no .otherwise() has no value to store.
         refuse_an_unfinished_chain(value)
         # Strings, numpy arrays, and other types become literals; a whole
@@ -2463,55 +3020,76 @@ class ActuarialFrame(_CalculationLogMixin):
             return value._expr  # noqa: SLF001
         return lower_polars(node, context_for(self))
 
-    def _ensure_rollforward_sources(
+    def _ensure_kernel_structs(
         self, expr: pl.Expr, *, node: OpNode | None = None
     ) -> pl.Expr:
-        """Materialise any hidden rollforward struct columns ``expr`` references.
+        """Materialise the hidden columns ``expr`` references.
 
-        ``CompiledRollforward.expr_for`` returns ``pl.col("__rollforward_<fp>")
-        .struct.field(...)`` — a reference to a struct column that exists only
-        once this hook adds it. Materialising here, at the single point every
-        expression enters the frame, is what guarantees the rollforward kernel
-        runs ONCE no matter how many states or increments are extracted (the
-        Polars optimiser stopped deduplicating plugin calls in 1.42, so the
-        guarantee must be structural). ``collect()``/``profile()`` already
-        strip ``__rollforward_*`` columns from the output.
+        Two kernels write columns the frame keeps in its plan. A compiled
+        rollforward's ``expr_for`` reads ``pl.col("__rollforward_<fp>")
+        .struct.field(...)``, and a read of a declared state graph's lives
+        reads the hidden column one valuation's fold writes. Neither
+        column exists until this hook adds it. Materialising here, at the
+        single point every expression enters the frame, is what guarantees
+        each kernel runs ONCE however many states or increments are read
+        out of it (the Polars optimiser stopped deduplicating plugin calls
+        in 1.42, so the guarantee must be structural). ``collect()`` and
+        ``profile()`` strip both from the output.
 
-        Idempotent and cheap: a no-op unless a rollforward has been compiled
-        in this process AND the expression references a hidden column missing
-        from the schema.
+        Idempotent and cheap: a no-op unless a rollforward has been
+        compiled, or a state graph valued, in this process AND the
+        expression references a hidden column missing from the schema.
 
-        A read of a rollforward the frame has read before is refused where
-        one of its inputs was written again after that first read (see
-        ``_refuse_a_run_over_moved_inputs``), except where ``node`` -- the
-        op-tree of what is being assigned -- reads the struct only through
-        reads a state's ``increments`` or ``captures`` handed out, which
-        that accessor has already checked are the run the state came from.
+        A read of a run the frame has read before is refused where one of
+        its inputs was written again after that first read (see
+        ``_refuse_a_run_over_moved_inputs``). The exception is where
+        ``node`` -- the op-tree of what is being assigned -- reads a
+        rollforward's struct only through reads a state's ``increments``
+        or ``captures`` handed out. That accessor has already checked they
+        are the run the state came from.
         """
-        if not _registry.has_entries() or self._df is None:
+        rollforwards = _registry.has_entries()
+        state_graphs = has_state_graph_folds()
+        if not (rollforwards or state_graphs) or self._df is None:
             return expr
         try:
             roots = expr.meta.root_names()
         except Exception:  # noqa: BLE001 — meta inspection is best-effort
             return expr
+        if rollforwards:
+            self._ensure_rollforwards(roots, node)
+        if state_graphs:
+            self._ensure_state_graph_folds(roots, node)
+        return expr
+
+    def _ensure_rollforwards(self, roots: list[str], node: OpNode | None) -> None:
+        """Put each compiled rollforward struct ``roots`` name on the plan, once."""
         hidden = [n for n in roots if n.startswith(_registry.HIDDEN_PREFIX)]
         if not hidden:
-            return expr
+            return
         schema = self._schema
         known = set(schema) if schema is not None else set()
         held = self._structs_read_only_through_held_reads(node)
         for name in hidden:
             if name in known and name in held:
                 continue
-            self._refuse_a_run_over_moved_inputs(name, _registry.plugin_expr_for(name))
+            kernel = _registry.plugin_expr_for(name)
+            self._refuse_a_run_over_moved_inputs(
+                name,
+                partial(_root_names, kernel),
+                read_by=partial(_contains, name),
+                laid=name in self._rollforward_runs,
+                reader_holds=True,
+                voice=_rollforward_voice,
+            )
             if name in known:
                 continue
+            self._refuse_a_selection_over_a_fold(kernel, written=False)
             # A book column wider than i64 is read by the run as arithmetic
             # reads one (section 10); a frame holding none runs the kernel as
             # it was compiled.
             read = run_reading_wide_inputs_as_i64(name, schema or {})
-            kernel = _registry.plugin_expr_for(name) if read is None else read
-            hidden_expr = kernel.alias(name)
+            hidden_expr = (kernel if read is None else read).alias(name)
             materialise = with_columns_operation("rollforward", hidden_expr)
             # Materialising a hidden column changes the plan without
             # leaving a calculation record, so the current window cannot
@@ -2524,7 +3102,245 @@ class ActuarialFrame(_CalculationLogMixin):
             self._set_plan(materialise.applied_to(self._df))
             self._rollforward_runs[name] = len(self._calculations)
             self._open_attribution_window_if_needed()
-        return expr
+
+    def _ensure_state_graph_folds(
+        self, roots: list[str], node: OpNode | None = None
+    ) -> None:
+        """Lay each valuation's fold that ``roots`` name on the plan.
+
+        One valuation of a declared product is one fold, written on the plan
+        as one hidden column per field of its answer however many are read
+        out of it. The valuation's name is minted from the product's run and
+        the valuation, and each column is named under it, so a later read of
+        the same valuation finds its fold by name. But the name keys on what
+        the product's trees say, not on which definition of each column they
+        read. So a read after an input was written again is refused first,
+        before the fold already on the plan is reused
+        (``_refuse_a_run_over_moved_inputs``): answering it would value the
+        earlier inputs under a line written after the later ones.
+
+        The two kinds of input are bound in two places. The product is one
+        node of the calculation graph, whichever valuation reads it, bound to
+        its inputs where the frame first read any valuation of it. So the
+        product's inputs are checked from that read, and a valuation first
+        read after one of them moved is refused too: folded over the later
+        definition, it would answer for a version of the product the record
+        does not hold. A valuation's seeds and discount are its own, bound
+        where it was first read, so they are checked from there, and a
+        valuation first read after one moved is laid over it as it stands. A
+        seed written from the valuation's own lives holds; a discount so
+        written does not (``_state_graph_discount_key``).
+
+        A first read is wherever the fold went on the plan, a line that
+        defines no column included: a filter choosing policies on the lives
+        valued the product there. And a line writing a product input is a
+        move even where it reads the product's own lives. One node cannot be
+        bound to an input defined from its own lives, so a later valuation
+        over that input would answer for a product the record does not hold.
+
+        The fold resolves the plan's schema where it is laid out, as
+        ``select`` does. So an earlier line that broke the plan is raised
+        here, naming that line (``_refuse_a_door_past_a_break``), rather
+        than in Polars' words at this one. The note names the read by the doors
+        ``node`` -- the line's own tree -- wrote (``_state_graph_read_said``).
+
+        A line can name a valuation's columns several times -- Polars gives
+        ``1.0 + 0.5 * (1.0 - L)`` four names for its one read, and a reserve
+        recombining three payment streams reads three -- and lays its fold
+        once: each valuation is taken once, in the order the line first
+        names a column of it, and one laid here stays known to the plan
+        until a later step takes it off. Laying one over its own columns
+        would join a second copy of them onto the plan beside the first, and
+        a third would collide with the second.
+
+        A later step can take a fold off: ``materialize()`` and a selection
+        that names the model's columns take it all, and a regex or a type
+        can keep some of its columns and lose the rest. A fold is on the
+        plan only whole, so the next read of it lays it again, once, with
+        what was left of it taken off. A fold laid again reads its seeds as
+        they stand. So every write over a seed since the fold first went on
+        is judged afresh, and one the frame held while the fold stayed -- a
+        seed written from the valuation's own lives -- now counts as a move
+        (``_refuse_a_fold_laid_again_over_a_held_write``): one valuation
+        would otherwise answer two ways in one frame.
+
+        The fold's own refusals reach the model in its words when the plan
+        runs. Its valuations are recorded in ``_state_graph_runs``, not with
+        the rollforward's, so the error path's replay of a rollforward's
+        opening, which knows only rollforward kernels, never reads one.
+
+        A discounted fold also answers its valuation's undiscounted lives and
+        cash when that valuation is not yet on the plan: neither reads the
+        discount, so the two folds hold them alike. That valuation is bound
+        where the discounted fold is first read, which is where its lives
+        were valued, and it holds no reserve: a line reading its lives or
+        cash finds them, and a line reading its reserve lays its own fold. A
+        discount-free fold laid first stays its own, and a later discounted
+        read costs one more fold.
+        """
+        named = list(
+            dict.fromkeys(
+                valuation
+                for name in roots
+                if (valuation := valuation_of(name)) is not None
+            )
+        )
+        if not named:
+            return
+        # A discounted fold also answers its valuation's lives and cash, so a line
+        # naming both lays the discounted one first and finds the other on the plan.
+        named = sorted(
+            named,
+            key=lambda valuation: state_graph_fold_for(valuation).discount is None,
+        )
+        schema = self._schema
+        known = set(schema) if schema is not None else set()
+        for name in named:
+            spec = state_graph_fold_for(name)
+            run = _state_graph_run_of(name)
+            product_laid = [
+                laid
+                for valuation, laid in self._state_graph_runs.items()
+                if state_graph_named_by(valuation) == run
+            ]
+            self._refuse_a_run_over_moved_inputs(
+                _state_graph_product_key(run),
+                partial(product_reads, state_graph_for(*run)),
+                read_by=partial(_reads_the_product, run),
+                laid=bool(product_laid),
+                laid_at=min(product_laid, key=_position, default=None),
+                reader_holds=False,
+                voice=partial(_state_graph_voice, name, spec, across=True),
+            )
+            for key, reads, holds in (
+                (name, seed_reads, True),
+                (_state_graph_discount_key(name), discount_reads, False),
+            ):
+                self._refuse_a_run_over_moved_inputs(
+                    key,
+                    partial(reads, spec),
+                    read_by=partial(_reads_the_valuation, name),
+                    laid=name in self._state_graph_runs,
+                    laid_at=self._state_graph_runs.get(name),
+                    reader_holds=holds,
+                    voice=partial(_state_graph_voice, name, spec, across=False),
+                )
+            columns = fold_columns(spec)
+            # A fold's columns go on the plan together, but a regex or a type
+            # in a selection reaches each by its own name and can keep some.
+            # So a fold is on the plan only whole: what is left of one that is
+            # not comes off, and the fold goes on again with no second copy
+            # of the columns that stayed.
+            left = sorted(known.intersection(columns))
+            if len(left) == len(columns) or self._answered_on_the_plan(
+                name, roots, known
+            ):
+                continue
+            if name in self._state_graph_runs:
+                self._refuse_a_fold_laid_again_over_a_held_write(name, spec)
+            self._refuse_a_door_past_a_break(
+                "StateGraph",
+                said=_A_READ_NOT_VALUED.format(
+                    read=_state_graph_read_said(node, run, spec.name)
+                ),
+            )
+            from gaspatchio.scenarios._with_scenarios import (  # noqa: PLC0415 -- cycle
+                scenario_axis_columns,
+            )
+
+            lay = partial(
+                state_graph_fold.materialise,
+                frame=self,
+                spec=spec,
+                axes=scenario_axis_columns(self),
+            )
+            fold = StructuralOperation(
+                kind="state_graph",
+                apply=partial(_lay_over_what_is_left, lay, left) if left else lay,
+            )
+            # Sealed and reopened around the fold for the reason the
+            # rollforward's struct is: the plan moves with no record.
+            self._seal_attribution_window(fold)
+            self._set_plan(fold.applied_to(self._df))
+            self._state_graph_runs[name] = _RunLaid(
+                len(self._calculations), capture_source_span()
+            )
+            self._open_attribution_window_if_needed()
+            known.update(columns)
+            self._answer_undiscounted(name, spec, known)
+
+    def _answered_on_the_plan(
+        self, name: str, roots: list[str], known: set[str]
+    ) -> bool:
+        """Say whether all a line reads of ``name`` is a discounted fold's answer.
+
+        A valuation answered off its discounted fold is on the plan only for
+        its lives and cash, so it is never whole. A line reading those finds
+        them; a line reading its reserve, or lives a selection took off, does
+        not, and lays the valuation's own fold.
+        """
+        laid = self._state_graph_runs.get(name)
+        return (
+            laid is not None
+            and laid.lives_and_cash_only
+            and all(root in known for root in roots if valuation_of(root) == name)
+        )
+
+    def _answer_undiscounted(self, name: str, spec: FoldSpec, known: set[str]) -> None:
+        """Let a discounted fold just laid answer its valuation's lives and cash.
+
+        Only where the undiscounted valuation is not on the plan already. It is
+        filed, its lives and cash are read off the fold just laid, and it is
+        recorded as laid where that fold was: the read that laid the fold is
+        the first read of the lives it holds.
+        """
+        if spec.discount is None:
+            return
+        run = _state_graph_run_of(name)
+        bare = undiscounted(spec, run)
+        if bare.column in self._state_graph_runs or not known.isdisjoint(
+            fold_columns(bare)
+        ):
+            return
+        register_state_graph_fold(bare, run)
+        share = StructuralOperation(
+            kind="state_graph",
+            apply=partial(state_graph_fold.answer_undiscounted, laid=spec, bare=bare),
+        )
+        self._seal_attribution_window(share)
+        self._set_plan(share.applied_to(self._df))
+        self._state_graph_runs[bare.column] = replace(
+            self._state_graph_runs[name], lives_and_cash_only=True
+        )
+        self._open_attribution_window_if_needed()
+        known.update(
+            fold_column(bare.column, field) for field in undiscounted_fields(bare)
+        )
+
+    def _refuse_a_fold_laid_again_over_a_held_write(
+        self, name: str, spec: FoldSpec
+    ) -> None:
+        """Refuse a fold going on again over a seed written since it first went on.
+
+        ``_refuse_a_run_over_moved_inputs`` holds a seed written from the
+        valuation's own lives on the footing that the fold stays and no read
+        expects it to start again from that seed. A fold about to go on
+        again does start from it, and that scan has already passed the
+        write. So a scan of its own reads the log from where the fold first
+        went on, holding nothing, and says so in the same words.
+        """
+        key = _state_graph_laid_again_key(name)
+        if key not in self._run_scans:
+            laid = self._state_graph_runs[name]
+            self._run_scans[key] = _RunScan(first=laid, checked=laid.position)
+        self._refuse_a_run_over_moved_inputs(
+            key,
+            partial(valuation_reads, spec),
+            read_by=partial(_reads_the_valuation, name),
+            laid=True,
+            reader_holds=False,
+            voice=partial(_state_graph_voice, name, spec, across=False),
+        )
 
     def _structs_read_only_through_held_reads(self, node: OpNode | None) -> set[str]:
         """Return the structs ``node`` reads, if at all, only through held reads.
@@ -2561,36 +3377,58 @@ class ActuarialFrame(_CalculationLogMixin):
                 other.add(part.name)
         return held - other
 
-    def _refuse_a_run_over_moved_inputs(self, name: str, kernel: pl.Expr) -> None:
-        """Refuse a read of a rollforward one of whose inputs moved since its first.
+    def _refuse_a_run_over_moved_inputs(  # noqa: PLR0913 — one parameter per fact the scan of one kind of run needs
+        self,
+        key: str,
+        reads: Callable[[], Iterable[str]],
+        *,
+        read_by: Callable[[frozenset[str]], bool],
+        laid: bool,
+        reader_holds: bool,
+        voice: Callable[[str], _RunVoice],
+        laid_at: _RunLaid | None = None,
+    ) -> None:
+        """Refuse a read of a run one of whose inputs moved since its first read.
 
-        A frame runs a compiled rollforward once, over its inputs as they
-        stood where the frame first read it: the calculation graph binds the
-        compilation to those inputs there, as one node, and an engine
-        evaluates it once. A line written after one of those inputs was
-        written again reads as if it used the later values. With the run
-        still on the plan it would be answered from the earlier ones; with
-        the run gone -- after ``materialize()`` or a select -- a second run
-        would answer it from the later ones, a run the graph has no node for
-        and an engine would not reproduce. Either answer misleads, so the
-        line is refused, naming the input and where each thing happened.
+        A frame runs a compiled rollforward once, and folds a declared state
+        graph's valuation once, over its inputs as they stood where the
+        frame first read it. The calculation graph binds the run to those
+        inputs there, as one node, and an engine evaluates it once. A line
+        written after one of those inputs was written again reads as if it
+        used the later values. With the run still on the plan, it would be
+        answered from the earlier ones. With the run gone -- after
+        ``materialize()`` or a select -- a second run would answer it from
+        the later ones: a run the graph has no node for, which an engine
+        would not reproduce. Either answer misleads, so the line is
+        refused, naming the input and where each thing happened.
 
         "Since" means from the start of the call that first read it: a
         ``with_columns`` that writes an input and reads the rollforward in
         one call runs the rollforward over the input as it stood before the
-        call, as every expression in one call reads the frame before it. A
-        write that is itself a read of this run is not a move: a state
-        written over the column its opening balance came from --
-        ``af.av = compiled.expr_for("av")`` where ``states={"av": af["av"]}``
-        -- holds the run, and no later read expects the run to start again
-        from it.
+        call, as every expression in one call reads the frame before it.
+        Where ``reader_holds``, a write that is itself a read of this run is
+        not a move: a state written over the column its opening balance came
+        from -- ``af.av = compiled.expr_for("av")`` where
+        ``states={"av": af["av"]}`` -- holds the run, and no later read
+        expects the run to start again from it. A product's inputs are never
+        held that way, so its scan judges every such write, and so does the
+        scan of a fold about to go on again, which does start from it.
 
         A write over an input straight into the query plan moves it as an
         assignment does: the frame logs it, and the run on the plan was
         computed over the input as it stood before it.
 
-        ``name`` is the run's hidden column and ``kernel`` the call that
-        computes it, whose operands are the inputs.
+        ``key`` names the scan: a run's hidden column, one key for every
+        valuation of one declared product, whose reads are bound once for
+        all of them, one for a valuation's discount, or one for a valuation's
+        fold laid again. ``reads``
+        returns the columns the run reads, asked only
+        once a first read is found. ``read_by`` says whether a record reading
+        the given columns reads the run. ``laid`` is whether this frame's
+        lineage has put the run on the plan, and ``laid_at`` where, where
+        that is known: a run on the plan that no record reads was first read
+        there, by a line that defined no column. ``voice`` names the run in
+        the refusal, given the input that moved.
 
         Every record after the first read is judged, whatever door wrote it,
         and each is judged once: the log is only appended to, so a read of
@@ -2598,39 +3436,40 @@ class ActuarialFrame(_CalculationLogMixin):
         ``_RunScan``), and a record's columns are worked out once.
         """
         log = self._calculations
-        scan = self._rollforward_scans.get(name)
+        scan = self._run_scans.get(key)
         if scan is None:
             # A struct this frame's lineage never put on the plan has no read
             # in the log yet: every read puts it on first, and a frame derived
             # from another carries where each struct went on.
-            scan = self._rollforward_scans[name] = _RunScan(
-                searched=0 if name in self._rollforward_runs else len(log)
-            )
+            scan = self._run_scans[key] = _RunScan(searched=0 if laid else len(log))
         first = scan.first
         if first is None:
             for at in range(scan.searched, len(log)):
                 entry = log[at]
-                if isinstance(entry, CalculationRecord) and name in self._roots_of(
-                    entry
+                if isinstance(entry, CalculationRecord) and read_by(
+                    self._roots_of(entry)
                 ):
                     first = scan.first = entry
                     scan.checked = _start_of_operation(log, at)
                     break
             else:
-                scan.searched = len(log)
-                return
+                if laid_at is None:
+                    scan.searched = len(log)
+                    return
+                first = scan.first = laid_at
+                scan.checked = laid_at.position
         moved = scan.moved
         if moved is None:
-            reads = frozenset(_root_names(kernel))
+            inputs = frozenset(reads())
             for at in range(scan.checked, len(log)):
                 entry = log[at]
-                if isinstance(entry, OverwriteRecord) and entry.column in reads:
+                if isinstance(entry, OverwriteRecord) and entry.column in inputs:
                     moved = scan.moved = entry
                     break
                 if (
                     isinstance(entry, CalculationRecord)
-                    and entry.column in reads
-                    and name not in self._roots_of(entry)
+                    and entry.column in inputs
+                    and not (reader_holds and read_by(self._roots_of(entry)))
                     and not self._keeps_its_values(entry, at)
                 ):
                     moved = scan.moved = entry
@@ -2638,7 +3477,20 @@ class ActuarialFrame(_CalculationLogMixin):
             else:
                 scan.checked = len(log)
                 return
-        raise ValueError(_moved_input_refusal(first, moved))
+        # The line that first read the run may be the one that moved it: an
+        # input written from the run's own answer.
+        by_its_first_read = moved is first or (
+            isinstance(first, _RunLaid)
+            and first.position < len(log)
+            and log[first.position] is moved
+            and first.source is not None
+            and first.source == moved.source
+        )
+        raise ValueError(
+            _moved_input_refusal(
+                first, moved, voice(moved.column), by_its_first_read=by_its_first_read
+            )
+        )
 
     def _keeps_its_values(self, record: CalculationRecord, at: int) -> bool:
         """Return whether a rewrite at ``at`` provably leaves its column as it was.
@@ -2829,12 +3681,12 @@ class ActuarialFrame(_CalculationLogMixin):
             # apply self-referential assignments twice.
             self._log_query_plan_if_requested(final_df)
 
-            # Strip hidden rollforward columns before collecting
+            # Strip the kernels' hidden structs before collecting
             schema_names = final_df.collect_schema().names()
-            scratch = _kernel_scratch_prefix()
-            rollforward_cols = [c for c in schema_names if c.startswith(scratch)]
-            if rollforward_cols:
-                final_df = final_df.drop(rollforward_cols)
+            scratch = _kernel_scratch_prefixes()
+            kernel_cols = [c for c in schema_names if c.startswith(scratch)]
+            if kernel_cols:
+                final_df = final_df.drop(kernel_cols)
 
             result = final_df.collect(engine=engine)
             # No `else:` block, for profile()'s reason: the try wraps the whole
@@ -3026,7 +3878,7 @@ class ActuarialFrame(_CalculationLogMixin):
 
         A model that chose which policies it values hands the engine the book
         it chose them from, and the engine applies the recorded selection
-        itself (section 7.6), exactly as ``gspio run-artifact`` does over the
+        itself (section 7.6), exactly as ``gspio audit run`` does over the
         same file: the rows it values and the ``inputs_digest`` it records are
         then those of one replay, whichever door ran it. The columns are the
         ones the document requires, read from the data the frame was built
@@ -3074,7 +3926,7 @@ class ActuarialFrame(_CalculationLogMixin):
                             ),
                             move=(
                                 "select the model points before building the "
-                                "frame, or run gspio run-artifact over the book"
+                                "frame, or run gspio audit run over the book"
                             ),
                             clause="7.6",
                         )
@@ -3422,12 +4274,12 @@ class ActuarialFrame(_CalculationLogMixin):
             # See collect(): the log is record-only, never replayed here.
             self._log_query_plan_if_requested(final_df)
 
-            # Strip hidden rollforward columns before profiling
+            # Strip the kernels' hidden structs before profiling
             schema_names = final_df.collect_schema().names()
-            scratch = _kernel_scratch_prefix()
-            rollforward_cols = [c for c in schema_names if c.startswith(scratch)]
-            if rollforward_cols:
-                final_df = final_df.drop(rollforward_cols)
+            scratch = _kernel_scratch_prefixes()
+            kernel_cols = [c for c in schema_names if c.startswith(scratch)]
+            if kernel_cols:
+                final_df = final_df.drop(kernel_cols)
 
             # Use Polars profile to get both result and profile info
             result_df, profile_info = final_df.profile()
@@ -3484,7 +4336,10 @@ class ActuarialFrame(_CalculationLogMixin):
         Raises:
             ValueError: If an expression has no name of its own and would
                 overwrite the column it reads, naming that column and the
-                two ways to say which column is meant.
+                two ways to say which column is meant. Also if it reads a
+                state graph's lives and would take its name from that read,
+                or calculates from a selection reaching a state graph's
+                valuation, which it must name instead.
 
         """
         if self._df is None:
@@ -3502,10 +4357,16 @@ class ActuarialFrame(_CalculationLogMixin):
             converted_exprs_dict = {}
             batch_nodes: dict[str, OpNode] = {}
             new_cols_order = []
-            for given in exprs:
-                e = _injection_as_it_enters(given)
+            entered = [_injection_as_it_enters(given) for given in exprs]
+            converted: list[pl.Expr] = []
+            for e in entered:
                 self._refuse_a_row_operation_over_periods(e)
-                polars_expr = self._convert_to_expr(e)
+                converted.append(self._convert_to_expr(e))
+            # Once every read is on the plan: a selection early in the call
+            # expands over a fold a later expression lays.
+            for polars_expr in converted:
+                self._refuse_a_selection_over_a_fold(polars_expr)
+            for e, polars_expr in zip(entered, converted, strict=True):
                 # Attempt to get output name for tracing and column order update
                 try:
                     output_name = polars_expr.meta.output_name()
@@ -3515,6 +4376,11 @@ class ActuarialFrame(_CalculationLogMixin):
                     # Let's assume expressions added via with_columns must have names for tracing
                     msg = f"Could not determine output name for expression: {polars_expr}. Use .alias()"
                     raise ValueError(msg) from None
+                _refuse_a_read_of_a_valuation_given_no_name(
+                    polars_expr,
+                    door="with_columns",
+                    aliasable=isinstance(e, pl.Expr),
+                )
                 _refuse_reserved_column_names((output_name,), door="assignment")
                 _refuse_a_column_replaced_under_an_inherited_name(
                     self._df.collect_schema,
@@ -3689,7 +4555,10 @@ class ActuarialFrame(_CalculationLogMixin):
                 positional expression with no name of its own calculates
                 over a column and would inherit that column's name, as
                 ``pl.col("term").cast(pl.Float64)`` does: name it with a
-                keyword or ``.alias(...)``.
+                keyword or ``.alias(...)``. Also if it reads a state graph's
+                lives and would take its name from that read, or calculates
+                from a selection reaching a state graph's valuation, which
+                it must name instead.
 
         """
         if self._df is None:
@@ -3710,16 +4579,25 @@ class ActuarialFrame(_CalculationLogMixin):
 
             # Convert positional and keyword arguments to Polars expressions
             converted_positional = [_select_convert(e) for e in exprs]
+            converted_named = {
+                name: _select_convert(e) for name, e in named_exprs.items()
+            }
+            # Once every read is on the plan: a selection early in the call
+            # expands over a fold a later expression lays.
+            for expr in converted_positional:
+                self._refuse_a_selection_over_a_fold(expr)
+            for name, expr in converted_named.items():
+                self._refuse_a_selection_over_a_fold(expr, under=name)
             for value, expr in zip(exprs, converted_positional, strict=True):
+                _refuse_a_read_of_a_valuation_given_no_name(
+                    expr, door="select", aliasable=isinstance(value, pl.Expr)
+                )
                 _refuse_a_column_replaced_under_an_inherited_name(
                     self._df.collect_schema,
                     expr,
                     door="select",
                     aliasable=isinstance(value, pl.Expr),
                 )
-            converted_named = {
-                name: _select_convert(e) for name, e in named_exprs.items()
-            }
 
             # Combine positional and named arguments for the underlying select
             all_exprs_to_select = converted_positional + [
@@ -3771,7 +4649,7 @@ class ActuarialFrame(_CalculationLogMixin):
 
         except Exception as e:
             msg = f"Error selecting columns: {e}"
-            raise type(e)(msg) from e
+            raise rewrapped(e, msg) from e
         return self
 
     def join(  # noqa: PLR0913 — mirrors pl.LazyFrame.join's own surface
@@ -4062,7 +4940,7 @@ class ActuarialFrame(_CalculationLogMixin):
         predicate, and moves ``graph_fingerprint`` and
         ``formulas_fingerprint``: a model that admits paid-up business this
         quarter is not the model that excluded it last quarter. The columns
-        the predicate reads join the book's identity, so ``gspio verify``
+        the predicate reads join the book's identity, so ``gspio audit verify``
         checks them even where the model drops them afterwards, and an
         engine replaying the artifact applies the same selection to the book
         before it projects.
@@ -4112,7 +4990,9 @@ class ActuarialFrame(_CalculationLogMixin):
             ``af.x.list.max() > 0``. Also if the condition reads across rows
             -- ``pl.col("sa") > pl.col("sa").mean()`` -- where the frame is
             not the whole book: a batch of a run cut into several, or a
-            scenario axis (see ``frame/_across_rows.py``).
+            scenario axis (see ``frame/_across_rows.py``). Also if the
+            condition reads a selection -- a regex, a type, ``pl.all()`` --
+            reaching a state graph's valuation, which it must name instead.
 
         Examples
         --------
@@ -4160,7 +5040,8 @@ class ActuarialFrame(_CalculationLogMixin):
         # which only the door every expression enters by puts on the plan.
         # The filter enters by it too, so the run is on the plan before the
         # rows are chosen on it.
-        condition = self._ensure_rollforward_sources(condition, node=node)
+        condition = self._ensure_kernel_structs(condition, node=node)
+        self._refuse_a_selection_over_a_fold(condition, written=False)
         self._refuse_a_condition_per_period(node)
 
         def _filtered(plan: pl.LazyFrame) -> pl.LazyFrame:
@@ -4518,6 +5399,12 @@ class ActuarialFrame(_CalculationLogMixin):
         ActuarialFrame
             Sorted frame.
 
+        Raises
+        ------
+        ValueError
+            If a key is a selection -- a regex, a type, ``pl.all()`` -- reaching
+            a state graph's valuation, which it must name instead.
+
         Examples
         --------
         **Sort by issue age for reporting**
@@ -4555,7 +5442,15 @@ class ActuarialFrame(_CalculationLogMixin):
             msg = "Cannot sort an uninitialized ActuarialFrame."
             raise ValueError(msg)
 
-        keys = list(by) if isinstance(by, list) else by
+        # Taken into a list here, so reading the keys leaves a one-shot
+        # iterator's still there for the sort, and for a replay of it.
+        keys = list(by) if isinstance(by, _SORT_KEY_COLLECTIONS) else by
+        if self._state_graph_runs:
+            for key in keys if isinstance(keys, list) else [keys]:
+                if isinstance(key, str | pl.Expr):
+                    self._refuse_a_selection_over_a_fold(
+                        pl.col(key) if isinstance(key, str) else key, written=False
+                    )
 
         def _sorted(plan: pl.LazyFrame) -> pl.LazyFrame:
             return plan.sort(keys, descending=descending)
@@ -6012,8 +6907,9 @@ class ActuarialFrame(_CalculationLogMixin):
                 "_retain_superseded",
                 "_wide_judged",
                 "_rollforward_runs",
+                "_state_graph_runs",
                 "_held_reads",
-                "_rollforward_scans",
+                "_run_scans",
                 "_record_roots",
                 "_date_accessor_instance",
                 "_excel_accessor_instance",
@@ -6096,15 +6992,15 @@ class ActuarialFrame(_CalculationLogMixin):
         af.dtypes))`` is this mapping. A frame holding no data at all has an
         empty schema, exactly as it has no columns.
 
-        **The frame's own working is not in it.** Two kinds of column live in
-        the plan without being columns of the model -- the rollforward
-        kernel's scratch struct (:func:`_kernel_scratch_prefix`) and the
-        output of a definition a later write replaced
-        (:func:`_retained_column_name`) -- and neither is anything a model
-        wrote or a reader can ask about. Leaving them in would break the zip
-        above, which is not a cosmetic loss: the two lists would be different
-        lengths and every column after the first hidden one would be paired
-        with somebody else's type.
+        **The frame's own working is not in it.** Three kinds of column live
+        in the plan without being columns of the model -- a compiled
+        rollforward's struct and a state graph's fold
+        (:func:`_kernel_scratch_prefixes`), and the output of a definition a
+        later write replaced (:func:`_retained_column_name`) -- and none is
+        anything a model wrote or a reader can ask about. Leaving them in
+        would break the zip above, which is not a cosmetic loss: the two
+        lists would be different lengths and every column after the first
+        hidden one would be paired with somebody else's type.
 
         **``schema`` is a reserved attribute name**, as ``columns`` is. A
         model whose data really does carry a column called ``schema`` still
@@ -6142,7 +7038,7 @@ class ActuarialFrame(_CalculationLogMixin):
         resolved = self._schema
         if resolved is None:
             return pl.Schema()
-        hidden = (_kernel_scratch_prefix(), _RETAINED_PREFIX)
+        hidden = _working_prefixes()
         return pl.Schema(
             {
                 name: dtype

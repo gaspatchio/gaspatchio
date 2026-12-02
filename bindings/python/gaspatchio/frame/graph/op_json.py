@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""The operation tree in JSON: the seven nodes written out, and read back.
+"""The operation tree in JSON: the nine nodes written out, and read back.
 
 ``ir.py`` holds the closed vocabulary a formula reduces to. ``fingerprint.py``
 turns one of those trees into the bytes its identity is taken over. This
@@ -21,9 +21,11 @@ got reaches the digest the artifact already carries, which is what makes the
 file check itself rather than ask to be trusted (*No vendor lock-in, by
 construction*).
 
-The seven names -- ``col``, ``lit``, ``binop``, ``call``, ``when_then``,
-``state``, ``engine_native`` -- are the ones the published schema enumerates,
-not a second spelling invented here.
+The seven names are the vocabulary of a node's own tree. The published schema
+enumerates two more, ``time_in`` and ``at_entry``, which stand only inside a
+state-graph payload's trees (section 17). No node's tree carries either, so
+:func:`op_node_from_json` refuses both; :func:`payload_tree_from_json` reads a
+payload's trees, and builds them.
 
 A literal is the one node with two forms, because it holds two things: one
 scalar under ``value``, or a sequence of them under ``values``. Naming them
@@ -45,9 +47,11 @@ from __future__ import annotations
 
 import datetime
 import re
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final, assert_never, cast, get_args
 
 from gaspatchio._semantic.ir import (
+    AtEntry,
     BinOp,
     BinOpKind,
     Call,
@@ -56,17 +60,17 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    TimeIn,
     WhenThen,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from gaspatchio._semantic.ir import AttrValue, LitScalar, LitSequenceMember, OpNode
 
-__all__ = ["op_node_from_json", "op_node_to_json"]
+__all__ = ["op_node_from_json", "op_node_to_json", "payload_tree_from_json"]
 
-# The seven node names, exactly as the published schema enumerates them.
+# The seven names of a node's own tree, spelled as the published schema
+# spells them.
 _COL: Final[str] = "col"
 _LIT: Final[str] = "lit"
 
@@ -88,6 +92,8 @@ _CALL: Final[str] = "call"
 _WHEN_THEN: Final[str] = "when_then"
 _STATE: Final[str] = "state"
 _ENGINE_NATIVE: Final[str] = "engine_native"
+_TIME_IN: Final[str] = "time_in"
+_AT_ENTRY: Final[str] = "at_entry"
 
 _NODE_NAMES: Final[tuple[str, ...]] = (
     _COL,
@@ -98,6 +104,14 @@ _NODE_NAMES: Final[tuple[str, ...]] = (
     _STATE,
     _ENGINE_NATIVE,
 )
+
+# The two leaves the published schema also names, which stand only inside a
+# state-graph payload's trees (section 17). The writer writes either where a
+# state graph's payload holds it, and the payload's reader builds either; the
+# reader of a node's own tree knows them so that a tree carrying one is told
+# where the leaf belongs rather than that the document came from another
+# vocabulary.
+_PAYLOAD_ONLY_NAMES: Final[tuple[str, ...]] = (_TIME_IN, _AT_ENTRY)
 
 # The two closed vocabularies a document can get wrong in a way no amount of
 # well-formed JSON would catch. Read off the type aliases themselves, so that
@@ -110,7 +124,7 @@ def op_node_to_json(node: OpNode) -> dict[str, Any]:
     """Return ``node`` as a JSON-encodable object naming every field it carries.
 
     The final ``case`` is unreachable for any real node; it exists so that
-    an eighth node type added to the op-tree without teaching this function
+    a tenth node type added to the op-tree without teaching this function
     how to write it fails the type checkers, rather than being written out
     as something else at run time.
 
@@ -118,7 +132,7 @@ def op_node_to_json(node: OpNode) -> dict[str, Any]:
         node: The operation-tree node to write out.
 
     Returns:
-        The node as an object: ``op`` naming which of the seven it is, then
+        The node as an object: ``op`` naming which of the nine it is, then
         that node's own fields, with child nodes written in place.
 
     Raises:
@@ -163,6 +177,10 @@ def op_node_to_json(node: OpNode) -> dict[str, Any]:
             }
         case State(name=name):
             written = {"op": _STATE, "name": name}
+        case TimeIn(state=state):
+            written = {"op": _TIME_IN, "state": state}
+        case AtEntry(name=name):
+            written = {"op": _AT_ENTRY, "name": name}
         case EngineNative(engine=engine, text=text, deps=deps):
             written = {
                 "op": _ENGINE_NATIVE,
@@ -178,9 +196,11 @@ def op_node_to_json(node: OpNode) -> dict[str, Any]:
 def op_node_from_json(payload: Mapping[str, Any]) -> OpNode:
     """Return the operation-tree node ``payload`` stands for.
 
-    The inverse of :func:`op_node_to_json` for everything that function
-    writes: parsing a tree back and writing it out again returns the same
-    object, and hashing it reaches the digest the artifact carries.
+    The inverse of :func:`op_node_to_json` for every node a node's own tree
+    can hold: parsing a tree back and writing it out again returns the same
+    object, and hashing it reaches the digest the artifact carries. The two
+    clock leaves that function also writes, into a state graph's payload,
+    are refused here, since no node's own tree holds one (section 17).
 
     Args:
         payload: One node of an operation tree, as
@@ -198,6 +218,70 @@ def op_node_from_json(payload: Mapping[str, Any]) -> OpNode:
             holding something the tree cannot spell.
 
     """
+    return _parsed(payload, leaves=False)
+
+
+def payload_tree_from_json(payload: Mapping[str, Any]) -> OpNode:
+    """Return the tree a state graph's payload holds, its clock leaves read too.
+
+    A rate out of a clocked state, a payment pattern while in one, and a
+    value fixed on entry are written into section 17's payload by
+    :func:`op_node_to_json`, and a rate or a pattern may hold ``time_in``,
+    the periods a life has spent in its state, and ``at_entry``, a value the
+    state fixed when the life entered it. This reads every such tree back:
+    the seven nodes :func:`op_node_from_json` reads, and the two leaves, at
+    any depth. Writing what it returns gives back the same document. Whether
+    a leaf stands in a tree that may hold it -- a rate out of its own clocked
+    state -- is the state graph's to check when the product is declared,
+    not this reader's.
+
+    Args:
+        payload: One tree of a ``state_graph`` payload, as
+            :func:`op_node_to_json` writes it.
+
+    Returns:
+        The tree itself.
+
+    Raises:
+        ValueError: If ``payload`` names no node type, or one neither a
+            node's own tree nor a payload's holds.
+        TypeError: If a field carries a value of the wrong shape, as
+            :func:`op_node_from_json` refuses it.
+
+    Examples:
+        >>> from gaspatchio._semantic.ir import BinOp, Lit, TimeIn
+        >>> from gaspatchio.frame.graph.op_json import payload_tree_from_json
+        >>> payload_tree_from_json(
+        ...     {
+        ...         "op": "binop",
+        ...         "kind": "lt",
+        ...         "left": {"op": "time_in", "state": "disabled"},
+        ...         "right": {"op": "lit", "value": 3},
+        ...     }
+        ... ) == BinOp("lt", TimeIn("disabled"), Lit(3))
+        True
+
+    """
+    return _parsed(payload, leaves=True)
+
+
+def _parsed(payload: object, *, leaves: bool) -> OpNode:
+    """Return the node ``payload`` stands for; ``leaves`` admits the clock leaves.
+
+    A child that is not an object is refused where its parent names it; the
+    tree's own root is held to the same rule here, so a tree read out of a
+    file -- a vector's rate written as a bare name -- is refused in words
+    rather than failing inside the reader.
+    """
+    if not isinstance(payload, Mapping):
+        msg = (
+            f"An operation tree must be an object carrying its own 'op', got "
+            f"{payload!r}. A tree is written as one object, its children in "
+            "place inside it; write the value as a node -- a column read as "
+            "{'op': 'col', 'name': ...}, a constant as {'op': 'lit', "
+            "'value': ...} -- rather than bare."
+        )
+        raise TypeError(msg)
     kind = payload.get("op")
     parsed: OpNode
     match kind:
@@ -208,20 +292,20 @@ def op_node_from_json(payload: Mapping[str, Any]) -> OpNode:
         case "binop":
             parsed = BinOp(
                 op=_binop_kind(payload),
-                left=_child(payload, "left", kind),
-                right=_child(payload, "right", kind),
+                left=_child(payload, "left", kind, leaves=leaves),
+                right=_child(payload, "right", kind, leaves=leaves),
             )
         case "call":
             parsed = Call(
                 name=_named_text(payload, "name", kind),
-                args=tuple(_children(payload, "args", kind)),
+                args=tuple(_children(payload, "args", kind, leaves=leaves)),
                 attrs=_attrs_from_json(payload),
             )
         case "when_then":
             parsed = WhenThen(
-                cond=_child(payload, "cond", kind),
-                then=_child(payload, "then", kind),
-                otherwise=_child(payload, "otherwise", kind),
+                cond=_child(payload, "cond", kind, leaves=leaves),
+                then=_child(payload, "then", kind, leaves=leaves),
+                otherwise=_child(payload, "otherwise", kind, leaves=leaves),
             )
         case "state":
             parsed = State(name=_named_text(payload, "name", kind))
@@ -232,19 +316,62 @@ def op_node_from_json(payload: Mapping[str, Any]) -> OpNode:
                 deps=tuple(_dep_names(payload)),
             )
         case _:
-            raise ValueError(_unknown_node_message(kind))
+            parsed = _clock_leaf(payload, kind, leaves=leaves)
     return parsed
 
 
-def _unknown_node_message(kind: object) -> str:
-    """Explain that a document names a node type this vocabulary does not hold."""
+def _clock_leaf(payload: Mapping[str, Any], kind: object, *, leaves: bool) -> OpNode:
+    """Return a clock leaf where a payload's tree is read; refuse any other name."""
+    if leaves and kind == _TIME_IN:
+        return TimeIn(state=_named_text(payload, "state", kind))
+    if leaves and kind == _AT_ENTRY:
+        return AtEntry(name=_named_text(payload, "name", kind))
+    raise ValueError(_unknown_node_message(kind, leaves=leaves))
+
+
+def _unknown_node_message(kind: object, *, leaves: bool) -> str:
+    """Explain that a document names a node type this vocabulary does not hold.
+
+    A leaf section 17 defines for a state graph's trees is not a foreign
+    name, so it is told where it belongs instead. Where a payload's tree is
+    read, ``leaves`` is set and the two leaves are named among the nine the
+    reader holds, since that reader does read them.
+    """
+    if isinstance(kind, str) and kind in _PAYLOAD_ONLY_NAMES:
+        return _payload_only_leaf_message(kind)
     named = "names no node type at all" if kind is None else f"names {kind!r}"
+    if leaves:
+        return (
+            f"A state graph's payload tree {named}. Every node of a "
+            "payload's tree carries an 'op' naming one of "
+            f"{[*_NODE_NAMES, *_PAYLOAD_ONLY_NAMES]} -- the seven a node's "
+            "own tree holds and the two clock leaves section 17 adds -- and "
+            "nothing else is a node. A document using another name was "
+            "written against a different vocabulary; read it under the "
+            "schema its producer published."
+        )
     return (
         f"An operation tree {named}. Every node carries an 'op' naming one "
         f"of {list(_NODE_NAMES)} -- the seven the format's own byte grammar "
         "tags -- and nothing else is a node. A document using another name "
         "was written against a different vocabulary; read it under the "
         "schema its producer published."
+    )
+
+
+def _payload_only_leaf_message(kind: str) -> str:
+    """Explain that a state graph's clocked leaf stands in a node's own tree."""
+    return (
+        f"An operation tree names {kind!r}, one of the two leaves section 17 "
+        "defines for a state graph's clocked states: 'time_in' is the number "
+        "of periods a life has spent in a clocked state, and 'at_entry' is a "
+        "value that state fixed when the life entered it. Both stand only "
+        "inside a state_graph payload's rate and payment trees, where the "
+        "state graph follows each life through its states, and never in a "
+        "node's own tree, which follows no life through any state. Read the "
+        "value through the state graph's rates or payments, or build it as a "
+        "per-period column on the frame -- the months since a claim began, "
+        "the age at claim -- and read that column instead."
     )
 
 
@@ -455,8 +582,10 @@ def _named_text(payload: Mapping[str, Any], key: str, kind: object) -> str:
     raise TypeError(msg)
 
 
-def _child(payload: Mapping[str, Any], key: str, kind: object) -> OpNode:
-    """Return one required child node, parsed in place."""
+def _child(
+    payload: Mapping[str, Any], key: str, kind: object, *, leaves: bool
+) -> OpNode:
+    """Return one required child node, parsed in place by the same grammar."""
     value = payload.get(key)
     if not isinstance(value, dict):
         msg = (
@@ -465,10 +594,12 @@ def _child(payload: Mapping[str, Any], key: str, kind: object) -> OpNode:
             "carrying their own 'op'."
         )
         raise TypeError(msg)
-    return op_node_from_json(value)
+    return _parsed(value, leaves=leaves)
 
 
-def _children(payload: Mapping[str, Any], key: str, kind: object) -> list[OpNode]:
+def _children(
+    payload: Mapping[str, Any], key: str, kind: object, *, leaves: bool
+) -> list[OpNode]:
     """Return a run of child nodes, reading an absent run as the empty one."""
     values = payload.get(key, [])
     if not isinstance(values, (list, tuple)):
@@ -477,7 +608,7 @@ def _children(payload: Mapping[str, Any], key: str, kind: object) -> list[OpNode
             f"trees, got {values!r}."
         )
         raise TypeError(msg)
-    return [_child({key: value}, key, kind) for value in values]
+    return [_child({key: value}, key, kind, leaves=leaves) for value in values]
 
 
 def _dep_names(payload: Mapping[str, Any]) -> list[str]:

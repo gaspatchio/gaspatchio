@@ -364,7 +364,7 @@ def revision_notice(model: Mapping[str, Any] | None) -> str | None:
 def book_from_file(path: Path) -> pl.DataFrame:
     """Return the policy data a model points file holds, read as every command reads it.
 
-    Through ``read_model_points``, the reader ``gspio run-model`` uses, so a
+    Through ``read_model_points``, the reader ``gspio run`` uses, so a
     run, an export and a verification of one file hold one book. The book's
     digest is taken over the frame the model was handed, and a CSV read with
     another reader's type inference is other data: a column empty for its

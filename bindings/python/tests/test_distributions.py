@@ -191,9 +191,8 @@ def test_every_crate_is_versioned_as_the_core_it_is_built_into() -> None:
     and not the other publishes a core whose results name a version it was
     never published as, and nothing at build time says so.
 
-    The two are compared as versions, not as text: a pre-release is spelled
-    one way by each standard -- ``1.0.0rc1`` in PEP 440, ``1.0.0-rc.1`` in
-    SemVer, which Cargo requires -- and PEP 440 reads both as one version.
+    The two are compared as versions, not as text: Cargo spells a release
+    candidate ``1.0.0-rc.4`` and Python ``1.0.0rc4``, and those are one version.
     """
     project = CORE / "pyproject.toml"
     stated = _project(CORE)["version"]
@@ -328,3 +327,92 @@ def test_the_core_states_every_licence_its_notices_carry() -> None:
         "REUSE.toml annotates bindings/python/third-party-notices.txt with "
         f"{annotated}; it holds material under the core's expression, {expression!r}."
     )
+
+
+def _requirement_key(requirement: Requirement) -> tuple[str, str, tuple[str, ...], str]:
+    """Return a requirement as a comparable tuple: name, specifier, extras, marker."""
+    return (
+        requirement.name.lower().replace("_", "-"),
+        str(requirement.specifier),
+        tuple(sorted(requirement.extras)),
+        str(requirement.marker) if requirement.marker else "",
+    )
+
+
+def _locked_requirement(entry: dict[str, Any]) -> Requirement:
+    """Rebuild the requirement a lockfile's ``metadata`` entry records."""
+    extras = entry.get("extras", [])
+    text = entry["name"] + (f"[{','.join(extras)}]" if extras else "")
+    text += entry.get("specifier", "")
+    if entry.get("marker"):
+        text += f"; {entry['marker']}"
+    return Requirement(text)
+
+
+def _declared_core_requirements() -> dict[
+    str, set[tuple[str, str, tuple[str, ...], str]]
+]:
+    """Return the core's requirements as uv records them: its dist and each group.
+
+    uv drops the specifier of a package a ``[tool.uv.sources]`` path supplies,
+    so those are compared by name, extras and marker only; the pins themselves
+    are held by the tests above.
+    """
+    document = tomllib.loads((CORE / "pyproject.toml").read_text(encoding="utf-8"))
+    pathed = set(document["tool"]["uv"]["sources"])
+
+    def key(requirement: Requirement) -> tuple[str, str, tuple[str, ...], str]:
+        name, specifier, extras, marker = _requirement_key(requirement)
+        return (name, "" if name in pathed else specifier, extras, marker)
+
+    project = document["project"]
+    dist = {key(Requirement(text)) for text in project["dependencies"]}
+    for extra, texts in project.get("optional-dependencies", {}).items():
+        for text in texts:
+            requirement = Requirement(text)
+            marker = f'extra == "{extra}"'
+            if requirement.marker:
+                marker = f"({requirement.marker}) and {marker}"
+            bare = text.split(";", 1)[0]
+            dist.add(key(Requirement(f"{bare}; {marker}")))
+    declared = {"requires-dist": dist}
+    for group, texts in document.get("dependency-groups", {}).items():
+        declared[f"requires-dev.{group}"] = {
+            key(Requirement(text)) for text in texts if isinstance(text, str)
+        }
+    return declared
+
+
+def test_the_engine_lock_records_the_core_as_its_pyproject_declares_it() -> None:
+    """``engines/jax/uv.lock`` carries the core's requirements as they stand.
+
+    The engine resolves the core from this checkout, so its lock copies the
+    core's requirements, dependency groups included. Move one in
+    ``bindings/python/pyproject.toml`` and relock only the core, and the engine's
+    lock goes stale: ``uv sync --locked`` in ``engines/jax/bootstrap.sh`` refuses,
+    and the engine cannot be installed from its own lock.
+    """
+    lock = tomllib.loads((ENGINE / "uv.lock").read_text(encoding="utf-8"))
+    (core,) = [entry for entry in lock["package"] if entry["name"] == "gaspatchio"]
+    metadata = core["metadata"]
+    locked = {
+        "requires-dist": {
+            _requirement_key(_locked_requirement(entry))
+            for entry in metadata["requires-dist"]
+        }
+    }
+    for group, entries in metadata.get("requires-dev", {}).items():
+        locked[f"requires-dev.{group}"] = {
+            _requirement_key(_locked_requirement(entry)) for entry in entries
+        }
+
+    declared = _declared_core_requirements()
+    for table in sorted(declared.keys() | locked.keys()):
+        want, have = declared.get(table, set()), locked.get(table, set())
+        assert want == have, (
+            f"engines/jax/uv.lock's {table} for gaspatchio differs from "
+            "bindings/python/pyproject.toml: only the pyproject has "
+            f"{sorted(want - have)}, "
+            f"only the lock has {sorted(have - want)}. Relock engines/jax "
+            "(`uv lock` there) in the same commit that moves the core's requirement."
+        )

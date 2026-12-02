@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -607,7 +607,7 @@ client = [
 
 [[package]]
 name = "gaspatchio"
-version = "1.0.0rc3"
+version = "1.0.0rc4"
 source = { editable = "." }
 dependencies = [
     { name = "altair" },
@@ -727,8 +727,8 @@ provides-extras = ["jax", "viewer", "pandas", "numpy", "pyarrow", "excel", "reci
 
 [package.metadata.requires-dev]
 benchmark = [
-    { name = "lifelib", specifier = ">=0.11.0" },
-    { name = "modelx", specifier = ">=0.28.1" },
+    { name = "lifelib", specifier = "==0.17.2" },
+    { name = "modelx", specifier = "==0.33.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "psutil", specifier = ">=5.9.0" },
@@ -755,7 +755,7 @@ evals = [{ name = "pydantic-ai", specifier = ">=0.2.16" }]
 
 [[package]]
 name = "gaspatchio-jax"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 source = { directory = "../../engines/jax" }
 dependencies = [
     { name = "gaspatchio" },
@@ -792,7 +792,7 @@ dev = [
 
 [[package]]
 name = "gaspatchio-viewer"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 source = { directory = "../../viewer/python" }
 
 [[package]]
@@ -1387,14 +1387,14 @@ wheels = [
 
 [[package]]
 name = "lifelib"
-version = "0.13.0"
+version = "0.17.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "modelx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ba/82/efdd798db0d4b84a7a28bbba8c155ca442ed586dab585e368a5c0a98daa5/lifelib-0.13.0.tar.gz", hash = "sha256:cf44e816ec0f28d39d55aaf96c95d051d7bf4c6a8d26deae718f036010d34aaf", size = 18426190, upload-time = "2026-06-28T06:30:25.514Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/a9/c645f41faff9b3ae0e594873c644cc7a0c094b93de6648a1ae78c5032389/lifelib-0.17.2.tar.gz", hash = "sha256:d25cdac32124434a621a617cb426d29c2e331525f7b2c37e434da8638c80c534", size = 29651037, upload-time = "2026-10-10T08:28:01.244Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/bb/ef44e055a2d0b6cacc8ee87c12d84a5dff97c11bb47f18072e50460aa8fd/lifelib-0.13.0-py3-none-any.whl", hash = "sha256:aa3cb5bbb69436776a009dfd80bf35521afe649f39604a8ebb95ee23a8d853a3", size = 18764527, upload-time = "2026-06-28T06:30:22.747Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/79/f9272536e61d605061856c5142cc57dfe967a0c918eb857c04aeca93b6f0/lifelib-0.17.2-py3-none-any.whl", hash = "sha256:fb18916be110e9d2e20b4f09b2f6126c76fec6f39fc6b9771b8315fa3a9ebeb4", size = 30652155, upload-time = "2026-10-10T08:27:57.638Z" },
 ]
 
 [[package]]
@@ -1762,16 +1762,16 @@ wheels = [
 
 [[package]]
 name = "modelx"
-version = "0.31.1"
+version = "0.33.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asttokens" },
     { name = "libcst" },
     { name = "networkx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a5/dc/0d8d6752f5a533811b2298ec642eebed02c31029abc032601b32c3b3e1fb/modelx-0.31.1.tar.gz", hash = "sha256:6e72d4d04e0c9e7bd796da1e1e17da8803d0643f20eee5cf55b129b7467bfc3b", size = 205170, upload-time = "2026-05-31T09:28:14.732Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1e/82/0df7665bf60eb60d34ee29e058ecd0c1486e256f0fe72787668dd0f75c4f/modelx-0.33.0.tar.gz", hash = "sha256:caff39e239bf395dd7f96fdf360d7af48b855d751c4a68bee3fb35482180d3de", size = 241085, upload-time = "2026-09-05T03:06:21.578Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/21/6e/06655ec2b890d9f6bb0aab139ddceddaa3a1764e728cc20132aae4ac95ff/modelx-0.31.1-py3-none-any.whl", hash = "sha256:32854569805333b59a57e009449f430b25cc49ab3dd88d028b320cddb1dd214b", size = 234538, upload-time = "2026-05-31T09:28:13.365Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/6f/b0af7a380d134055427ee20c398ccb41c78d58783407ebe96429e5ce6675/modelx-0.33.0-py3-none-any.whl", hash = "sha256:0931c547af0c04136817516bc3f26640a3226af0c92f363400e90d348aab5100", size = 280007, upload-time = "2026-09-05T03:06:19.925Z" },
 ]
 
 [[package]]

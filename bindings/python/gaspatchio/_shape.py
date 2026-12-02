@@ -17,10 +17,14 @@ reads `shape` and `kind` as properties on proxies, never re-derives them.
 
 from __future__ import annotations
 
-from typing import Literal
+import hashlib
+from typing import TYPE_CHECKING, Literal
 
 import polars as pl
 from loguru import logger
+
+if TYPE_CHECKING:
+    from gaspatchio.typing import PolarsDataType
 
 Shape = Literal["scalar", "list", "unknown"]
 Kind = Literal["value", "comparison", "boolean_mask", "unknown"]
@@ -154,8 +158,75 @@ _MINIMAL_FRAME_CACHE: dict[tuple[tuple[str, pl.DataType], ...], pl.LazyFrame] = 
 _MINIMAL_PROBE_MIN_COLS = 16
 _MINIMAL_FRAME_CACHE_LIMIT = 4096
 
+# An expression's output dtype, by a digest of the expression and its root
+# columns' dtypes (see ``_resolve_expr_output_dtype``). Cleared when full.
+_DtypeKey = tuple[bytes, tuple[tuple[str, pl.DataType], ...]]
+_DTYPE_CACHE: dict[_DtypeKey, pl.DataType] = {}
+_DTYPE_CACHE_LIMIT = 4096
+
+# The type of each hidden column a state graph's fold writes, by its name. A
+# read of one names a column the frame adds only when the read is assigned,
+# as a compiled rollforward's struct is. The lowering that names the column
+# files its type here (frame/lowering/artefacts.py): this module may not read
+# that one, and that one may write to this.
+_STRUCT_TYPES: dict[str, PolarsDataType] = {}
+
+
+def register_struct_type(name: str, dtype: PolarsDataType) -> None:
+    """File the type of a hidden column the frame adds when a read of it is assigned.
+
+    First writer wins: the name is minted from what the column holds, so two
+    filings under one name are one type.
+    """
+    _STRUCT_TYPES.setdefault(name, dtype)
+
 
 def _resolve_expr_output_dtype(
+    parent: object | None, expr: pl.Expr
+) -> pl.DataType | None:
+    """Resolve an expression's output dtype, once for each expression and input types.
+
+    An expression's output dtype depends only on the expression and the dtypes
+    of the columns it reads. Lowering meets the same sub-expression many times:
+    a formula that reads an unassigned step twice puts it in the next step's
+    tree twice, so a chain of depth n meets its first step 2**n times. Each
+    meeting used to resolve a schema, and one resolution of a
+    ``round_sig_figs`` comparison costs about 15 ms, so a four-step chain on one
+    took 34 s to build. The answer is kept, keyed by the
+    expression's serialized form and its root columns' dtypes off the
+    parent's cached schema. An expression reading a column that schema does
+    not hold -- a hidden struct, a plugin needing real context -- is probed
+    every time, as before, and so is a probe that fails.
+    """
+    key = _dtype_cache_key(parent, expr)
+    if key is not None and key in _DTYPE_CACHE:
+        return _DTYPE_CACHE[key]
+    dtype = _probe_expr_output_dtype(parent, expr)
+    if key is not None and dtype is not None:
+        if len(_DTYPE_CACHE) >= _DTYPE_CACHE_LIMIT:
+            _DTYPE_CACHE.clear()
+        _DTYPE_CACHE[key] = dtype
+    return dtype
+
+
+def _dtype_cache_key(parent: object | None, expr: pl.Expr) -> _DtypeKey | None:
+    """Return the key one expression's dtype is kept under, or ``None`` to probe."""
+    schema = getattr(parent, "_schema", None)
+    if schema is None or vars(parent).get("_schema_unresolved", False):
+        return None
+    try:
+        roots = dict.fromkeys(expr.meta.root_names())
+        if any(name not in schema for name in roots):
+            return None
+        serialized = expr.meta.serialize(format="binary")
+    except Exception as error:  # noqa: BLE001 -- unkeyable is probed, as before
+        logger.trace("Dtype cache key unavailable; probing: {}", error)
+        return None
+    digest = hashlib.blake2b(serialized, digest_size=16).digest()
+    return digest, tuple((name, schema[name]) for name in roots)
+
+
+def _probe_expr_output_dtype(
     parent: object | None, expr: pl.Expr
 ) -> pl.DataType | None:
     """Resolve an expression's output dtype as cheaply as possible.
@@ -202,39 +273,49 @@ def _resolve_expr_output_dtype(
                 "Schema-only dtype probe failed; using the full plan: {}", error
             )
     try:
-        probed = _with_unmaterialised_rollforwards(parent, df, expr)
+        probed = _with_unmaterialised_structs(parent, df, expr)
         return probed.select(expr.alias("_t")).collect_schema().get("_t")
     except Exception:  # noqa: BLE001
         return None
 
 
-def _with_unmaterialised_rollforwards(
+def _with_unmaterialised_structs(
     parent: object | None, df: pl.LazyFrame, expr: pl.Expr
 ) -> pl.LazyFrame:
-    """Return ``df`` with any rollforward struct ``expr`` reads added, for typing.
+    """Return ``df`` with any hidden struct ``expr`` reads added, for typing.
 
     ``compiled.expr_for("av")`` reads the hidden struct column its kernel
-    writes, and the frame adds that column only when the read is assigned.
+    writes, and a read of a state graph's lives reads a hidden column its
+    fold writes. The frame adds either only when the read is assigned.
     Before then the read could not be typed, so a method chained on it --
     ``expr_for("av").list.get(-1)`` -- found no period axis. Typing it
     against the plan with the struct added answers what the assignment
-    would; the frame's own plan is not touched.
+    would; the frame's own plan is not touched. A rollforward's struct is
+    added as its kernel's call, and a fold's column as a null of its filed
+    type, which does not depend on its values.
     """
     from gaspatchio.rollforward import _registry  # noqa: PLC0415 -- import cycle
 
-    if not _registry.has_entries():
+    rollforwards = _registry.has_entries()
+    if not (rollforwards or _STRUCT_TYPES):
         return df
     schema = getattr(parent, "_schema", None) or {}
-    missing = [
-        name
-        for name in expr.meta.root_names()
-        if name.startswith(_registry.HIDDEN_PREFIX) and name not in schema
+    # A root an expression reads twice is one column to add.
+    roots = dict.fromkeys(expr.meta.root_names())
+    missing = [name for name in roots if name not in schema]
+    added = [
+        *(
+            _registry.plugin_expr_for(name).alias(name)
+            for name in missing
+            if rollforwards and name.startswith(_registry.HIDDEN_PREFIX)
+        ),
+        *(
+            pl.lit(None, dtype=_STRUCT_TYPES[name]).alias(name)
+            for name in missing
+            if name in _STRUCT_TYPES
+        ),
     ]
-    if not missing:
-        return df
-    return df.with_columns(
-        *(_registry.plugin_expr_for(name).alias(name) for name in missing)
-    )
+    return df.with_columns(*added) if added else df
 
 
 def _shape_from_expr_dtype(parent: object | None, expr: pl.Expr) -> Shape:

@@ -146,7 +146,7 @@ class ScenarioRunExport:
             against every scenario, run once. It carries the calculation
             log the artifact is folded out of.
         values: That frame collected. The artifact's samples are read off
-            it, and ``--output-file`` writes it.
+            it, and ``-o`` writes it.
         folds: The plan's own per-scenario totals, one axis entry per fold
             and cut, keyed the way a portfolio fold's entries are.
         audit_path: The run's own ``*.audit.json``, which the artifact
@@ -280,7 +280,7 @@ def run_the_plan(  # noqa: PLR0913 — one parameter per thing the run or a sent
         period: The projection period the document is pinned to, or None.
         versions: What the run's own record states about the library, as
             :meth:`ScenarioRun.run` takes it: the document's own setting,
-            so ``calc-graph --no-versions`` withholds them in both of the
+            so ``audit export --no-versions`` withholds them in both of the
             run's records.
 
     Returns:

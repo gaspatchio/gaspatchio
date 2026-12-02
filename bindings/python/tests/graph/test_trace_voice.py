@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 import pytest
 
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, _shape
 from gaspatchio._semantic.ir import Call, walk
 from gaspatchio.curves import Curve
 from gaspatchio.frame.graph.graph_builder import fold
@@ -43,6 +43,8 @@ from gaspatchio.frame.graph.trace_voice import (
     SPOKEN_BY_SUBSTITUTION,
     sentence_for,
 )
+from gaspatchio.frame.lowering import artefacts
+from gaspatchio.frame.lowering.state_graph_spec import STATE_GRAPH_PREFIX
 from gaspatchio.rollforward._compile import compile_rollforward
 from gaspatchio.schedule import Schedule
 
@@ -417,6 +419,28 @@ def _a_model_of_a_survival_curve() -> ActuarialFrame:
     return frame.finance.discount_factor("combined_decrement", "month", "v_t")
 
 
+def _a_model_valuing_a_state_graph() -> ActuarialFrame:
+    """Return a product of three states, read for its lives, cash and reserve."""
+    from gaspatchio.multistate import StateGraph
+
+    frame = ActuarialFrame(
+        {"policy_id": [1], "inception": [0.125], "death": [0.0625], "benefit": [100.0]}
+    )
+    frame = frame.projection.set(
+        start_date=datetime.date(2025, 1, 31), n_periods=3, frequency="monthly"
+    )
+    g = StateGraph("income_protection", states=["active", "disabled", "dead"])
+    g.probability("active", "disabled", frame.inception)
+    g.probability("active", "dead", frame.death)
+    g.probability("disabled", "dead", 0.25)
+    g.pays(frame.benefit, while_in="disabled", timing="end_of_period", name="benefit")
+    frame.on_claim = g.occupancy(frame, state="disabled")
+    frame.benefit_paid = g.cashflow(frame, "benefit")
+    frame.dlr = g.held_reserve(frame, state="disabled", discount=0.04)
+    frame.value_at_start = g.reserve(frame, given="active", discount=0.04)
+    return frame
+
+
 # Every model above, and the operations each of them reaches. A sentence is
 # only in this file if a model here produced it.
 _WORKED_MODELS = (
@@ -432,15 +456,34 @@ _WORKED_MODELS = (
     _a_model_joining_a_second_table,
     _a_model_of_a_survival_curve,
     _a_model_reading_a_fixed_width_array,
+    _a_model_valuing_a_state_graph,
 )
 
 
 def _spoken() -> dict[str, str]:
-    """Return every sentence the worked models above produce, by identifier."""
+    """Return every sentence the worked models above produce, by identifier.
+
+    The table is built while the module is collected, before any test runs,
+    so the product the state-graph model values is taken off the process's
+    registries again once its sentences are read: left filed, every test
+    collected after this one would run in a process that has valued one.
+    """
+    graphs = dict(artefacts._STATE_GRAPHS)  # noqa: SLF001
+    folds = dict(artefacts._STATE_GRAPH_FOLDS)  # noqa: SLF001
+    struct_types = set(_shape._STRUCT_TYPES)  # noqa: SLF001
     spoken: dict[str, str] = {}
-    for build in _WORKED_MODELS:
-        for identifier, sentence in _voice_of(build()):
-            spoken.setdefault(identifier, sentence)
+    try:
+        for build in _WORKED_MODELS:
+            for identifier, sentence in _voice_of(build()):
+                spoken.setdefault(identifier, sentence)
+    finally:
+        artefacts._STATE_GRAPHS.clear()  # noqa: SLF001
+        artefacts._STATE_GRAPHS.update(graphs)  # noqa: SLF001
+        artefacts._STATE_GRAPH_FOLDS.clear()  # noqa: SLF001
+        artefacts._STATE_GRAPH_FOLDS.update(folds)  # noqa: SLF001
+        for name in set(_shape._STRUCT_TYPES) - struct_types:  # noqa: SLF001
+            if name.startswith(STATE_GRAPH_PREFIX):
+                del _shape._STRUCT_TYPES[name]  # noqa: SLF001
     return spoken
 
 
@@ -718,6 +761,21 @@ _EXPECTED: dict[str, str] = {
     ),
     "sign": ("which way rate points: minus one, zero, or one"),
     "sqrt": ("the square root of age"),
+    "state_graph": (
+        "one whole state graph (sha256:<digest>) -- the product every line valuing it folds"  # noqa: E501
+    ),
+    "state_graph.cashflow": (
+        "the cash of the stream benefit at a unit amount for each period of the projection, every life starting in active, folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501
+    ),
+    "state_graph.held": (
+        "the reserve held in disabled at each boundary of the projection for the stream benefit at a unit amount, every life starting in active, discounted and folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501
+    ),
+    "state_graph.occupancy": (
+        "the expected lives in disabled at each boundary of the projection, every life starting in active, folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501
+    ),
+    "state_graph.value0": (
+        "the value at the projection's start of the stream benefit at a unit amount, per life starting in active, discounted and folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501
+    ),
     "str.to_date": (
         "entry read as a calendar date under the format %Y/%m/%d, refusing a string the format does not fit"  # noqa: E501
     ),

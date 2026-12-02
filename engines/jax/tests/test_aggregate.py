@@ -1003,7 +1003,7 @@ def test_a_batch_is_a_positive_number_of_policies() -> None:
 def test_the_file_door_writes_the_engine_s_totals_and_what_produced_them(
     tmp_path: Path,
 ) -> None:
-    """``gspio run-artifact --aggregate`` in a fresh process, end to end."""
+    """``gspio audit run --aggregate`` in a fresh process, end to end."""
     spec = [
         {"alias": "bel", "kind": "Sum", "column": "pv_net_cf"},
         {"alias": "net_cf", "kind": "PeriodSum", "column": "net_cf"},
@@ -1020,14 +1020,15 @@ def test_the_file_door_writes_the_engine_s_totals_and_what_produced_them(
     finished = subprocess.run(  # noqa: S603 -- this project's own venv and fixtures
         [
             str(GSPIO),
-            "run-artifact",
+            "audit",
+            "run",
             str(MODELS / "level-4.artifact.json"),
             str(MODELS / "level-4.book.parquet"),
             "--engine",
             "jax",
             "--aggregate",
             str(written),
-            "--results",
+            "--output",
             str(out),
         ],
         capture_output=True,

@@ -1,0 +1,108 @@
+{
+ "about": "The model of 28, with the book's totals added. The source's total at the start is 105 and the model's is 100, so a total value is over (N8, and N9 on its sum); the aggregate's sum is over too (N10). N10 decides the first line, by the order N10, N8, N9.",
+ "design_row": "added for the grade; not a row of the design's table",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "3 of 3 policies",
+  "on 3 of 3 policies",
+  "within 1%",
+  "25.1%"
+ ],
+ "report_has": [],
+ "finding": "N10",
+ "required": [
+  "N10",
+  "N8"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4"
+ ],
+ "also": [
+  "N5",
+  "N9"
+ ],
+ "names": [],
+ "counts": {
+  "N5": 1200,
+  "N8": 1,
+  "N9": 1,
+  "N10": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "25.1%",
+  "deciding": "N10",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N5",
+   "N8",
+   "N9",
+   "N10"
+  ],
+  "match_share": 0.25124688279301743,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 1203,
+   "match": 403,
+   "within_tolerance": 800,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 401
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": [
+    "slow_transfer"
+   ]
+  },
+  "variables": {
+   "compared": [
+    "slow_transfer"
+   ],
+   "produced": [
+    "slow_transfer"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": false,
+  "totals": {
+   "compared": 401,
+   "match": 0,
+   "within_tolerance": 400,
+   "over_tolerance": 1,
+   "of_which_missing": 0,
+   "values_over": [
+    [
+     "slow_transfer",
+     0
+    ]
+   ],
+   "sums_over": [
+    "slow_transfer"
+   ]
+  }
+ }
+}

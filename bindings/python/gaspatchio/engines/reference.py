@@ -13,14 +13,14 @@ a hidden name, which is how an export says what a column held before it was
 written over -- and this module is where that machinery is read out under
 node ids.
 
-**Test tooling and the commands, never an engine.** ``gspio run-model
+**Test tooling and the commands, never an engine.** ``gspio run
 --every-node`` writes this; the agreement runs compare against it. An engine
 reads the artifact and nothing else, which is the whole claim a second
 implementation makes, and an engine that reached in here for a value would
 be reading the producer's answer rather than computing its own.
 
-**A modeller's results file keeps the modeller's names.** ``gspio run-model
---results`` and ``gspio calc-graph --results`` write the finished frame under
+**A modeller's results file keeps the modeller's names.** ``gspio run
+-o`` and ``gspio audit export --results`` write the finished frame under
 the columns the model wrote, and :func:`_final_schema_manifest` says what those
 columns are and what produced them. It is the reference's final-schema scope
 without the renaming: the node ids live in the manifest, not in the file.
@@ -188,7 +188,7 @@ def _final_schema_manifest(
     book it ran over and the versions that produced it -- and, for each node
     the model's final schema holds, the column carrying it and the type the
     node declares. The file keeps the modeller's own column names; the node
-    ids are in the manifest, which is what lets ``gspio compare`` read it
+    ids are in the manifest, which is what lets ``gspio audit compare`` read it
     beside an engine's results of the same model.
 
     The fingerprint and the digest are read off one values-free export
@@ -197,7 +197,7 @@ def _final_schema_manifest(
     that audit file reuses the book's digest rather than taking it twice. A
     column whose type is named only from its values -- an unsigned 64-bit
     integer is an i64 exactly where every value fits one -- is named from the
-    values ``written`` holds, as ``calc-graph`` names it in its audit file.
+    values ``written`` holds, as ``audit export`` names it in its audit file.
 
     Args:
         exporter: The exporter over the frame the run finished on, holding the
@@ -265,7 +265,7 @@ def _the_audit_document(
     Values-free first: it is the cheap reading, and for nearly every model the
     one the audit file's fingerprint and book come to as well. A type named
     only from its values sends the reading to the values the run wrote, the
-    route ``calc-graph`` takes, and the refusal met without them is handed
+    route ``audit export`` takes, and the refusal met without them is handed
     back beside the document: where the book cannot be digested either, its
     next move is the one the reader needs.
 

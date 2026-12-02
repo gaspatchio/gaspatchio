@@ -488,8 +488,8 @@ def test_diff_says_the_formulas_held_and_names_the_data_that_moved(
     before = _written(tmp_path, "q1.json", _document(_lookup_model()))
     after = _written(tmp_path, "q2.json", _document(_lookup_model(bump=0.0001)))
 
-    said = runner.invoke(app, ["diff", str(before), str(after)])
-    stored = runner.invoke(app, ["diff", str(before), str(after), "--json"])
+    said = runner.invoke(app, ["audit", "diff", str(before), str(after)])
+    stored = runner.invoke(app, ["audit", "diff", str(before), str(after), "--json"])
 
     assert said.exit_code == 1
     assert (
@@ -510,7 +510,7 @@ def test_diff_says_a_formula_changed(tmp_path: Path) -> None:
         tmp_path, "q2.json", _document(_lookup_model(bump=0.0001, factor=1.1))
     )
 
-    said = runner.invoke(app, ["diff", str(before), str(after)])
+    said = runner.invoke(app, ["audit", "diff", str(before), str(after)])
 
     assert said.exit_code == 1
     assert "formulas changed (formulas_fingerprint differs)" in said.output
@@ -526,7 +526,7 @@ def test_diff_says_nothing_new_about_a_document_without_the_figure(
     before = _written(tmp_path, "q1.json", older)
     after = _written(tmp_path, "q2.json", _document(_lookup_model(bump=0.0001)))
 
-    said = runner.invoke(app, ["diff", str(before), str(after)])
+    said = runner.invoke(app, ["audit", "diff", str(before), str(after)])
     report = diff_artifacts(older, json.loads(after.read_text("utf-8")))
 
     assert said.exit_code == 1

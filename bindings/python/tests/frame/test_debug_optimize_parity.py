@@ -94,7 +94,7 @@ def test_error_boundary_diagnosis_replays_from_pre_op_baseline():
 
 
 def test_the_log_still_records_operations_under_tracing():
-    # The log is record-only, but it must still record — calc-graph
+    # The log is record-only, but it must still record — audit export
     # display and query-plan logging depend on it.
     af = _frame()
     af._traced_run = True
@@ -125,7 +125,7 @@ def test_cli_debug_and_optimize_modes_give_the_same_quotients(tmp_path):
     (``af.coi_rate_unit = 1000.0``) reached the float kernel that multiplies by
     the divisor's reciprocal -- 1.892 / 1000 read 0.001892 under debug and
     0.0018919999999999998 under optimize -- so the default mode of
-    ``gspio run-model`` disagreed with production in the last place, and every
+    ``gspio run`` disagreed with production in the last place, and every
     COI charge downstream of it. A per-policy column over a number
     (``af.annual_rate / 12``, ``af.face / af.coi_rate_unit``) met the same
     kernel the same way.
@@ -153,7 +153,7 @@ def test_cli_debug_and_optimize_modes_give_the_same_quotients(tmp_path):
         result = runner.invoke(
             app,
             [
-                "run-model",
+                "run",
                 str(model_path),
                 str(data_path),
                 "-o",

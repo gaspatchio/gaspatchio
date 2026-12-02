@@ -4,7 +4,7 @@ Four runnable scripts that exercise the memory-bounded scale runners
 (`run_aggregated`, `run_to_parquet`) and double as a reference vocabulary
 for LLMs writing portfolio-scale jobs against this API.
 
-For small portfolios and interactive development, `gspio run-model` and
+For small portfolios and interactive development, `gspio run` and
 `af.collect()` materialise the full result into memory — the right tool when
 you want to inspect every column. At portfolio scale (tens of thousands of
 policies and up) that OOMs. These runners slice `model_points` into batches,

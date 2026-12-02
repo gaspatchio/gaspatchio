@@ -53,7 +53,7 @@ class TestDocsCommand:
 
     @patch("gaspatchio.cli.KnowledgeAPIClient")
     def test_docs_returns_json(self, mock_client_class):
-        """Docs command returns JSON output."""
+        """Docs command prints one JSON document under --json."""
         mock_client = MagicMock()
         mock_client.search_docs.return_value = DocsSearchResponse(
             results=[
@@ -73,7 +73,7 @@ class TestDocsCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "cumulative survival"])
+        result = runner.invoke(app, ["docs", "--json", "cumulative survival"])
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -93,7 +93,7 @@ class TestDocsCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "test", "-n", "15"])
+        result = runner.invoke(app, ["docs", "--json", "test", "-n", "15"])
 
         assert result.exit_code == 0
         mock_client.search_docs.assert_called_once_with(
@@ -116,7 +116,9 @@ class TestDocsCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "previous_period", "-s", "keyword"])
+        result = runner.invoke(
+            app, ["docs", "--json", "previous_period", "-s", "keyword"]
+        )
 
         assert result.exit_code == 0
         mock_client.search_docs.assert_called_once_with(
@@ -140,7 +142,7 @@ class TestDocsCommand:
         mock_client_class.return_value = mock_client
 
         result = runner.invoke(
-            app, ["docs", "cumulative survival", "-t", "code_example"]
+            app, ["docs", "--json", "cumulative survival", "-t", "code_example"]
         )
 
         assert result.exit_code == 0
@@ -174,7 +176,9 @@ class TestDocsCommand:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "how to calculate survival", "--answer"])
+        result = runner.invoke(
+            app, ["docs", "--json", "how to calculate survival", "--answer"]
+        )
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -195,9 +199,9 @@ class TestDocsCommand:
         mock_client.search_docs.side_effect = APIConnectionError("API unavailable")
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "test"])
+        result = runner.invoke(app, ["docs", "--json", "test"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == 2
         assert "API unavailable" in result.output
 
 
@@ -236,7 +240,7 @@ class TestDocsPayloadTrimming:
         mock_client.search_docs.return_value = self._mock_response([self._hit(page)])
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "rollforward state recursion"])
+        result = runner.invoke(app, ["docs", "--json", "rollforward state recursion"])
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -255,7 +259,9 @@ class TestDocsPayloadTrimming:
         mock_client.search_docs.return_value = self._mock_response([self._hit(page)])
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "rollforward", "--max-chars", "0"])
+        result = runner.invoke(
+            app, ["docs", "--json", "rollforward", "--max-chars", "0"]
+        )
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -271,7 +277,7 @@ class TestDocsPayloadTrimming:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "previous_period"])
+        result = runner.invoke(app, ["docs", "--json", "previous_period"])
 
         assert result.exit_code == 0
         output = json.loads(result.output)
@@ -321,7 +327,7 @@ class TestDocsAnswerFallback:
         mock_client.search_docs.return_value = self._search_response()
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "ActuarialFrame", "--answer"])
+        result = runner.invoke(app, ["docs", "--json", "ActuarialFrame", "--answer"])
 
         assert result.exit_code == 0
         output = json.loads(result.stdout)
@@ -343,7 +349,7 @@ class TestDocsAnswerFallback:
         mock_client.search_docs.return_value = self._search_response()
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "ActuarialFrame", "--answer"])
+        result = runner.invoke(app, ["docs", "--json", "ActuarialFrame", "--answer"])
 
         assert result.exit_code == 0
         assert json.loads(result.stdout)["results"]
@@ -357,9 +363,9 @@ class TestDocsAnswerFallback:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "ActuarialFrame", "--answer"])
+        result = runner.invoke(app, ["docs", "--json", "ActuarialFrame", "--answer"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == 2
         mock_client.search_docs.assert_not_called()
 
     @patch("gaspatchio.cli.KnowledgeAPIClient")
@@ -381,9 +387,9 @@ class TestDocsAnswerFallback:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "ActuarialFrame", "--answer"])
+        result = runner.invoke(app, ["docs", "--json", "ActuarialFrame", "--answer"])
 
-        assert result.exit_code == 1
+        assert result.exit_code == 2
         assert "Search still works" not in result.stderr
 
 
@@ -401,8 +407,10 @@ class TestDocsVersion:
         )
         mock_client_class.return_value = mock_client
 
-        runner.invoke(app, ["docs", "q", "--docs-version", "0.9.0"])
-        runner.invoke(app, ["docs", "q", "--answer", "--docs-version", "0.9.0"])
+        runner.invoke(app, ["docs", "--json", "q", "--docs-version", "0.9.0"])
+        runner.invoke(
+            app, ["docs", "--json", "q", "--answer", "--docs-version", "0.9.0"]
+        )
 
         assert mock_client.search_docs.call_args.kwargs["version"] == "0.9.0"
         assert mock_client.answer_docs.call_args.kwargs["version"] == "0.9.0"
@@ -424,7 +432,7 @@ class TestDocsVersion:
         )
         mock_client_class.return_value = mock_client
 
-        result = runner.invoke(app, ["docs", "q"])
+        result = runner.invoke(app, ["docs", "--json", "q"])
 
         assert result.exit_code == 0
         output = json.loads(result.stdout)

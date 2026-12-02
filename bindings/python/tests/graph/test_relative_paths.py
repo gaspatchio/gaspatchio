@@ -72,7 +72,15 @@ def _exported(model_path: Path, points_path: Path, *options: str) -> dict[str, A
     out = model_path.parent / "graph.json"
     result = runner.invoke(
         app,
-        ["calc-graph", str(model_path), str(points_path), "-o", str(out), *options],
+        [
+            "audit",
+            "export",
+            str(model_path),
+            str(points_path),
+            "-o",
+            str(out),
+            *options,
+        ],
     )
     assert result.exit_code == 0, result.output
     return cast("dict[str, Any]", json.loads(out.read_text()))
@@ -234,7 +242,7 @@ def test_a_results_file_outside_the_root_is_written_with_dot_dot_segments(
     document = _exported(
         tmp_path / "project" / "model.py",
         tmp_path / "project" / "points.parquet",
-        "--output-file",
+        "--results",
         str(results),
     )
 

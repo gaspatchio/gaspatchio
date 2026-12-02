@@ -9,11 +9,11 @@
       "omitted": "withheld"
     }
   },
-  "created_at": "2026-10-31T12:02:09Z",
+  "created_at": "2026-11-18T13:55:20Z",
   "model": {
     "label": null,
     "source_path": "02_multistate_ratchet.py",
-    "source_sha": "sha256:5921572f62f8a14070adf25db2dc62b0fa8148b49f52c8fa853300a145c338e5",
+    "source_sha": "sha256:c306cc65a828c35153575b3c50a6845ec15c4e6fb59e7e62b822fb29f34ef81d",
     "modules": [],
     "git": null,
     "model_points": {
@@ -34,8 +34,7 @@
     "digest": "sha256:285be10ec94bd974673569973477c8c60aaf51d36e096ea98bcba31e562644b3"
   },
   "facets_used": [
-    "gaspatchio_column_transformation",
-    "gaspatchio_rollforward_ir"
+    "gaspatchio_column_transformation"
   ],
   "facets_required": [],
   "nodes": [
@@ -819,6 +818,78 @@
           "reads_running_balance": true
         }
       ],
+      "rollforward": {
+        "points": [
+          "bop",
+          "eop"
+        ],
+        "states": [
+          {
+            "name": "fund",
+            "init": {
+              "op": "col",
+              "name": "fund_init"
+            }
+          },
+          {
+            "name": "gmdb",
+            "init": {
+              "op": "col",
+              "name": "gmdb_init"
+            }
+          }
+        ],
+        "increments": [
+          {
+            "label": "fund_growth",
+            "operation": "Grow",
+            "target": "fund@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "col",
+                "name": "rate"
+              },
+              {
+                "op": "state",
+                "name": "fund@eop"
+              }
+            ],
+            "settings": {
+              "round_charge": null
+            }
+          },
+          {
+            "label": "GMDB_ratchet",
+            "operation": "Ratchet",
+            "target": "gmdb@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "state",
+                "name": "fund@eop"
+              },
+              {
+                "op": "col",
+                "name": "anniv"
+              },
+              {
+                "op": "state",
+                "name": "gmdb@eop"
+              }
+            ],
+            "settings": {}
+          }
+        ],
+        "track_increments": false,
+        "lapse_when_all_non_positive": [],
+        "contract_boundary": null,
+        "engine_binding": "portable",
+        "batch_axes": [
+          "policy"
+        ],
+        "schedule": "sha256:c6904608c8c948b19fd131ac5e33f2824cb1f834b102810a2fe39b4ad4608d15"
+      },
       "movements": {
         "fund_growth": [
           800.0,
@@ -1305,9 +1376,9 @@
   "sources": [
     {
       "path": "02_multistate_ratchet.py",
-      "fingerprint": "sha256:5921572f62f8a14070adf25db2dc62b0fa8148b49f52c8fa853300a145c338e5",
+      "fingerprint": "sha256:c306cc65a828c35153575b3c50a6845ec15c4e6fb59e7e62b822fb29f34ef81d",
       "payload": {
-        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n\n\"\"\"Multi-state GMDB ratchet (Bauer/Kling/Russ 2008).\n\nA GMxB rider attaches a guaranteed minimum benefit to a separate-account\nvariable annuity. The benefit base ratchets to the fund's high-water\nmark on each policy anniversary:\n\n    fund_eop  = fund_bop * (1 + return)\n    gmdb_eop  = max(gmdb_bop, fund_eop)   if anniversary\n              = gmdb_bop                  otherwise\n\nThis uses a *cross-state read*: GMDB's transition reads the fund's\neop value within the same period via ``pl.col(\"fund@eop\")``. The\nkernel resolves that against the live state vector \u2014 no precomputed\ninput column required.\n\n**A ratchet is the movement schedule's sharpest row.** It moves the\nbenefit base on the anniversary and by nothing at all in between, so\nthe exported waterfall reads 0.00 for eleven months, the step-up at\nmonth twelve, and 0.00 again \u2014 the step is quoted from the run rather\nthan worked out by whoever is reading it, and the eleven zeros are a\nstatement that nothing happened rather than an absence of one.\n\n``main(af)`` takes the frame ``gspio`` builds from\n``02_model_points.parquet``, so the same two states run under the CLI \u2014\u2014\n``gspio calc-graph 02_multistate_ratchet.py 02_model_points.parquet`` \u2014\u2014\nand the artifact carries what each step moved. The anniversary mask\nrides the points beside the fund, exactly as it rode the frame the\nscript used to build for itself.\n\nReference: Bauer, Kling, Russ (2008), \"A Universal Pricing Framework\nfor Guaranteed Minimum Benefits in Variable Annuities\", *ASTIN\nBulletin* 38(2).\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import date\nfrom pathlib import Path\n\nimport polars as pl\n\nfrom gaspatchio import ActuarialFrame, compile_rollforward\n\nN_PERIODS = 60  # five years monthly\n\nMODEL_POINTS = Path(__file__).with_name(\"02_model_points.parquet\")\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Grow the fund, and ratchet the benefit base to it at each anniversary.\"\"\"\n    af = af.projection.set(\n        start_date=date(2025, 1, 31),\n        n_periods=N_PERIODS,\n        frequency=\"monthly\",\n    )\n\n    b = af.projection.rollforward(\n        states={\n            \"fund\": af[\"fund_init\"],\n            \"gmdb\": af[\"gmdb_init\"],\n        },\n    )\n    b[\"fund\"].grow(af[\"rate\"], label=\"fund_growth\")\n    b[\"gmdb\"].ratchet(\n        to=pl.col(\"fund@eop\"),\n        when=af[\"anniv\"],\n        label=\"GMDB_ratchet\",\n    )\n\n    compiled = compile_rollforward(b)\n    # Both states read from ONE shared kernel call \u2014 the frame materialises\n    # the rollforward struct once and each line extracts its field.\n    af.fund = compiled.expr_for(\"fund\")\n    af.gmdb = compiled.expr_for(\"gmdb\")\n    return af\n\n\ndef demo() -> None:\n    \"\"\"Run the model over the shipped points and check the ratchet by hand.\"\"\"\n    out = main(ActuarialFrame(pl.read_parquet(MODEL_POINTS))).collect()\n    fund = out.get_column(\"fund\").to_list()[0]\n    gmdb = out.get_column(\"gmdb\").to_list()[0]\n    initial = out.get_column(\"fund_init\").to_list()[0]\n    fund_return = out.get_column(\"rate\").to_list()[0][0]\n    anniv_mask = out.get_column(\"anniv\").to_list()[0]\n\n    # Fund grows geometrically at the monthly rate.\n    for t in range(N_PERIODS):\n        expected = initial * (1 + fund_return) ** (t + 1)\n        assert abs(fund[t] - expected) < 1e-6, f\"t={t}: fund {fund[t]} vs {expected}\"\n\n    # GMDB ratchets at every anniversary; flat between.\n    last_anniv_idx = -1\n    opening = out.get_column(\"gmdb_init\").to_list()[0]\n    for t in range(N_PERIODS):\n        if anniv_mask[t]:\n            last_anniv_idx = t\n            assert abs(gmdb[t] - fund[t]) < 1e-6, (\n                f\"t={t} (anniv): gmdb {gmdb[t]} should equal fund {fund[t]}\"\n            )\n        elif last_anniv_idx >= 0:\n            assert abs(gmdb[t] - fund[last_anniv_idx]) < 1e-6, (\n                f\"t={t}: gmdb {gmdb[t]} should hold {fund[last_anniv_idx]}\"\n            )\n        else:\n            assert abs(gmdb[t] - opening) < 1e-6\n\n    print(\"GMDB ratchet (Bauer/Kling/Russ 2008)\")\n    print(f\"  Initial fund:       {initial:>12,.2f}\")\n    print(f\"  Monthly return:     {fund_return:>12.4%}\")\n    print(f\"  Terminal fund:      {fund[-1]:>12,.2f}\")\n    print(f\"  Terminal GMDB:      {gmdb[-1]:>12,.2f}\")\n    print(\"  GMDB at anniversaries (months 12, 24, 36, 48, 60):\")\n    for t in range(11, N_PERIODS, 12):\n        print(f\"    month {t + 1:>2}: fund={fund[t]:>12,.2f}  gmdb={gmdb[t]:>12,.2f}\")\n\n\nif __name__ == \"__main__\":\n    demo()\n"
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n\n\"\"\"Multi-state GMDB ratchet (Bauer/Kling/Russ 2008).\n\nA GMxB rider attaches a guaranteed minimum benefit to a separate-account\nvariable annuity. The benefit base ratchets to the fund's high-water\nmark on each policy anniversary:\n\n    fund_eop  = fund_bop * (1 + return)\n    gmdb_eop  = max(gmdb_bop, fund_eop)   if anniversary\n              = gmdb_bop                  otherwise\n\nThis uses a *cross-state read*: GMDB's transition reads the fund's\neop value within the same period via ``pl.col(\"fund@eop\")``. The\nkernel resolves that against the live state vector \u2014 no precomputed\ninput column required.\n\n**A ratchet is the movement schedule's sharpest row.** It moves the\nbenefit base on the anniversary and by nothing at all in between, so\nthe exported waterfall reads 0.00 for eleven months, the step-up at\nmonth twelve, and 0.00 again \u2014 the step is quoted from the run rather\nthan worked out by whoever is reading it, and the eleven zeros are a\nstatement that nothing happened rather than an absence of one.\n\n``main(af)`` takes the frame ``gspio`` builds from\n``02_model_points.parquet``, so the same two states run under the CLI \u2014\u2014\n``gspio audit export 02_multistate_ratchet.py 02_model_points.parquet`` \u2014\u2014\nand the artifact carries what each step moved. The anniversary mask\nrides the points beside the fund, exactly as it rode the frame the\nscript used to build for itself.\n\nReference: Bauer, Kling, Russ (2008), \"A Universal Pricing Framework\nfor Guaranteed Minimum Benefits in Variable Annuities\", *ASTIN\nBulletin* 38(2).\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import date\nfrom pathlib import Path\n\nimport polars as pl\n\nfrom gaspatchio import ActuarialFrame, compile_rollforward\n\nN_PERIODS = 60  # five years monthly\n\nMODEL_POINTS = Path(__file__).with_name(\"02_model_points.parquet\")\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Grow the fund, and ratchet the benefit base to it at each anniversary.\"\"\"\n    af = af.projection.set(\n        start_date=date(2025, 1, 31),\n        n_periods=N_PERIODS,\n        frequency=\"monthly\",\n    )\n\n    b = af.projection.rollforward(\n        states={\n            \"fund\": af[\"fund_init\"],\n            \"gmdb\": af[\"gmdb_init\"],\n        },\n    )\n    b[\"fund\"].grow(af[\"rate\"], label=\"fund_growth\")\n    b[\"gmdb\"].ratchet(\n        to=pl.col(\"fund@eop\"),\n        when=af[\"anniv\"],\n        label=\"GMDB_ratchet\",\n    )\n\n    compiled = compile_rollforward(b)\n    # Both states read from ONE shared kernel call \u2014 the frame materialises\n    # the rollforward struct once and each line extracts its field.\n    af.fund = compiled.expr_for(\"fund\")\n    af.gmdb = compiled.expr_for(\"gmdb\")\n    return af\n\n\ndef demo() -> None:\n    \"\"\"Run the model over the shipped points and check the ratchet by hand.\"\"\"\n    out = main(ActuarialFrame(pl.read_parquet(MODEL_POINTS))).collect()\n    fund = out.get_column(\"fund\").to_list()[0]\n    gmdb = out.get_column(\"gmdb\").to_list()[0]\n    initial = out.get_column(\"fund_init\").to_list()[0]\n    fund_return = out.get_column(\"rate\").to_list()[0][0]\n    anniv_mask = out.get_column(\"anniv\").to_list()[0]\n\n    # Fund grows geometrically at the monthly rate.\n    for t in range(N_PERIODS):\n        expected = initial * (1 + fund_return) ** (t + 1)\n        assert abs(fund[t] - expected) < 1e-6, f\"t={t}: fund {fund[t]} vs {expected}\"\n\n    # GMDB ratchets at every anniversary; flat between.\n    last_anniv_idx = -1\n    opening = out.get_column(\"gmdb_init\").to_list()[0]\n    for t in range(N_PERIODS):\n        if anniv_mask[t]:\n            last_anniv_idx = t\n            assert abs(gmdb[t] - fund[t]) < 1e-6, (\n                f\"t={t} (anniv): gmdb {gmdb[t]} should equal fund {fund[t]}\"\n            )\n        elif last_anniv_idx >= 0:\n            assert abs(gmdb[t] - fund[last_anniv_idx]) < 1e-6, (\n                f\"t={t}: gmdb {gmdb[t]} should hold {fund[last_anniv_idx]}\"\n            )\n        else:\n            assert abs(gmdb[t] - opening) < 1e-6\n\n    print(\"GMDB ratchet (Bauer/Kling/Russ 2008)\")\n    print(f\"  Initial fund:       {initial:>12,.2f}\")\n    print(f\"  Monthly return:     {fund_return:>12.4%}\")\n    print(f\"  Terminal fund:      {fund[-1]:>12,.2f}\")\n    print(f\"  Terminal GMDB:      {gmdb[-1]:>12,.2f}\")\n    print(\"  GMDB at anniversaries (months 12, 24, 36, 48, 60):\")\n    for t in range(11, N_PERIODS, 12):\n        print(f\"    month {t + 1:>2}: fund={fund[t]:>12,.2f}  gmdb={gmdb[t]:>12,.2f}\")\n\n\nif __name__ == \"__main__\":\n    demo()\n"
       }
     }
   ],
@@ -1326,85 +1397,6 @@
       "why": "row 0 of 2 in 02_model_points.parquet, selected by ':1'"
     }
   ],
-  "facets": {
-    "gaspatchio_rollforward_ir": {
-      "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
-      "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json",
-      "compilations": {
-        "sha256:62e1c633671efd1006686244db029141abf107c3483fe5d68d7fd7ed7c067332": {
-          "points": [
-            "bop",
-            "eop"
-          ],
-          "states": [
-            {
-              "name": "fund",
-              "init": {
-                "op": "col",
-                "name": "fund_init"
-              }
-            },
-            {
-              "name": "gmdb",
-              "init": {
-                "op": "col",
-                "name": "gmdb_init"
-              }
-            }
-          ],
-          "increments": [
-            {
-              "label": "fund_growth",
-              "operation": "Grow",
-              "target": "fund@eop",
-              "reads_running_balance": true,
-              "operands": [
-                {
-                  "op": "col",
-                  "name": "rate"
-                },
-                {
-                  "op": "state",
-                  "name": "fund@eop"
-                }
-              ],
-              "settings": {
-                "round_charge": null
-              }
-            },
-            {
-              "label": "GMDB_ratchet",
-              "operation": "Ratchet",
-              "target": "gmdb@eop",
-              "reads_running_balance": true,
-              "operands": [
-                {
-                  "op": "state",
-                  "name": "fund@eop"
-                },
-                {
-                  "op": "col",
-                  "name": "anniv"
-                },
-                {
-                  "op": "state",
-                  "name": "gmdb@eop"
-                }
-              ],
-              "settings": {}
-            }
-          ],
-          "track_increments": false,
-          "lapse_when_all_non_positive": [],
-          "contract_boundary": null,
-          "engine_binding": "portable",
-          "batch_axes": [
-            "policy"
-          ],
-          "schedule": "sha256:c6904608c8c948b19fd131ac5e33f2824cb1f834b102810a2fe39b4ad4608d15"
-        }
-      }
-    }
-  },
-  "document_digest": "sha256:2304c10fbd6b687146fafb1a70e8f83d59d3b3728f6329519cff3172ab7c256a"
+  "facets": {},
+  "document_digest": "sha256:ba70a7775089c545fe5a8681f2989cb6aa8624164192748b11afe9db4b1213c5"
 }

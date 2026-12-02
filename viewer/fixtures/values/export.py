@@ -7,7 +7,7 @@
 ``before.py`` and ``after.py`` are one model a fee rate apart, run over
 ``before.csv`` and over ``after.csv`` -- a book in which one policy's premium was
 revised, one policy left and one joined. Each version is exported with ``gspio
-calc-graph --results``, and ``gspio diff``'s report over the two, values read
+audit export --results``, and ``gspio audit diff``'s report over the two, values read
 from the two results files, is written beside them. That is the vector both
 readings are held to:
 
@@ -18,7 +18,7 @@ readings are held to:
   committed documents and requires its reading of the one policy they carry to
   be the report's ``values.declared``, line for line.
 
-``values-movement.json`` is the same ``values`` member as ``gspio diff --html``
+``values-movement.json`` is the same ``values`` member as ``gspio audit diff --html``
 carries it into a page, compact, which ``pack.mjs --movement`` packs for the
 end-to-end tests.
 
@@ -61,7 +61,7 @@ PYPROJECT = HERE.parents[2] / "bindings" / "python" / "pyproject.toml"
 # where the document, the results file and the report are kept.
 VERSIONS = ("before", "after")
 REPORT = FIXTURES / "values-report.json"
-# The report's values member as ``gspio diff --html`` carries it into a page:
+# The report's values member as ``gspio audit diff --html`` carries it into a page:
 # compact JSON, which ``pack.mjs --movement values-movement`` packs.
 MOVEMENT = FIXTURES / "values-movement.json"
 
@@ -77,7 +77,7 @@ def results(version: str) -> Path:
 
 
 def export(version: str) -> None:
-    """Run ``gspio calc-graph`` over one version, outside any repository."""
+    """Run ``gspio audit export`` over one version, outside any repository."""
     with tempfile.TemporaryDirectory() as scratch:
         where = Path(scratch)
         shutil.copyfile(HERE / f"{version}.py", where / "model.py")
@@ -87,10 +87,11 @@ def export(version: str) -> None:
                 sys.executable,
                 "-m",
                 "gaspatchio.cli",
-                "calc-graph",
+                "audit",
+                "export",
                 "model.py",
                 "model_points.csv",
-                "--artifact",
+                "--output",
                 "model.audit.json",
                 "--results",
                 "results.parquet",
@@ -106,7 +107,7 @@ def export(version: str) -> None:
 
 
 def report() -> dict[str, object]:
-    """Return ``gspio diff``'s report over the committed vector, values read.
+    """Return ``gspio audit diff``'s report over the committed vector, values read.
 
     The two results files are named relative to this directory, so the paths
     the report records are the same wherever the repository is checked out.

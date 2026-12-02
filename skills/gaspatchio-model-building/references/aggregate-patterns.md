@@ -19,12 +19,15 @@ Standard gaspatchio models have 3 phases. Aggregate models add a 4th:
 
 | Phase | What Happens | Tools |
 |---|---|---|
-| **Phase 1** | Setup: load data, join parameters, create AF | `Table()`, `.collect()`, `.join()` |
+| **Phase 1** | Setup: load data, join parameters, create AF | `Table()`, `af.join()`, close with `af.materialize()` |
 | **Phase 2** | Timeline: `af.projection.set(...)` | `af.projection.set(valuation_date=..., until=..., until_value=..., frequency=...)` |
 | **Phase 3** | Per-entity calculations using AF | Column ops, `accumulate`, `when/then`, `Table.lookup` |
 | **Phase 4** | Aggregate + fund-level outputs | `.collect()` → `group_by().agg()` → fund financials |
 
 **Phase 4 is where `.collect()` is OK again.** The per-entity projection is complete; now you're aggregating results.
+Phase 4 is post-processing of the run's results, and it sits outside the model's record:
+`af.graph` and the audit file describe the frame up to the collect, and nothing computed on
+the collected Polars DataFrame is recorded in them.
 
 ---
 

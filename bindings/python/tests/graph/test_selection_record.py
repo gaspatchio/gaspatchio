@@ -7,7 +7,7 @@
 ``af.filter(...)`` and semi and anti joins used to leave ``graph_fingerprint``,
 ``formulas_fingerprint`` and ``book.digest`` where they were whatever they
 selected, a replay of the executable artifact valued the policies the model
-left out, and ``gspio verify`` agreed with a book in which a policy had
+left out, and ``gspio audit verify`` agreed with a book in which a policy had
 lapsed once the model dropped the status column. Each test here fails on the
 tree before the ruling and passes after it.
 """
@@ -446,7 +446,8 @@ def test_the_sampled_policy_is_still_found_again_after_a_filter(tmp_path: Path) 
         return runner.invoke(
             app,
             [
-                "calc-graph",
+                "audit",
+                "export",
                 str(tmp_path / "model.py"),
                 str(tmp_path / "mp.parquet"),
                 "-o",
@@ -539,7 +540,8 @@ def test_calc_graph_writes_a_model_that_only_selects_with_its_results(
     ran = CliRunner().invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "model.py"),
             str(tmp_path / "mp.parquet"),
             "-o",

@@ -554,3 +554,49 @@ def rollforward_kernel(args: tuple[pl.Expr, ...], kwargs: dict[str, object]) -> 
         kwargs=kwargs,
         is_elementwise=True,
     )
+
+
+def multistate_clock_kernel(
+    args: tuple[pl.Expr, ...], kwargs: dict[str, object]
+) -> pl.Expr:
+    """Build the native state-graph fold from its positional operands.
+
+    The operands are the kernel's, in its order
+    (``core/src/polars_functions/multistate_clock.rs``): each policy's
+    horizon, the seed's count of periods in the state and the discount
+    factors, then the edges' grid lists, the edges' seed-lane lists, the
+    payments' grid lists and the payments' seed-lane lists, each in kwargs
+    order, then the same four groups past a pooled rung, each empty where no
+    check is asked for. The answer is a struct named ``multistate_clock``, one
+    row per policy.
+    """
+    return register_plugin_function(
+        plugin_path=_get_lib(),
+        function_name="multistate_clock",
+        args=list(args),
+        kwargs=kwargs,
+        is_elementwise=True,
+    )
+
+
+def multistate_clock_cells_kernel(
+    args: tuple[pl.Expr, ...], kwargs: dict[str, object]
+) -> pl.Expr:
+    """Build the native state-graph fold that answers with its cells.
+
+    The operands and kwargs are :func:`multistate_clock_kernel`'s, and so
+    are its refusals. The answer is a struct named
+    ``multistate_clock_cells``, one row per policy, of lists of doubles:
+    ``lives__{s}`` per state (that state's grid over ``t = 0 ..= T``,
+    in the grid layout of ``cell_layout`` over ``T + 1`` periods),
+    ``lives__lane`` (the seed lane over ``t = 0 ..= T``, empty when the
+    life starts unclocked), then per payment ``value__{p}__{s}`` per state
+    and ``value__{p}__lane``, laid out the same.
+    """
+    return register_plugin_function(
+        plugin_path=_get_lib(),
+        function_name="multistate_clock_cells",
+        args=list(args),
+        kwargs=kwargs,
+        is_elementwise=True,
+    )

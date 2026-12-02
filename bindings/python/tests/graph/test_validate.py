@@ -35,9 +35,9 @@ engine: which nodes it cannot run, counted rather than described.
 
 Every artifact this package produces is held to all of them, and the four
 files checked in beside this one -- the published corpus, the supervisory
-annex's example, and the two hand-built examples standing behind the payload
-sections nothing emits -- are held to the structural ones. A validator its own
-producer's output fails is a validator nobody runs twice.
+annex's example, and the two examples standing behind the two
+payload sections section 17 reserves -- are held to the structural ones. A
+validator its own producer's output fails is a validator nobody runs twice.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 
 _GOLDENS = Path(__file__).parent / "goldens"
 
-# The two hand-built examples of section 17, the published corpus, the annex
+# The two examples of section 17, the published corpus, the annex
 # example, and one document carrying a policy axis with more than one entry
 # on it. All of them are files a reader of this format will meet, so all of
 # them are held to what a reader is told they can rely on.
@@ -546,13 +546,15 @@ def test_a_freshly_exported_artifact_is_valid() -> None:
 
 @pytest.mark.parametrize("name", _CHECKED_IN)
 def test_every_artifact_checked_in_beside_this_one_is_valid(name: str) -> None:
-    """The corpus and the hand-built examples are held to the same bar.
+    """The corpus and section 17's examples are held to the same bar.
 
-    Two of these carry accounts nothing emits -- a product declared as states,
-    a valuation struck by an inner model -- with null dtype and shape
-    metadata and ids in namespaces this preview has not reserved. Every
-    structural check has to hold for them as they are written, or the sections
-    they stand behind are evidence of nothing.
+    Two of these carry the accounts section 17 reserves -- a product declared
+    as states, a valuation struck by an inner model -- each with a null
+    ``column`` and no dtype or shape of its own: the product's id in the
+    ``state_graph:`` namespace this preview reserves, the inner valuation's in
+    one it has not reserved yet. Every structural check has to hold for them
+    as they are written, or the sections they stand behind are evidence of
+    nothing.
     """
     assert validate_artifact(_load(name)).ok
 
@@ -783,6 +785,33 @@ def test_a_column_sitting_in_a_reserved_namespace_is_an_error() -> None:
     assert "state:" in report.findings[0].message
 
 
+@pytest.mark.parametrize(
+    ("member", "stated"),
+    [("column", "disability_income_3state"), ("version", 1)],
+    ids=["a column", "a version"],
+)
+def test_a_state_graph_node_stating_a_column_is_an_error(
+    member: str, stated: object
+) -> None:
+    """``state_graph:`` is reserved for one product declared as states.
+
+    The example writes its product there with a null column and a
+    null version, and validates whole; the same node stating either is a
+    product read as a column of the model, refused in the namespace's words.
+    """
+    artifact = _the_payload_example("state_graph")
+    assert validate_artifact(artifact).ok
+
+    (product,) = [n for n in artifact["nodes"] if n["kind"] == "state_graph"]
+    product[member] = stated
+    report = validate_artifact(artifact)
+
+    assert not report.ok
+    errors = [f for f in report.findings if f.severity == "error"]
+    assert [f.where for f in errors] == [product["id"]]
+    assert "'state_graph:'" in errors[0].message
+
+
 # --- reads and edges, which are one fact recorded twice -----------------------
 
 
@@ -900,7 +929,7 @@ def test_no_leaf_of_any_kind_may_state_a_tier(
 
 
 def _the_payload_example(kind: str) -> dict[str, Any]:
-    """Return the hand-built example that carries a payload section of ``kind``."""
+    """Return the example that carries a payload section of ``kind``."""
     return _load(f"{kind}_example.json")
 
 
@@ -1210,17 +1239,15 @@ def test_a_facet_announced_and_never_carried_is_an_error() -> None:
 def test_the_facets_this_build_produces_are_the_ones_it_understands() -> None:
     """Requiring what this build writes is not a refusal.
 
-    The executable profile's own rollforward facet is announced in
-    ``facets_used`` and never required; a producer that did require it would
-    still be asking for something this build knows.
+    Every facet this build writes is announced in ``facets_used`` and never
+    required; a producer that did require one would still be asking for
+    something this build knows. A compiled rollforward's machine is not among
+    them: it is its node's own member, so nothing about it is announced.
     """
     artifact = _artifact_for_a_model_that_escalated_to_a_rollforward()
     artifact["facets_required"] = list(artifact["facets_used"])
 
-    assert artifact["facets_used"] == [
-        "gaspatchio_column_transformation",
-        "gaspatchio_rollforward_ir",
-    ]
+    assert artifact["facets_used"] == ["gaspatchio_column_transformation"]
     assert validate_artifact(artifact).ok
 
 
@@ -1548,17 +1575,18 @@ def test_a_payload_left_out_is_a_claim_about_data_held_somewhere_else() -> None:
     )
 
 
-def test_the_hand_built_examples_hold_up_to_the_deep_reading() -> None:
+def test_section_17_s_examples_hold_up_to_the_deep_reading() -> None:
     """Every identity that follows from their records was taken over them.
 
     Section 17's two examples stand behind the *shape* of what a producer
-    would write, and they are written again by
-    ``tests/graph/test_hand_built_goldens.py`` rather than edited: each leaf's
-    digest from its own name and type, every fingerprint folded over what the
-    node reads, the graph's, and the seal. So the deep reading, which takes
-    all of those again, finds nothing to refuse; what it cannot reach -- a
-    computed node's tree, absent from the ``audit`` profile -- it says it read
-    as written rather than passing over it.
+    writes: the state graph's is an emission, written by
+    ``tests/graph/test_state_graph_example.py``, and the nested valuation's is
+    written again by ``tests/graph/test_hand_built_goldens.py`` rather than
+    edited: each leaf's digest from its own name and type, every fingerprint
+    folded over what the node reads, the graph's, and the seal. So the deep
+    reading, which takes all of those again, finds nothing to refuse; what it
+    cannot reach -- a computed node's tree, absent from the ``audit`` profile
+    -- it says it read as written rather than passing over it.
     """
     for name in ("state_graph_example.json", "nested_valuation_example.json"):
         artifact = _load(name)
@@ -2027,7 +2055,7 @@ def test_a_tree_node_carrying_a_key_its_kind_does_not_declare_is_refused(
 def test_the_refusal_names_the_key_because_the_schema_cannot() -> None:
     """``oneOf`` says "not valid under any of the given schemas" and names none.
 
-    That message leaves a producer comparing its document against seven
+    That message leaves a producer comparing its document against nine
     branches by eye. The schema is what refuses; this finding is what says
     why, naming the kind, the key and where in the document it sits.
     """
@@ -2079,7 +2107,7 @@ def test_every_tree_this_producer_writes_still_validates() -> None:
 
 
 def test_the_envelope_and_the_node_record_stay_open() -> None:
-    """The closure is of the seven trees and of nothing above them.
+    """The closure is of the nine trees and of nothing above them.
 
     Section 6's round-trip promise -- a consumer meeting a facet it does not
     know must preserve it unchanged -- rests on that openness, and closing an
@@ -2159,7 +2187,7 @@ def test_a_tree_deeper_than_this_reader_parses_is_a_finding_not_a_traceback() ->
 
     The schema reading holds a tree of any depth (above); recomputing its
     ``local_fingerprint`` parses it back into operations, and past Python's
-    call depth that raised ``RecursionError`` out of ``gspio validate --deep``
+    call depth that raised ``RecursionError`` out of ``gspio audit validate --deep``
     and out of every engine's inspection. It is a finding on the node now,
     naming how deep the tree goes.
     """

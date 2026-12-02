@@ -4,7 +4,7 @@
 
 """The `--html` door: one page, everything inside it, or a refusal by name.
 
-`gspio calc-graph --html` writes the artifact it always wrote and then asks
+`gspio audit export --html` writes the artifact it always wrote and then asks
 `gaspatchio_viewer` for the page around it. Two things are being held to here.
 
 The first is that the page carries the artifact rather than a re-serialisation
@@ -200,7 +200,8 @@ def test_the_command_refuses_and_still_writes_the_json(
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "model.py"),
             str(tmp_path / "points.parquet"),
             "-o",
@@ -218,13 +219,14 @@ def test_the_command_refuses_and_still_writes_the_json(
 def test_the_page_carries_the_artifact_byte_for_byte(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """What comes back out of the block is what `calc-graph` wrote."""
+    """What comes back out of the block is what `audit export` wrote."""
     _a_stub_viewer(monkeypatch)
     _a_model_at(tmp_path / "model.py", tmp_path / "points.parquet")
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "model.py"),
             str(tmp_path / "points.parquet"),
             "-o",
@@ -255,7 +257,8 @@ def test_the_real_bundle_renders_a_self_contained_page(tmp_path: Path) -> None:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "model.py"),
             str(tmp_path / "points.parquet"),
             "-o",
@@ -317,7 +320,7 @@ def test_the_escape_keeps_a_formula_from_closing_the_block() -> None:
     reason="gaspatchio-viewer not installed in this environment",
 )
 def test_the_page_ends_with_the_notices_byte_for_byte(tmp_path: Path) -> None:
-    """What `calc-graph --html` writes carries the viewer's notices, recoverably.
+    """What `audit export --html` writes carries the viewer's notices, recoverably.
 
     Read back from the file on disk, as bytes decoded as the UTF-8 the page
     declares, by the rule the comment states -- and the result is the wheel's
@@ -329,7 +332,8 @@ def test_the_page_ends_with_the_notices_byte_for_byte(tmp_path: Path) -> None:
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(tmp_path / "model.py"),
             str(tmp_path / "points.parquet"),
             "-o",
@@ -459,7 +463,7 @@ def test_render_and_the_packer_write_the_same_bytes(second: str | None) -> None:
     reason="needs both the installed viewer and this repository's viewer/ tree",
 )
 def test_render_and_the_packer_carry_the_book_s_movement_alike() -> None:
-    """The page ``gspio diff --html`` writes with values read, packed the same way.
+    """The page ``audit diff --html`` writes with values read, packed the same way.
 
     ``render(movement=)`` carries the change report's ``values`` member in a
     block of its own, compact, as the command writes it; ``pack.mjs

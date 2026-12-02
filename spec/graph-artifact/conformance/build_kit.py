@@ -47,7 +47,13 @@ main()
 
 def archive_bytes() -> bytes:
     entries = {"__main__.py": MAIN}
-    for name in ("reference.py", "identity.py", "content.py", "citation.py"):
+    for name in (
+        "reference.py",
+        "identity.py",
+        "content.py",
+        "masking.py",
+        "citation.py",
+    ):
         entries[name] = (SOURCE / name).read_bytes()
     for source in sorted((SOURCE / "reader").glob("*.py")):
         entries[f"reader/{source.name}"] = source.read_bytes()
@@ -63,7 +69,7 @@ def archive_bytes() -> bytes:
 
 
 def operation_status(name: str, examples: list[dict]) -> str:
-    if name == "rollforward":
+    if name in {"rollforward", "state_graph"}:
         return "structural-identity"
     if name == "rollforward.struct":
         if not any(example["kind"] == "artifact-type-refusal" for example in examples):

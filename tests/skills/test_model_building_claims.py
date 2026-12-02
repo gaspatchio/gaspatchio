@@ -105,7 +105,7 @@ class TestAccumulateMultiplierShape:
         assert result == [[105.0, 120.0, 145.0]]
 
     def test_cum_sum_table_row_executes(self) -> None:
-        """common-mistakes #22's cum_sum idiom applies within the list."""
+        """common-mistakes #23's cum_sum idiom applies within the list."""
         row = re.search(
             r"`pl\.col\(\"x\"\)\.cum_sum\(\)`\s*\|\s*`(af\.x\.cum_sum\(\))`",
             MISTAKES_MD.read_text(),
@@ -663,3 +663,36 @@ class TestExtendingClaims:
         assert shock.table is None
         assert shock.shocks[1].max_value == 1.0
         assert shock.shocks[1].min_value is None
+
+
+GOTCHAS_MD = REFERENCES / "gotchas.md"
+
+
+class TestGotchaClaims:
+    """Each gotcha row that names a call is held to what the call does."""
+
+    def test_a_column_fill_opens_each_policys_run_with_its_own_value(self) -> None:
+        """Gotcha 23 once said a column fill was refused; it is accepted."""
+        (row,) = [
+            line
+            for line in GOTCHAS_MD.read_text().splitlines()
+            if line.startswith("| 23 |")
+        ]
+        (call,) = [
+            code
+            for code in re.findall(r"`([^`]+)`", row)
+            if "fill_value=af.opening_value" in code
+        ]
+        af = ActuarialFrame(
+            {
+                "opening_value": [100.0, 250.0],
+                "run": [[100.0, 110.0, 120.0], [250.0, 260.0, 270.0]],
+            }
+        )
+
+        af.opened = eval(call, {"af": af})  # the row's own code
+
+        assert af.collect()["opened"].to_list() == [
+            [100.0, 100.0, 110.0],
+            [250.0, 250.0, 260.0],
+        ]

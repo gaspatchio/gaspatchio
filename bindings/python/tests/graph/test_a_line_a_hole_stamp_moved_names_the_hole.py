@@ -63,7 +63,7 @@ def main(af):
 def _run(
     folder: Path, *, load_a: float, extra: float = 0.5, last_premium: float = 300.0
 ) -> tuple[Path, pl.DataFrame]:
-    """Run the 0.9 template with ``calc-graph``, its results file named."""
+    """Run the 0.9 template with ``audit export``, its results file named."""
     folder.mkdir()
     (folder / "model.py").write_text(_MODEL.format(extra=extra))
     pl.DataFrame(
@@ -80,7 +80,8 @@ def _run(
     ran = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(folder / "model.py"),
             str(folder / "book.parquet"),
             "-o",
@@ -94,7 +95,7 @@ def _run(
 
 
 def _diff(before: Path, after: Path) -> dict[str, Any]:
-    ran = runner.invoke(app, ["diff", str(before), str(after), "--json"])
+    ran = runner.invoke(app, ["audit", "diff", str(before), str(after), "--json"])
     assert ran.exit_code == 1, ran.output
     report: dict[str, Any] = json.loads(ran.stdout)
     return report
@@ -172,7 +173,7 @@ def test_the_command_counts_the_lines_by_cause_naming_the_hole(tmp_path: Path) -
     q1, _ = _run(tmp_path / "q1", load_a=1.0, extra=0.5)
     q2, _ = _run(tmp_path / "q2", load_a=1.1, extra=0.6)
 
-    ran = runner.invoke(app, ["diff", str(q1), str(q2)])
+    ran = runner.invoke(app, ["audit", "diff", str(q1), str(q2)])
 
     text = " ".join(ran.output.split())
     assert (

@@ -34,6 +34,7 @@ import jax.numpy as jnp
 from jax import lax
 
 from gaspatchio_jax.capability import DATE, NUMERIC, PER_POLICY, Capability
+from gaspatchio_jax.cells import reads_a_period_column
 from gaspatchio_jax.checks import flag
 from gaspatchio_jax.horizon import Horizon
 from gaspatchio_jax.lowerings import register, register_sizing
@@ -50,7 +51,7 @@ if TYPE_CHECKING:
 
     import jax
 
-    from gaspatchio.engines.format import Call
+    from gaspatchio.engines.format import Call, OpNode
     from gaspatchio_jax.plan import LoweringContext
 
 _CALENDAR: Final = "11.1.33"
@@ -337,10 +338,16 @@ def _duration(written: str) -> tuple[int, str]:
 def _months_between(call: Call, ctx: LoweringContext) -> Value:
     """Return the whole calendar months from the first day to the second."""
     start = _per_policy(
-        _dates(ctx.lower(call.args[0]), "date.months_between"), "date.months_between"
+        _dates(ctx.lower(call.args[0]), "date.months_between"),
+        "date.months_between",
+        call.args[0],
+        ctx,
     )
     end = _per_policy(
-        _dates(ctx.lower(call.args[1]), "date.months_between"), "date.months_between"
+        _dates(ctx.lower(call.args[1]), "date.months_between"),
+        "date.months_between",
+        call.args[1],
+        ctx,
     )
     from gaspatchio_jax.horizon import aligned  # noqa: PLC0415 -- one alignment
 
@@ -365,8 +372,12 @@ def _months_between(call: Call, ctx: LoweringContext) -> Value:
 )
 def _days(call: Call, ctx: LoweringContext) -> Value:
     """Return the signed count of elapsed calendar days, end first."""
-    end = _per_policy(_dates(ctx.lower(call.args[0]), "excel.days"), "excel.days")
-    start = _per_policy(_dates(ctx.lower(call.args[1]), "excel.days"), "excel.days")
+    end = _per_policy(
+        _dates(ctx.lower(call.args[0]), "excel.days"), "excel.days", call.args[0], ctx
+    )
+    start = _per_policy(
+        _dates(ctx.lower(call.args[1]), "excel.days"), "excel.days", call.args[1], ctx
+    )
     from gaspatchio_jax.horizon import aligned  # noqa: PLC0415 -- one alignment
 
     axis = aligned(end, start)
@@ -400,7 +411,10 @@ def _days(call: Call, ctx: LoweringContext) -> Value:
 def _to_period(call: Call, ctx: LoweringContext) -> Value:
     """Return the first day of the year, month or week each day falls in."""
     value = _per_policy(
-        _dates(ctx.lower(call.args[0]), "date.to_period"), "date.to_period"
+        _dates(ctx.lower(call.args[0]), "date.to_period"),
+        "date.to_period",
+        call.args[0],
+        ctx,
     )
     freq = str(dict(call.attrs)["freq"]).upper()
     days = value.array
@@ -434,7 +448,10 @@ def _to_period(call: Call, ctx: LoweringContext) -> Value:
 def _offset_by(call: Call, ctx: LoweringContext) -> Value:
     """Return each day moved by the duration the node names."""
     value = _per_policy(
-        _dates(ctx.lower(call.args[0]), "date.offset_by"), "date.offset_by"
+        _dates(ctx.lower(call.args[0]), "date.offset_by"),
+        "date.offset_by",
+        call.args[0],
+        ctx,
     )
     count, unit = _duration(str(dict(call.attrs)["duration"]))
     if unit in _MONTH_UNITS:
@@ -464,10 +481,12 @@ def _offset_by(call: Call, ctx: LoweringContext) -> Value:
 )
 def _edate(call: Call, ctx: LoweringContext) -> Value:
     """Return each day moved a signed whole number of calendar months."""
-    value = _per_policy(_dates(ctx.lower(call.args[0]), "excel.edate"), "excel.edate")
+    value = _per_policy(
+        _dates(ctx.lower(call.args[0]), "excel.edate"), "excel.edate", call.args[0], ctx
+    )
     months = _whole_months(
         require_carrier(
-            _per_policy(ctx.lower(call.args[1]), "excel.edate"),
+            _per_policy(ctx.lower(call.args[1]), "excel.edate", call.args[1], ctx),
             frozenset({"i64", "f64"}),
             "excel.edate",
             _CALENDAR,
@@ -481,18 +500,23 @@ def _edate(call: Call, ctx: LoweringContext) -> Value:
     )
 
 
-def _per_policy(value: Value, name: str) -> Value:
+def _per_policy(value: Value, name: str, node: OpNode, ctx: LoweringContext) -> Value:
     """Return a calendar operand where it is one value per policy, or refuse.
 
     The declaration refuses an input or a node held per period before
     anything is lowered; an operand that is itself a calculation declares no
     shape, so it reaches here unchecked and the clause's bound is kept here.
+    On a state graph's cells every operand stands on the cell axis, and a value
+    fixed at entry or a per-policy column is one value at each cell: only a
+    tree that read a per-period column is held per period there.
 
     Raises:
         DomainRefused: If the operand stands per period.
 
     """
     if value.shape != "list":
+        return value
+    if ctx.cells is not None and not reads_a_period_column(node, ctx.node.read_dtypes):
         return value
     reads, move = PER_POLICY_READING[name]
     raise DomainRefused(
@@ -540,11 +564,14 @@ def _whole_months(months: Value) -> Value:
 def _eomonth(call: Call, ctx: LoweringContext) -> Value:
     """Return the last day of the month each day lands in after the move."""
     value = _per_policy(
-        _dates(ctx.lower(call.args[0]), "excel.eomonth"), "excel.eomonth"
+        _dates(ctx.lower(call.args[0]), "excel.eomonth"),
+        "excel.eomonth",
+        call.args[0],
+        ctx,
     )
     months = _whole_months(
         require_carrier(
-            _per_policy(ctx.lower(call.args[1]), "excel.eomonth"),
+            _per_policy(ctx.lower(call.args[1]), "excel.eomonth", call.args[1], ctx),
             frozenset({"i64", "f64"}),
             "excel.eomonth",
             _CALENDAR,
@@ -581,7 +608,9 @@ def _from_excel_serial(call: Call, ctx: LoweringContext) -> Value:
     value this engine states no answer over -- flagged rather than counted
     here, so it refuses at completion with the rest.
     """
-    value = _per_policy(ctx.lower(call.args[0]), "excel.from_excel_serial")
+    value = _per_policy(
+        ctx.lower(call.args[0]), "excel.from_excel_serial", call.args[0], ctx
+    )
     whole = jnp.floor(value.array.astype(JNP_OF["f64"]))
     flag("excel.serial.epoch", whole < 1)
     numbers = whole.astype(JNP_OF["i64"])
@@ -625,10 +654,16 @@ def _from_excel_serial(call: Call, ctx: LoweringContext) -> Value:
 def _date_ranges(call: Call, ctx: LoweringContext) -> Value:
     """Return the candidate days from each start to each end, as the interval steps."""
     start = _per_policy(
-        _dates(ctx.lower(call.args[0]), "date.date_ranges"), "date.date_ranges"
+        _dates(ctx.lower(call.args[0]), "date.date_ranges"),
+        "date.date_ranges",
+        call.args[0],
+        ctx,
     )
     end = _per_policy(
-        _dates(ctx.lower(call.args[1]), "date.date_ranges"), "date.date_ranges"
+        _dates(ctx.lower(call.args[1]), "date.date_ranges"),
+        "date.date_ranges",
+        call.args[1],
+        ctx,
     )
     attrs = dict(call.attrs)
     count, unit = _duration(str(attrs["interval"]))
@@ -678,10 +713,16 @@ def _range_cells(call: Call, ctx: LoweringContext) -> jax.Array:
     report carries, and not a surprise inside a compiled program.
     """
     start = _per_policy(
-        _dates(ctx.lower(call.args[0]), "date.date_ranges"), "date.date_ranges"
+        _dates(ctx.lower(call.args[0]), "date.date_ranges"),
+        "date.date_ranges",
+        call.args[0],
+        ctx,
     )
     end = _per_policy(
-        _dates(ctx.lower(call.args[1]), "date.date_ranges"), "date.date_ranges"
+        _dates(ctx.lower(call.args[1]), "date.date_ranges"),
+        "date.date_ranges",
+        call.args[1],
+        ctx,
     )
     count, unit = _duration(str(dict(call.attrs)["interval"]))
     if count <= 0:

@@ -9,11 +9,11 @@
       "omitted": "withheld"
     }
   },
-  "created_at": "2026-10-31T12:02:08Z",
+  "created_at": "2026-11-18T13:55:19Z",
   "model": {
     "label": null,
     "source_path": "01_single_state_fund.py",
-    "source_sha": "sha256:91d78c9e90d070cc51da29a896bb71088efbb552770c7b95148680b0085a90a8",
+    "source_sha": "sha256:5f9e2a89f1d265c6b361a1314bbdba34c9d2209dfba2116c9d7ebc6b14ae1a4f",
     "modules": [],
     "git": null,
     "model_points": {
@@ -33,8 +33,7 @@
     "digest": "sha256:7929f0ac185eacbb92e8a6146c17446c2950fd6cbe9cd2c5d52e0319e6b88b67"
   },
   "facets_used": [
-    "gaspatchio_column_transformation",
-    "gaspatchio_rollforward_ir"
+    "gaspatchio_column_transformation"
   ],
   "facets_required": [],
   "nodes": [
@@ -509,6 +508,84 @@
           "reads_running_balance": true
         }
       ],
+      "rollforward": {
+        "points": [
+          "bop",
+          "eop"
+        ],
+        "states": [
+          {
+            "name": "av",
+            "init": {
+              "op": "col",
+              "name": "av_init"
+            }
+          }
+        ],
+        "increments": [
+          {
+            "label": "fund_return",
+            "operation": "Grow",
+            "target": "av@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "col",
+                "name": "fund_return"
+              },
+              {
+                "op": "state",
+                "name": "av@eop"
+              }
+            ],
+            "settings": {
+              "round_charge": null
+            }
+          },
+          {
+            "label": "me_charge",
+            "operation": "Charge",
+            "target": "av@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "col",
+                "name": "me_charge"
+              },
+              {
+                "op": "state",
+                "name": "av@eop"
+              }
+            ],
+            "settings": {
+              "round_charge": null
+            }
+          },
+          {
+            "label": null,
+            "operation": "Floor",
+            "target": "av@eop",
+            "reads_running_balance": true,
+            "operands": [
+              {
+                "op": "state",
+                "name": "av@eop"
+              }
+            ],
+            "settings": {
+              "value": 0.0
+            }
+          }
+        ],
+        "track_increments": false,
+        "lapse_when_all_non_positive": [],
+        "contract_boundary": null,
+        "engine_binding": "portable",
+        "batch_axes": [
+          "policy"
+        ],
+        "schedule": "sha256:d3c7d736397d712e4559762dd8b45468d231e53e77e6809913a06a1ee59043ee"
+      },
       "movements": {
         "fund_return": [
           1000.0,
@@ -700,9 +777,9 @@
   "sources": [
     {
       "path": "01_single_state_fund.py",
-      "fingerprint": "sha256:91d78c9e90d070cc51da29a896bb71088efbb552770c7b95148680b0085a90a8",
+      "fingerprint": "sha256:5f9e2a89f1d265c6b361a1314bbdba34c9d2209dfba2116c9d7ebc6b14ae1a4f",
       "payload": {
-        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n\n\"\"\"Single-state separate-account VA accumulation (Hardy 2003 \u00a76).\n\nThe simplest variable annuity (VA) building block: a separate account\nwhere the policyholder bears full investment risk. Each period the\naccount value (AV) grows with the fund return, then a Mortality &\nExpense (M&E) charge is deducted, and the balance is floored at zero:\n\n    AV_eop = max( AV_bop * (1 + fund_return) * (1 - me_charge), 0 )\n\nThree Ops, one state. Demonstrates the grow \u2192 charge \u2192 floor chain.\n\n**The floor never bites here, and that is worth seeing rather than\nhiding.** For any return above \u2212100% and any charge below 100%, the\nproduct ``AV_bop \u00d7 (1 + r) \u00d7 (1 \u2212 m)`` is already non-negative, so the\nfloor puts nothing back in any period and its movement reads 0.00 all\nthe way down. It stays in the chain because it is what a modeller\nwrites: the guard is a statement about what this account may never do,\nand a guard that never fires is a guard that held. Export this model\nand the audit page draws that row at zero in every period \u2014 which is\nthe truth about this model, and is the row you need to be able to read\non the account value that *would* have gone negative.\n\n``main(af)`` takes the frame ``gspio`` builds from\n``01_model_points.parquet``, so the same three Ops run under the CLI \u2014\u2014\n``gspio calc-graph 01_single_state_fund.py 01_model_points.parquet`` \u2014\u2014\nand the artifact carries what each step moved. Running the file directly\ndoes the same thing over the same points and checks the closed form.\n\nReference: Hardy (2003), *Investment Guarantees: Modeling and Risk\nManagement for Equity-Linked Life Insurance*, \u00a76.3.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import date\nfrom pathlib import Path\n\nimport polars as pl\n\nfrom gaspatchio import ActuarialFrame, compile_rollforward\n\nN_PERIODS = 12\n\nMODEL_POINTS = Path(__file__).with_name(\"01_model_points.parquet\")\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Grow the account, take the M&E charge, floor the balance at zero.\"\"\"\n    af = af.projection.set(\n        start_date=date(2025, 1, 31),\n        n_periods=N_PERIODS,\n        frequency=\"monthly\",\n    )\n\n    # No per-policy contract end here \u2014 synthetic demo over a fixed\n    # horizon. ``contract_boundary=`` is omitted; the kernel runs every\n    # period.\n    b = af.projection.rollforward(\n        states={\"av\": af[\"av_init\"]},\n    )\n    (\n        b[\"av\"]\n        .grow(af[\"fund_return\"], label=\"fund_return\")\n        .charge(af[\"me_charge\"], label=\"me_charge\")\n        .floor(value=0.0)\n    )\n\n    compiled = compile_rollforward(b)\n    af.av = compiled.expr_for(\"av\")\n    return af\n\n\ndef demo() -> None:\n    \"\"\"Run the model over the shipped points and check it against the closed form.\"\"\"\n    out = main(ActuarialFrame(pl.read_parquet(MODEL_POINTS))).collect()\n    av = out.get_column(\"av\").to_list()[0]\n    initial = out.get_column(\"av_init\").to_list()[0]\n    fund_return_monthly = out.get_column(\"fund_return\").to_list()[0][0]\n    me_charge_monthly = out.get_column(\"me_charge\").to_list()[0][0]\n\n    # Closed form: AV_T = AV_0 * ((1 + r) * (1 - m))^T\n    period_factor = (1 + fund_return_monthly) * (1 - me_charge_monthly)\n    expected_terminal = initial * period_factor**N_PERIODS\n    assert abs(av[-1] - expected_terminal) < 1e-6, (\n        f\"terminal AV {av[-1]} differs from {expected_terminal}\"\n    )\n\n    print(\"Single-state fund accumulation (Hardy 2003 \u00a76)\")\n    print(f\"  Initial AV:      {initial:>12,.2f}\")\n    print(f\"  Period factor:   {period_factor:>12.6f}\")\n    print(f\"  After {N_PERIODS}M:       {av[-1]:>12,.2f}\")\n    print(f\"  Closed-form:     {expected_terminal:>12,.2f}\")\n\n\nif __name__ == \"__main__\":\n    demo()\n"
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n\n\"\"\"Single-state separate-account VA accumulation (Hardy 2003 \u00a76).\n\nThe simplest variable annuity (VA) building block: a separate account\nwhere the policyholder bears full investment risk. Each period the\naccount value (AV) grows with the fund return, then a Mortality &\nExpense (M&E) charge is deducted, and the balance is floored at zero:\n\n    AV_eop = max( AV_bop * (1 + fund_return) * (1 - me_charge), 0 )\n\nThree Ops, one state. Demonstrates the grow \u2192 charge \u2192 floor chain.\n\n**The floor never bites here, and that is worth seeing rather than\nhiding.** For any return above \u2212100% and any charge below 100%, the\nproduct ``AV_bop \u00d7 (1 + r) \u00d7 (1 \u2212 m)`` is already non-negative, so the\nfloor puts nothing back in any period and its movement reads 0.00 all\nthe way down. It stays in the chain because it is what a modeller\nwrites: the guard is a statement about what this account may never do,\nand a guard that never fires is a guard that held. Export this model\nand the audit page draws that row at zero in every period \u2014 which is\nthe truth about this model, and is the row you need to be able to read\non the account value that *would* have gone negative.\n\n``main(af)`` takes the frame ``gspio`` builds from\n``01_model_points.parquet``, so the same three Ops run under the CLI \u2014\u2014\n``gspio audit export 01_single_state_fund.py 01_model_points.parquet`` \u2014\u2014\nand the artifact carries what each step moved. Running the file directly\ndoes the same thing over the same points and checks the closed form.\n\nReference: Hardy (2003), *Investment Guarantees: Modeling and Risk\nManagement for Equity-Linked Life Insurance*, \u00a76.3.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import date\nfrom pathlib import Path\n\nimport polars as pl\n\nfrom gaspatchio import ActuarialFrame, compile_rollforward\n\nN_PERIODS = 12\n\nMODEL_POINTS = Path(__file__).with_name(\"01_model_points.parquet\")\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Grow the account, take the M&E charge, floor the balance at zero.\"\"\"\n    af = af.projection.set(\n        start_date=date(2025, 1, 31),\n        n_periods=N_PERIODS,\n        frequency=\"monthly\",\n    )\n\n    # No per-policy contract end here \u2014 synthetic demo over a fixed\n    # horizon. ``contract_boundary=`` is omitted; the kernel runs every\n    # period.\n    b = af.projection.rollforward(\n        states={\"av\": af[\"av_init\"]},\n    )\n    (\n        b[\"av\"]\n        .grow(af[\"fund_return\"], label=\"fund_return\")\n        .charge(af[\"me_charge\"], label=\"me_charge\")\n        .floor(value=0.0)\n    )\n\n    compiled = compile_rollforward(b)\n    af.av = compiled.expr_for(\"av\")\n    return af\n\n\ndef demo() -> None:\n    \"\"\"Run the model over the shipped points and check it against the closed form.\"\"\"\n    out = main(ActuarialFrame(pl.read_parquet(MODEL_POINTS))).collect()\n    av = out.get_column(\"av\").to_list()[0]\n    initial = out.get_column(\"av_init\").to_list()[0]\n    fund_return_monthly = out.get_column(\"fund_return\").to_list()[0][0]\n    me_charge_monthly = out.get_column(\"me_charge\").to_list()[0][0]\n\n    # Closed form: AV_T = AV_0 * ((1 + r) * (1 - m))^T\n    period_factor = (1 + fund_return_monthly) * (1 - me_charge_monthly)\n    expected_terminal = initial * period_factor**N_PERIODS\n    assert abs(av[-1] - expected_terminal) < 1e-6, (\n        f\"terminal AV {av[-1]} differs from {expected_terminal}\"\n    )\n\n    print(\"Single-state fund accumulation (Hardy 2003 \u00a76)\")\n    print(f\"  Initial AV:      {initial:>12,.2f}\")\n    print(f\"  Period factor:   {period_factor:>12.6f}\")\n    print(f\"  After {N_PERIODS}M:       {av[-1]:>12,.2f}\")\n    print(f\"  Closed-form:     {expected_terminal:>12,.2f}\")\n\n\nif __name__ == \"__main__\":\n    demo()\n"
       }
     }
   ],
@@ -721,91 +798,6 @@
       "why": "row 0 of 2 in 01_model_points.parquet, selected by ':1'"
     }
   ],
-  "facets": {
-    "gaspatchio_rollforward_ir": {
-      "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
-      "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json",
-      "compilations": {
-        "sha256:8aca2606070bd6e69a2413ed422bba712b3e896d865bfe79ed01c662c6d6bd6a": {
-          "points": [
-            "bop",
-            "eop"
-          ],
-          "states": [
-            {
-              "name": "av",
-              "init": {
-                "op": "col",
-                "name": "av_init"
-              }
-            }
-          ],
-          "increments": [
-            {
-              "label": "fund_return",
-              "operation": "Grow",
-              "target": "av@eop",
-              "reads_running_balance": true,
-              "operands": [
-                {
-                  "op": "col",
-                  "name": "fund_return"
-                },
-                {
-                  "op": "state",
-                  "name": "av@eop"
-                }
-              ],
-              "settings": {
-                "round_charge": null
-              }
-            },
-            {
-              "label": "me_charge",
-              "operation": "Charge",
-              "target": "av@eop",
-              "reads_running_balance": true,
-              "operands": [
-                {
-                  "op": "col",
-                  "name": "me_charge"
-                },
-                {
-                  "op": "state",
-                  "name": "av@eop"
-                }
-              ],
-              "settings": {
-                "round_charge": null
-              }
-            },
-            {
-              "label": null,
-              "operation": "Floor",
-              "target": "av@eop",
-              "reads_running_balance": true,
-              "operands": [
-                {
-                  "op": "state",
-                  "name": "av@eop"
-                }
-              ],
-              "settings": {
-                "value": 0.0
-              }
-            }
-          ],
-          "track_increments": false,
-          "lapse_when_all_non_positive": [],
-          "contract_boundary": null,
-          "engine_binding": "portable",
-          "batch_axes": [
-            "policy"
-          ],
-          "schedule": "sha256:d3c7d736397d712e4559762dd8b45468d231e53e77e6809913a06a1ee59043ee"
-        }
-      }
-    }
-  },
-  "document_digest": "sha256:87725a8b51f687064da53444f17c832c1a6368d10bc913e3576c0416f9a760c3"
+  "facets": {},
+  "document_digest": "sha256:94a44c9fe8fea28b3cda42cfeb4e0fee4cae441e471261dbfe3c0dcf20c58c35"
 }

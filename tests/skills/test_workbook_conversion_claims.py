@@ -393,7 +393,8 @@ def exported(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 sys.executable,
                 "-m",
                 "gaspatchio.cli",
-                "calc-graph",
+                "audit",
+                "export",
                 name,
                 "mp.parquet",
                 "-o",
@@ -436,7 +437,7 @@ def test_survival_read_records_its_window(exported: Path) -> None:
             sys.executable,
             "-m",
             "gaspatchio.cli",
-            "graph",
+            "audit",
             "precedents",
             "model_survival.audit.json",
             "surv_bop",
@@ -457,22 +458,22 @@ def test_named_cli_surface_exists() -> None:
     from gaspatchio.cli import app
 
     root = typer.main.get_command(app)
-    commands = root.commands  # type: ignore[attr-defined]
-    for name in ("calc-graph", "verify", "diff", "sheet", "graph", "compare"):
-        assert name in commands, f"the skill names `gspio {name}`"
-    assert {"precedents", "unused"} <= set(commands["graph"].commands)
+    commands = root.commands["audit"].commands  # type: ignore[attr-defined]
+    for name in ("export", "verify", "diff", "sheet", "compare"):
+        assert name in commands, f"the skill names `gspio audit {name}`"
+    assert {"precedents", "unused"} <= set(commands)
 
     def options(command: str) -> set[str]:
         return {opt for param in commands[command].params for opt in param.opts}
 
-    assert {"--xlsx", "--policies", "--results"} <= options("calc-graph")
+    assert {"--xlsx", "--policies", "--results"} <= options("export")
     assert {"--model", "--model-points", "--results", "--assumptions"} <= options(
         "verify"
     )
     assert {"--results", "-o"} <= options("sheet")
-    policies = next(p for p in commands["calc-graph"].params if p.name == "policies")
+    policies = next(p for p in commands["export"].params if p.name == "policies")
     assert "Default ':1'" in (policies.help or ""), (
-        "the skill says calc-graph samples one policy by default"
+        "the skill says audit export samples one policy by default"
     )
 
 
@@ -503,3 +504,29 @@ def test_marinade_blank_cell_caveat_names_its_version() -> None:
     for path in (SKILL_MD, SPREADSHEET_MD):
         text = " ".join(path.read_text().split())
         assert "xl-marinade 0.4.0 drops edges to blank" in text, path.name
+
+
+def test_the_state_graph_row_says_a_declared_exit_lifts_the_payment_refusal() -> None:
+    """The occupancy row: a zero-rate exit makes a state leaveable, so pay on entry.
+
+    A sheet that declares the moves out of 'dead' at zero lifts the refusal of
+    a payment made while in 'dead', which then pays every period. An agent
+    converting a sheet reads this row, so it carries the caveat and the move.
+    """
+    from gaspatchio.multistate import StateGraph
+
+    (row,) = [
+        line
+        for line in SPREADSHEET_MD.read_text().splitlines()
+        if line.startswith("| Occupancy columns per state")
+    ]
+    text = " ".join(row.split())
+    assert "zero included" in text
+    assert 'on=("*", "dead")' in text
+    assert 'while_in="dead"' in text
+
+    g = StateGraph("sheet", states=["employed", "dead"])
+    g.probability("employed", "dead", 0.01)
+    g.probability("dead", "employed", 0.0)
+    g.pays(1.0, while_in="dead", timing="end_of_period", name="death")
+    g.validate()  # not refused: the declared zero-rate exit lifts the guard

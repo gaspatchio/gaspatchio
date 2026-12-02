@@ -4,12 +4,13 @@
 
 """A model's column cannot take a name under the frame's own working prefixes.
 
-The frame keeps two kinds of working column in its plan: a compiled
-rollforward's result under ``__rollforward_``, and the values of a definition a
-later assignment replaced under ``__gaspatchio_retained__``. Every reading of
-its results takes both off by prefix, so a column of the model's own under
-either prefix used to vanish from ``collect()`` without a word while the
-calculation graph still drew it and its edges.
+The frame keeps three kinds of working column in its plan: a compiled
+rollforward's result under ``__rollforward_``, a state graph's lives under
+``__state_graph_``, and the values of a definition a later assignment replaced
+under ``__gaspatchio_retained__``. Every reading of its results takes them off
+by prefix, so a column of the model's own under any of them used to vanish
+from ``collect()`` without a word while the calculation graph still drew it and
+its edges.
 
 Every door a model's column comes through now refuses such a name, naming the
 prefix and the rename that is the next move: the data a frame is built from,
@@ -32,7 +33,11 @@ from gaspatchio.scenarios import with_scenarios
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-_RESERVED = ["__rollforward_notes", "__gaspatchio_retained__1__notes"]
+_RESERVED = [
+    "__rollforward_notes",
+    "__state_graph_notes",
+    "__gaspatchio_retained__1__notes",
+]
 
 
 def _frame() -> ActuarialFrame:
@@ -49,10 +54,10 @@ def _recorded(af: ActuarialFrame) -> list[str]:
 
 def _assert_the_refusal(message: str, name: str) -> None:
     """Assert the refusal names the column, its prefix, and why it matters."""
-    prefix = (
-        "__rollforward_"
-        if name.startswith("__rollforward_")
-        else "__gaspatchio_retained__"
+    prefix = next(
+        p
+        for p in ("__rollforward_", "__state_graph_", "__gaspatchio_retained__")
+        if name.startswith(p)
     )
     assert f"The column {name!r}" in message
     assert f"{prefix!r} is a prefix the frame keeps for its own working" in message
@@ -294,8 +299,14 @@ def test_widening_a_frame_that_holds_no_working_columns_reads_no_schema(
     """with_scenarios looks for working columns only where the frame can hold some.
 
     A frame holds one only after a reassignment it retained, or once a
-    rollforward has been compiled in the process. Anywhere else, resolving
-    the widened plan's schema to look for them is a cost with no answer.
+    rollforward has been compiled or a state graph valued in the process.
+    Anywhere else, resolving the widened plan's schema to look for them is a
+    cost with no answer.
+
+    Both process-wide guards are pinned to "nothing filed": the registries
+    they read live for the process, so an earlier test that compiled a
+    rollforward or valued a state graph would otherwise send this frame down
+    the search path the test is checking it skips.
     """
     from gaspatchio.rollforward import _registry
     from gaspatchio.scenarios import _with_scenarios
@@ -305,6 +316,7 @@ def test_widening_a_frame_that_holds_no_working_columns_reads_no_schema(
         raise AssertionError(msg)
 
     monkeypatch.setattr(_registry, "has_entries", lambda: False)
+    monkeypatch.setattr(_with_scenarios, "has_state_graph_folds", lambda: False)
     monkeypatch.setattr(_with_scenarios, "_working_columns", must_not_run)
 
     crossed = with_scenarios(_frame(), ["BASE", "UP"])

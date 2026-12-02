@@ -27,6 +27,7 @@ from gaspatchio.scenarios import (
     Sum,
     Variance,
     _batch,
+    with_scenarios,
 )
 from gaspatchio.scenarios._aggregated import AggregatedResult, run_aggregated
 
@@ -287,6 +288,17 @@ def test_inception_aligned_requires_align_duration() -> None:
         run_aggregated(
             _inception_model, mp, [PeriodSum("cf").alias("cf")], batch_size=2
         )
+
+
+def test_inception_aligned_is_refused_through_a_widened_frame() -> None:
+    """The guard reads the schedule, and the scenario axis carries it across."""
+
+    def widened(af: ActuarialFrame) -> ActuarialFrame:
+        return with_scenarios(_inception_model(af), ["BASE", "UP"])
+
+    mp = pl.DataFrame({"value": [1.0, 2.0]})
+    with pytest.raises(ValueError, match="DURATION"):
+        run_aggregated(widened, mp, [PeriodSum("cf").alias("cf")], batch_size=2)
 
 
 def test_inception_aligned_proceeds_with_align_duration() -> None:

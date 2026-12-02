@@ -23,7 +23,7 @@ def grade_execution(artifact: str, case: dict, workdir: Path) -> OracleResult:
 
     Score = fraction of `case["expected_columns"]` present in the output; 0.0 if
     no code, the run errors, or no output is written. The model runs in an
-    isolated subprocess (`gspio run-model`) with the fixture in `workdir`.
+    isolated subprocess (`gspio run`) with the fixture in `workdir`.
     """
     code = extract_code(artifact)
     if not code:
@@ -35,15 +35,15 @@ def grade_execution(artifact: str, case: dict, workdir: Path) -> OracleResult:
     uv_bin = shutil.which("uv") or "uv"
     try:
         proc = subprocess.run(  # noqa: S603
-            [uv_bin, "run", "gspio", "run-model", str(model_py), str(data),
-             "--output-file", str(out), "--mode", "debug"],
+            [uv_bin, "run", "gspio", "run", str(model_py), str(data),
+             "--output", str(out), "--mode", "debug"],
             cwd=_BINDINGS, capture_output=True, text=True,
             timeout=_TIMEOUT, check=False,
         )
     except subprocess.TimeoutExpired:
-        return OracleResult(0.0, f"run-model timed out after {_TIMEOUT}s")
+        return OracleResult(0.0, f"gspio run timed out after {_TIMEOUT}s")
     if proc.returncode != 0:
-        return OracleResult(0.0, f"run-model failed: {proc.stderr.strip()[-300:]}")
+        return OracleResult(0.0, f"gspio run failed: {proc.stderr.strip()[-300:]}")
     if not out.exists():
         return OracleResult(0.0, "no output parquet produced")
     cols = pl.read_parquet(out).columns

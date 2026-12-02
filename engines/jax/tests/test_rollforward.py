@@ -13,13 +13,13 @@ so a reader of the log holds the number rather than a claim about it.
 **The reference is taken fresh, and the command is named.** From
 ``bindings/python``'s own tutorials through the **core** venv's ``gspio``::
 
-    gspio run-model --every-node <pattern .py> <pattern model points> -o <file>
+    gspio run --every-node <pattern .py> <pattern model points> -o <file>
 
 which writes one column per value-bearing node, keyed by node id -- the
 compiled rollforward's running balances among them, through the exporter's own
 re-track -- with the result manifest in the Parquet file's own metadata. The
 artifacts and books beside this file come from ``tests/models/export.py``,
-which runs the same venv's ``gspio calc-graph`` over the same two files.
+which runs the same venv's ``gspio audit export`` over the same two files.
 """
 
 from __future__ import annotations
@@ -27,21 +27,26 @@ from __future__ import annotations
 import copy
 import json
 import subprocess
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
+from gaspatchio import ActuarialFrame
 from gaspatchio.engines import engine_named
 from gaspatchio.engines.compare import compare_results
 from gaspatchio.engines.protocol import VALUE_BEARING, FrameSink, read_manifest
 from gaspatchio.engines.report import EngineRefusal
+from gaspatchio.frame.graph import GraphExporter
+from gaspatchio.frame.graph.artifact import DOCUMENT_DIGEST_FIELD, document_digest_of
+from gaspatchio.rollforward import compile_rollforward
 from gaspatchio_jax.lowerings import REFUSED
 from gaspatchio_jax.lowerings.rollforward import (
     _ADMITTED,
-    FACET,
     body_of,
+    no_recipe,
     outside_the_subset,
 )
 from tests.conftest import PROJECT
@@ -87,11 +92,23 @@ def _book(pattern: str) -> pl.DataFrame:
     return pl.read_parquet(MODELS / f"{pattern}.book.parquet")
 
 
+def _machine_node(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Return the one compiled rollforward's node an artifact carries."""
+    found: dict[str, Any] = next(
+        node for node in artifact["nodes"] if node["kind"] == "rollforward"
+    )
+    return found
+
+
 def _compilation(artifact: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    """Return the one machine an artifact carries, by its own identity."""
-    compilations = artifact["facets"][FACET]["compilations"]
-    fingerprint = next(iter(compilations))
-    body: dict[str, Any] = compilations[fingerprint]
+    """Return the one machine an artifact carries, by its own identity.
+
+    The machine is the compilation node's own ``rollforward`` member, and the
+    identity is the fingerprint its call states.
+    """
+    node = _machine_node(artifact)
+    fingerprint = str(node["expr"]["attrs"]["fingerprint"])
+    body: dict[str, Any] = node["rollforward"]
     return fingerprint, body
 
 
@@ -129,7 +146,7 @@ def references(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
         finished = subprocess.run(  # noqa: S603 -- the core's own venv and tutorials
             [
                 str(CORE_GSPIO),
-                "run-model",
+                "run",
                 "--every-node",
                 str(CORE / TUTORIALS / PATTERNS_FOLDER / source),
                 str(CORE / TUTORIALS / PATTERNS_FOLDER / points),
@@ -337,9 +354,9 @@ def test_a_tracked_compilation_refuses_in_the_tree_group_by_name() -> None:
     """16.2's machine is not 16.1's, and the reader is told before the book is read.
 
     Through the adapter again, and for the same reason the beginning-of-period
-    read is: a facet is inside the document's own seal (§13.1), so a machine
-    edited on an exported artifact leaves a file the validator refuses for its
-    digest rather than for its tracking.
+    read is: a node's machine is inside the document's own seal (§13.1), so a
+    machine edited on an exported artifact leaves a file the validator refuses
+    for its digest rather than for its tracking.
     """
     from gaspatchio_jax.vectors import normalise
 
@@ -358,9 +375,9 @@ def test_a_tracked_compilation_refuses_in_the_tree_group_by_name() -> None:
 def test_the_three_refused_identifiers_carry_a_sentence_and_a_clause() -> None:
     """Refused *by name*, which is a different thing from not yet reached.
 
-    ``rollforward.struct`` has no portable output contract at all (§16.3);
-    ``state_graph`` and ``nested_valuation`` are payloads section 17 designs
-    and nothing emits, so there is no portable calculation behind either. A
+    ``rollforward.struct`` has no portable output contract at all (§16.3), and
+    ``nested_valuation`` is a payload section 17 designs and nothing emits, so
+    there is no portable calculation behind it. A
     reader deciding whether to wait for this engine needs to be able to tell
     those from an identifier nobody has got to yet, and the row says which.
     """
@@ -368,7 +385,10 @@ def test_the_three_refused_identifiers_carry_a_sentence_and_a_clause() -> None:
 
     assert REFUSED["rollforward.struct"][1] == "16.3"
     assert "Struct" in REFUSED["rollforward.struct"][0]
-    for kind in ("state_graph", "nested_valuation"):
+    expected = {
+        "nested_valuation": ("nothing emits one", "17"),
+    }
+    for kind, (said, clause) in expected.items():
         golden = json.loads(
             (GOLDENS / f"{kind}_example.json").read_text(encoding="utf-8")
         )
@@ -376,8 +396,8 @@ def test_the_three_refused_identifiers_carry_a_sentence_and_a_clause() -> None:
         node_id = next(one for one in records if one.startswith(f"{kind}:"))
         status = _status_of(records[node_id], records, golden)
         assert status.status == "refused"
-        assert status.clause == "17"
-        assert "nothing emits one" in (status.condition or "")
+        assert status.clause == clause
+        assert said in (status.condition or "")
 
 
 def test_the_operations_this_subset_admits_are_the_six_it_names() -> None:
@@ -404,37 +424,40 @@ def test_a_machine_the_file_does_not_carry_refuses_rather_than_being_guessed() -
     """A fingerprint is an identity and not a recipe (§16).
 
     Asked of the compilation node's own status, because that is where the
-    question is answered: a document whose facet has been emptied is a
-    document whose seal no longer holds, and it would refuse for that first.
+    question is answered: a node whose member has been removed is a document
+    whose seal no longer holds, and it would refuse for that first.
     """
     from gaspatchio_jax.plan import _records, _status_of
 
     artifact = copy.deepcopy(_artifact("fund"))
-    artifact["facets"][FACET]["compilations"] = {}
+    node = _machine_node(artifact)
+    del node["rollforward"]
     records = _records(artifact)
-    node_id = next(one for one in records if one.startswith("rollforward:"))
-    status = _status_of(records[node_id], records, artifact)
+    status = _status_of(records[node["id"]], records, artifact)
     assert status.status == "refused"
     assert status.clause == "16.1"
-    assert "carries no machine under" in (status.condition or "")
+    condition = status.condition or ""
+    assert node["id"] in condition
+    assert "recipe is not in this file" in condition
     assert body_of(artifact, "sha256:nothing") is None
 
 
 def test_a_structural_finding_about_a_machine_here_is_not_a_second_fact() -> None:
-    """One facet, two readings, and the engine acts on its own.
+    """One machine, two readings, and the engine acts on its own.
 
     ``outside_the_subset`` is 16.1's own list of conditions and is the
     stricter of the two readings. A producer-side structural finding about
     the same bytes would hand a reader a refusal whose next move -- export the
     artifact again -- produces the identical document, so it is not passed on.
-    Everything else the producer says about the facet is.
+    Everything else the producer says about the machine is. A node carrying
+    no machine at all is this engine's to say, because its own sentence names
+    the rollforward and gives both moves.
     """
     from gaspatchio.engines.report import Refusal
     from gaspatchio_jax.plan import _read_here
 
     artifact = _artifact("fund")
-    fingerprint, _body = _compilation(artifact)
-    where = f"/facets/{FACET}/compilations/{fingerprint}"
+    where = f"/nodes/{_machine_node(artifact)['id']}/rollforward"
 
     def one(at: str, clause: str) -> Refusal:
         return Refusal(
@@ -442,8 +465,16 @@ def test_a_structural_finding_about_a_machine_here_is_not_a_second_fact() -> Non
         )
 
     assert _read_here(one(where, "portable_structure"), artifact) is True
+    assert _read_here(one(where + "/states/0", "portable_structure"), artifact)
     assert _read_here(one(where, "declared_payloads"), artifact) is False
     assert _read_here(one("/nodes", "portable_structure"), artifact) is False
+    # A node with no machine on it: both of the producer's findings about it
+    # are the one fact this engine's own status says whole, with both moves.
+    stripped = copy.deepcopy(artifact)
+    del _machine_node(stripped)["rollforward"]
+    assert _read_here(one(where, "portable_structure"), stripped) is True
+    assert _read_here(one(where, "declared_payloads"), stripped) is True
+    assert _read_here(one(where + "/schedule", "declared_payloads"), stripped) is False
 
 
 def test_internal_bop_balances_run_and_share_one_scan(monkeypatch) -> None:
@@ -610,12 +641,12 @@ def test_a_shared_state_name_does_not_choose_the_first_machine() -> None:
     document = _artifact("fund")
     fingerprint, body = _compilation(document)
     second = "sha256:" + "f" * 64
-    document["facets"][FACET]["compilations"][second] = copy.deepcopy(body)
     machine = copy.deepcopy(
         next(node for node in document["nodes"] if node["kind"] == "rollforward")
     )
     machine["id"] = "rollforward:ffffffffffff"
     machine["expr"]["attrs"]["fingerprint"] = second
+    machine["rollforward"] = copy.deepcopy(body)
     document["nodes"].append(machine)
     records = _records(document)
     state = next(record for record in records.values() if record.kind == "state")
@@ -640,12 +671,12 @@ def test_publication_cannot_silently_omit_a_requested_value() -> None:
 
 
 def test_a_schedule_outside_the_subset_is_refused_at_inspection_as_by_the_run() -> None:
-    """``validate --engine jax`` names what ``run-artifact`` will refuse (W5 A-F12).
+    """``audit validate --engine jax`` names what ``audit run`` will refuse (W5 A-F12).
 
     A machine on a per-policy grid is outside 16.1's two schedule forms, and
     the run refuses the running state and the line that reads it. Inspection
-    lowered both, so a CI job gating on ``gspio validate --engine jax`` passed
-    a model ``run-artifact`` then refused. The inspection now holds the body
+    lowered both, so a CI job gating on ``gspio audit validate --engine jax`` passed
+    a model ``audit run`` then refused. The inspection now holds the body
     and its schedule to the same check, read off the file alone: the same two
     nodes, the same sentence, the same clause.
     """
@@ -668,8 +699,13 @@ def test_a_schedule_outside_the_subset_is_refused_at_inspection_as_by_the_run() 
     }
     fingerprint, why = _payload_digest("schedule", payload)
     assert why is None, why
+    # The schedule is named after its fingerprint, so a swapped schedule is
+    # renamed with it: the file is a consistent one, refused only for its grid.
+    renamed = f"schedule:{fingerprint.removeprefix('sha256:')[:8]}"
     document = json.loads(
-        json.dumps(built.document).replace(stated["fingerprint"], fingerprint)
+        json.dumps(built.document)
+        .replace(stated["fingerprint"], fingerprint)
+        .replace(stated["name"], renamed)
     )
     next(one for one in document["assumptions"] if one["kind"] == "schedule")[
         "payload"
@@ -688,3 +724,212 @@ def test_a_schedule_outside_the_subset_is_refused_at_inspection_as_by_the_run() 
     assert set(run) == {"state:fund@eop", "answer@1"}
     assert inspected == run
     assert all("kind='per_policy_grid'" in what for what, _ in run.values())
+
+
+# A number opens the balance, and the rate it grows at moves every period: a
+# flat rate would agree with a machine that read the wrong period's rate.
+_NUMBER_BOOK = pl.DataFrame(
+    {
+        "policy_id": [1, 2, 3],
+        "rate": [[0.01, 0.02, 0.005], [0.03, -0.01, 0.0], [0.0, 0.07, 0.02]],
+    }
+)
+_OPENING = 1000.0
+_AGREEMENT = 1e-12
+
+
+def _opened_at_a_number() -> ActuarialFrame:
+    """Return one fund opened at a number and grown at a varying rate."""
+    af = ActuarialFrame(_NUMBER_BOOK)
+    af = af.projection.set(
+        start_date=date(2025, 1, 31), n_periods=3, frequency="monthly"
+    )
+    b = af.projection.rollforward(states={"av": _OPENING})
+    b["av"].grow(af["rate"], label="growth")
+    af.av = compile_rollforward(b).expr_for("av")
+    return af
+
+
+def _exported_number_model() -> dict[str, Any]:
+    """Return the number-opened fund's executable artifact, as exported."""
+    read: dict[str, Any] = json.loads(
+        GraphExporter(_opened_at_a_number()).export(profile="executable")
+    )
+    return read
+
+
+def test_a_number_opens_a_state_on_jax() -> None:
+    """``states={"av": 1000.0}`` is a portable machine, and this engine runs it.
+
+    The opening value is ``{"op": "lit"}`` on the node's machine, so every
+    policy opens at the same balance and grows at its own rates. Held to
+    Polars' answer at the agreement rule, policy by policy, and to the
+    compounding written out by hand, so both engines agreeing on a wrong
+    opening would not pass.
+    """
+    on_polars = _opened_at_a_number().collect()["av"].to_list()
+    on_jax = _opened_at_a_number().collect(engine="jax")["av"].to_list()
+    assert [len(row) for row in on_jax] == [3, 3, 3]
+    for policy, rates in enumerate(_NUMBER_BOOK["rate"].to_list()):
+        balance, expected = _OPENING, []
+        for rate in rates:
+            balance *= 1.0 + rate
+            expected.append(balance)
+        scale = max(abs(x) for x in [*on_polars[policy], 1.0])
+        for jax_value, polars_value, by_hand in zip(
+            on_jax[policy], on_polars[policy], expected, strict=True
+        ):
+            assert abs(jax_value - polars_value) <= _AGREEMENT * scale, policy
+            assert abs(jax_value - by_hand) <= _AGREEMENT * scale, policy
+
+
+def test_the_body_is_read_from_the_node(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The machine is the node's own member, and a node without one refuses by name.
+
+    The file carries no rollforward facet at all, so a run that succeeds read
+    the machine off the node. A file written where the compilation was out of
+    the exporting process's reach carries the node and no member, and the
+    refusal names that node, says its recipe is not in the file, and gives
+    both moves.
+    """
+    from gaspatchio.frame.lowering import artefacts
+
+    document = _exported_number_model()
+    assert "gaspatchio_rollforward_ir" not in document["facets"]
+    assert "gaspatchio_rollforward_ir" not in document["facets_used"]
+    node = _machine_node(document)
+    assert node["rollforward"]["states"] == [
+        {"name": "av", "init": {"op": "lit", "value": _OPENING}}
+    ]
+    result = engine_named("jax").run(document, _NUMBER_BOOK, FrameSink())
+    assert result.columns["av"].list.len().to_list() == [3, 3, 3]
+
+    frame = _opened_at_a_number()
+    monkeypatch.setattr(artefacts, "_ROLLFORWARDS", {})
+    unreached: dict[str, Any] = json.loads(
+        GraphExporter(frame).export(profile="executable")
+    )
+    assert "rollforward" not in _machine_node(unreached)
+    with pytest.raises(EngineRefusal) as refused:
+        engine_named("jax").run(unreached, _NUMBER_BOOK, FrameSink())
+    (named,) = [one for one in refused.value.report.refusals if one.where == node["id"]]
+    assert node["id"] in named.what
+    assert "recipe is not in this file" in named.what
+    assert "out of reach" in named.what
+    assert "export the artifact again" in named.move
+    assert "Polars" in named.move
+
+
+def _without_its_machine(*, as_written_before: bool) -> dict[str, Any]:
+    """Return the number-opened artifact with no machine on its node.
+
+    Either as an earlier gaspatchio wrote it -- every machine in an envelope
+    facet, the node listing the states it declares -- or as a process that
+    could not reach the compilation writes it: no member, no states.
+    """
+    document = _exported_number_model()
+    node = _machine_node(document)
+    body = node.pop("rollforward")
+    if as_written_before:
+        node["states"] = [state["name"] for state in body["states"]]
+        document["facets"]["gaspatchio_rollforward_ir"] = {
+            "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+            "_schemaURL": (
+                "https://gaspatchio.dev/schemas/facets/"
+                "gaspatchio_rollforward_ir-v0-preview.1.json"
+            ),
+            "compilations": {node["expr"]["attrs"]["fingerprint"]: body},
+        }
+        document["facets_used"] = [
+            *document["facets_used"],
+            "gaspatchio_rollforward_ir",
+        ]
+    document.pop(DOCUMENT_DIGEST_FIELD)
+    document[DOCUMENT_DIGEST_FIELD] = document_digest_of(document)
+    return document
+
+
+def test_a_machine_out_of_reach_is_refused_with_a_move_that_works() -> None:
+    """Every line's move can be followed, the running state's among them.
+
+    The running state was refused as having no unique declaring compilation,
+    with the move to give each machine distinct state names, which changes
+    nothing: there is one machine, and its recipe is not in the file. The
+    state now names that machine and takes its move, and the move -- export
+    again where the rollforward is compiled -- runs.
+    """
+    document = _without_its_machine(as_written_before=False)
+    node = _machine_node(document)
+
+    with pytest.raises(EngineRefusal) as refused:
+        engine_named("jax").run(document, _NUMBER_BOOK, FrameSink())
+
+    by_where = {one.where: one for one in refused.value.report.refusals}
+    machine, state = by_where[node["id"]], by_where["state:av@eop"]
+    assert "out of reach of the process that wrote the file" in machine.what
+    assert node["id"] in state.what
+    assert "recipe is not in this file" in state.what
+    for line in by_where.values():
+        assert "distinct state names" not in line.what + line.move
+    assert state.move == machine.move
+    assert "export the artifact again with this gaspatchio" in machine.move
+
+    exported_again = _exported_number_model()
+    result = engine_named("jax").run(exported_again, _NUMBER_BOOK, FrameSink())
+    assert result.columns["av"].list.len().to_list() == [3, 3, 3]
+
+
+def test_a_file_an_earlier_gaspatchio_wrote_is_refused_with_its_own_cause() -> None:
+    """An earlier file predates the member; it was not written out of reach.
+
+    Its machine sits in the retired facet, which nothing reads, so the run is
+    refused once, naming the facet and the move to export again -- not with a
+    line per node blaming the exporting process. The engine's own sentence
+    for the node, read where the document's own reading does not stop it,
+    gives the same cause.
+    """
+    document = _without_its_machine(as_written_before=True)
+    node = _machine_node(document)
+
+    with pytest.raises(EngineRefusal) as refused:
+        engine_named("jax").run(document, _NUMBER_BOOK, FrameSink())
+
+    (refusal,) = refused.value.report.refusals
+    assert refusal.where == "/facets/gaspatchio_rollforward_ir"
+    assert "earlier gaspatchio" in refusal.what
+    assert "export the artifact again" in refusal.move
+    sentence = no_recipe(document, node["expr"]["attrs"]["fingerprint"])
+    assert "earlier gaspatchio" in sentence
+    assert "out of reach" not in sentence
+
+
+@pytest.mark.parametrize("profile", ["audit", "executable"])
+def test_a_number_opening_compares_polars_against_jax(profile: str) -> None:
+    """The cross-engine check runs on the machine a number opens, in either profile.
+
+    Compare typed a running state only where its machine opened at a column,
+    so it refused the every-node answers of this one -- the form this engine
+    and the conformance kit run -- naming nothing either engine could change.
+    """
+    from gaspatchio.engines.reference import polars_reference
+
+    frame = _opened_at_a_number()
+    artifact = json.loads(GraphExporter(frame).export(profile=profile))
+    executable = _exported_number_model()
+    reference, manifest = polars_reference(frame, every_node=True)
+    result = engine_named("jax").run(
+        executable, _NUMBER_BOOK, FrameSink(), every_node=True
+    )
+
+    report = compare_results(
+        artifact,
+        reference,
+        result.columns,
+        before_manifest=manifest,
+        after_manifest=result.manifest,
+    )
+
+    assert report.verdict == "agree", [
+        one for one in report.lines if one.verdict != "agree"
+    ]
+    assert "state:av@eop" in {line.node_id for line in report.lines}

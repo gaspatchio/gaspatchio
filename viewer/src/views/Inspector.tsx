@@ -387,7 +387,7 @@ function TableTab({
       </div>
       {/* Where the table was read from, and whether it is a plain read of that
           file: what a reviewer holding the file needs before re-reading it,
-          and what `gspio verify --assumptions` holds it to. */}
+          and what `gspio audit verify --assumptions` holds it to. */}
       <p className="table-source" data-testid="table-source">
         {tableSourceSaid(entry)}
       </p>

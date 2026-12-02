@@ -53,13 +53,14 @@ working compiler, and it is the reason the fingerprint is on the node.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING
 
 import polars as pl
 
 from gaspatchio._dtypes import integers_as_i64, wider_than_i64_at
-from gaspatchio._semantic.ir import Col, State
+from gaspatchio._semantic.ir import Col, Lit, State
 from gaspatchio.frame.lowering._polars.plugins import rollforward_kernel
 from gaspatchio.frame.lowering._polars.validation import (
     WIDE_ROLLFORWARD_RULE,
@@ -274,9 +275,9 @@ def operand_nodes(ir: IR) -> tuple[OpNode, ...]:
     the kernel spells those ``pl.col("account_value@bop")`` internally,
     which is a column name by convention only and is not a column on the
     frame. Everything else is a precomputed input column, so it becomes
-    ``Col``; anything that is not a single column reference (a state
-    initialiser may be any expression) becomes ``EngineNative``, the honest
-    answer for an expression the tree did not build.
+    ``Col``, and a state opened at a number becomes ``Lit``. The compiler
+    refuses every other expression in every one of these places, so a
+    compiled machine reaches this function holding nothing else.
 
     Duplicates are kept. Two operations charging the same rate column read
     it twice, and flattening that would misreport the structure.
@@ -443,6 +444,26 @@ def _target_state_node(op: object) -> State:
     return State(target.canonical_name())
 
 
+def literal_number(expr: pl.Expr) -> float | None:
+    """Return the one finite number a literal holds, else None.
+
+    A flag is not a number here: ``True`` is not read as 1. An integer is
+    returned as the float it equals, so the two spellings of one amount are
+    one value. An alias is looked through: ``pl.lit(5.0).alias("x")`` is
+    still the value 5.0, as the compiler's literal refusal reads it too.
+    """
+    if not expr.meta.is_literal(allow_aliasing=True):
+        return None
+    try:
+        value = pl.select(expr).item()
+    except Exception:  # noqa: BLE001 - a literal holding no one value is no number
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
 def classify_operand_expression(
     expr: pl.Expr, state_names: set[str], point_names: set[str]
 ) -> OpNode:
@@ -450,8 +471,16 @@ def classify_operand_expression(
 
     Public because it is *the* classifier: the artifact's account of a
     compiled rollforward reads a state's opening value through this
-    function and through no other, so a second one -- which is a second
-    place the record can be wrong -- never gets written.
+    function and through no other, and the compiler decides whether an
+    opening value can be compiled at all by asking it, so a second one --
+    which is a second place the record can be wrong -- never gets written.
+
+    A bare ``pl.col`` is a ``Col``, or a ``State`` where it spells a declared
+    ``state@point``. A ``pl.lit`` of one finite number is a
+    ``Lit`` holding that number as a float, so ``1000`` and ``1000.0`` are
+    one value. Anything else -- a flag, a non-finite number, any wrapping of
+    a column -- is ``EngineNative``, which the compiler refuses wherever it
+    reaches a machine.
     """
     from gaspatchio.frame.lowering.ingress import native_node  # noqa: PLC0415
 
@@ -459,6 +488,9 @@ def classify_operand_expression(
         roots = list(expr.meta.root_names())
     except Exception:  # noqa: BLE001 - meta inspection is best-effort
         return native_node(expr)
+    number = literal_number(expr)
+    if number is not None:
+        return Lit(number)
     if len(roots) != 1 or str(expr) != f'col("{roots[0]}")':
         return native_node(expr)
     name = roots[0]

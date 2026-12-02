@@ -12,7 +12,7 @@ so the questions ``af.graph`` answers on a live frame have answers here too,
 and they are the same answers. :func:`read_artifact` reads the file and
 returns a :class:`GraphDocument` with ``af.graph``'s own questions under their
 own names, each answered by the walk that answers it on the frame
-(:class:`~gaspatchio.frame.graph.lineage.Lineage`). ``gspio graph`` asks the
+(:class:`~gaspatchio.frame.graph.lineage.Lineage`). ``gspio audit`` asks the
 same questions from a shell.
 """
 
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 __all__ = ["GraphDocument", "read_artifact"]
 
-_CHECK_IT = "Check it with gspio validate, which names every field out of place."
+_CHECK_IT = "Check it with gspio audit validate, which names every field out of place."
 
 
 class GraphDocument:
@@ -209,7 +209,7 @@ class GraphDocument:
         The ``graph_fingerprint`` the producer wrote, which is the value
         :meth:`GraphFrameAccessor.fingerprint` returns on the frame it was
         exported from, read rather than recomputed --
-        ``gspio validate --deep`` recomputes it.
+        ``gspio audit validate --deep`` recomputes it.
 
         Raises:
             ValueError: If the document records none.
@@ -231,7 +231,7 @@ def read_artifact(path: str | PathLike[str]) -> GraphDocument:
     exported from -- one implementation answers both. Nothing is run.
 
     Args:
-        path: The audit file ``gspio calc-graph`` or
+        path: The audit file ``gspio audit export`` or
             :meth:`GraphExporter.export` wrote. Either profile reads.
 
     Returns:

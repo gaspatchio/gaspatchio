@@ -100,23 +100,20 @@ af.freq_pp = af.frequency.projection.broadcast_to_periods(like=af.premiums)
 
 ## Year-Varying Rate Pattern
 
-When a rate changes by year (e.g., inflation schedule), use vectorized masks:
+When a rate changes by year (e.g., inflation schedule), chain `when/then`:
 
 ```python
 def _year_rate(af_year, rates: tuple):
     """Build a year-varying column without loops or map_elements."""
     n = len(rates)
     if all(r == rates[0] for r in rates):
-        return af_year * 0 + rates[0]  # flat — scalar broadcast
+        return rates[0]  # flat — a scalar broadcasts against any list it meets
 
-    result = af_year * 0.0
-    for i in range(n - 1):
-        mask = when(af_year == i + 1).then(1.0).otherwise(0.0)
-        result = result + mask * rates[i]
     # Last rate applies to all subsequent years
-    last_mask = when(af_year >= n).then(1.0).otherwise(0.0)
-    result = result + last_mask * rates[n - 1]
-    return result
+    rate = when(af_year >= n).then(rates[n - 1])
+    for i in range(n - 1):
+        rate = rate.when(af_year == i + 1).then(rates[i])
+    return rate.otherwise(0.0)
 ```
 
 Note: this `for` loop builds an expression tree — it does NOT iterate over data rows. The loop runs once at build time, not per policy.

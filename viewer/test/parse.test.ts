@@ -47,8 +47,8 @@ describe("parseArtifacts", () => {
     if (r.refused) expect(r.sentence).toMatch(/could not be read as JSON/);
   });
 
-  it("keeps a second artifact whose model file is named differently, as gspio diff compares it", () => {
-    // A differing `model.source_path` is not a refusal: `gspio diff` compares
+  it("keeps a second artifact whose model file is named differently, as gspio audit diff compares it", () => {
+    // A differing `model.source_path` is not a refusal: `gspio audit diff` compares
     // the pair, and the page refuses what the report refuses and nothing else.
     const other = level4.replace('"source_path": "model.py"', '"source_path": "other_model.py"');
     const r = parseArtifacts([level4, other]);
@@ -66,7 +66,7 @@ describe("parseArtifacts", () => {
     );
     const r = parseArtifacts([level4, other]);
     // The first is shown, the second refused, and no comparison offered
-    // between them -- the one pair `gspio diff` refuses too.
+    // between them -- the one pair `gspio audit diff` refuses too.
     expect(r.refused).toBe(false);
     if (r.refused) return;
     expect(r.artifacts).toHaveLength(1);

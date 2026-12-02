@@ -5,7 +5,7 @@
 """A helper module whose bytes moved is named in the change report's ``source``.
 
 A model imports helpers -- an accessor, a constants file -- and the record
-lists each under ``model.modules`` with a stamp of its bytes. ``gspio diff``
+lists each under ``model.modules`` with a stamp of its bytes. ``gspio audit diff``
 compared the model file's own stamp and never the helpers', so a comment in a
 helper, which moves no calculation, was seen nowhere, and a constant edited in
 one was reported as a changed calculation with no line naming the file it came
@@ -170,7 +170,7 @@ def test_the_command_prints_the_helper_and_exits_zero(tmp_path: Path) -> None:
     earlier.write_text(json.dumps(_run(tmp_path / "q1", helper=_HELPER, factor=0.5)))
     later.write_text(json.dumps(_run(tmp_path / "q2", helper=_REVIEWED, factor=0.5)))
 
-    result = CliRunner().invoke(app, ["diff", str(earlier), str(later)])
+    result = CliRunner().invoke(app, ["audit", "diff", str(earlier), str(later)])
 
     assert result.exit_code == 0, result.output
     text = " ".join(result.output.split())

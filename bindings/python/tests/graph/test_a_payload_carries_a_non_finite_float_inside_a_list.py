@@ -10,7 +10,7 @@ has a consumer read it back to the float before re-hashing. The producer
 applied that to a scalar ``f64`` cell only: a join whose right side held a
 ``list[f64]`` with a non-finite element died exporting on the JSON writer's
 backstop (``Out of range float values are not JSON compliant``), and
-``gspio validate`` did not read the sentinel back inside a list either.
+``gspio audit validate`` did not read the sentinel back inside a list either.
 
 A table cannot hold a list column (its key and its answer are one value per
 row), so its scalar cells are the control beside the join's.

@@ -7,16 +7,19 @@
 Every formula gaspatchio evaluates -- ``af.claims = af.sum_assured *
 af.pols_death``, a ``when/then/otherwise`` conditional, a rollforward
 state read, an escape-hatch call into one engine's own expression
-language -- reduces to one of the seven node types defined here: ``Col``,
-``Lit``, ``BinOp``, ``Call``, ``WhenThen``, ``State``, and
-``EngineNative``. ``OpNode`` is the closed union of exactly those seven;
-nothing outside this module adds an eighth.
+language -- reduces to one of the nine node types defined here: ``Col``,
+``Lit``, ``BinOp``, ``Call``, ``WhenThen``, ``State``, ``TimeIn``,
+``AtEntry``, and ``EngineNative``. ``OpNode`` is the closed union of
+exactly those nine; nothing outside this module adds a tenth. ``TimeIn``
+and ``AtEntry`` are values of one cell of a state graph's months-in-state
+grid: they stand inside a state graph's rates and payment patterns, and
+never in a column's own tree.
 
 This module knows nothing about how a node gets evaluated. It has no
 Polars import and no dependency on the rest of the framework beyond the
-standard library: node construction, structural equality, and the two
-traversal functions below (``walk``, ``col_refs``) are the entire
-surface. Lowering a node to a Polars expression, a JAX trace, or plain
+standard library: node construction, structural equality, and the three
+traversal functions below (``walk``, ``col_refs``, ``cell_leaves``) are
+the entire surface. Lowering a node to a Polars expression, a JAX trace, or plain
 Python is separate machinery that reads this vocabulary -- it does not
 belong to it, and the Polars lowering lives in
 ``gaspatchio.frame.lowering``. Keeping that split sharp is what makes
@@ -53,7 +56,7 @@ from __future__ import annotations
 
 import datetime
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal, assert_never
 
 if TYPE_CHECKING:
@@ -253,16 +256,53 @@ class Call:
 
 @dataclass(frozen=True)
 class WhenThen:
-    """A conditional: ``cond`` selects between ``then`` and ``otherwise``."""
+    """A conditional: ``cond`` selects between ``then`` and ``otherwise``.
+
+    ``flag_columns`` is no part of the formula: no engine reads it, and two
+    conditionals differing only in it are one node. It names the columns among
+    the branches that held flags on the frame they were read from. A state
+    graph's key built off the clock holds no frame, and this is how the flag
+    rule knows such a branch for one (``reads_as_a_flag`` in
+    ``frame/lowering/lookup.py``, its only reader). It decides only how the
+    product's record writes such a key -- as ``key * 1.0`` -- and so it moves
+    that record and the product's fingerprint, not any engine's answer.
+    """
 
     cond: OpNode
     then: OpNode
     otherwise: OpNode
+    flag_columns: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
 
 
 @dataclass(frozen=True)
 class State:
     """A reference to a named rollforward state, not a column on the frame."""
+
+    name: str
+
+
+@dataclass(frozen=True)
+class TimeIn:
+    """The periods a life has spent in a clocked state, on that state's grid.
+
+    A value of one cell of a state graph's months-in-state grid, not a
+    column of the frame: 0 in the life's first period in ``state`` (the
+    period after the move into it), and one more each period it stays. It
+    stands only inside the trees of ``state``'s own moves and of the
+    payments made while in it (section 17), never in a column's own tree.
+    """
+
+    state: str
+
+
+@dataclass(frozen=True)
+class AtEntry:
+    """A value a clocked state fixed when the life entered it, read by name.
+
+    Like ``TimeIn``, a value of one cell of a state graph's grid: what the
+    entry's own tree was in the life's first period in its state. ``name``
+    is the entry's name as the state graph declares it.
+    """
 
     name: str
 
@@ -288,10 +328,10 @@ class EngineNative:
     deps: tuple[str, ...]
 
 
-# The closed node vocabulary: every OpNode is exactly one of these seven
-# types -- never a subclass of one, and never an eighth kind defined
+# The closed node vocabulary: every OpNode is exactly one of these nine
+# types -- never a subclass of one, and never a tenth kind defined
 # elsewhere.
-OpNode = Col | Lit | BinOp | Call | WhenThen | State | EngineNative
+OpNode = Col | Lit | BinOp | Call | WhenThen | State | TimeIn | AtEntry | EngineNative
 
 
 def walk(node: OpNode) -> Iterator[OpNode]:
@@ -300,11 +340,12 @@ def walk(node: OpNode) -> Iterator[OpNode]:
     The node comes first, then its children in field order: ``BinOp``
     yields ``left`` before ``right``; ``Call`` yields each of ``args``
     in call order; ``WhenThen`` yields ``cond``, then ``then``, then
-    ``otherwise``. ``Col``, ``Lit``, ``State``, and ``EngineNative`` are
-    leaves -- they have no ``OpNode`` children to descend into.
+    ``otherwise``. ``Col``, ``Lit``, ``State``, ``TimeIn``, ``AtEntry``, and
+    ``EngineNative`` are leaves -- they have no ``OpNode`` children to
+    descend into.
 
     The final ``case`` is unreachable for any real ``OpNode``; it exists
-    so that adding an eighth node type to the union without teaching
+    so that adding a tenth node type to the union without teaching
     this function how to walk it fails mypy/pyright, rather than
     silently under-walking the new node at runtime.
     """
@@ -320,7 +361,7 @@ def walk(node: OpNode) -> Iterator[OpNode]:
             yield from walk(cond)
             yield from walk(then)
             yield from walk(otherwise)
-        case Col() | Lit() | State() | EngineNative():
+        case Col() | Lit() | State() | TimeIn() | AtEntry() | EngineNative():
             pass
         case _ as unreachable:
             assert_never(unreachable)
@@ -333,7 +374,8 @@ def col_refs(node: OpNode) -> tuple[str, ...]:
     walking ``node`` in pre-order, de-duplicating so a name that recurs
     keeps only its first position. ``State`` names are excluded: a
     rollforward state reference is not a column the frame needs to
-    supply.
+    supply. So are the two clock leaves, which are values of one cell of a
+    state graph's grid rather than columns.
     """
     seen: set[str] = set()
     ordered: list[str] = []
@@ -350,3 +392,19 @@ def col_refs(node: OpNode) -> tuple[str, ...]:
                 seen.add(candidate)
                 ordered.append(candidate)
     return tuple(ordered)
+
+
+def cell_leaves(node: OpNode) -> tuple[TimeIn | AtEntry, ...]:
+    """Return every clock leaf ``node`` holds, first occurrence first.
+
+    The ``TimeIn`` and ``AtEntry`` nodes anywhere in ``node``, walked in
+    pre-order and de-duplicated, so a leaf that recurs keeps only its first
+    position. A tree holding one has a value only cell by cell on a state
+    graph's months-in-state grid, which is what a caller asks this before
+    treating the tree as a column of the frame.
+    """
+    found: list[TimeIn | AtEntry] = []
+    for current in walk(node):
+        if isinstance(current, TimeIn | AtEntry) and current not in found:
+            found.append(current)
+    return tuple(found)

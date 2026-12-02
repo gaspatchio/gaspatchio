@@ -6,16 +6,16 @@
   "case_counts": {
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
-    "integrity-mutation": 10,
-    "portable-domain-refusal": 135,
+    "integrity-mutation": 14,
+    "portable-domain-refusal": 142,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 742
+    "value": 778
   },
-  "producer_checks": 850,
+  "producer_checks": 894,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "2422356a25a48ed9e07385f012f6b80886f9b05f1459df8e7ffd9b91302577ea"
+    "sha256": "ee75126399eeb5c724a945ccbf6b0ba95f707b3dce6c67e6b84d40e1c46a7d8c"
   },
   "bundles": [
     {
@@ -25,7 +25,7 @@
     },
     {
       "path": "../vectors/boundaries.json",
-      "sha256": "42507f5fb4eaf1e8dd37934439229a7a949f5ed0e62e9565453ad91b5143f70d",
+      "sha256": "04092f4221b9c88e80683a5bb0bf3835612c178e48d4dd7cbe056a20c8105204",
       "cases": 274
     },
     {
@@ -65,8 +65,8 @@
     },
     {
       "path": "../vectors/integrity.json",
-      "sha256": "0fb87182bdfcd8a56f63200984ba0356dd6feed3fdeefe5282bd9fb8d759b54c",
-      "cases": 5
+      "sha256": "11766ef4b487e6a1a197bbe1dfb16152ddb47cde25fd69fec3e1f95530cf775c",
+      "cases": 8
     },
     {
       "path": "../vectors/list-dates.json",
@@ -115,8 +115,8 @@
     },
     {
       "path": "../vectors/rollforward.json",
-      "sha256": "6f417330789eb7513d8d71a40328a8a5d6ef264488667cd0630abd2e7c78583c",
-      "cases": 8
+      "sha256": "88979caae6d8f2e83002ae1a375347057164fbea48fc4434fe15e84e9d068845",
+      "cases": 9
     },
     {
       "path": "../vectors/schedule.json",
@@ -129,14 +129,24 @@
       "cases": 8
     },
     {
+      "path": "../vectors/shift-fills.json",
+      "sha256": "c4a51f2b37412246afbef2bdf75be9474daf0eb81ca8c86417710bb4256e785f",
+      "cases": 13
+    },
+    {
+      "path": "../vectors/state-graph.json",
+      "sha256": "c7d92fc9d26c74134261ec0f0ab8f1817b5f90847912a4351fb0d7034655b3b1",
+      "cases": 28
+    },
+    {
       "path": "../vectors/text-order.json",
       "sha256": "28a1e52deabf77ab200516fd7c397150138f49690f429f909aeb09a660e197e0",
       "cases": 5
     },
     {
       "path": "../vectors/windows.json",
-      "sha256": "13c31b59012f5d8d8e35a5d899d617bbb311cf67b5731e18b4bd2dbcf76c141a",
-      "cases": 48
+      "sha256": "b30031dd7e26c27f9fa50494df0b31d7b3272f7ba8b2fd63935108f4d09da404",
+      "cases": 50
     }
   ],
   "content_identity": {
@@ -153,7 +163,7 @@
     "jax": {
       "schema": "gaspatchio-engine-coverage/v0-preview.1",
       "engine": "jax",
-      "engine_version": "0.1.0rc3",
+      "engine_version": "0.1.0rc4",
       "operations": [
         {
           "identifier": "add",
@@ -554,7 +564,7 @@
         {
           "identifier": "projection.at_period",
           "status": "lowered",
-          "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per policy; relative_period a whole number; the boundary is that policy's own last period, not the grid's",
+          "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; relative_period a whole number; the boundary is that policy's own last period, not the grid's",
           "clause": "11.1.19"
         },
         {
@@ -572,13 +582,13 @@
         {
           "identifier": "projection.next_period",
           "status": "lowered",
-          "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per policy; the boundary is that policy's own last period, not the grid's",
+          "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; the boundary is that policy's own last period, not the grid's",
           "clause": "11.1.19"
         },
         {
           "identifier": "projection.previous_period",
           "status": "lowered",
-          "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per policy; the boundary is that policy's own last period, not the grid's",
+          "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; the boundary is that policy's own last period, not the grid's",
           "clause": "11.1.19"
         },
         {
@@ -726,6 +736,36 @@
           "clause": "11.1.12"
         },
         {
+          "identifier": "state_graph",
+          "status": "lowered",
+          "condition": "0 operands; fingerprint stated; schedule stated; bases stated; the product itself: its fold is the answer of a read of it, so this node is the axis those reads stand on and no calculation of its own",
+          "clause": "17.1"
+        },
+        {
+          "identifier": "state_graph.cashflow",
+          "status": "lowered",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "clause": "17.2"
+        },
+        {
+          "identifier": "state_graph.held",
+          "status": "lowered",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "clause": "17.2"
+        },
+        {
+          "identifier": "state_graph.occupancy",
+          "status": "lowered",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "clause": "17.1"
+        },
+        {
+          "identifier": "state_graph.value0",
+          "status": "lowered",
+          "condition": "answering one value per policy; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "clause": "17.2"
+        },
+        {
           "identifier": "str.to_date",
           "status": "lowered-off-trace",
           "condition": "operands are inputs or literals; 1 operand; operands carried as text; operands carrying one value per policy; strict=True; exact=True; format stated",
@@ -763,7 +803,7 @@
         }
       ],
       "counts": {
-        "lowered": 96,
+        "lowered": 101,
         "refused": 3,
         "lowered-off-trace": 2
       }
@@ -4739,6 +4779,31 @@
           "bundle": "existing-contracts.json",
           "id": "projection.at_period-bounded",
           "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-column-fill-at_period-two-back",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-at_period-two-back",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-at_period-past-the-run",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-at_period-no-distance",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-at_period-no-distance-short",
+          "kind": "portable-domain-refusal"
         }
       ],
       "structural_examples": []
@@ -4853,6 +4918,21 @@
           "bundle": "existing-contracts.json",
           "id": "projection.next_period-bounded",
           "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-column-fill-next_period",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-next_period",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-next_period-long",
+          "kind": "portable-domain-refusal"
         }
       ],
       "structural_examples": []
@@ -4871,6 +4951,31 @@
           "bundle": "existing-contracts.json",
           "id": "projection.previous_period-bounded",
           "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-column-fill-previous_period",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-expression-fill-previous_period",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-previous_period",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-previous_period-empty-run",
+          "kind": "value"
+        },
+        {
+          "bundle": "shift-fills.json",
+          "id": "shift-period-fill-previous_period-short",
+          "kind": "portable-domain-refusal"
         },
         {
           "bundle": "windows.json",
@@ -5365,11 +5470,14 @@
       "structural_examples": [
         "empty-portfolio-rollforward.state",
         "rollforward-zero-horizon-False",
+        "rollforward-payload-change",
+        "rollforward-schedule-change",
         "rollforward-bounded-state",
         "rollforward-structural-floor-that-never-bites",
         "rollforward-ratchet-at-the-anniversary",
         "rollforward-floors-that-bite-in-order",
         "rollforward-growth-rounded-before-the-credit",
+        "rollforward-opens-at-a-number",
         "window-rollforward",
         "window-rollforward-moved"
       ]
@@ -5397,7 +5505,7 @@
         {
           "bundle": "boundaries.json",
           "id": "compilation-extra-body-field",
-          "kind": "portable-domain-refusal"
+          "kind": "integrity-mutation"
         },
         {
           "bundle": "boundaries.json",
@@ -5528,6 +5636,16 @@
           "kind": "portable-domain-refusal"
         },
         {
+          "bundle": "integrity.json",
+          "id": "rollforward-payload-change",
+          "kind": "integrity-mutation"
+        },
+        {
+          "bundle": "integrity.json",
+          "id": "rollforward-schedule-change",
+          "kind": "integrity-mutation"
+        },
+        {
           "bundle": "rollforward.json",
           "id": "rollforward-bounded-state",
           "kind": "value"
@@ -5550,6 +5668,11 @@
         {
           "bundle": "rollforward.json",
           "id": "rollforward-growth-rounded-before-the-credit",
+          "kind": "value"
+        },
+        {
+          "bundle": "rollforward.json",
+          "id": "rollforward-opens-at-a-number",
           "kind": "value"
         },
         {
@@ -6026,6 +6149,232 @@
         {
           "bundle": "nulls.json",
           "id": "null-sqrt-scalar",
+          "kind": "value"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "state_graph",
+      "clause": "17.1",
+      "status": "structural-identity",
+      "examples": [],
+      "structural_examples": [
+        "state-graph-payload-change",
+        "state_graph-occupancy-pooled-at-a-rung-its-rate-proves",
+        "state_graph-occupancy-claims-open-at-valuation",
+        "state_graph-occupancy-annual-forces-on-a-monthly-axis",
+        "state_graph-occupancy-a-select-table-on-the-cells",
+        "empty-portfolio-state_graph.occupancy",
+        "state_graph-occupancy-a-running-total-in-a-clocked-rate-refuses",
+        "state_graph-cashflow-a-benefit-at-the-end-after-a-waiting-month",
+        "state_graph-cashflow-a-lump-sum-on-every-move-into-death",
+        "state_graph-held-a-premium-collected-at-the-start-while-active",
+        "state_graph-held-a-benefit-pooled-at-a-rung-its-pattern-proves",
+        "state_graph-held-claims-open-inside-and-past-their-benefit-period",
+        "state_graph-value0-a-lump-sum-at-a-rate-per-policy",
+        "state_graph-value0-a-benefit-on-a-curve-taken-whole",
+        "empty-portfolio-state_graph.cashflow",
+        "empty-portfolio-state_graph.held",
+        "empty-portfolio-state_graph.value0",
+        "state_graph-cashflow-a-stream-the-product-does-not-declare-refuses",
+        "state_graph-held-a-rate-per-period-refuses",
+        "state_graph-value0-a-rate-of-minus-one-refuses",
+        "state_graph-held-a-model-s-line-a-benefit-paid-less-a-premium-collected",
+        "state_graph-held-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+        "state_graph-value0-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+        "state_graph-held-a-missing-amount-on-a-stream-that-pays-refuses",
+        "state_graph-occupancy-flag-keys-written-as-their-numbers",
+        "state_graph-value0-moves-and-payments-written-in-reverse-order",
+        "state_graph-occupancy-a-set-of-months-on-the-clock",
+        "state_graph-occupancy-a-mapping-of-months-on-the-clock",
+        "state_graph-occupancy-bands-of-months-on-the-clock",
+        "window-state_graph-occupancy",
+        "window-state_graph-occupancy-moved"
+      ]
+    },
+    {
+      "identifier": "state_graph.cashflow",
+      "clause": "17.2",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-cashflow-a-benefit-at-the-end-after-a-waiting-month",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-cashflow-a-lump-sum-on-every-move-into-death",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "empty-portfolio-state_graph.cashflow",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-cashflow-a-stream-the-product-does-not-declare-refuses",
+          "kind": "portable-domain-refusal"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "state_graph.held",
+      "clause": "17.2",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-premium-collected-at-the-start-while-active",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-benefit-pooled-at-a-rung-its-pattern-proves",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-claims-open-inside-and-past-their-benefit-period",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "empty-portfolio-state_graph.held",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-rate-per-period-refuses",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-model-s-line-a-benefit-paid-less-a-premium-collected",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-missing-amount-on-a-stream-that-pays-refuses",
+          "kind": "portable-domain-refusal"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "state_graph.occupancy",
+      "clause": "17.1",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "integrity.json",
+          "id": "state-graph-payload-change",
+          "kind": "integrity-mutation"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-pooled-at-a-rung-its-rate-proves",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-claims-open-at-valuation",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-annual-forces-on-a-monthly-axis",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-a-select-table-on-the-cells",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "empty-portfolio-state_graph.occupancy",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-a-running-total-in-a-clocked-rate-refuses",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-flag-keys-written-as-their-numbers",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-a-set-of-months-on-the-clock",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-a-mapping-of-months-on-the-clock",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-occupancy-bands-of-months-on-the-clock",
+          "kind": "value"
+        },
+        {
+          "bundle": "windows.json",
+          "id": "window-state_graph-occupancy",
+          "kind": "value"
+        },
+        {
+          "bundle": "windows.json",
+          "id": "window-state_graph-occupancy-moved",
+          "kind": "value"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "state_graph.value0",
+      "clause": "17.2",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-a-lump-sum-at-a-rate-per-policy",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-a-benefit-on-a-curve-taken-whole",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "empty-portfolio-state_graph.value0",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-a-rate-of-minus-one-refuses",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-a-stream-that-pays-nothing-adds-nothing-at-any-amount",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-moves-and-payments-written-in-reverse-order",
           "kind": "value"
         }
       ],

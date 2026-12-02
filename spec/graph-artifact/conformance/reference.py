@@ -48,6 +48,14 @@ from reader.shared import (
     differences,
     map_values,
 )
+from reader.state_graph import occupancy_value
+from reader.state_graph_values import (
+    cashflow_value,
+    held_value,
+    reads_a_stream,
+    stream_term,
+    value0_value,
+)
 from reader.tables import lookup_value, recording_value
 
 # Dispatch is closed and grouped by the value clauses it implements.
@@ -89,6 +97,13 @@ _SCHEDULE_CALLS = {
     "projection_frame.year_fractions",
     "projection_frame.anniversary_mask",
     "projection_frame.t_years",
+}
+# Section 17.2's three values of a payment stream, each read on one fold of
+# each policy's life, as occupancy is.
+_STATE_GRAPH_VALUES = {
+    "state_graph.cashflow": cashflow_value,
+    "state_graph.held": held_value,
+    "state_graph.value0": value0_value,
 }
 
 
@@ -208,6 +223,10 @@ class Reader:
         right = self.evaluate(tree["right"])
         if name in COMPARISONS:
             return comparison(name, left, right, indicator=indicator)
+        if name == "mul" and reads_a_stream(tree["right"]):
+            return stream_term(left, right)
+        if name == "mul" and reads_a_stream(tree["left"]):
+            return stream_term(right, left)
         return arithmetic(
             name, left, right, exponent_written=_exponent_past_the_integer_rule(tree)
         )
@@ -229,6 +248,14 @@ class Reader:
             return rollforward_value(
                 tree, self.inputs, self.assumptions, self.compilations
             )
+        if name == "state_graph.occupancy":
+            return occupancy_value(
+                tree, self.inputs, self.compilations, self.evaluate_on
+            )
+        if name in _STATE_GRAPH_VALUES:
+            return _STATE_GRAPH_VALUES[name](
+                tree, self.inputs, self.compilations, self.evaluate_on
+            )
         operands = [self.evaluate(arg) for arg in tree["args"]]
         # 10: there is no duration type, so a call that reads a number has no
         # number of the vocabulary's own to read out of one, per policy or
@@ -244,6 +271,10 @@ class Reader:
         if name not in _CALLS:
             raise DomainRefusal(f"unsupported-operation:{name}")
         return _CALLS[name](name, operands, attrs)
+
+    def evaluate_on(self, tree: dict, columns: dict[str, Column]) -> Column:
+        """Evaluate ``tree`` over other columns, under this case's tables."""
+        return Reader(columns, self.assumptions, self.compilations).evaluate(tree)
 
     def conditional(self, tree: dict) -> Column:
         condition = self.evaluate(tree["cond"], indicator=False)

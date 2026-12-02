@@ -266,8 +266,9 @@ LogEntry = CalculationRecord | BoundaryRecord | OverwriteRecord
 
 # Which structural door a plan went through. Every name here is one call
 # site that swaps the frame's plan without a replayable record: the six
-# frame methods, the projection timeline's stamp, a date verb's stamp, and a
-# compiled rollforward materialising its hidden state column.
+# frame methods, the projection timeline's stamp, a date verb's stamp, a
+# compiled rollforward materialising its hidden state column, and a state
+# graph's valuation laying its fold on.
 StructuralKind = Literal[
     "filter",
     "sort",
@@ -278,6 +279,7 @@ StructuralKind = Literal[
     "projection",
     "date",
     "rollforward",
+    "state_graph",
 ]
 
 

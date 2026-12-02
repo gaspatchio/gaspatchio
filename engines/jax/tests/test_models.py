@@ -14,7 +14,7 @@ reader of the log has the number rather than a claim about it.
 **The reference is taken fresh, and the command is named.** From
 ``bindings/python``'s own model file through the engine venv's own ``gspio``::
 
-    gspio run-model --every-node <tutorial model.py> <model_points_1k.parquet> -o <file>
+    gspio run --every-node <tutorial model.py> <model_points_1k.parquet> -o <file>
 
 That writes one column per value-bearing node, keyed by node id -- two
 accounts of one column are two columns -- with the result manifest in the
@@ -99,7 +99,7 @@ def references(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
         finished = subprocess.run(  # noqa: S603 -- the core's own venv and tutorials
             [
                 str(CORE_GSPIO),
-                "run-model",
+                "run",
                 "--every-node",
                 str(tutorials / folder / "base/model.py"),
                 str(tutorials / folder / "base" / BOOK),
@@ -182,7 +182,7 @@ def test_the_compared_node_set_is_the_value_bearing_set_and_every_line_agrees(
 def test_the_change_report_names_this_engine_and_holds_its_moves_inside_the_band(
     model: str, references: dict[str, Path], tmp_path: Path
 ) -> None:
-    """``gspio diff`` over one audit file and the two engines' results files.
+    """``gspio audit diff`` over one audit file and the two engines' results files.
 
     The comparison of two versions, read on the pair whose definitions are
     one: every line that moved moved under a definition that did not, the
@@ -229,7 +229,7 @@ def _recorded_model_ratio(model: str) -> dict[str, object]:
 def test_the_file_door_runs_the_same_model_in_a_fresh_process(
     model: str, tmp_path: Path
 ) -> None:
-    """``gspio run-artifact --engine jax``, with nothing imported beforehand.
+    """``gspio audit run --engine jax``, with nothing imported beforehand.
 
     The final schema rather than every node: what the file door publishes is
     the model's own columns, and what this pins is that a whole shipped model
@@ -240,7 +240,8 @@ def test_the_file_door_runs_the_same_model_in_a_fresh_process(
     finished = subprocess.run(  # noqa: S603 -- this project's own venv and fixtures
         [
             str(GSPIO),
-            "run-artifact",
+            "audit",
+            "run",
             str(MODELS / f"{model}.artifact.json"),
             str(MODELS / f"{model}.book.parquet"),
             "--engine",
@@ -465,7 +466,7 @@ def test_the_jagged_book_through_the_file_door_is_polars_own_answer_in_order(
     finished = subprocess.run(  # noqa: S603 -- the core's own venv and tutorials
         [
             str(CORE_GSPIO),
-            "run-model",
+            "run",
             "--every-node",
             str(_tutorials() / FOLDER["level-4"] / "base/model.py"),
             str(held),

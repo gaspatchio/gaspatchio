@@ -4,16 +4,16 @@
 
 """A modeller's results file compares against an engine's results of the same model.
 
-``gspio run-model --results`` writes the finished frame under the columns the
+``gspio run -o`` writes the finished frame under the columns the
 model wrote, with a final-schema manifest naming the node each column
 carries. An engine's file door writes a final-schema run the same way, so
-``gspio compare`` lines the two up node by node and reports whether they
+``gspio audit compare`` lines the two up node by node and reports whether they
 agree. Where the two cannot be compared -- two scopes, a file with no
 manifest, results of another model -- it says why in a sentence and exits 2,
 never with a traceback.
 
 The engine here is a stand-in with the model's arithmetic written into it,
-reached through ``gspio run-artifact`` as any engine is: what is under test
+reached through ``gspio audit run`` as any engine is: what is under test
 is the comparison of the files, not a second implementation.
 """
 
@@ -116,11 +116,11 @@ def _artifact_and_results(tmp_path: Path) -> tuple[Path, Path, Path]:
     model, points = _model_and_book(tmp_path)
     artifact = tmp_path / "artifact.json"
     status, said = _invoked(
-        "calc-graph", model, points, "--profile", "executable", "-o", artifact
+        "audit", "export", model, points, "--profile", "executable", "-o", artifact
     )
     assert status == 0, said
     results = tmp_path / "polars.parquet"
-    status, said = _invoked("run-model", model, points, "--results", results)
+    status, said = _invoked("run", model, points, "--output", results)
     assert status == 0, said
     return artifact, points, results
 
@@ -135,11 +135,11 @@ def test_run_model_results_compare_against_an_engine_s_results_of_the_same_model
     register_engine("twin", lambda: _TwinEngine(factor))
     engine = tmp_path / "twin.parquet"
     status, said = _invoked(
-        "run-artifact", artifact, points, "--engine", "twin", "--results", engine
+        "audit", "run", artifact, points, "--engine", "twin", "--output", engine
     )
     assert status == 0, said
 
-    status, said = _invoked("compare", artifact, results, engine)
+    status, said = _invoked("audit", "compare", artifact, results, engine)
 
     assert status == exit_code, said
     assert f"polars.parquet and twin.parquet {verdict}" in said
@@ -158,11 +158,11 @@ def test_a_results_file_beside_an_every_node_file_is_refused_in_a_sentence(
     artifact, points, results = _artifact_and_results(tmp_path)
     every = tmp_path / "every.parquet"
     status, said = _invoked(
-        "run-model", tmp_path / "model.py", points, "--every-node", "-o", every
+        "run", tmp_path / "model.py", points, "--every-node", "-o", every
     )
     assert status == 0, said
 
-    status, said = _invoked("compare", artifact, results, every)
+    status, said = _invoked("audit", "compare", artifact, results, every)
 
     assert status == 2, said
     assert "These two results cannot be compared" in said
@@ -176,11 +176,11 @@ def test_a_file_with_no_manifest_is_refused_naming_the_commands_that_write_one(
     plain = tmp_path / "plain.parquet"
     pl.read_parquet(results).write_parquet(plain)
 
-    status, said = _invoked("compare", artifact, results, plain)
+    status, said = _invoked("audit", "compare", artifact, results, plain)
 
     assert status == 2, said
     assert "carries no 'gaspatchio.scope'" in said
-    assert "gspio run-model --results" in said
+    assert "gspio run -o" in said
 
 
 @pytest.mark.parametrize("command", ["compare", "diff"])
@@ -195,9 +195,9 @@ def test_a_manifest_member_of_the_wrong_shape_is_refused_in_a_sentence(
     pl.read_parquet(results).write_parquet(damaged, metadata=metadata)
 
     arguments = (
-        ("compare", artifact, results, damaged)
+        ("audit", "compare", artifact, results, damaged)
         if command == "compare"
-        else ("diff", artifact, artifact, "--results", results, damaged)
+        else ("audit", "diff", artifact, artifact, "--results", results, damaged)
     )
     status, said = _invoked(*arguments)
 
@@ -210,10 +210,10 @@ def test_results_of_another_model_are_refused_in_a_sentence(tmp_path: Path) -> N
     artifact, points, results = _artifact_and_results(tmp_path)
     other, _ = _model_and_book(tmp_path, MODEL_SRC.replace("* 2", "* 3"), "other.py")
     theirs = tmp_path / "theirs.parquet"
-    status, said = _invoked("run-model", other, points, "--results", theirs)
+    status, said = _invoked("run", other, points, "--output", theirs)
     assert status == 0, said
 
-    status, said = _invoked("compare", artifact, results, theirs)
+    status, said = _invoked("audit", "compare", artifact, results, theirs)
 
     assert status == 2, said
     assert "The results are not of this artifact" in said

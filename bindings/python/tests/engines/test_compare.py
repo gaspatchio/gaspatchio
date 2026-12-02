@@ -19,13 +19,19 @@ the scale those reads would have to supply -- and never a disagreement.
 
 from __future__ import annotations
 
+import functools
 import json
 import math
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import polars as pl
 import pytest
+from typer.testing import CliRunner
 
+import gaspatchio
+from gaspatchio.cli import app
 from gaspatchio.engines.compare import CompareReport, LineComparison, compare_results
 from gaspatchio.engines.protocol import ResultManifest
 
@@ -274,6 +280,38 @@ def test_nested_reads_supply_the_same_policy_scale() -> None:
     assert line_for(report, "net").scale == 1e6
 
 
+_PATTERNS = {
+    "fund": ("01_single_state_fund.py", "01_model_points.parquet"),
+    "ratchet": ("02_multistate_ratchet.py", "02_model_points.parquet"),
+}
+
+
+@functools.cache
+def _shipped_pattern(pattern: str) -> str:
+    """Export one shipped rollforward pattern as ``gspio audit export`` does."""
+    model, points = _PATTERNS[pattern]
+    folder = (
+        Path(gaspatchio.__file__).parent / "tutorials/patterns/rollforward-patterns"
+    )
+    with tempfile.TemporaryDirectory() as scratch:
+        out = Path(scratch) / f"{pattern}.json"
+        result = CliRunner().invoke(
+            app,
+            [
+                "audit",
+                "export",
+                str(folder / model),
+                str(folder / points),
+                "-o",
+                str(out),
+                "--profile",
+                "executable",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+        return out.read_text()
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -293,17 +331,10 @@ def test_nested_reads_supply_the_same_policy_scale() -> None:
 def test_state_contract_comes_from_its_compilation(
     mutation: str, pattern: str, *, idle: bool
 ) -> None:
-    from pathlib import Path
-
-    path = (
-        Path(__file__).resolve().parents[4]
-        / f"engines/jax/tests/models/patterns/{pattern}.artifact.json"
-    )
-    artifact = json.loads(path.read_text())
+    artifact = json.loads(_shipped_pattern(pattern))
     state = next(node for node in artifact["nodes"] if node["kind"] == "state")
-    body = next(
-        iter(artifact["facets"]["gaspatchio_rollforward_ir"]["compilations"].values())
-    )
+    owner = next(node for node in artifact["nodes"] if node["kind"] == "rollforward")
+    body = owner["rollforward"]
     # An idle declared state still has a type even when no update reads it.
     if idle:
         body["increments"] = []
@@ -312,9 +343,6 @@ def test_state_contract_comes_from_its_compilation(
     elif mutation == "missing":
         body["states"] = []
     elif mutation == "ambiguous":
-        owner = next(
-            node for node in artifact["nodes"] if node["kind"] == "rollforward"
-        )
         artifact["nodes"].append({**owner, "id": "other-owner"})
     elif mutation == "schedule":
         schedule = next(
@@ -745,3 +773,73 @@ def test_the_strict_floor_is_kept_beside_the_ratio() -> None:
     assert net.verdict == "agree"
     assert net.strict_floor is False
     assert net.max_ratio == pytest.approx(7e-9 / 17000.0)
+
+
+_NUMBER_OPENED = """
+import datetime
+
+from gaspatchio import compile_rollforward
+
+
+def main(af):
+    af = af.projection.set(
+        start_date=datetime.date(2025, 1, 31), n_periods=3, frequency="monthly"
+    )
+    b = af.projection.rollforward(states={"av": 1000.0})
+    b["av"].grow(af["rate"], label="growth")
+    af.av = compile_rollforward(b).expr_for("av")
+    return af
+"""
+
+
+@pytest.mark.parametrize("profile", ["audit", "executable"])
+def test_a_state_opened_at_a_number_compares(tmp_path: Path, profile: str) -> None:
+    """``gspio audit compare`` on the machine a number opens, in either profile.
+
+    Section 16.1 admits one finite number as an opening, and both engines run
+    one; compare typed only a column opening, so it refused the every-node
+    results of this machine as if they could not be produced at all.
+    """
+    model = tmp_path / "model.py"
+    model.write_text(_NUMBER_OPENED)
+    book = tmp_path / "book.parquet"
+    pl.DataFrame(
+        {
+            "policy_id": [1, 2],
+            "rate": [[0.01, 0.02, 0.005], [0.03, -0.01, 0.0]],
+        }
+    ).write_parquet(book)
+    artifact, results = tmp_path / "model.json", tmp_path / "results.parquet"
+    for command in (
+        [
+            "audit",
+            "export",
+            str(model),
+            str(book),
+            "-o",
+            str(artifact),
+            "--profile",
+            profile,
+        ],
+        ["run", str(model), str(book), "--every-node", "-o", str(results)],
+    ):
+        ran = CliRunner().invoke(app, command)
+        assert ran.exit_code == 0, ran.output
+    (machine,) = [
+        node
+        for node in json.loads(artifact.read_text())["nodes"]
+        if node["kind"] == "rollforward"
+    ]
+    assert machine["rollforward"]["states"][0]["init"] == {
+        "op": "lit",
+        "value": 1000.0,
+    }
+
+    compared = CliRunner().invoke(
+        app, ["audit", "compare", str(artifact), str(results), str(results), "--json"]
+    )
+
+    assert compared.exit_code == 0, compared.output
+    report = json.loads(compared.output)
+    assert report["verdict"] == "agree"
+    assert "state:av@eop" in {line["node_id"] for line in report["lines"]}

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""``validate --engine jax`` names the axis refusals ``run-artifact`` meets.
+"""``audit validate --engine jax`` names the axis refusals ``audit run`` meets.
 
 A projection axis whose length the record does not fix (11.1.1) -- every
 ``projection.set(schedule=...)`` model -- and a calendar grid anchored on a

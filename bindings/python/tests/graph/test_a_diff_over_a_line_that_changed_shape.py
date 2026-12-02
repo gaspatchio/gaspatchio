@@ -5,7 +5,7 @@
 """A line edited from one value per policy to one per period is a move, not a crash.
 
 The edit a model's author makes most often -- a scalar column becomes a
-projected one -- crashed ``gspio diff`` whenever it read the two results files:
+projected one -- crashed ``gspio audit diff`` whenever it read the two results files:
 the comparison tried to read a list of values as text, failed, and fell back
 to a conversion that can never succeed. The traceback exited 1, the status
 that says something moved, so a script reading the status could not tell a
@@ -75,7 +75,7 @@ _LISTS = ("list[f64]", "list[i64]", "list[date]")
 
 @pytest.fixture(scope="module")
 def versions(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
-    """Run each version with ``calc-graph``, its results file named."""
+    """Run each version with ``audit export``, its results file named."""
     audits: dict[str, Path] = {}
     for at, (shape, x) in enumerate(_SHAPES.items()):
         folder = tmp_path_factory.mktemp(f"v{at}")
@@ -87,7 +87,8 @@ def versions(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
         ran = runner.invoke(
             app,
             [
-                "calc-graph",
+                "audit",
+                "export",
                 str(model),
                 str(points),
                 "-o",
@@ -111,7 +112,7 @@ def test_a_line_that_changed_shape_moved_in_every_policy(
 ) -> None:
     """The JSON report names the line as moved in all three policies."""
     ran = runner.invoke(
-        app, ["diff", str(versions[before]), str(versions[after]), "--json"]
+        app, ["audit", "diff", str(versions[before]), str(versions[after]), "--json"]
     )
 
     assert ran.exit_code == 1, ran.output
@@ -141,7 +142,9 @@ def test_the_printed_report_names_the_line_that_changed_shape(
     versions: dict[str, Path], before: str, after: str
 ) -> None:
     """Read as text, the comparison prints and names the line, exiting 1."""
-    ran = runner.invoke(app, ["diff", str(versions[before]), str(versions[after])])
+    ran = runner.invoke(
+        app, ["audit", "diff", str(versions[before]), str(versions[after])]
+    )
 
     assert ran.exit_code == 1, ran.output
     assert "Traceback" not in ran.output
@@ -174,22 +177,30 @@ def test_a_fault_inside_the_comparison_exits_2_never_the_status_of_a_move(
     for flags in ([], ["--json"]):
         ran = runner.invoke(
             app,
-            ["diff", str(versions["f64"]), str(versions["list[f64]"]), *flags],
+            ["audit", "diff", str(versions["f64"]), str(versions["list[f64]"]), *flags],
         )
 
         assert ran.exit_code == 2, ran.output
         assert "an internal fault" in ran.stderr
         assert "--no-results" in ran.stderr
-        assert ran.stdout == ""
+        if flags:
+            # Under --json the one document states the status, not a report.
+            stated = json.loads(ran.stdout)
+            assert stated["status"] == 2
+            assert "drift" not in stated
+        else:
+            assert ran.stdout == ""
 
 
 def test_a_difference_exits_1_and_no_difference_exits_0(
     versions: dict[str, Path],
 ) -> None:
     """The statuses a fault no longer borrows still mean what they meant."""
-    same = runner.invoke(app, ["diff", str(versions["f64"]), str(versions["f64"])])
+    same = runner.invoke(
+        app, ["audit", "diff", str(versions["f64"]), str(versions["f64"])]
+    )
     moved = runner.invoke(
-        app, ["diff", str(versions["list[f64]"]), str(versions["list[i64]"])]
+        app, ["audit", "diff", str(versions["list[f64]"]), str(versions["list[i64]"])]
     )
 
     assert same.exit_code == 0, same.output

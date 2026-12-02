@@ -1,0 +1,2782 @@
+{
+ "started_at": "2026-11-07T21:06:29.872477+00:00",
+ "environment": {
+  "so": "_internal.cpython-313-x86_64-linux-gnu.so",
+  "so_sha256": "025fe3c1d911059efa01b4523742f0f3eb49b3d37483d76827360c151c29fce0",
+  "git_sha": "not recorded",
+  "git_dirty": true,
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "memory_gb": 31.335838317871094,
+  "logical_cpus": 4,
+  "os": "Linux-7.0.0-1017-azure-x86_64-with-glibc2.39",
+  "python": "3.13.14",
+  "polars": "1.42.1",
+  "numpy": "2.5.1"
+ },
+ "so_sha256_all_cells": [
+  "025fe3c1d911059efa01b4523742f0f3eb49b3d37483d76827360c151c29fce0"
+ ],
+ "git_sha_all_cells": [
+  "not recorded"
+ ],
+ "git_dirty_all_cells": [
+  true
+ ],
+ "scripts_sha256_all_cells": [
+  {
+   "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+   "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75",
+   "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf"
+  }
+ ],
+ "limits": {
+  "skip_above_gb": 10.0,
+  "kill_above_gb": 12.0,
+  "run_limit_min": 15.0,
+  "repeat": 3,
+  "warm_up": "one untimed run in the same process"
+ },
+ "agreement": {
+  "policies": 100,
+  "issue_ages": [
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60
+  ],
+  "max_relative_gap": {
+   "active": 0.0,
+   "on_claim": 0.0,
+   "benefit_outgo": 0.0,
+   "dlr": 0.0
+  }
+ },
+ "cells": [
+  {
+   "engine": "reference",
+   "book": "simple",
+   "n": 100,
+   "grid": "full",
+   "mode": "-",
+   "peak_rss_mb": 134.77734375,
+   "wall_s": 10.00153374671936,
+   "started_at": "2026-11-07T21:06:32.832971+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "reference",
+    "book": "simple",
+    "n": 100,
+    "grid": "full",
+    "mode": null,
+    "repeat": 3,
+    "k": 100,
+    "policy_months": 27448,
+    "model_s": {
+     "runs": [
+      2.1646809469675645,
+      2.1795577540178783,
+      2.1836541240336373
+     ],
+     "median": 2.1795577540178783,
+     "min": 2.1646809469675645
+    },
+    "rss_mb": {
+     "base": 116.35546875,
+     "after_warm_up": 128.9296875,
+     "peak_through_warm_up": 132.95703125
+    },
+    "dlr_sum": 11220114.555002905,
+    "benefit_sum": 363633.1042454887,
+    "peak_rss_mb_self": 134.77734375,
+    "load_average": {
+     "before": [
+      0.60888671875,
+      1.8212890625,
+      2.24951171875
+     ],
+     "after": [
+      0.66943359375,
+      1.7939453125,
+      2.23583984375
+     ]
+    }
+   }
+  },
+  {
+   "engine": "numpy",
+   "book": "simple",
+   "n": 1000,
+   "grid": "full",
+   "mode": "-",
+   "peak_rss_mb": 174.92578125,
+   "wall_s": 10.001638412475586,
+   "started_at": "2026-11-07T21:06:42.835049+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "numpy",
+    "book": "simple",
+    "n": 1000,
+    "grid": "full",
+    "mode": null,
+    "repeat": 3,
+    "k": 1000,
+    "policy_months": 272128,
+    "model_s": {
+     "runs": [
+      2.0366031709709205,
+      2.307610288960859,
+      1.9255709240096621
+     ],
+     "median": 2.0366031709709205,
+     "min": 1.9255709240096621
+    },
+    "rss_mb": {
+     "base": 116.51171875,
+     "after_warm_up": 143.5859375,
+     "peak_through_warm_up": 161.59375
+    },
+    "dlr_sum": 121502199.85245915,
+    "benefit_sum": 3863314.702595489,
+    "peak_rss_mb_self": 174.92578125,
+    "load_average": {
+     "before": [
+      0.66943359375,
+      1.7939453125,
+      2.23583984375
+     ],
+     "after": [
+      0.720703125,
+      1.767578125,
+      2.22216796875
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 1000,
+   "grid": "full",
+   "mode": "cohort",
+   "peak_rss_mb": 252.66796875,
+   "wall_s": 2.0006656646728516,
+   "started_at": "2026-11-07T21:06:52.837181+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 1000,
+    "grid": "full",
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 36,
+    "basis_groups": 36,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 36,
+     "folded": 1596780,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.021602683002129197,
+      0.007937713991850615,
+      0.007671076979022473
+     ],
+     "median": 0.007937713991850615,
+     "min": 0.007671076979022473
+    },
+    "model_s": {
+     "runs": [
+      0.15129936701850966,
+      0.1591477720066905,
+      0.14997218898497522
+     ],
+     "median": 0.15129936701850966,
+     "min": 0.14997218898497522
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004285744042135775,
+      0.004252743965480477,
+      0.004127334977965802
+     ],
+     "median": 0.004252743965480477,
+     "min": 0.004127334977965802
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0008277969900518656,
+      0.0007980720256455243,
+      0.0008227290236391127
+     ],
+     "median": 0.0008227290236391127,
+     "min": 0.0007980720256455243
+    },
+    "collect_s": {
+     "runs": [
+      0.14354691200423986,
+      0.15151736099505797,
+      0.1424388949526474
+     ],
+     "median": 0.14354691200423986,
+     "min": 0.1424388949526474
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0027500310097821057,
+       0.0027636619633994997,
+       0.0026621489669196308
+      ],
+      "median": 0.0027500310097821057,
+      "min": 0.0026621489669196308
+     },
+     "fold": {
+      "runs": [
+       0.1316383489756845,
+       0.1410017860471271,
+       0.1319693319965154
+      ],
+      "median": 0.1319693319965154,
+      "min": 0.1316383489756845
+     },
+     "slices": {
+      "runs": [
+       0.09636503597721457,
+       0.1041285041719675,
+       0.0970771629945375
+      ],
+      "median": 0.0970771629945375,
+      "min": 0.09636503597721457
+     }
+    },
+    "rss_mb": {
+     "base": 132.40234375,
+     "after_fixed_cost": 186.69140625,
+     "after_warm_up": 230.625,
+     "peak_through_warm_up": 230.12109375,
+     "after_run": [
+      239.48828125,
+      244.19921875,
+      247.62109375
+     ]
+    },
+    "dlr_sum": 121502199.85245898,
+    "benefit_sum": 3863314.702595488,
+    "anchor_gaps": {
+     "dlr": 1.2264108149434536e-16,
+     "benefit": 0.0
+    },
+    "peak_rss_mb_self": 252.66796875,
+    "load_average": {
+     "before": [
+      0.720703125,
+      1.767578125,
+      2.22216796875
+     ],
+     "after": [
+      0.7431640625,
+      1.75439453125,
+      2.21533203125
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 1000,
+   "grid": "24",
+   "mode": "cohort",
+   "peak_rss_mb": 237.85546875,
+   "wall_s": 2.000664472579956,
+   "started_at": "2026-11-07T21:06:54.838359+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 1000,
+    "grid": 24,
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 36,
+    "basis_groups": 36,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 36,
+     "folded": 243000,
+     "checked": 1364580
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.027387071982957423,
+      0.009369673032779247,
+      0.009535896009765565
+     ],
+     "median": 0.009535896009765565,
+     "min": 0.009369673032779247
+    },
+    "model_s": {
+     "runs": [
+      0.09728183300467208,
+      0.09020661504473537,
+      0.07547371997497976
+     ],
+     "median": 0.09020661504473537,
+     "min": 0.07547371997497976
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004297323001082987,
+      0.005597089999355376,
+      0.00410459702834487
+     ],
+     "median": 0.004297323001082987,
+     "min": 0.00410459702834487
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0008017249638214707,
+      0.0010812419932335615,
+      0.0008039780077524483
+     ],
+     "median": 0.0008039780077524483,
+     "min": 0.0008017249638214707
+    },
+    "collect_s": {
+     "runs": [
+      0.08950224600266665,
+      0.08025188004830852,
+      0.06806870497530326
+     ],
+     "median": 0.08025188004830852,
+     "min": 0.06806870497530326
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0027405840228311718,
+       0.003660024027340114,
+       0.0026767690433189273
+      ],
+      "median": 0.0027405840228311718,
+      "min": 0.0026767690433189273
+     },
+     "fold": {
+      "runs": [
+       0.07227267394773662,
+       0.06576680502621457,
+       0.05835970595944673
+      ],
+      "median": 0.06576680502621457,
+      "min": 0.05835970595944673
+     },
+     "slices": {
+      "runs": [
+       0.05316327785840258,
+       0.042658267775550485,
+       0.041527395078446716
+      ],
+      "median": 0.042658267775550485,
+      "min": 0.041527395078446716
+     }
+    },
+    "rss_mb": {
+     "base": 132.33203125,
+     "after_fixed_cost": 186.6328125,
+     "after_warm_up": 218.40234375,
+     "peak_through_warm_up": 217.91796875,
+     "after_run": [
+      230.8515625,
+      234.109375,
+      235.765625
+     ]
+    },
+    "dlr_sum": 121502199.85245898,
+    "benefit_sum": 3863314.7025954886,
+    "anchor_gaps": {
+     "dlr": 1.2264108149434536e-16,
+     "benefit": 1.2053413277331363e-16
+    },
+    "peak_rss_mb_self": 236.23046875,
+    "load_average": {
+     "before": [
+      0.7431640625,
+      1.75439453125,
+      2.21533203125
+     ],
+     "after": [
+      0.7431640625,
+      1.75439453125,
+      2.21533203125
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 1000,
+   "grid": "full",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 415.11328125,
+   "wall_s": 12.001928091049194,
+   "started_at": "2026-11-07T21:06:56.839555+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 1000,
+    "grid": "full",
+    "mode": "per_policy_key",
+    "repeat": 3,
+    "k": 1000,
+    "basis_groups": 36,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 1000,
+     "folded": 44765484,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.022085972013883293,
+      0.00671091495314613,
+      0.006548774021212012
+     ],
+     "median": 0.00671091495314613,
+     "min": 0.006548774021212012
+    },
+    "model_s": {
+     "runs": [
+      2.4009160959976725,
+      2.393941873044241,
+      2.302204906998668
+     ],
+     "median": 2.393941873044241,
+     "min": 2.302204906998668
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004712071968242526,
+      0.005157217965461314,
+      0.004711235000286251
+     ],
+     "median": 0.004712071968242526,
+     "min": 0.004711235000286251
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0008682740153744817,
+      0.0009432240040041506,
+      0.0009261899976991117
+     ],
+     "median": 0.0009261899976991117,
+     "min": 0.0008682740153744817
+    },
+    "collect_s": {
+     "runs": [
+      2.3925496690208092,
+      2.3848021660232916,
+      2.2938117739977315
+     ],
+     "median": 2.3848021660232916,
+     "min": 2.2938117739977315
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.003132698009721935,
+       0.003408538002986461,
+       0.0031190599547699094
+      ],
+      "median": 0.003132698009721935,
+      "min": 0.0031190599547699094
+     },
+     "fold": {
+      "runs": [
+       2.3769574650214054,
+       2.3666962559800595,
+       2.277919658983592
+      ],
+      "median": 2.3666962559800595,
+      "min": 2.277919658983592
+     },
+     "slices": {
+      "runs": [
+       2.3332932239281945,
+       2.3207670800038613,
+       2.2337481044232845
+      ],
+      "median": 2.3207670800038613,
+      "min": 2.2337481044232845
+     }
+    },
+    "rss_mb": {
+     "base": 132.50390625,
+     "after_fixed_cost": 187.015625,
+     "after_warm_up": 337.828125,
+     "peak_through_warm_up": 393.9765625,
+     "after_run": [
+      371.86328125,
+      359.3984375,
+      397.4921875
+     ]
+    },
+    "dlr_sum": 121502199.85245898,
+    "benefit_sum": 3863314.702595488,
+    "anchor_gaps": {
+     "dlr": 1.2264108149434536e-16,
+     "benefit": 0.0
+    },
+    "peak_rss_mb_self": 415.11328125,
+    "load_average": {
+     "before": [
+      0.7431640625,
+      1.75439453125,
+      2.21533203125
+     ],
+     "after": [
+      0.783203125,
+      1.72900390625,
+      2.20166015625
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 1000,
+   "grid": "24",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 333.48046875,
+   "wall_s": 4.000908136367798,
+   "started_at": "2026-11-07T21:07:08.842019+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 1000,
+    "grid": 24,
+    "mode": "per_policy_key",
+    "repeat": 3,
+    "k": 1000,
+    "basis_groups": 36,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 1000,
+     "folded": 6778200,
+     "checked": 38287284
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.021025992988143116,
+      0.006586393981706351,
+      0.006308460026048124
+     ],
+     "median": 0.006586393981706351,
+     "min": 0.006308460026048124
+    },
+    "model_s": {
+     "runs": [
+      0.3715928079909645,
+      0.388365447986871,
+      0.37688948394497856
+     ],
+     "median": 0.37688948394497856,
+     "min": 0.3715928079909645
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.0046970469993539155,
+      0.00992405298165977,
+      0.004886548966169357
+     ],
+     "median": 0.004886548966169357,
+     "min": 0.0046970469993539155
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0008460620301775634,
+      0.0008951449999585748,
+      0.000909667054656893
+     ],
+     "median": 0.0008951449999585748,
+     "min": 0.0008460620301775634
+    },
+    "collect_s": {
+     "runs": [
+      0.36327573197195306,
+      0.3747133839642629,
+      0.3683206119458191
+     ],
+     "median": 0.3683206119458191,
+     "min": 0.36327573197195306
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0031327229808084667,
+       0.007478445011656731,
+       0.0032375800074078143
+      ],
+      "median": 0.0032375800074078143,
+      "min": 0.0031327229808084667
+     },
+     "fold": {
+      "runs": [
+       0.3487141269724816,
+       0.36124256398761645,
+       0.3546929510193877
+      ],
+      "median": 0.3546929510193877,
+      "min": 0.3487141269724816
+     },
+     "slices": {
+      "runs": [
+       0.3213956101681106,
+       0.33403100696159527,
+       0.3266762519488111
+      ],
+      "median": 0.3266762519488111,
+      "min": 0.3213956101681106
+     }
+    },
+    "rss_mb": {
+     "base": 132.48828125,
+     "after_fixed_cost": 187.31640625,
+     "after_warm_up": 300.18359375,
+     "peak_through_warm_up": 299.6875,
+     "after_run": [
+      314.97265625,
+      295.796875,
+      320.41796875
+     ]
+    },
+    "dlr_sum": 121502199.85245898,
+    "benefit_sum": 3863314.7025954886,
+    "anchor_gaps": {
+     "dlr": 1.2264108149434536e-16,
+     "benefit": 1.2053413277331363e-16
+    },
+    "peak_rss_mb_self": 333.48046875,
+    "load_average": {
+     "before": [
+      1.12109375,
+      1.78369140625,
+      2.216796875
+     ],
+     "after": [
+      1.12109375,
+      1.78369140625,
+      2.216796875
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 1000,
+   "grid": "full",
+   "mode": "cohort",
+   "peak_rss_mb": 412.1875,
+   "wall_s": 8.001532554626465,
+   "started_at": "2026-11-07T21:07:12.843464+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 1000,
+    "grid": "full",
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 597,
+    "basis_groups": 597,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 597,
+     "folded": 26797728,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.022792128031142056,
+      0.006689417990855873,
+      0.006467466999311
+     ],
+     "median": 0.006689417990855873,
+     "min": 0.006467466999311
+    },
+    "model_s": {
+     "runs": [
+      1.6338272509747185,
+      1.605627324024681,
+      1.5443072299822234
+     ],
+     "median": 1.605627324024681,
+     "min": 1.5443072299822234
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005457270017359406,
+      0.005341396958101541,
+      0.005445190996397287
+     ],
+     "median": 0.005445190996397287,
+     "min": 0.005341396958101541
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0009271029848605394,
+      0.0009338119998574257,
+      0.0009760950342752039
+     ],
+     "median": 0.0009338119998574257,
+     "min": 0.0009271029848605394
+    },
+    "collect_s": {
+     "runs": [
+      1.62463737296639,
+      1.5910131580312736,
+      1.5349506499478593
+     ],
+     "median": 1.5910131580312736,
+     "min": 1.5349506499478593
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0038249249919317663,
+       0.0036999380099587142,
+       0.003764504042919725
+      ],
+      "median": 0.003764504042919725,
+      "min": 0.0036999380099587142
+     },
+     "fold": {
+      "runs": [
+       1.607103074027691,
+       1.5778872019727714,
+       1.5203485270030797
+      ],
+      "median": 1.5778872019727714,
+      "min": 1.5203485270030797
+     },
+     "slices": {
+      "runs": [
+       1.564351760840509,
+       1.5365644320845604,
+       1.4782496909610927
+      ],
+      "median": 1.5365644320845604,
+      "min": 1.4782496909610927
+     }
+    },
+    "rss_mb": {
+     "base": 132.640625,
+     "after_fixed_cost": 187.25,
+     "after_warm_up": 337.62109375,
+     "peak_through_warm_up": 380.01171875,
+     "after_run": [
+      354.4921875,
+      372.8984375,
+      333.44921875
+     ]
+    },
+    "dlr_sum": 94264155.81279337,
+    "benefit_sum": 3989150.172757787,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.1673195220570436e-16
+    },
+    "peak_rss_mb_self": 412.1875,
+    "load_average": {
+     "before": [
+      1.12109375,
+      1.78369140625,
+      2.216796875
+     ],
+     "after": [
+      1.17626953125,
+      1.7744140625,
+      2.20849609375
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 1000,
+   "grid": "24",
+   "mode": "cohort",
+   "peak_rss_mb": 270.28515625,
+   "wall_s": 2.0005788803100586,
+   "started_at": "2026-11-07T21:07:20.845511+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "refused",
+   "reason": "StateGraph 'ip': 'disabled' pools every life 24 or more periods into the state on one rung (ultimate_after=24), so the rates and patterns there must be the same however long past 24 periods the life has been in 'disabled' and whenever it entered. The pattern of 'benefit' is not: at t=61, d=60 it is 0, and at t=61, d=24 -- the pooled rung -- it is 1. If the basis means it to be the same from 24 periods on, write that into it: cap the periods in the state at 24, or compare them only with numbers written into it that every count from 24 on meets alike, and key the rest on values every life on the rung shares, such as attained age, not a value fixed at entry. If it is not the same, pool from a later period, or drop ultimate_after for the full grid."
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 1000,
+   "grid": "60",
+   "mode": "cohort",
+   "peak_rss_mb": 366.0390625,
+   "wall_s": 4.00083327293396,
+   "started_at": "2026-11-07T21:07:22.846569+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 1000,
+    "grid": 60,
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 597,
+    "basis_groups": 597,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 597,
+     "folded": 9869190,
+     "checked": 17993598
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.02288105501793325,
+      0.0079234279692173,
+      0.007023043988738209
+     ],
+     "median": 0.0079234279692173,
+     "min": 0.007023043988738209
+    },
+    "model_s": {
+     "runs": [
+      0.7968389720190316,
+      0.812991066952236,
+      0.7817250189837068
+     ],
+     "median": 0.7968389720190316,
+     "min": 0.7817250189837068
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005829032976180315,
+      0.006461855955421925,
+      0.0061642219661735
+     ],
+     "median": 0.0061642219661735,
+     "min": 0.005829032976180315
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0009589710389263928,
+      0.0009326210129074752,
+      0.0009680840303190053
+     ],
+     "median": 0.0009589710389263928,
+     "min": 0.0009326210129074752
+    },
+    "collect_s": {
+     "runs": [
+      0.7870540280127898,
+      0.8027498539886437,
+      0.771784343989566
+     ],
+     "median": 0.7870540280127898,
+     "min": 0.771784343989566
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.004109358007553965,
+       0.004579108965117484,
+       0.004467902996111661
+      ],
+      "median": 0.004467902996111661,
+      "min": 0.004109358007553965
+     },
+     "fold": {
+      "runs": [
+       0.7732290459680371,
+       0.7887325589545071,
+       0.7562306680483744
+      ],
+      "median": 0.7732290459680371,
+      "min": 0.7562306680483744
+     },
+     "slices": {
+      "runs": [
+       0.7332754223025404,
+       0.747582464304287,
+       0.7168264329084195
+      ],
+      "median": 0.7332754223025404,
+      "min": 0.7168264329084195
+     }
+    },
+    "rss_mb": {
+     "base": 132.59765625,
+     "after_fixed_cost": 187.17578125,
+     "after_warm_up": 316.375,
+     "peak_through_warm_up": 329.9921875,
+     "after_run": [
+      347.97265625,
+      366.46484375,
+      296.85546875
+     ]
+    },
+    "dlr_sum": 94264155.81279337,
+    "benefit_sum": 3989150.172757787,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.1673195220570436e-16
+    },
+    "peak_rss_mb_self": 366.0390625,
+    "load_average": {
+     "before": [
+      1.17626953125,
+      1.7744140625,
+      2.20849609375
+     ],
+     "after": [
+      1.32275390625,
+      1.794921875,
+      2.212890625
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 1000,
+   "grid": "full",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 417.546875,
+   "wall_s": 12.001930952072144,
+   "started_at": "2026-11-07T21:07:26.847971+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 1000,
+    "grid": "full",
+    "mode": "per_policy_key",
+    "repeat": 3,
+    "k": 1000,
+    "basis_groups": 597,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 1000,
+     "folded": 44765484,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.020780559978447855,
+      0.0065152859897352755,
+      0.006377882033120841
+     ],
+     "median": 0.0065152859897352755,
+     "min": 0.006377882033120841
+    },
+    "model_s": {
+     "runs": [
+      2.642507900018245,
+      2.657922809012234,
+      2.603792264009826
+     ],
+     "median": 2.642507900018245,
+     "min": 2.603792264009826
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005961810995358974,
+      0.0059473750297911465,
+      0.005947364028543234
+     ],
+     "median": 0.0059473750297911465,
+     "min": 0.005947364028543234
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0007773290271870792,
+      0.0007315609836950898,
+      0.00111438799649477
+     ],
+     "median": 0.0007773290271870792,
+     "min": 0.0007315609836950898
+    },
+    "collect_s": {
+     "runs": [
+      2.632499002967961,
+      2.6484269280335866,
+      2.593831815000158
+     ],
+     "median": 2.632499002967961,
+     "min": 2.593831815000158
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.004128366999793798,
+       0.004212939995341003,
+       0.004132441012188792
+      ],
+      "median": 0.004132441012188792,
+      "min": 0.004128366999793798
+     },
+     "fold": {
+      "runs": [
+       2.615738713007886,
+       2.6315982079831883,
+       2.5756855909712613
+      ],
+      "median": 2.615738713007886,
+      "min": 2.5756855909712613
+     },
+     "slices": {
+      "runs": [
+       2.5653947386308573,
+       2.5855001193704084,
+       2.5295858217868954
+      ],
+      "median": 2.5653947386308573,
+      "min": 2.5295858217868954
+     }
+    },
+    "rss_mb": {
+     "base": 132.640625,
+     "after_fixed_cost": 187.13671875,
+     "after_warm_up": 387.87109375,
+     "peak_through_warm_up": 387.515625,
+     "after_run": [
+      350.0546875,
+      360.74609375,
+      376.5703125
+     ]
+    },
+    "dlr_sum": 94264155.81279337,
+    "benefit_sum": 3989150.172757787,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.1673195220570436e-16
+    },
+    "peak_rss_mb_self": 417.546875,
+    "load_average": {
+     "before": [
+      1.32275390625,
+      1.794921875,
+      2.212890625
+     ],
+     "after": [
+      1.34716796875,
+      1.78466796875,
+      2.20458984375
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 1000,
+   "grid": "24",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 322.44140625,
+   "wall_s": 2.000624895095825,
+   "started_at": "2026-11-07T21:07:38.850413+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "refused",
+   "reason": "StateGraph 'ip': 'disabled' pools every life 24 or more periods into the state on one rung (ultimate_after=24), so the rates and patterns there must be the same however long past 24 periods the life has been in 'disabled' and whenever it entered. The pattern of 'benefit' is not: at t=61, d=60 it is 0, and at t=61, d=24 -- the pooled rung -- it is 1. If the basis means it to be the same from 24 periods on, write that into it: cap the periods in the state at 24, or compare them only with numbers written into it that every count from 24 on meets alike, and key the rest on values every life on the rung shares, such as attained age, not a value fixed at entry. If it is not the same, pool from a later period, or drop ultimate_after for the full grid."
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 1000,
+   "grid": "60",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 379.45703125,
+   "wall_s": 6.001181125640869,
+   "started_at": "2026-11-07T21:07:40.851510+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 1000,
+    "grid": 60,
+    "mode": "per_policy_key",
+    "repeat": 3,
+    "k": 1000,
+    "basis_groups": 597,
+    "policy_months": 272128,
+    "cells_per_clocked_read": {
+     "rows_solved": 1000,
+     "folded": 16480248,
+     "checked": 30056676
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.020838739001192153,
+      0.00664595898706466,
+      0.006446262006647885
+     ],
+     "median": 0.00664595898706466,
+     "min": 0.006446262006647885
+    },
+    "model_s": {
+     "runs": [
+      1.2793610629742034,
+      1.2680608500377275,
+      1.268093204998877
+     ],
+     "median": 1.268093204998877,
+     "min": 1.2680608500377275
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.007935177010949701,
+      0.0064095379784703255,
+      0.006782250013202429
+     ],
+     "median": 0.006782250013202429,
+     "min": 0.0064095379784703255
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0007947569829411805,
+      0.0007824880303815007,
+      0.0007550879963673651
+     ],
+     "median": 0.0007824880303815007,
+     "min": 0.0007550879963673651
+    },
+    "collect_s": {
+     "runs": [
+      1.2677552920067683,
+      1.257957294001244,
+      1.257694251020439
+     ],
+     "median": 1.257957294001244,
+     "min": 1.257694251020439
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.006079839949961752,
+       0.004626189009286463,
+       0.005034223024267703
+      ],
+      "median": 0.005034223024267703,
+      "min": 0.004626189009286463
+     },
+     "fold": {
+      "runs": [
+       1.2536509080091491,
+       1.2423061130102724,
+       1.2435588389635086
+      ],
+      "median": 1.2435588389635086,
+      "min": 1.2423061130102724
+     },
+     "slices": {
+      "runs": [
+       1.2015784427640028,
+       1.197059778845869,
+       1.197439593321178
+      ],
+      "median": 1.197439593321178,
+      "min": 1.197059778845869
+     }
+    },
+    "rss_mb": {
+     "base": 132.63671875,
+     "after_fixed_cost": 186.89453125,
+     "after_warm_up": 351.2734375,
+     "peak_through_warm_up": 350.78125,
+     "after_run": [
+      332.15625,
+      330.47265625,
+      340.84375
+     ]
+    },
+    "dlr_sum": 94264155.81279337,
+    "benefit_sum": 3989150.172757787,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.1673195220570436e-16
+    },
+    "peak_rss_mb_self": 379.45703125,
+    "load_average": {
+     "before": [
+      1.56005859375,
+      1.82177734375,
+      2.21435546875
+     ],
+     "after": [
+      1.51513671875,
+      1.80810546875,
+      2.20751953125
+     ]
+    }
+   }
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 10000,
+   "grid": "full",
+   "mode": "cohort",
+   "peak_rss_mb": 607.78125,
+   "wall_s": 2.000654458999634,
+   "started_at": "2026-11-07T21:07:46.853237+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 10000,
+    "grid": "full",
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 36,
+    "basis_groups": 36,
+    "policy_months": 2725396,
+    "cells_per_clocked_read": {
+     "rows_solved": 36,
+     "folded": 1596780,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.07109772798139602,
+      0.062462935980875045,
+      0.056945486983750015
+     ],
+     "median": 0.062462935980875045,
+     "min": 0.056945486983750015
+    },
+    "model_s": {
+     "runs": [
+      0.24299351597437635,
+      0.2384832469979301,
+      0.2264417430269532
+     ],
+     "median": 0.2384832469979301,
+     "min": 0.2264417430269532
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004501766001340002,
+      0.0044440500205382705,
+      0.00452948798192665
+     ],
+     "median": 0.004501766001340002,
+     "min": 0.0044440500205382705
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.000876485020853579,
+      0.0009646269609220326,
+      0.0008590089855715632
+     ],
+     "median": 0.000876485020853579,
+     "min": 0.0008590089855715632
+    },
+    "collect_s": {
+     "runs": [
+      0.23452518199337646,
+      0.2301383260055445,
+      0.21824747702339664
+     ],
+     "median": 0.2301383260055445,
+     "min": 0.21824747702339664
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0028853280236944556,
+       0.002842543995939195,
+       0.0029939200030639768
+      ],
+      "median": 0.0028853280236944556,
+      "min": 0.002842543995939195
+     },
+     "fold": {
+      "runs": [
+       0.1369271279545501,
+       0.1414265310158953,
+       0.1329302599770017
+      ],
+      "median": 0.1369271279545501,
+      "min": 0.1329302599770017
+     },
+     "slices": {
+      "runs": [
+       0.100587127963081,
+       0.10320974391652271,
+       0.09855683601927012
+      ],
+      "median": 0.100587127963081,
+      "min": 0.09855683601927012
+     }
+    },
+    "rss_mb": {
+     "base": 133.2421875,
+     "after_fixed_cost": 337.37890625,
+     "after_warm_up": 466.625,
+     "peak_through_warm_up": 466.2734375,
+     "after_run": [
+      578.50390625,
+      588.8125,
+      576.5546875
+     ]
+    },
+    "dlr_sum": 1226498832.2253478,
+    "benefit_sum": 39138707.402279615,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.9036348135732942e-16
+    },
+    "peak_rss_mb_self": 607.78125,
+    "load_average": {
+     "before": [
+      1.51513671875,
+      1.80810546875,
+      2.20751953125
+     ],
+     "after": [
+      1.51513671875,
+      1.80810546875,
+      2.20751953125
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 1335.05859375,
+   "projection": "linear in N from the process baseline (0.13 GB) through 1,000 (0.25 GB)"
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 10000,
+   "grid": "24",
+   "mode": "cohort",
+   "peak_rss_mb": 608.84375,
+   "wall_s": 2.000673294067383,
+   "started_at": "2026-11-07T21:07:48.854456+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 10000,
+    "grid": 24,
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 36,
+    "basis_groups": 36,
+    "policy_months": 2725396,
+    "cells_per_clocked_read": {
+     "rows_solved": 36,
+     "folded": 243000,
+     "checked": 1364580
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.07183150999480858,
+      0.07812133594416082,
+      0.055186812998726964
+     ],
+     "median": 0.07183150999480858,
+     "min": 0.055186812998726964
+    },
+    "model_s": {
+     "runs": [
+      0.16063098597805947,
+      0.16326683503575623,
+      0.14476948196534067
+     ],
+     "median": 0.16063098597805947,
+     "min": 0.14476948196534067
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004238119989167899,
+      0.004186864010989666,
+      0.004238321038428694
+     ],
+     "median": 0.004238119989167899,
+     "min": 0.004186864010989666
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0007831489783711731,
+      0.0008046110160648823,
+      0.0008129229536280036
+     ],
+     "median": 0.0008046110160648823,
+     "min": 0.0007831489783711731
+    },
+    "collect_s": {
+     "runs": [
+      0.15277815703302622,
+      0.15547665901249275,
+      0.13693984801648185
+     ],
+     "median": 0.15277815703302622,
+     "min": 0.13693984801648185
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.002716488961596042,
+       0.002711200970225036,
+       0.0027133550029248
+      ],
+      "median": 0.0027133550029248,
+      "min": 0.002711200970225036
+     },
+     "fold": {
+      "runs": [
+       0.05943252402357757,
+       0.06443836103426293,
+       0.059271427046041936
+      ],
+      "median": 0.05943252402357757,
+      "min": 0.059271427046041936
+     },
+     "slices": {
+      "runs": [
+       0.0421541323303245,
+       0.04248659510631114,
+       0.041888713953085244
+      ],
+      "median": 0.0421541323303245,
+      "min": 0.041888713953085244
+     }
+    },
+    "rss_mb": {
+     "base": 133.328125,
+     "after_fixed_cost": 336.48046875,
+     "after_warm_up": 455.94140625,
+     "peak_through_warm_up": 455.68359375,
+     "after_run": [
+      545.5546875,
+      605.90234375,
+      599.22265625
+     ]
+    },
+    "dlr_sum": 1226498832.2253478,
+    "benefit_sum": 39138707.402279615,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.9036348135732942e-16
+    },
+    "peak_rss_mb_self": 608.84375,
+    "load_average": {
+     "before": [
+      1.71435546875,
+      1.8447265625,
+      2.21728515625
+     ],
+     "after": [
+      1.71435546875,
+      1.8447265625,
+      2.21728515625
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 1187.56640625,
+   "projection": "linear in N from the process baseline (0.13 GB) through 1,000 (0.23 GB)"
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 10000,
+   "grid": "24",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 1132.8125,
+   "wall_s": 16.002479791641235,
+   "started_at": "2026-11-07T21:07:50.855708+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 10000,
+    "grid": 24,
+    "mode": "per_policy_key",
+    "repeat": 3,
+    "k": 10000,
+    "basis_groups": 36,
+    "policy_months": 2725396,
+    "cells_per_clocked_read": {
+     "rows_solved": 10000,
+     "folded": 67884900,
+     "checked": 382955238
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.07089867000468075,
+      0.05498959100805223,
+      0.061469890002626926
+     ],
+     "median": 0.061469890002626926,
+     "min": 0.05498959100805223
+    },
+    "model_s": {
+     "runs": [
+      3.583197549043689,
+      3.6216928850044496,
+      3.606619695026893
+     ],
+     "median": 3.606619695026893,
+     "min": 3.583197549043689
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005079426045995206,
+      0.0049582249484956264,
+      0.004988410044461489
+     ],
+     "median": 0.004988410044461489,
+     "min": 0.0049582249484956264
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.000943213002756238,
+      0.0009360620169900358,
+      0.0009264579857699573
+     ],
+     "median": 0.0009360620169900358,
+     "min": 0.0009264579857699573
+    },
+    "collect_s": {
+     "runs": [
+      3.5740140179987065,
+      3.612756824004464,
+      3.5977528970106505
+     ],
+     "median": 3.5977528970106505,
+     "min": 3.5740140179987065
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0033382159890607,
+       0.003276463015936315,
+       0.0033165020286105573
+      ],
+      "median": 0.0033165020286105573,
+      "min": 0.003276463015936315
+     },
+     "fold": {
+      "runs": [
+       3.457628168980591,
+       3.489173555979505,
+       3.4571861650329083
+      ],
+      "median": 3.457628168980591,
+      "min": 3.4571861650329083
+     },
+     "slices": {
+      "runs": [
+       3.3788045393303037,
+       3.4084722648840398,
+       3.379000034125056
+      ],
+      "median": 3.379000034125056,
+      "min": 3.3788045393303037
+     }
+    },
+    "rss_mb": {
+     "base": 133.2890625,
+     "after_fixed_cost": 337.2265625,
+     "after_warm_up": 999.86328125,
+     "peak_through_warm_up": 999.46484375,
+     "after_run": [
+      997.46875,
+      1027.61328125,
+      1132.39453125
+     ]
+    },
+    "dlr_sum": 1226498832.2253478,
+    "benefit_sum": 39138707.402279615,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.9036348135732942e-16
+    },
+    "peak_rss_mb_self": 1132.6875,
+    "load_average": {
+     "before": [
+      1.71435546875,
+      1.8447265625,
+      2.21728515625
+     ],
+     "after": [
+      1.55517578125,
+      1.802734375,
+      2.19677734375
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 2142.41015625,
+   "projection": "linear in N from the process baseline (0.13 GB) through 1,000 (0.33 GB)"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 10000,
+   "grid": "full",
+   "mode": "cohort",
+   "peak_rss_mb": 687.28125,
+   "wall_s": 12.00196385383606,
+   "started_at": "2026-11-07T21:08:06.881944+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 10000,
+    "grid": "full",
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 856,
+    "basis_groups": 856,
+    "policy_months": 2725396,
+    "cells_per_clocked_read": {
+     "rows_solved": 856,
+     "folded": 38308080,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.07149777596350759,
+      0.05701653502183035,
+      0.05523626500507817
+     ],
+     "median": 0.05701653502183035,
+     "min": 0.05523626500507817
+    },
+    "model_s": {
+     "runs": [
+      2.4834033329971135,
+      2.427293763961643,
+      2.46500390896108
+     ],
+     "median": 2.46500390896108,
+     "min": 2.427293763961643
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005317564005963504,
+      0.005288810993079096,
+      0.005399366025812924
+     ],
+     "median": 0.005317564005963504,
+     "min": 0.005288810993079096
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0009931880049407482,
+      0.000977809017058462,
+      0.0009798519895412028
+     ],
+     "median": 0.0009798519895412028,
+     "min": 0.000977809017058462
+    },
+    "collect_s": {
+     "runs": [
+      2.4741361509659328,
+      2.418149209988769,
+      2.4556156619801186
+     ],
+     "median": 2.4556156619801186,
+     "min": 2.418149209988769
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0036743379896506667,
+       0.003655163978692144,
+       0.0037213520263321698
+      ],
+      "median": 0.0036743379896506667,
+      "min": 0.003655163978692144
+     },
+     "fold": {
+      "runs": [
+       2.371371450019069,
+       2.316200212982949,
+       2.356628856039606
+      ],
+      "median": 2.356628856039606,
+      "min": 2.316200212982949
+     },
+     "slices": {
+      "runs": [
+       2.3228155890246853,
+       2.2739369929768145,
+       2.314660493808333
+      ],
+      "median": 2.314660493808333,
+      "min": 2.2739369929768145
+     }
+    },
+    "rss_mb": {
+     "base": 134.12890625,
+     "after_fixed_cost": 340.04296875,
+     "after_warm_up": 527.40625,
+     "peak_through_warm_up": 527.046875,
+     "after_run": [
+      526.86328125,
+      641.66015625,
+      653.55078125
+     ]
+    },
+    "dlr_sum": 914067968.0863456,
+    "benefit_sum": 39635930.18599349,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 3.759508386437067e-16
+    },
+    "peak_rss_mb_self": 687.28125,
+    "load_average": {
+     "before": [
+      1.55517578125,
+      1.802734375,
+      2.19677734375
+     ],
+     "after": [
+      1.5498046875,
+      1.79296875,
+      2.1884765625
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 871.4603617043551,
+   "projection": "0.13 GB baseline + 0.40 MB per basis group x 856 groups + 40 KB per policy x 10,000 policies; per group from this cell at 1,000, per policy from the simple book's cohort cells on the full grid at 1,000 and 10,000"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 10000,
+   "grid": "24",
+   "mode": "cohort",
+   "status": "refused",
+   "reason": "not run: the solve refused this declaration at N = 1,000, for a reason that does not depend on N"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 10000,
+   "grid": "60",
+   "mode": "cohort",
+   "peak_rss_mb": 632.1484375,
+   "wall_s": 6.002185583114624,
+   "started_at": "2026-11-07T21:08:18.906095+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 10000,
+    "grid": 60,
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 856,
+    "basis_groups": 856,
+    "policy_months": 2725396,
+    "cells_per_clocked_read": {
+     "rows_solved": 856,
+     "folded": 14171520,
+     "checked": 25673760
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.07190950401127338,
+      0.05821397399995476,
+      0.05563381203683093
+     ],
+     "median": 0.05821397399995476,
+     "min": 0.05563381203683093
+    },
+    "model_s": {
+     "runs": [
+      1.2407612199895084,
+      1.2572627320187166,
+      1.2398172399844043
+     ],
+     "median": 1.2407612199895084,
+     "min": 1.2398172399844043
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.006054566008970141,
+      0.006251370010431856,
+      0.00592004501959309
+     ],
+     "median": 0.006054566008970141,
+     "min": 0.00592004501959309
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0010345540358684957,
+      0.0010274029918946326,
+      0.0009734630002640188
+     ],
+     "median": 0.0010274029918946326,
+     "min": 0.0009734630002640188
+    },
+    "collect_s": {
+     "runs": [
+      1.2305066459812224,
+      1.2468554900260642,
+      1.2299531189491972
+     ],
+     "median": 1.2305066459812224,
+     "min": 1.2299531189491972
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.004278504988178611,
+       0.00446407200070098,
+       0.0042244839714840055
+      ],
+      "median": 0.004278504988178611,
+      "min": 0.0042244839714840055
+     },
+     "fold": {
+      "runs": [
+       1.135431825008709,
+       1.1399953000363894,
+       1.1196166870067827
+      ],
+      "median": 1.135431825008709,
+      "min": 1.1196166870067827
+     },
+     "slices": {
+      "runs": [
+       1.0912684729555622,
+       1.0961507958709262,
+       1.0728228759253398
+      ],
+      "median": 1.0912684729555622,
+      "min": 1.0728228759253398
+     }
+    },
+    "rss_mb": {
+     "base": 134.1640625,
+     "after_fixed_cost": 338.05078125,
+     "after_warm_up": 519.05078125,
+     "peak_through_warm_up": 518.59765625,
+     "after_run": [
+      560.046875,
+      557.75,
+      567.5546875
+     ]
+    },
+    "dlr_sum": 914067968.0863456,
+    "benefit_sum": 39635930.185993485,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.8797541932185334e-16
+    },
+    "peak_rss_mb_self": 632.1484375,
+    "load_average": {
+     "before": [
+      1.50537109375,
+      1.77978515625,
+      2.181640625
+     ],
+     "after": [
+      1.46484375,
+      1.7666015625,
+      2.17529296875
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 820.4194809405825,
+   "projection": "0.13 GB baseline + 0.32 MB per basis group x 856 groups + 42 KB per policy x 10,000 policies; per group from this cell at 1,000, per policy from the simple book's cohort cells on the 24 grid at 1,000 and 10,000"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 10000,
+   "grid": "24",
+   "mode": "per_policy_key",
+   "status": "refused",
+   "reason": "not run: the solve refused this declaration at N = 1,000, for a reason that does not depend on N"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 10000,
+   "grid": "60",
+   "mode": "per_policy_key",
+   "peak_rss_mb": 1218.625,
+   "wall_s": 52.00720524787903,
+   "started_at": "2026-11-07T21:08:24.908882+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 10000,
+    "grid": 60,
+    "mode": "per_policy_key",
+    "repeat": 3,
+    "k": 10000,
+    "basis_groups": 856,
+    "policy_months": 2725396,
+    "cells_per_clocked_read": {
+     "rows_solved": 10000,
+     "folded": 165135906,
+     "checked": 300500982
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.07146457995986566,
+      0.05571481504011899,
+      0.0550988870090805
+     ],
+     "median": 0.05571481504011899,
+     "min": 0.0550988870090805
+    },
+    "model_s": {
+     "runs": [
+      12.076472270011436,
+      12.163176684000064,
+      12.347613538964652
+     ],
+     "median": 12.163176684000064,
+     "min": 12.076472270011436
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.006488703016657382,
+      0.0063705299980938435,
+      0.006833889987319708
+     ],
+     "median": 0.006488703016657382,
+     "min": 0.0063705299980938435
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0007457199972122908,
+      0.0008187799830920994,
+      0.0008497750386595726
+     ],
+     "median": 0.0008187799830920994,
+     "min": 0.0007457199972122908
+    },
+    "collect_s": {
+     "runs": [
+      12.066292270028498,
+      12.15303753002081,
+      12.336670507967938
+     ],
+     "median": 12.15303753002081,
+     "min": 12.066292270028498
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.004706468957010657,
+       0.004527094017248601,
+       0.0049275400233455
+      ],
+      "median": 0.004706468957010657,
+      "min": 0.004527094017248601
+     },
+     "fold": {
+      "runs": [
+       11.938254935957957,
+       12.01868757297052,
+       12.200129227945581
+      ],
+      "median": 12.01868757297052,
+      "min": 11.938254935957957
+     },
+     "slices": {
+      "runs": [
+       11.809062808169983,
+       11.88652046234347,
+       12.069928460929077
+      ],
+      "median": 11.88652046234347,
+      "min": 11.809062808169983
+     }
+    },
+    "rss_mb": {
+     "base": 134.21484375,
+     "after_fixed_cost": 339.5,
+     "after_warm_up": 957.6953125,
+     "peak_through_warm_up": 957.20703125,
+     "after_run": [
+      1058.9375,
+      1161.0,
+      1218.15625
+     ]
+    },
+    "dlr_sum": 914067968.0863456,
+    "benefit_sum": 39635930.185993485,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 1.8797541932185334e-16
+    },
+    "peak_rss_mb_self": 1218.625,
+    "load_average": {
+     "before": [
+      1.46484375,
+      1.7666015625,
+      2.17529296875
+     ],
+     "after": [
+      1.3994140625,
+      1.6953125,
+      2.1279296875
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 2600.83984375,
+   "projection": "linear in N from the process baseline (0.13 GB) through 1,000 (0.37 GB)"
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 100000,
+   "grid": "full",
+   "mode": "cohort",
+   "peak_rss_mb": 3316.0546875,
+   "wall_s": 8.001413822174072,
+   "started_at": "2026-11-07T21:09:17.012344+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 100000,
+    "grid": "full",
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 36,
+    "basis_groups": 36,
+    "policy_months": 27100828,
+    "cells_per_clocked_read": {
+     "rows_solved": 36,
+     "folded": 1596780,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.6100011559901759,
+      0.5648949469905347,
+      0.5751115800230764
+     ],
+     "median": 0.5751115800230764,
+     "min": 0.5648949469905347
+    },
+    "model_s": {
+     "runs": [
+      1.13350417901529,
+      1.0866542150033638,
+      1.1135711609967984
+     ],
+     "median": 1.1135711609967984,
+     "min": 1.0866542150033638
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004809175035916269,
+      0.00459605798823759,
+      0.0042009459575638175
+     ],
+     "median": 0.00459605798823759,
+     "min": 0.0042009459575638175
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0009742919937707484,
+      0.0008631260134279728,
+      0.0007985800039023161
+     ],
+     "median": 0.0008631260134279728,
+     "min": 0.0007985800039023161
+    },
+    "collect_s": {
+     "runs": [
+      1.1247247169958428,
+      1.0780856880010106,
+      1.1057426820043474
+     ],
+     "median": 1.1057426820043474,
+     "min": 1.0780856880010106
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.003184464992955327,
+       0.0029324000352062285,
+       0.0027024350129067898
+      ],
+      "median": 0.0029324000352062285,
+      "min": 0.0027024350129067898
+     },
+     "fold": {
+      "runs": [
+       0.1362786460085772,
+       0.14152694604126737,
+       0.1346160740358755
+      ],
+      "median": 0.1362786460085772,
+      "min": 0.1346160740358755
+     },
+     "slices": {
+      "runs": [
+       0.10030590696260333,
+       0.10951458115596324,
+       0.09999225591309369
+      ],
+      "median": 0.10030590696260333,
+      "min": 0.09999225591309369
+     }
+    },
+    "rss_mb": {
+     "base": 138.7578125,
+     "after_fixed_cost": 1322.015625,
+     "after_warm_up": 2481.4765625,
+     "peak_through_warm_up": 2495.73828125,
+     "after_run": [
+      3157.98046875,
+      2976.78515625,
+      2698.11328125
+     ]
+    },
+    "dlr_sum": 12212093036.230072,
+    "benefit_sum": 390284565.15753585,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 0.0
+    },
+    "peak_rss_mb_self": 3316.0546875,
+    "load_average": {
+     "before": [
+      1.3994140625,
+      1.6953125,
+      2.1279296875
+     ],
+     "after": [
+      1.55908203125,
+      1.7216796875,
+      2.1318359375
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 4158.9140625,
+   "projection": "0.13 GB baseline + 2.22 MB per basis group x 36 groups + 40 KB per policy x 100,000 policies; per group from this cell at 10,000, per policy from the simple book's cohort cells on the full grid at 1,000 and 10,000"
+  },
+  {
+   "engine": "stategraph",
+   "book": "simple",
+   "n": 100000,
+   "grid": "24",
+   "mode": "cohort",
+   "peak_rss_mb": 3206.6484375,
+   "wall_s": 8.00185251235962,
+   "started_at": "2026-11-07T21:09:25.104636+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "simple",
+    "n": 100000,
+    "grid": 24,
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 36,
+    "basis_groups": 36,
+    "policy_months": 27100828,
+    "cells_per_clocked_read": {
+     "rows_solved": 36,
+     "folded": 243000,
+     "checked": 1364580
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.5834926509996876,
+      0.5877502729999833,
+      0.5952268589753658
+     ],
+     "median": 0.5877502729999833,
+     "min": 0.5834926509996876
+    },
+    "model_s": {
+     "runs": [
+      1.0196466260240413,
+      0.9708049690234475,
+      0.9922593869850971
+     ],
+     "median": 0.9922593869850971,
+     "min": 0.9708049690234475
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.004555666004307568,
+      0.004327666014432907,
+      0.0041392159764654934
+     ],
+     "median": 0.004327666014432907,
+     "min": 0.0041392159764654934
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0008797799819149077,
+      0.0008559349807910621,
+      0.0008095450466498733
+     ],
+     "median": 0.0008559349807910621,
+     "min": 0.0008095450466498733
+    },
+    "collect_s": {
+     "runs": [
+      1.0111879970063455,
+      0.9625970729975961,
+      0.9843311879667453
+     ],
+     "median": 0.9843311879667453,
+     "min": 0.9625970729975961
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0029128589667379856,
+       0.0028406010242179036,
+       0.002660422003827989
+      ],
+      "median": 0.0028406010242179036,
+      "min": 0.002660422003827989
+     },
+     "fold": {
+      "runs": [
+       0.06070688500767574,
+       0.06419810600345954,
+       0.060689434001687914
+      ],
+      "median": 0.06070688500767574,
+      "min": 0.060689434001687914
+     },
+     "slices": {
+      "runs": [
+       0.042931238014716655,
+       0.04207927786046639,
+       0.042806483746971935
+      ],
+      "median": 0.042806483746971935,
+      "min": 0.04207927786046639
+     }
+    },
+    "rss_mb": {
+     "base": 138.609375,
+     "after_fixed_cost": 1447.203125,
+     "after_warm_up": 2432.96875,
+     "peak_through_warm_up": 2540.28515625,
+     "after_run": [
+      3097.72265625,
+      2986.11328125,
+      2725.67578125
+     ]
+    },
+    "dlr_sum": 12212093036.230072,
+    "benefit_sum": 390284565.15753585,
+    "anchor_gaps": {
+     "dlr": 0.0,
+     "benefit": 0.0
+    },
+    "peak_rss_mb_self": 3206.6484375,
+    "load_average": {
+     "before": [
+      1.55908203125,
+      1.7216796875,
+      2.1318359375
+     ],
+     "after": [
+      1.7548828125,
+      1.759765625,
+      2.14208984375
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 4318.7265625,
+   "projection": "0.13 GB baseline + 1.76 MB per basis group x 36 groups + 42 KB per policy x 100,000 policies; per group from this cell at 10,000, per policy from the simple book's cohort cells on the 24 grid at 1,000 and 10,000"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 100000,
+   "grid": "full",
+   "mode": "cohort",
+   "peak_rss_mb": 2856.50390625,
+   "wall_s": 18.004806995391846,
+   "started_at": "2026-11-07T21:09:33.315419+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 100000,
+    "grid": "full",
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 856,
+    "basis_groups": 856,
+    "policy_months": 27100828,
+    "cells_per_clocked_read": {
+     "rows_solved": 856,
+     "folded": 38308080,
+     "checked": 0
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.6135789609979838,
+      0.5654665119946003,
+      0.6257348760263994
+     ],
+     "median": 0.6135789609979838,
+     "min": 0.5654665119946003
+    },
+    "model_s": {
+     "runs": [
+      3.52749433304416,
+      3.270441234984901,
+      3.2927412260323763
+     ],
+     "median": 3.2927412260323763,
+     "min": 3.270441234984901
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005319502961356193,
+      0.005584958998952061,
+      0.0053289380157366395
+     ],
+     "median": 0.0053289380157366395,
+     "min": 0.005319502961356193
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0009896540432237089,
+      0.0010281919967383146,
+      0.0009602200007066131
+     ],
+     "median": 0.0009896540432237089,
+     "min": 0.0009602200007066131
+    },
+    "collect_s": {
+     "runs": [
+      3.5181947119999677,
+      3.260644301015418,
+      3.2833643979975022
+     ],
+     "median": 3.2833643979975022,
+     "min": 3.260644301015418
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.0036766260163858533,
+       0.003801652987021953,
+       0.003625270037446171
+      ],
+      "median": 0.0036766260163858533,
+      "min": 0.003625270037446171
+     },
+     "fold": {
+      "runs": [
+       2.611132883001119,
+       2.2487650479888543,
+       2.2645706930197775
+      ],
+      "median": 2.2645706930197775,
+      "min": 2.2487650479888543
+     },
+     "slices": {
+      "runs": [
+       2.551877656194847,
+       2.2070458389935084,
+       2.2221563115599565
+      ],
+      "median": 2.2221563115599565,
+      "min": 2.2070458389935084
+     }
+    },
+    "rss_mb": {
+     "base": 143.48046875,
+     "after_fixed_cost": 1338.59765625,
+     "after_warm_up": 2253.2109375,
+     "peak_through_warm_up": 2301.3203125,
+     "after_run": [
+      2367.61328125,
+      2833.0078125,
+      2750.60546875
+     ]
+    },
+    "dlr_sum": 9108866120.63469,
+    "benefit_sum": 396050016.68805796,
+    "anchor_gaps": {
+     "dlr": 2.0939473778099615e-16,
+     "benefit": 1.5049777114979197e-16
+    },
+    "peak_rss_mb_self": 2856.50390625,
+    "load_average": {
+     "before": [
+      1.7548828125,
+      1.759765625,
+      2.14208984375
+     ],
+     "after": [
+      1.80126953125,
+      1.7744140625,
+      2.138671875
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 3395.5546875,
+   "projection": "0.13 GB baseline + 0.29 MB per basis group x 856 groups + 31 KB per policy x 100,000 policies; per group from this cell at 10,000, per policy from the simple book's cohort cells on the full grid at 10,000 and 100,000"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 100000,
+   "grid": "24",
+   "mode": "cohort",
+   "status": "refused",
+   "reason": "not run: the solve refused this declaration at N = 1,000, for a reason that does not depend on N"
+  },
+  {
+   "engine": "stategraph",
+   "book": "rated",
+   "n": 100000,
+   "grid": "60",
+   "mode": "cohort",
+   "peak_rss_mb": 2912.56640625,
+   "wall_s": 12.001862049102783,
+   "started_at": "2026-11-07T21:09:51.527198+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "stategraph",
+    "book": "rated",
+    "n": 100000,
+    "grid": 60,
+    "mode": "cohort",
+    "repeat": 3,
+    "k": 856,
+    "basis_groups": 856,
+    "policy_months": 27100828,
+    "cells_per_clocked_read": {
+     "rows_solved": 856,
+     "folded": 14171520,
+     "checked": 25673760
+    },
+    "fixed_cost_s": {
+     "runs": [
+      0.5854136950219981,
+      0.5650734360096976,
+      0.5822737289709039
+     ],
+     "median": 0.5822737289709039,
+     "min": 0.5650734360096976
+    },
+    "model_s": {
+     "runs": [
+      1.9704317940049805,
+      2.0875174050452188,
+      2.103694287012331
+     ],
+     "median": 2.0875174050452188,
+     "min": 1.9704317940049805
+    },
+    "assign_dlr_s": {
+     "runs": [
+      0.005821781000122428,
+      0.0060138069675303996,
+      0.005981948983389884
+     ],
+     "median": 0.005981948983389884,
+     "min": 0.005821781000122428
+    },
+    "assign_benefit_s": {
+     "runs": [
+      0.0009717869688756764,
+      0.0010240550036542118,
+      0.0010164640261791646
+     ],
+     "median": 0.0010164640261791646,
+     "min": 0.0009717869688756764
+    },
+    "collect_s": {
+     "runs": [
+      1.9606911370065063,
+      2.077182723034639,
+      2.093602175998967
+     ],
+     "median": 2.077182723034639,
+     "min": 1.9606911370065063
+    },
+    "phases_s": {
+     "build": {
+      "runs": [
+       0.004166744998656213,
+       0.004284710972569883,
+       0.004250731028150767
+      ],
+      "median": 0.004250731028150767,
+      "min": 0.004166744998656213
+     },
+     "fold": {
+      "runs": [
+       1.0819600600516424,
+       1.0963550499873236,
+       1.100860600010492
+      ],
+      "median": 1.0963550499873236,
+      "min": 1.0819600600516424
+     },
+     "slices": {
+      "runs": [
+       1.0396709010237828,
+       1.0540692142676562,
+       1.056686155963689
+      ],
+      "median": 1.0540692142676562,
+      "min": 1.0396709010237828
+     }
+    },
+    "rss_mb": {
+     "base": 143.3828125,
+     "after_fixed_cost": 1284.375,
+     "after_warm_up": 2309.54296875,
+     "peak_through_warm_up": 2347.09765625,
+     "after_run": [
+      2208.72265625,
+      2747.94921875,
+      2844.76953125
+     ]
+    },
+    "dlr_sum": 9108866120.63469,
+    "benefit_sum": 396050016.68805796,
+    "anchor_gaps": {
+     "dlr": 2.0939473778099615e-16,
+     "benefit": 1.5049777114979197e-16
+    },
+    "peak_rss_mb_self": 2912.56640625,
+    "load_average": {
+     "before": [
+      1.80126953125,
+      1.7744140625,
+      2.138671875
+     ],
+     "after": [
+      2.1396484375,
+      1.84814453125,
+      2.1591796875
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 3229.953125,
+   "projection": "0.13 GB baseline + 0.24 MB per basis group x 856 groups + 30 KB per policy x 100,000 policies; per group from this cell at 10,000, per policy from the simple book's cohort cells on the 24 grid at 10,000 and 100,000"
+  },
+  {
+   "engine": "numpy",
+   "book": "simple",
+   "n": 10000,
+   "grid": "full",
+   "mode": "-",
+   "peak_rss_mb": 358.87109375,
+   "wall_s": 76.0082688331604,
+   "started_at": "2026-11-07T21:10:03.529661+00:00",
+   "scripts_sha256": {
+    "bench_dlr.py": "e2bf22165d5d2d0ca4f0ddb7588f8dff6f9bb3921417215a3777b06564e99d0b",
+    "run_matrix.py": "8a6cbd8752b59a96d6a2f388e844784e71ca6dc46088425300c5f999673696cf",
+    "numpy_fast.py": "3d42d5ec8941d7dc27be6b43e09ddc7fc5b3eb2bf0d510bb3b6e7c4bde92da75"
+   },
+   "status": "ok",
+   "result": {
+    "engine": "numpy",
+    "book": "simple",
+    "n": 10000,
+    "grid": "full",
+    "mode": null,
+    "repeat": 3,
+    "k": 10000,
+    "policy_months": 2725396,
+    "model_s": {
+     "runs": [
+      15.34026659198571,
+      20.369775807019323,
+      17.39353502902668
+     ],
+     "median": 17.39353502902668,
+     "min": 15.34026659198571
+    },
+    "rss_mb": {
+     "base": 117.48046875,
+     "after_warm_up": 231.29296875,
+     "peak_through_warm_up": 246.05859375
+    },
+    "dlr_sum": 1226498832.2253475,
+    "benefit_sum": 39138707.402280904,
+    "peak_rss_mb_self": 358.87109375,
+    "load_average": {
+     "before": [
+      2.04833984375,
+      1.833984375,
+      2.15283203125
+     ],
+     "after": [
+      1.5703125,
+      1.72119140625,
+      2.0859375
+     ]
+    }
+   },
+   "projected_peak_rss_mb": 700.65234375,
+   "projection": "linear in N from the process baseline (0.11 GB) through 1,000 (0.17 GB)"
+  }
+ ]
+}

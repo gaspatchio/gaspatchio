@@ -83,6 +83,20 @@ REPORT_VERSION = "gaspatchio-graph-compare/v0-preview.2"
 # statement about binary floating point rather than about the model.
 _EXACT_SCALARS = frozenset({"bool", "i64", "str", "date", "datetime"})
 
+# The one kind of node whose read is no gap in a line's scale: a declared
+# product. It holds no values in any file a run can write, and a line that pays
+# or reserves an amount reads that amount itself, beside the product. The
+# product's own reads are not the line's operands, so nothing is looked through
+# it: that would hand an occupancy line the product's payment amounts as a scale.
+#
+# Not a compiled rollforward. It holds no values either, but a compiled line
+# reads only the compilation, so the operands its scale rests on are one hop
+# further on and the scale in hand is only a floor. Not a hole either: a file
+# carries no values for one, but it stands for a magnitude nobody can state, a
+# column with no account of itself or a name no frame held. Both stay out of
+# reach, which is why this is not the complement of ``VALUE_BEARING``.
+_A_DECLARED_PRODUCT = "state_graph"
+
 
 @dataclass(frozen=True, slots=True)
 class LineComparison:
@@ -104,7 +118,9 @@ class LineComparison:
             where no ratio applied.
         reads_absent: Node ids this line reads whose values were absent from
             either file. A read on one side cannot supply the other's
-            magnitude, so it is out of the scale for both.
+            magnitude, so it is out of the scale for both. A read of a
+            declared product is not one of these: it holds no values in any
+            file, so there is nothing for it to supply.
         verdict: Agreement under the full rule, under the reduced one, or
             not decidable from the values in hand.
         lower_bound: For an indeterminate line, the scale the absent reads
@@ -260,7 +276,7 @@ def _refuse_unbound(artifact: Mapping[str, Any], *manifests: ResultManifest) -> 
                 "model's numbers under another model's node names. Export the "
                 "artifact the results were produced from, or produce the "
                 "results again from this one. If the two results are of two "
-                "versions of a model, gspio diff on the two versions' audit "
+                "versions of a model, gspio audit diff on the two versions' audit "
                 "files with --results and the two results files, earlier "
                 "first, says which numbers moved between them and by how much."
             )
@@ -511,20 +527,23 @@ def _logical_dtype(
     artifact: Mapping[str, Any],
     nodes: Mapping[str, Mapping[str, Any]],
 ) -> str:
-    """Resolve §16's identity-preserving unknown state through its declaration."""
+    """Resolve §16's identity-preserving unknown state through its declaration.
+
+    The declaration is the ``rollforward`` member of the compilation's node,
+    which both profiles carry: a state exactly one machine declares, where
+    that machine is in section 16.1's closed types and on the schedule form
+    that subset runs on, is a ``list[f64]``.
+    """
     dtype = str(node.get("dtype"))
     if dtype != "unknown" or node.get("kind") != "state":
         return dtype
-    facet = (artifact.get("facets") or {}).get("gaspatchio_rollforward_ir", {})
-    schema = "https://gaspatchio.dev/schemas/facets/gaspatchio_rollforward_ir-v0-preview.1.json"
-    if facet.get("_schemaURL") != schema:
-        return "unknown"
     owners = []
     for owner in nodes.values():
         if owner.get("kind") != "rollforward":
             continue
-        fingerprint = (owner.get("expr") or {}).get("attrs", {}).get("fingerprint")
-        body = facet.get("compilations", {}).get(fingerprint)
+        # The machine rides on its own node in either profile, so a state is
+        # typed from the compilation declaring it, never from its call.
+        body = owner.get("rollforward")
         if isinstance(body, dict) and any(
             node["id"] == f"state:{state.get('name')}@eop"
             for state in body.get("states", [])
@@ -607,15 +626,33 @@ def _portable_state_types(
         or len(set(names)) != len(names)
     ):
         return False
-    if any(
-        state.get("init", {}).get("op") != "col"
-        or bound.get(state["init"].get("name")) != "f64"
-        for state in states
-    ):
+    if not all(_portable_opening(state.get("init"), bound) for state in states):
         return False
     return all(
         _portable_increment_types(increment, bound, names)
         for increment in body["increments"]
+    )
+
+
+def _portable_opening(init: object, bound: Mapping[str, Any]) -> bool:
+    """Recognize one §16.1 opening value: a bound f64 column, or one finite number.
+
+    A Boolean is not a number here, as it is not to the engines: JSON's
+    ``true`` is Python's ``int``, and a balance opened at it would be a flag
+    read as an amount.
+    """
+    if not isinstance(init, dict):
+        return False
+    if init.get("op") == "col":
+        name = init.get("name")
+        return isinstance(name, str) and bound.get(name) == "f64"
+    value = init.get("value")
+    return (
+        init.get("op") == "lit"
+        and set(init) == {"op", "value"}
+        and isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
     )
 
 
@@ -787,19 +824,32 @@ def _in_order(rows: Sequence[int]) -> pl.Series | None:
 
 
 def _read_floor(
-    node: Mapping[str, Any], before: _Side, after: _Side, rows: int
+    node: Mapping[str, Any],
+    nodes: Mapping[str, Mapping[str, Any]],
+    before: _Side,
+    after: _Side,
+    rows: int,
 ) -> tuple[pl.Series, tuple[str, ...]]:
     """Return each policy's largest read magnitude, and the reads not in reach.
 
     A read absent from either file is out of the scale for both, because a
     magnitude one side can see and the other cannot is not a magnitude the
     comparison may lean on.
+
+    **A declared product is not absent.** The scale is the largest magnitude
+    among the values of every node a line reads, and a product has none in any
+    file a run can write. Counting it as out of reach would call a real gap
+    indeterminate and ask for a scale no run can supply. A compiled rollforward
+    holds none either and stays out of reach all the same, because the operands
+    its line's scale rests on are read by the compilation and not by the line.
     """
     left: list[pl.Series] = []
     right: list[pl.Series] = []
     absent: list[str] = []
     for read in node.get("reads") or []:
         name = str(read)
+        if nodes.get(name, {}).get("kind") == _A_DECLARED_PRODUCT:
+            continue
         one = before.magnitude_for(name)
         other = after.magnitude_for(name)
         if one is None or other is None:
@@ -902,7 +952,7 @@ def compare_results(  # noqa: PLR0913 -- the artifact, two files, their two mani
             exact_class = dtype
         else:
             floor, reads_absent = _read_floor(
-                node, left_side, right_side, before_values.len()
+                node, nodes, left_side, right_side, before_values.len()
             )
             reading = read_line(
                 before_values, after_values, exact=False, read_scale=floor

@@ -1,0 +1,79 @@
+{
+ "about": "The source expects no surrender charge on any policy. The model gives 0.001 once on policy 101.",
+ "design_row": "added for the grade; not a row of the design's table",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "94.4%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [],
+ "also": [
+  "N3"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 1,
+  "N3": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "94.4%",
+  "deciding": "N1",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N3"
+  ],
+  "match_share": 0.9444444444444444,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 18,
+   "match": 17,
+   "within_tolerance": 0,
+   "over_tolerance": 1,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [
+    [
+     "surrender_charge",
+     2
+    ]
+   ],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "surrender_charge"
+   ],
+   "produced": [
+    "surrender_charge"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

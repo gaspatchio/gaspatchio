@@ -454,15 +454,15 @@ def test_a_calculation_the_document_gives_no_tier_is_refused_by_name(
     """
     nodes: list[dict[str, Any]] = [{"id": "claims@1", "kind": kind, **written}]
 
-    with pytest.raises(ValueError, match=r"'claims@1'.*no tier.*gspio validate"):
+    with pytest.raises(ValueError, match=r"'claims@1'.*no tier.*gspio audit validate"):
         _census_of_document(nodes)
 
 
 def test_the_refusal_s_advice_is_true_and_the_validator_names_the_same_line() -> None:
-    """The census sends the reader to ``gspio validate``, which names the node.
+    """The census sends the reader to ``gspio audit validate``, which names the node.
 
     A census refuses a calculation that carries no tier, and its refusal says
-    to check the document with ``gspio validate``, which names every field
+    to check the document with ``gspio audit validate``, which names every field
     that departs from the format. The schema allows a null tier, because a
     leaf needs one, so that advice is only true where the validator holds a
     calculation to a stated tier -- which is what this checks, on a document
@@ -472,7 +472,7 @@ def test_the_refusal_s_advice_is_true_and_the_validator_names_the_same_line() ->
     (pv,) = [node for node in document["nodes"] if node["id"] == "pv@1"]
     pv["tier"] = None
 
-    with pytest.raises(ValueError, match=r"'pv@1'.*no tier.*gspio validate"):
+    with pytest.raises(ValueError, match=r"'pv@1'.*no tier.*gspio audit validate"):
         _census_of_document(document["nodes"])
     report = validate_artifact(document)
     assert [f.where for f in report.findings if f.severity == "error"] == ["pv@1"]
@@ -484,13 +484,14 @@ def test_a_tier_the_format_does_not_define_is_refused_by_name() -> None:
         {"id": "claims@1", "kind": "computed", "tier": "fast"}
     ]
 
-    with pytest.raises(ValueError, match=r"'claims@1'.*'fast'.*gspio validate"):
+    with pytest.raises(ValueError, match=r"'claims@1'.*'fast'.*gspio audit validate"):
         _census_of_document(written)
 
 
-# The two payload sections section 17 reserves, each in the hand-built
-# example that carries one: a state graph and a nested valuation. No producer
-# in this package writes either, and a document may still carry them.
+# The two payload sections section 17 reserves, each in the example that
+# carries one: a state graph, which this package writes for each product a
+# model values and its example is an emission of, and a nested valuation,
+# which nothing writes and its example is hand-built.
 _GOLDENS = Path(__file__).resolve().parent / "goldens"
 _PAYLOAD_EXAMPLES: dict[str, str] = {
     "state_graph": "state_graph_example",
@@ -621,7 +622,7 @@ def test_the_page_is_held_to_the_core_s_census_of_every_fixture() -> None:
     ``viewer/test/tiers.test.ts`` holds the page's counts and names to the
     committed census of every fixture the page is tested against, and of
     the two payload examples. This holds the committed census to the core's
-    own reading of the same documents, the one ``gspio calc-graph`` prints,
+    own reading of the same documents, the one ``gspio audit export`` prints,
     so a fixture added, exported again or retiered without the census being
     written again fails here rather than leaving the page held to an answer
     the core no longer gives. One fixture, ``tiers``, carries a calculation
@@ -673,7 +674,7 @@ def test_the_tiers_fixture_is_the_export_of_the_model_beside_it(
 ) -> None:
     """The fixture with a line at each tier is what its committed model exports.
 
-    ``viewer/fixtures/tiers.json`` is ``gspio calc-graph`` over the
+    ``viewer/fixtures/tiers.json`` is ``gspio audit export`` over the
     ``model.py`` and ``model_points.csv`` beside it, run by the ``export.py``
     beside them. Exported again here it is the same document but for when it
     was written, its seal and the version stamped on it, which is the

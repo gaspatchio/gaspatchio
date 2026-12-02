@@ -35,7 +35,7 @@ from importlib.resources import files
 
 __all__ = ["__version__", "bundle", "notices", "render", "styles"]
 
-__version__ = "0.1.0rc3"
+__version__ = "0.1.0rc4"
 
 
 def _asset(name: str) -> str:
@@ -218,7 +218,7 @@ def render(
     """Return one self-contained HTML document around one artifact, or two.
 
     The artifact travels as text, not as a re-serialisation: whatever
-    ``calc-graph`` wrote is what the page carries, byte for byte, so the seal
+    ``audit export`` wrote is what the page carries, byte for byte, so the seal
     in the header is a seal over the bytes a reader can extract back out. The
     one change made to it is the JSON escape ``\\u003c`` for ``<``, which is
     what stops an artifact holding ``af.month < 12`` in a formula from closing
@@ -236,7 +236,7 @@ def render(
     It costs every page about 34 KB, none of it on screen.
 
     **A second artifact makes the page a comparison**, which is what ``gspio
-    diff --html`` writes: the first block is the *later* of the two documents
+    audit diff --html`` writes: the first block is the *later* of the two documents
     and the second is the earlier, and the page derives what moved between them
     rather than being handed a verdict. Two blocks and never three -- a
     comparison has two sides, and a page carrying a third would have no answer
@@ -245,7 +245,7 @@ def render(
     Parameters
     ----------
     artifact_json
-        The artifact, as ``calc-graph`` wrote it. On a comparison page this is
+        The artifact, as ``audit export`` wrote it. On a comparison page this is
         the later document, because it is the one every view is drawn from.
     second
         The earlier artifact, where the page is a comparison. It travels
@@ -266,7 +266,7 @@ def render(
         The same for ``second``, which it needs: a label for an earlier
         document the page does not carry is refused rather than dropped.
     movement
-        On a comparison, ``gspio diff``'s ``values`` member as JSON, where the
+        On a comparison, ``gspio audit diff``'s ``values`` member as JSON, where the
         command read the two runs' results files: how far each line moved over
         the whole book. It travels in a block of its own, ``id="movement"``,
         under the artifacts' escape. The page still derives every mark from

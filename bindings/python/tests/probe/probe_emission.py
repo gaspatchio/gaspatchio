@@ -258,7 +258,7 @@ def _poll_peak_rss(
 ) -> int:
     """Sample RSS (child + descendants) at `interval_s` until `process` exits.
 
-    The peak matters, not the steady state — `uv run gspio run-model`'s
+    The peak matters, not the steady state — `uv run gspio run`'s
     transient materialisation spike is what risks OOM, and it can be gone by
     the time the process exits, so a background thread samples throughout
     the run and the maximum observed total is returned. Blocks until the
@@ -325,7 +325,7 @@ def _run_with_rss_sampling(
 def _time_one_run(
     *, env_dir: Path, model_path: Path, data_path: Path, output_path: Path
 ) -> tuple[float, int]:
-    """Run ``uv run gspio run-model`` once as a subprocess.
+    """Run ``uv run gspio run`` once as a subprocess.
 
     Uses ``--mode optimize`` deliberately: the CLI's default (``debug``)
     collects via `LazyFrame.profile()`, which does not take the streaming
@@ -339,12 +339,12 @@ def _time_one_run(
         "uv",
         "run",
         "gspio",
-        "run-model",
+        "run",
         str(model_path),
         str(data_path),
         "--mode",
         "optimize",
-        "--output-file",
+        "--output",
         str(output_path),
     ]
     with tempfile.TemporaryDirectory() as capture_dir:
@@ -355,7 +355,7 @@ def _time_one_run(
         )
         if returncode != 0:
             msg = (
-                f"gspio run-model failed (exit {returncode}) in {env_dir}: "
+                f"gspio run failed (exit {returncode}) in {env_dir}: "
                 f"{stderr_path.read_text()}"
             )
             raise RuntimeError(msg)

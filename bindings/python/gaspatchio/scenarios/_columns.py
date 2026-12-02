@@ -42,6 +42,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 from gaspatchio.frame.calculations import CalculationRecord, capture_source_span
+from gaspatchio.frame.lowering.artefacts import state_graph_fold_for
+from gaspatchio.frame.lowering.state_graph_spec import (
+    field_reads,
+    is_state_graph_column,
+    valuation_of,
+)
 from gaspatchio.functions.conditional import when
 from gaspatchio.scenarios._targets import did_you_mean, target_of
 from gaspatchio.scenarios._with_scenarios import SCENARIO_COLUMN, SEED_COLUMN
@@ -57,7 +63,7 @@ from gaspatchio.scenarios.shocks import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
     import polars as pl
 
@@ -273,6 +279,9 @@ def _lines_read(
 ) -> dict[str, str] | None:
     """Return each column the model's own lines read, with the first line; or None.
 
+    A line valuing a state graph also reads what the fold's fields it reads
+    turn on, which its formula does not name (:func:`_read_through_products`).
+
     None where the record cannot answer: the plan's own rewrite must still be
     on the record the model returned -- a model that collected and built a
     new frame starts a new record, and its reads before that are not on it
@@ -292,15 +301,45 @@ def _lines_read(
         for entry in entries
     ):
         return None
+    rewritten = max(at for at, entry in enumerate(entries) if id(entry) in plans_own)
     read: dict[str, str] = {}
-    for entry in entries:
+    for position, entry in enumerate(entries):
         if not isinstance(entry, CalculationRecord) or id(entry) in plans_own:
             continue
         where = entry.source
         at = entry.column if where is None else f"{Path(where.file).name}:{where.line}"
         for column in col_refs(entry.node):
             read.setdefault(column, at)
+        if position > rewritten:
+            for column in _read_through_products(projected, entry, rewritten):
+                read.setdefault(column, at)
     return read
+
+
+def _read_through_products(
+    projected: ActuarialFrame, entry: CalculationRecord, rewritten: int
+) -> Iterator[str]:
+    """Yield each column a fold's field read by ``entry`` turns on.
+
+    A product's rates, values at entry and patterns sit in its declaration,
+    and a fold folds all of them, so it is the fields a line reads that say
+    which reach a number: what those fields cannot move on is unread, and a
+    scenario shocking it would equal BASE. Read off the column names, so a
+    door's call and a raw chain on a fold's column answer alike.
+
+    A fold laid before the plan's rewrite at ``rewritten`` holds the column as
+    it stood then, so the shock never reaches it either. One the model reads
+    after an input of it moved is refused at that line
+    (``_refuse_a_run_over_moved_inputs``).
+    """
+    laid_on = projected._state_graph_runs  # noqa: SLF001 -- the batch record
+    for root in projected._roots_of(entry):  # noqa: SLF001 -- the batch record
+        valuation = valuation_of(root)
+        if valuation is None:
+            continue
+        laid = laid_on.get(valuation)
+        if laid is None or laid.position > rewritten:
+            yield from field_reads(state_graph_fold_for(valuation), root)
 
 
 def _unread_column_message(
@@ -315,7 +354,11 @@ def _unread_column_message(
         for entry in projected._calculations  # noqa: SLF001 -- the batch record
         if isinstance(entry, CalculationRecord)
     }
-    book = {name: at for name, at in read.items() if name not in computed}
+    book = {
+        name: at
+        for name, at in read.items()
+        if name not in computed and not is_state_graph_column(name)
+    }
     if book:
         named = ", ".join(f"{name!r} (at {at})" for name, at in sorted(book.items()))
         seen = f"The model's lines read these model-point columns: {named}."

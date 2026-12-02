@@ -1,6 +1,6 @@
 [project]
 name = "gaspatchio"
-version = "1.0.0rc3"
+version = "1.0.0rc4"
 description = "Simple, fast and best served cold"
 readme = "README.md"
 authors = [{ name = "mrmattwright", email = "matt@opioinc.com" }]
@@ -119,8 +119,11 @@ dev = [
     "xlsxwriter>=3.2.9",
 ]
 benchmark = [
-    "lifelib>=0.11.0",
-    "modelx>=0.28.1",
+    # Pinned: the comparison publishes lifelib's timings, so the series has to
+    # say which lifelib it timed. These are the versions of the rc3 baseline
+    # (2026-11-15).
+    "lifelib==0.17.2",
+    "modelx==0.33.0",
     # lifelib's IntegratedLife model imports pandas at runtime, but neither
     # lifelib nor modelx declares it — so it must be listed here, else the
     # comparison benchmark fails under `uv sync --no-dev` (fresh CI resolve).
@@ -133,8 +136,8 @@ evals = [
 ]
 
 [project.optional-dependencies]
-jax = ["gaspatchio-jax==0.1.0rc3"]
-viewer = ["gaspatchio-viewer==0.1.0rc3"]
+jax = ["gaspatchio-jax==0.1.0rc4"]
+viewer = ["gaspatchio-viewer==0.1.0rc4"]
 pandas = ["polars[rt64]==1.42.1"]
 numpy = ["polars[rt64]==1.42.1"]
 pyarrow = ["polars[rt64]==1.42.1"]
@@ -335,7 +338,7 @@ exclude = [
 # versions; the lock resolves those names from the two projects in this
 # repository, so it locks before either is on the index and always locks what
 # the checkout holds. uv alone reads this table -- the built wheel's metadata
-# still says gaspatchio-jax==0.1.0rc3 and gaspatchio-viewer==0.1.0rc3, which is what
+# still says gaspatchio-jax==0.1.0rc4 and gaspatchio-viewer==0.1.0rc4, which is what
 # an installer outside this repo sees.
 gaspatchio-jax = { path = "../../engines/jax" }
 gaspatchio-viewer = { path = "../../viewer/python" }

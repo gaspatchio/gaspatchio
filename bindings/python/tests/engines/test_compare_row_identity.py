@@ -6,7 +6,7 @@
 
 Every results file the commands write records the columns that name its rows:
 the policy-id column the runner resolves, and the scenario column beside it
-where a scenario axis crossed the book. ``gspio compare`` pairs two files'
+where a scenario axis crossed the book. ``gspio audit compare`` pairs two files'
 rows by that identity. A file that records none -- one written before this,
 or an engine's whose book named no policy column -- is paired by position
 only where the order is shown: the column the other side records is in the
@@ -89,7 +89,8 @@ def _model_and_books(tmp_path: Path, source: str = MODEL_SRC) -> tuple[Path, Pat
     BOOK.write_parquet(tmp_path / "book.parquet")
     BOOK.reverse().write_parquet(tmp_path / "reordered.parquet")
     status, said = _invoked(
-        "calc-graph",
+        "audit",
+        "export",
         model,
         tmp_path / "book.parquet",
         "--profile",
@@ -103,7 +104,7 @@ def _model_and_books(tmp_path: Path, source: str = MODEL_SRC) -> tuple[Path, Pat
 
 def _results(tmp_path: Path, model: Path, book: str, name: str, *extra: str) -> Path:
     out = tmp_path / f"{name}.parquet"
-    status, said = _invoked("run-model", model, tmp_path / book, *extra, "-o", out)
+    status, said = _invoked("run", model, tmp_path / book, *extra, "-o", out)
     assert status == 0, said
     return out
 
@@ -127,7 +128,9 @@ def test_the_same_policies_in_another_order_are_paired_by_identity_and_agree(
 
     assert read_manifest(before).row_identity == ("policy_id",)
     assert read_manifest(after).row_identity == ("policy_id",)
-    status, said = _invoked("compare", tmp_path / "artifact.json", before, after)
+    status, said = _invoked(
+        "audit", "compare", tmp_path / "artifact.json", before, after
+    )
 
     assert status == 0, said
     assert "before.parquet and after.parquet agree" in said
@@ -143,7 +146,9 @@ def test_a_file_without_identity_beside_a_reordered_one_refuses_naming_the_flag(
     )
     after = _results(tmp_path, model, "reordered.parquet", "after")
 
-    status, said = _invoked("compare", tmp_path / "artifact.json", before, after)
+    status, said = _invoked(
+        "audit", "compare", tmp_path / "artifact.json", before, after
+    )
 
     assert status == 2, said
     assert "These two results cannot be compared" in said
@@ -152,6 +157,7 @@ def test_a_file_without_identity_beside_a_reordered_one_refuses_naming_the_flag(
     assert "--policy-id-column policy_id" in said
 
     status, said = _invoked(
+        "audit",
         "compare",
         tmp_path / "artifact.json",
         before,
@@ -172,7 +178,9 @@ def test_two_files_recording_no_identity_over_two_books_refuse(tmp_path: Path) -
         _results(tmp_path, model, "reordered.parquet", "two"), "legacy_two"
     )
 
-    status, said = _invoked("compare", tmp_path / "artifact.json", before, after)
+    status, said = _invoked(
+        "audit", "compare", tmp_path / "artifact.json", before, after
+    )
 
     assert status == 2, said
     assert "Neither file records which columns name its rows" in said
@@ -189,7 +197,9 @@ def test_a_legacy_pair_in_one_order_still_compares_by_position(tmp_path: Path) -
         _results(tmp_path, model, "book.parquet", "two"), "legacy_two"
     )
 
-    status, said = _invoked("compare", tmp_path / "artifact.json", before, after)
+    status, said = _invoked(
+        "audit", "compare", tmp_path / "artifact.json", before, after
+    )
 
     assert status == 0, said
     assert "rows matched by position, one book in one order · the same book" in said
@@ -229,7 +239,8 @@ def test_a_scenario_run_records_the_policy_and_the_scenario_column(
     BOOK.reverse().write_parquet(tmp_path / "reordered.parquet")
     for book in ("book", "reordered"):
         status, said = _invoked(
-            "calc-graph",
+            "audit",
+            "export",
             model,
             tmp_path / f"{book}.parquet",
             "--profile",
@@ -248,6 +259,7 @@ def test_a_scenario_run_records_the_policy_and_the_scenario_column(
         )
 
     status, said = _invoked(
+        "audit",
         "compare",
         tmp_path / "book.json",
         tmp_path / "book.results.parquet",
@@ -480,7 +492,7 @@ def test_only_the_cross_join_s_record_is_read_as_a_scenario_axis() -> None:
     assert scenario_axis_columns(af) == ("stress",)
 
 
-# --- run-artifact is told the identity as run-model is ------------------------
+# --- audit run is told the identity as gspio run is ------------------------
 
 
 class _PassThroughEngine:
@@ -540,7 +552,8 @@ def test_run_artifact_records_the_identity_it_is_told(tmp_path: Path) -> None:
     def run(name: str, *extra: str) -> tuple[int, str, Path]:
         out = tmp_path / f"{name}.parquet"
         status, said = _invoked(
-            "run-artifact",
+            "audit",
+            "run",
             artifact,
             keyed,
             "--engine",

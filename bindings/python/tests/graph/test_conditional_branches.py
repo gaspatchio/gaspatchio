@@ -322,7 +322,7 @@ def _from_the_command_line(tmp_path: Path, *options: str) -> dict[str, Any]:
     pl.DataFrame({"policy_id": ["A"], "profit": [-95.0]}).write_parquet(points)
     out = tmp_path / "graph.json"
     result = runner.invoke(
-        app, ["calc-graph", str(model), str(points), "-o", str(out), *options]
+        app, ["audit", "export", str(model), str(points), "-o", str(out), *options]
     )
     assert result.exit_code == 0, result.output
     return cast("dict[str, Any]", json.loads(out.read_text()))
@@ -527,7 +527,8 @@ def test_every_policy_on_the_axis_states_its_own_branches(tmp_path: Path) -> Non
     result = runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(model),
             str(points),
             "-o",

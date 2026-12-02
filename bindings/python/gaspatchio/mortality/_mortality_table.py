@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, cast
 from gaspatchio._authoring import emit
 from gaspatchio._identity import SHA256_PREFIX, canonical_bytes
 from gaspatchio._scenario_reads import rebound_read
+from gaspatchio._semantic.ir import cell_leaves
 from gaspatchio.column.proxy_aware_expr import ProxyAwareExpr
 from gaspatchio.frame.lowering.artefacts import register_table
 from gaspatchio.frame.lowering.context import context_for_operands
@@ -57,6 +58,8 @@ if TYPE_CHECKING:
 
     from gaspatchio._semantic.ir import AttrValue
     from gaspatchio.assumptions._api import Table
+    from gaspatchio.column.expression_proxy import ExpressionProxy
+    from gaspatchio.frame.base import ActuarialFrame
     from gaspatchio.mortality._conventions import AgeBasis, Structure
 
 # How the dimension names travel on the node. A ``Call`` attribute is a
@@ -92,7 +95,7 @@ class MortalityTable:
         duration: pl.Expr | None = None,
         age_basis: AgeBasis | None = None,
         **other: pl.Expr,
-    ) -> pl.Expr:
+    ) -> pl.Expr | ExpressionProxy:
         """Convention-aware lookup.
 
         The accepted kwargs depend on ``self.structure``:
@@ -108,6 +111,14 @@ class MortalityTable:
         The returned expression cooperates with ``af`` columns in either
         operand order -- the guarantee ``Table.lookup`` already gives, for
         the same reason (gh#67).
+
+        A key read off a state graph's months-in-state grid --
+        ``g.time_in(...)`` or ``g.at_entry(...)``, alone or inside a key's own
+        expression, as disabled lives' mortality by age at claim and months
+        on claim reads -- has a value only cell by cell inside the state
+        graph's rates and payment patterns, so that read is returned
+        unlowered, as an expression proxy carrying it; assigning it as a
+        column is refused by name.
         """
         if age_basis is not None:
             validate_age_basis(age_basis)
@@ -183,7 +194,7 @@ class MortalityTable:
         msg = f"unhandled structure {self.structure!r}"
         raise AssertionError(msg)
 
-    def _emit(self, keys: dict[str, object]) -> pl.Expr:
+    def _emit(self, keys: dict[str, object]) -> pl.Expr | ExpressionProxy:
         """Emit the ``mortality.at`` call this read is, and lower it.
 
         The node carries the convention rather than the calculation the
@@ -215,8 +226,12 @@ class MortalityTable:
             return rebound_basis._emit_read(rebound_keys)  # noqa: SLF001 -- same class
         return self._emit_read(keys)
 
-    def _emit_read(self, keys: Mapping[str, object]) -> pl.Expr:
-        """Emit and lower the ``mortality.at`` call over ``keys``, as written."""
+    def _emit_read(self, keys: Mapping[str, object]) -> pl.Expr | ExpressionProxy:
+        """Emit and lower the ``mortality.at`` call over ``keys``, as written.
+
+        A read keyed on a state graph's clock leaf is not lowered: it stays
+        a tree, as ``Table.lookup`` keeps one, until something assigns it.
+        """
         attrs: list[tuple[str, AttrValue]] = [
             ("mortality", self.source_sha()),
             ("structure", self.structure),
@@ -231,11 +246,10 @@ class MortalityTable:
         ]
         node = emit.call_node("mortality.at", tuple(keys.values()), tuple(attrs))
         ctx = context_for_operands(keys.values())
-        return ProxyAwareExpr.wrap(
-            lower_polars(node, ctx),
-            node=node,
-            parent=None if ctx is None else ctx.frame,
-        )
+        parent = None if ctx is None else ctx.frame
+        if cell_leaves(node):
+            return emit.deferred(node, cast("ActuarialFrame | None", parent))
+        return ProxyAwareExpr.wrap(lower_polars(node, ctx), node=node, parent=parent)
 
     def canonical_form(self) -> dict[str, object]:
         """Return the JSON-encodable canonical form of this MortalityTable.

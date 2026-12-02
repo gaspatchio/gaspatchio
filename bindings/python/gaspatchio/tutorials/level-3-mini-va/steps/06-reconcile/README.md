@@ -238,9 +238,9 @@ The reconciliation script compares 10 PV aggregate variables. When a PV fails:
 3. Run a single policy and inspect intermediates:
 
 ```bash
-uv run gspio run-single-policy tutorial/level-3-mini-va/steps/06-reconcile/model_with_gaps.py \
-    tutorial/level-4-lifelib/base/model_points.parquet 1 \
-    --output-file /tmp/debug.parquet
+uv run gspio run tutorial/level-3-mini-va/steps/06-reconcile/model_with_gaps.py \
+    tutorial/level-4-lifelib/base/model_points.parquet --policies 1 \
+    -o /tmp/debug.parquet
 ```
 
 ### The fix cycle

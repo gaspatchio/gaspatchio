@@ -4,7 +4,7 @@
 
 """The door between the artifact and the page that reads it.
 
-`gspio calc-graph --html` writes one self-contained HTML file, and `gspio diff
+`gspio audit export --html` writes one self-contained HTML file, and `gspio audit diff
 --html` writes one carrying two artifacts and deriving what moved between them.
 The bundle inside either file is JavaScript, and the core wheel carries none: an
 actuary who installed gaspatchio to run a model installed a model runner, and
@@ -34,10 +34,10 @@ NOT_INSTALLED = (
 
 # What each command adds to it, because `--html` is the second half of a
 # request whose first half has already run and the reader needs to know what is
-# and is not on disk. Two commands, two true sentences: `calc-graph` wrote an
+# and is not on disk. Two commands, two true sentences: `audit export` wrote an
 # artifact and `diff` wrote a report to the terminal, and one sentence covering
 # both would have to be vague about the thing the reader came for.
-WROTE_THE_ARTIFACT = " The JSON artifact was written; the page was not."
+WROTE_THE_ARTIFACT = " The audit file was written; the page was not."
 WROTE_THE_REPORT = " The report above is the whole answer; the page was not written."
 
 
@@ -74,7 +74,7 @@ def render_html(  # noqa: PLR0913 -- one or two documents, their labels, a title
         What to call the document. The command passes the model file's stem.
     second
         The earlier artifact, where the page is a comparison -- what ``gspio
-        diff --html`` writes. What moved between the two is derived in the
+        audit diff --html`` writes. What moved between the two is derived in the
         page from the two documents themselves; no report travels with them.
     label
         What to call ``artifact_json`` on the page, such as the path it was
@@ -84,7 +84,7 @@ def render_html(  # noqa: PLR0913 -- one or two documents, their labels, a title
         What to call ``second``, in the same way. It needs ``second``.
     movement
         On a comparison page, the change report's ``values`` member as JSON,
-        where ``gspio diff`` read the two runs' results files: how far each
+        where ``gspio audit diff`` read the two runs' results files: how far each
         line moved over the whole book. The page shows it beside each change
         it derives, and holds its own reading of the policy it carries
         against the member's. It needs ``second``.

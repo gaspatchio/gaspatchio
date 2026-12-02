@@ -147,6 +147,27 @@ class TestStructuralSteps:
         assert out["inc_draw"][0].to_list() == pytest.approx([-60.0, -60.0])
         assert out["inc_floor"][0].to_list() == pytest.approx([0.0, 20.0])
 
+    def test_an_unlabelled_step_emits_under_its_kind_and_ordinal(self) -> None:
+        """A step the author did not name takes the kernel's name, as a floor does.
+
+        Decided 2026-11-24: re-tracking a model whose steps
+        carry no label= gives each the default ``{kind}@{ordinal}`` rather
+        than refusing, so the audit file carries what each step moved.
+        """
+        af = _frame(av_init=[100.0], draw=[[60.0, 60.0]])
+        b = af.projection.rollforward(
+            states={"av": af["av_init"]}, track_increments=True
+        )
+        b["av"].subtract(af["draw"]).floor(value=0.0)
+
+        compiled = compile_rollforward(b)
+        af.inc_draw = compiled.increment_for("subtract@1")
+        af.inc_floor = compiled.increment_for("floor@2")
+        out = af.collect()
+
+        assert out["inc_draw"][0].to_list() == pytest.approx([-60.0, -60.0])
+        assert out["inc_floor"][0].to_list() == pytest.approx([0.0, 20.0])
+
     def test_a_floor_that_never_bites_reports_zero_in_every_period(self) -> None:
         """The field is there either way: absent and all-zero say different things."""
         af = _frame(av_init=[100.0], draw=[[10.0, 10.0]])
@@ -298,15 +319,24 @@ class TestGates:
         with pytest.raises(ValueError, match="track_increments=True"):
             b.increment("Premium")
 
-    def test_unlabelled_op_refused_at_compile(self) -> None:
-        """The gh#98 label gate survives: tracking needs labels."""
+    def test_unlabelled_op_takes_its_default_key_at_compile(self) -> None:
+        """The gh#98 label gate is lifted (decided 2026-11-24).
+
+        An unlabelled step is keyed ``{kind}@{ordinal}``, and two unlabelled
+        steps of one kind stay apart by their ordinals.
+        """
         af = _frame(av_init=[0.0], premium=[[100.0]])
         b = af.projection.rollforward(
             states={"av": af["av_init"]}, track_increments=True
         )
-        b["av"].add(af["premium"])  # no label
-        with pytest.raises(ValueError, match="label"):
-            compile_rollforward(b)
+        b["av"].add(af["premium"]).add(af["premium"])  # no labels
+        compiled = compile_rollforward(b)
+        assert increment_keys(compiled.ir.transitions) == ("add@1", "add@2")
+        af.first = compiled.increment_for("add@1")
+        af.second = compiled.increment_for("add@2")
+        out = af.collect()
+        assert out["first"][0].to_list() == pytest.approx([100.0])
+        assert out["second"][0].to_list() == pytest.approx([100.0])
 
     def test_duplicate_labels_refused_at_compile(self) -> None:
         af = _frame(av_init=[0.0], premium=[[100.0]])

@@ -74,8 +74,12 @@ class TestMainHelp:
 class TestViewerExtraNamed:
     """The --html help names the extra it needs, brackets and all."""
 
-    @pytest.mark.parametrize("command", ["calc-graph", "diff"])
-    def test_html_help_names_the_viewer_extra(self, command: str):
+    @pytest.mark.parametrize(
+        "command",
+        [("audit", "export"), ("audit", "diff")],
+        ids=["audit export", "audit diff"],
+    )
+    def test_html_help_names_the_viewer_extra(self, command: tuple[str, ...]):
         """``gaspatchio[viewer]`` survives rich markup in the help text.
 
         Rich reads ``[viewer]`` as a style tag, and the unescaped help printed
@@ -83,7 +87,7 @@ class TestViewerExtraNamed:
         the page needs. Whitespace and the panel's borders are dropped before
         the search, so a narrow terminal folding the name cannot hide it.
         """
-        result = runner.invoke(app, [command, "--help"], env={"COLUMNS": "200"})
+        result = runner.invoke(app, [*command, "--help"], env={"COLUMNS": "200"})
         assert result.exit_code == 0
         flattened = "".join(result.output.replace("\u2502", "").split())
         assert "needsthegaspatchio[viewer]extra" in flattened, result.output
@@ -92,10 +96,19 @@ class TestViewerExtraNamed:
 class TestAuditPanel:
     """The commands that read or write an audit file are listed together."""
 
-    _AUDIT = ("calc-graph", "validate", "diff", "sheet", "compare", "verify", "graph")
+    _AUDIT = ("export", "validate", "diff", "sheet", "compare", "verify", "run")
+    _QUESTIONS = (
+        "precedents",
+        "dependents",
+        "trace",
+        "affected",
+        "unused",
+        "holes",
+        "tiers",
+    )
 
-    def _panels(self) -> dict[str, list[str]]:
-        result = runner.invoke(app, ["--help"], env={"COLUMNS": "200"})
+    def _panels(self, *argv: str) -> dict[str, list[str]]:
+        result = runner.invoke(app, [*argv, "--help"], env={"COLUMNS": "200"})
         assert result.exit_code == 0
         panels: dict[str, list[str]] = {}
         current: str | None = None
@@ -112,18 +125,34 @@ class TestAuditPanel:
         return panels
 
     def test_the_audit_commands_sit_under_one_panel(self):
-        """calc-graph sat under Model Execution, the rest under Data Inspection."""
+        """The export sat under Model Execution, the rest under Data Inspection.
+
+        Now every command that writes, reads, checks or runs an audit file is
+        a subcommand of the one ``audit`` group, which sits alone under the
+        Audit panel; ``run`` and ``grade`` are Model Execution. Inside the group, one
+        panel holds them all, ``audit run`` among them.
+        """
         panels = self._panels()
-        assert set(self._AUDIT) <= set(panels["Audit"])
-        assert "calc-graph" not in panels["Model Execution"]
+        assert panels["Audit"] == ["audit"]
+        assert panels["Model Execution"] == ["run", "grade"]
         assert panels["Data Inspection"] == ["describe"]
+        group = self._panels("audit")
+        listed = {name for names in group.values() for name in names}
+        assert set(self._AUDIT) <= listed
+        assert "Model Execution" not in group, group
+        assert "run" in group["Audit"], group
+        assert set(self._QUESTIONS) <= listed
 
     @pytest.mark.parametrize(
-        "command", ["run-model", "run-single-policy", "calc-graph", "run-artifact"]
+        "command",
+        [("run",), ("audit", "export"), ("audit", "run")],
+        ids=["run", "audit export", "audit run"],
     )
-    def test_the_policy_id_help_names_the_columns_it_looks_for(self, command: str):
+    def test_the_policy_id_help_names_the_columns_it_looks_for(
+        self, command: tuple[str, ...]
+    ):
         """'auto-detected if omitted' named nothing a reader could check."""
-        result = runner.invoke(app, [command, "--help"], env={"COLUMNS": "200"})
+        result = runner.invoke(app, [*command, "--help"], env={"COLUMNS": "200"})
         assert result.exit_code == 0
         flattened = " ".join(result.output.replace("│", " ").split())
         assert "auto-detected" not in flattened

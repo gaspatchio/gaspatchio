@@ -70,7 +70,7 @@ import {
 import type { Placement } from "../layout/dagre";
 import { isFold } from "../reader/fold";
 import { formatFormula, isIntegerDtype, settingsInWords } from "../reader/format";
-import { windowLabel } from "../reader/periods";
+import { offsetsLabel, windowLabel } from "../reader/periods";
 import type { Comparison } from "../reader/compare";
 import type { Index } from "../reader/index";
 import { Refusal, tooLargeToLayOut } from "../shell/Refusal";
@@ -85,19 +85,6 @@ import { Minimap } from "./Minimap";
 
 import "@xyflow/react/dist/base.css";
 import "./Cone.css";
-
-/**
- * The distance a read looked, written the way a reviewer writes it.
- *
- * The minus is U+2212 and not a hyphen: this is a number on a diagram, not a
- * word with a dash in it, and the two are different characters.
- *
- * @param offset - The facet's `offset`, in periods.
- * @returns `t−1`, `t+1`, and so on.
- */
-function offsetLabel(offset: number): string {
-  return offset < 0 ? `t−${Math.abs(offset)}` : `t+${offset}`;
-}
 
 /** One read that looked at another period, drawn on the node that made it. */
 function OffsetEdge({ sourceX, sourceY, targetX, targetY, data }: EdgeProps): JSX.Element {
@@ -531,17 +518,13 @@ export function Cone({
     for (const edge of window.edges) {
       const source = drawnAs(edge.source);
       const target = drawnAs(edge.target);
-      const offset = index.offsetOf(edge.target, edge.source);
+      const periods = offsetsLabel(index.offsetsOf(edge.target, edge.source));
       const windows = index
         .windowsOf(edge.target, edge.source)
         .map(windowLabel)
         .filter((label): label is string => label !== null);
       const looped =
-        offset !== undefined
-          ? [offsetLabel(offset), ...windows]
-          : windows.length > 0
-            ? windows
-            : null;
+        periods !== null ? [periods, ...windows] : windows.length > 0 ? windows : null;
       if (looped !== null) {
         const id = `offset:${edge.target}:${edge.source}`;
         if (!already.has(id)) {

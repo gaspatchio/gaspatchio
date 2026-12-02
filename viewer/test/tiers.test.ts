@@ -6,17 +6,17 @@
  * The tier census, against the census the core takes of the same documents.
  *
  * `fixtures/tier-census.json` is the core's census of every committed
- * fixture, read the way `gspio calc-graph` reads a document, written by
+ * fixture, read the way `gspio audit export` reads a document, written by
  * `tests/graph/test_tier_census.py` and held there to the core. Here the
  * page's own reading of each fixture is held to it: the counts at all three
  * tiers and the calculations named below core, in the file's order. One
  * fixture, `tiers`, was exported by the core from a model with a line at each
  * tier, so none of the three is compared only as a zero.
  *
- * Two more documents are held to it: the hand-built examples of the two
- * payload sections the specification reserves, a state graph and a nested
- * valuation, which no export of this package carries and which compute and
- * state a tier like any other calculation.
+ * Two more documents are held to it: the examples of the two payload sections
+ * the specification reserves, a state graph, which is an emission of this
+ * package, and a nested valuation, which is hand-built because nothing here
+ * writes one. Both compute and state a tier like any other calculation.
  */
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -54,7 +54,7 @@ const documents = readdirSync(new URL("../fixtures/", import.meta.url))
 /** The two payload examples, under the name the core's census files them by. */
 const PAYLOAD_EXAMPLES = ["goldens/state_graph_example", "goldens/nested_valuation_example"];
 
-/** Where the core keeps its hand-built examples. */
+/** Where the core keeps its examples. */
 const GOLDENS = "../../bindings/python/tests/graph/";
 
 for (const name of PAYLOAD_EXAMPLES) {
@@ -73,7 +73,7 @@ function fixture(name: string): Artifact {
   ) as Artifact;
 }
 
-/** One of the core's hand-built examples, read fresh. */
+/** One of the core's examples, read fresh. */
 function golden(name: string): Artifact {
   return JSON.parse(
     readFileSync(new URL(`${GOLDENS}${name}.json`, import.meta.url), "utf8"),

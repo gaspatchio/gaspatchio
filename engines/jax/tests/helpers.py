@@ -14,9 +14,12 @@ sizes rather than argued about.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
+import jax
 import numpy as np
+import pytest
 
 from gaspatchio.engines.protocol import FrameSink
 from gaspatchio_jax.engine import JaxEngine
@@ -34,12 +37,34 @@ if TYPE_CHECKING:
     )
     from gaspatchio_jax.vectors import Invocation
 
+# The jax a to-the-bit claim was measured on. On jax 0.4.38 the CPU expands an
+# optimization barrier straight after the first simplification, so the guards
+# are weaker there, and a jax older than this one is not measured for the claim.
+_BITS_MEASURED_ON = (0, 11, 2)
+
+
+def release_of(version: str) -> tuple[int, ...]:
+    """Return a version's leading numbers: ``0.12.0rc1`` as ``(0, 12, 0)``."""
+    matched = re.match(r"\d+(?:\.\d+)*", version)
+    return () if matched is None else tuple(int(n) for n in matched[0].split("."))
+
+
+measured_for_bits = pytest.mark.skipif(
+    release_of(jax.__version__) < _BITS_MEASURED_ON,
+    reason=(
+        "the bit-for-bit claim is measured on jax 0.11.2 and newer; on jax 0.4.38 "
+        "the barrier its guards rely on is weaker (see gaspatchio_jax/ieee.py)"
+    ),
+)
+
 __all__ = [
     "Watched",
     "a_read_that_misses",
     "a_running_sum",
     "cells",
+    "measured_for_bits",
     "ran",
+    "release_of",
     "streamed",
     "with_batches",
 ]

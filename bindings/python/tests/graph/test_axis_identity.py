@@ -109,12 +109,13 @@ def workshop(tmp_path: Path) -> Iterator[Path]:
 
 
 def _export(where: Path, model: str, *extra: str) -> Any:  # noqa: ANN401 -- the runner's own result
-    """Run ``calc-graph`` over one model and return the runner's result."""
+    """Run ``audit export`` over one model and return the runner's result."""
     (where / "model.py").write_text(model)
     return runner.invoke(
         app,
         [
-            "calc-graph",
+            "audit",
+            "export",
             str(where / "model.py"),
             str(where / "points.parquet"),
             "--profile",
@@ -190,7 +191,7 @@ def test_a_row_the_model_discarded_is_refused_rather_than_stood_in_for(
     """There is no row to quote, so there is no entry to write."""
     result = _export(workshop, _DISCARDS, "--policies", ":1")
 
-    assert result.exit_code == 3
+    assert result.exit_code == 2  # no answer: the row is in the book, the model lost it
     said = _said(result)
     assert "is not in the frame the model handed back" in said
     assert "row 0 of 2 in points.parquet, selected by ':1'" in said
@@ -203,7 +204,7 @@ def test_a_row_the_model_duplicated_is_refused_as_more_than_one_answer(
     """Two rows are the selected row, and taking the first is a guess."""
     result = _export(workshop, _DUPLICATES, "--policies", ":1")
 
-    assert result.exit_code == 3
+    assert result.exit_code == 2  # no answer: the row is in the book, the model lost it
     said = _said(result)
     assert "2 rows of the frame the model handed back" in said
     assert "more than one answer" in said
@@ -230,7 +231,7 @@ def test_a_run_that_carries_no_identity_at_all_is_refused_in_words(
     """Neither the stamp nor the id survived, so nothing names the row."""
     result = _export(workshop, _DROPS_EVERYTHING, "--policies", ":1")
 
-    assert result.exit_code == 3
+    assert result.exit_code == 2  # no answer: the row is in the book, the model lost it
     said = _said(result)
     assert "did not hand the stamp back" in said
     assert "is not in column 'point_id' of the finished frame either" in said
@@ -270,7 +271,7 @@ def test_the_row_stamp_reaches_no_results_file(workshop: Path) -> None:
     results = workshop / "results.parquet"
     assert (
         _export(
-            workshop, _SORTS, "--policies", ":1", "--output-file", str(results)
+            workshop, _SORTS, "--policies", ":1", "--results", str(results)
         ).exit_code
         == 0
     )
@@ -320,7 +321,7 @@ def _as_the_producer_used_to_write_it(workshop: Path) -> dict[str, Any]:
 def test_the_validator_refuses_an_entry_whose_values_are_another_policys(
     workshop: Path,
 ) -> None:
-    """How that document should have failed ``gspio validate``."""
+    """How that document should have failed ``gspio audit validate``."""
     report = validate_artifact(_as_the_producer_used_to_write_it(workshop))
 
     assert not report.ok

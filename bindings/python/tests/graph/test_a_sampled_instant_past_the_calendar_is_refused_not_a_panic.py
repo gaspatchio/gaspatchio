@@ -127,7 +127,8 @@ def test_calc_graph_exits_with_the_refusal_not_a_rust_traceback(
         {"pid": [1, 2], "ts": PAST["ms year 272000"], "x": [1.0, 2.0]}
     ).write_parquet(tmp_path / "book.parquet")
     arguments = [
-        "calc-graph",
+        "audit",
+        "export",
         str(tmp_path / "model.py"),
         str(tmp_path / "book.parquet"),
         "-o",

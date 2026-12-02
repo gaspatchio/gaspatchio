@@ -181,6 +181,46 @@ class TestKnowledgeAPIClient:
         assert "timed out" in str(exc_info.value)
 
     @patch("httpx.Client.post")
+    def test_a_timeout_says_the_query_was_not_at_fault_and_to_run_it_again(
+        self, mock_post
+    ):
+        """A docs search the server never answered says what to do next.
+
+        An agent that read "try again later" moved on without the docs it
+        searched for; the sentence now says how long it waited, that the query
+        is not what failed, and that the same command can simply be run again.
+        """
+        import httpx
+
+        mock_post.side_effect = httpx.TimeoutException("Request timed out")
+
+        client = KnowledgeAPIClient(timeout=30.0)
+        with pytest.raises(APIConnectionError) as exc_info:
+            client.search_docs("test query")
+
+        said = str(exc_info.value)
+        assert "timed out after 30 s" in said
+        assert "The query was not at fault" in said
+        assert "run the same command again" in said
+        assert exc_info.value.status_code is None
+
+    @patch("httpx.Client.post")
+    def test_a_refused_connection_says_to_run_the_same_command_again(self, mock_post):
+        """A server out of reach is said the same way: not the query, run it again."""
+        import httpx
+
+        mock_post.side_effect = httpx.ConnectError("Connection refused")
+
+        client = KnowledgeAPIClient()
+        with pytest.raises(APIConnectionError) as exc_info:
+            client.search_docs("test query")
+
+        said = str(exc_info.value)
+        assert "Could not connect" in said
+        assert "The query was not at fault" in said
+        assert "run the same command again" in said
+
+    @patch("httpx.Client.post")
     def test_search_docs_raises_on_http_422_validation_error(self, mock_post):
         """search_docs raises APIConnectionError on HTTP 422 validation error."""
         mock_response = MagicMock()

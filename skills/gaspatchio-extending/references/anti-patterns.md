@@ -1,6 +1,6 @@
 ## Anti-Patterns: What Never to Do
 
-Every pattern below is tempting. Every one is wrong. Each causes 20-1000x performance degradation.
+Every pattern below is tempting. Every one is wrong. Each costs performance: ~14x for `map_elements`, 50-1000x for Python loops over policies and per-row dict lookups.
 
 ---
 
@@ -8,7 +8,7 @@ Every pattern below is tempting. Every one is wrong. Each causes 20-1000x perfor
 
 **Actuarial example**: Reserve recursion `V(t) = v * (q * benefit + p * V(t+1))`
 
-**Naive approach** (100-500x slower):
+**Naive approach** (50-1000x slower):
 ```python
 # WRONG: Python loop backward through time
 reserves = [0.0] * (n_periods + 1)
@@ -40,7 +40,7 @@ A forward `accumulate` here would run the recursion the wrong way in time.
 
 **Actuarial example**: Product-specific formulas
 
-**Naive approach** (50-200x slower):
+**Naive approach** (~14x slower):
 ```python
 # WRONG: map_elements with conditional
 df.with_columns(
@@ -68,7 +68,7 @@ af.maturity_benefit = (
 
 **Actuarial example**: Mortality table query by age and duration
 
-**Naive approach** (200-1000x slower):
+**Naive approach** (50-1000x slower):
 ```python
 # WRONG: Python dict lookup
 mortality_dict = {(age, dur): rate for age, dur, rate in mortality_table}
@@ -99,7 +99,7 @@ af.qx = mortality.lookup(age=af.age_vector, duration=af.duration_vector)
 
 **Actuarial example**: Account value accumulation `AV(t) = AV(t-1) * (1+r) + premium - charges`
 
-**Naive approach** (100-500x slower):
+**Naive approach** (50-1000x slower):
 ```python
 # WRONG: nested Python loops
 for policy_idx in range(len(df)):
@@ -129,7 +129,7 @@ af.av = af.growth_factor.projection.accumulate(
 
 **Actuarial example**: Any per-policy processing
 
-**Naive approach** (1000x+ slower):
+**Naive approach** (50-1000x slower):
 ```python
 # WRONG: iterate over policies
 results = []
@@ -150,7 +150,7 @@ final_df = pl.concat(results)
 
 **Actuarial example**: String categorization, product code mapping
 
-**Naive approach** (20-100x slower):
+**Naive approach** (~14x slower):
 ```python
 # WRONG: lambda per row
 product_rules = {"TERM20": 0.05, "WL": 0.08, "UL": 0.10}
@@ -187,7 +187,7 @@ af.expense_loading = expense_table.lookup(product_code=af.product_code)
 
 **Actuarial example**: Calculating policy duration from issue date
 
-**Naive approach** (50-200x slower):
+**Naive approach** (~14x slower):
 ```python
 # WRONG: Python datetime per row
 from dateutil.relativedelta import relativedelta

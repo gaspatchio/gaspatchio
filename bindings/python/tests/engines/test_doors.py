@@ -4,8 +4,8 @@
 
 """The three doors an engine is reached through, and what they leave behind.
 
-``af.collect(engine=...)`` is the frame door, ``gspio run-artifact`` the file
-door, and ``gspio validate --engine`` the inputs-free half of the first
+``af.collect(engine=...)`` is the frame door, ``gspio audit run`` the file
+door, and ``gspio audit validate --engine`` the inputs-free half of the first
 group of refusals. All three are exercised here with no engine installed --
 which is the state of this venv and the state every core installation starts
 in -- and with a stub standing in for one.
@@ -401,7 +401,8 @@ def test_run_artifact_refuses_by_name_and_exits_unreadable(tmp_path: Path) -> No
     result = runner.invoke(
         app,
         [
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
@@ -416,7 +417,7 @@ def test_run_artifact_refuses_by_name_and_exits_unreadable(tmp_path: Path) -> No
     assert not out.exists()
 
 
-@pytest.mark.parametrize("output_flag", ["--results", "--output", "-o"])
+@pytest.mark.parametrize("output_flag", ["--output", "-o"])
 def test_run_artifact_in_a_fresh_subprocess_discovers_a_stub_provider(
     tmp_path: Path,
     output_flag: str,
@@ -436,7 +437,8 @@ def test_run_artifact_in_a_fresh_subprocess_discovers_a_stub_provider(
             sys.executable,
             "-m",
             "gaspatchio.cli",
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
@@ -532,7 +534,8 @@ def test_run_artifact_on_a_silent_engine_writes_nothing(tmp_path: Path) -> None:
             sys.executable,
             "-m",
             "gaspatchio.cli",
-            "run-artifact",
+            "audit",
+            "run",
             str(artifact),
             str(book),
             "--engine",
@@ -614,15 +617,21 @@ def test_compare_command_prints_and_exits_by_verdict(tmp_path: Path) -> None:
         producer="jax",
     )
 
-    agreed = runner.invoke(app, ["compare", str(artifact), str(before), str(same)])
+    agreed = runner.invoke(
+        app, ["audit", "compare", str(artifact), str(before), str(same)]
+    )
     assert agreed.exit_code == 0
     assert "agree" in agreed.output
     assert "same book" in agreed.output
 
-    disagreed = runner.invoke(app, ["compare", str(artifact), str(before), str(apart)])
+    disagreed = runner.invoke(
+        app, ["audit", "compare", str(artifact), str(before), str(apart)]
+    )
     assert disagreed.exit_code == 1
 
-    undecided = runner.invoke(app, ["compare", str(artifact), str(before), str(short)])
+    undecided = runner.invoke(
+        app, ["audit", "compare", str(artifact), str(before), str(short)]
+    )
     assert undecided.exit_code == 4
     assert "two books" in undecided.output
 
@@ -648,7 +657,9 @@ def test_an_exact_line_prints_no_magnitude(tmp_path: Path) -> None:
         producer="jax",
     )
 
-    result = runner.invoke(app, ["compare", str(artifact), str(before), str(after)])
+    result = runner.invoke(
+        app, ["audit", "compare", str(artifact), str(before), str(after)]
+    )
 
     assert result.exit_code == 1
     assert "deaths@1 · max |a-b| - ·" in result.output
@@ -661,7 +672,7 @@ def test_validate_engine_prints_node_status_only_when_the_engine_loads(
     artifact, _ = _artifact_and_book(tmp_path)
     document = json.loads(artifact.read_text())
 
-    silent = runner.invoke(app, ["validate", str(artifact), "--engine", "jax"])
+    silent = runner.invoke(app, ["audit", "validate", str(artifact), "--engine", "jax"])
     assert silent.exit_code == 0
     assert "No engine named jax is available here" in silent.output
     assert "result@1" not in silent.output
@@ -688,7 +699,9 @@ def test_validate_engine_prints_node_status_only_when_the_engine_loads(
 
     register_engine("reading", Reading)
 
-    read = runner.invoke(app, ["validate", str(artifact), "--engine", "reading"])
+    read = runner.invoke(
+        app, ["audit", "validate", str(artifact), "--engine", "reading"]
+    )
 
     assert read.exit_code == 1
     assert "result@1" in read.output
@@ -727,7 +740,7 @@ def test_validate_engine_puts_the_same_reading_in_the_json_document(
 
     result = runner.invoke(
         app,
-        ["validate", str(artifact), "--engine", "writing", "-o", str(stored)],
+        ["audit", "validate", str(artifact), "--engine", "writing", "-o", str(stored)],
     )
 
     # The status says something refused, so the document has to say what.
@@ -757,7 +770,16 @@ def test_validate_names_an_absent_engine_in_the_json_document(
 
     result = runner.invoke(
         app,
-        ["validate", str(artifact), "--engine", "jax", "--json", "-o", str(stored)],
+        [
+            "audit",
+            "validate",
+            str(artifact),
+            "--engine",
+            "jax",
+            "--json",
+            "-o",
+            str(stored),
+        ],
     )
 
     assert result.exit_code == 0
@@ -786,7 +808,7 @@ def test_run_model_every_node_writes_the_manifest_into_the_file(
 
     result = runner.invoke(
         app,
-        ["run-model", str(model), str(book), "--every-node", "-o", str(out)],
+        ["run", str(model), str(book), "--every-node", "-o", str(out)],
     )
 
     assert result.exit_code == 0, result.output

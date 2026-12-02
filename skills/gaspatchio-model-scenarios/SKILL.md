@@ -40,11 +40,11 @@ Scenario analysis uses two scripts with strict separation of concerns:
 | `model.py` | The projection model as reconciled (`def main(af)`) | **NEVER** |
 | `run_scenarios.py` | Scenario orchestration: build a `ScenarioRun`, run it, write the report | **YES** |
 
-**`model.py` stays UNCHANGED.** All scenario logic goes in `run_scenarios.py`, and `plan.run(af, model.main)` runs the model exactly as `gspio run-model` does. The model needs no `assumptions_override`, no wrapper and no `scenario_id` guard at its lookups: the plan names its targets and answers the model's own reads of them (see [references/plan-wiring.md](references/plan-wiring.md)). The model remains debuggable with `gspio run-model` for any single scenario.
+**`model.py` stays UNCHANGED.** All scenario logic goes in `run_scenarios.py`, and `plan.run(af, model.main)` runs the model exactly as `gspio run` does. The model needs no `assumptions_override`, no wrapper and no `scenario_id` guard at its lookups: the plan names its targets and answers the model's own reads of them (see [references/plan-wiring.md](references/plan-wiring.md)). The model remains debuggable with `gspio run` for any single scenario.
 
 ```bash
 # Model works standalone — no scenario machinery needed
-uv run gspio run-single-policy model.py data.parquet 1
+uv run gspio run model.py data.parquet --policies 1
 
 # Scenario analysis is layered on top
 uv run python run_scenarios.py
@@ -88,7 +88,12 @@ print(result.fingerprint("BASE"))     # == model.main(af).graph.fingerprint()
 
 - **Mergeable aggregators.** `Sum`, `Mean`, `Min`, `Max`, `ArgMin`, `ArgMax`, `Count`, `Variance`, `Std`, `Quantile`, `Median`, `CTE`, `QuantileRank`, plus `BaseAggregator` for custom ones (skewness, TVaR, anything mergeable). Each carries its own column and within-scenario reduction; `.alias(name).over("scenario_id")` produces one row per scenario.
 - **Bounded memory.** The plan is driven by `for_each_scenario(batch_size=…)` under the hood — peak RSS is one batch's working set, not the cross-product of policies × scenarios.
-- **Identity + audit.** `plan.source_sha()` is a content hash over `(shocks, aggregations, master_seed)` and any `base_tables` the plan states. `plan.to_yaml(path)` writes every shock kind and reads back to the same SHA; `plan.run(audit=True)` writes a JSON audit sidecar capturing the SHA, each scenario's graph fingerprint (BASE's is the standalone model's) and, per shocked table, the content its shock was applied to (`bases`) — where it lands: *Audit Chain* below.
+- **Identity + audit.** `plan.source_sha()` is a content hash over `(shocks, aggregations, master_seed)` and any `base_tables` the plan states. `plan.to_yaml(path)` writes every shock kind and reads back to the same SHA; `plan.run(audit=True)` writes a JSON audit sidecar capturing the SHA, each scenario's graph fingerprint (BASE's is the standalone model's) and, per shocked table, the content its shock was applied to (`bases`) — where it lands: *Audit Chain* below. `result.fingerprint(sid)` is a method on
+  `ScenarioResult` that reads one entry of `result.graph_fingerprint_by_scenario`; on a
+  plan, `audit=` is what takes those fingerprints. A bare `for_each_scenario` call — the
+  drivers shape model-building's `scenarios.md` uses for a per-scenario `Curve` — asks for
+  them with `capture_graph_fingerprint=True` instead, and the same two reads work on its
+  result.
 
 **The model's Phase 1 stays on the frame.** A batch is the book crossed with as many scenarios as `batch_size` (by default `"auto"`) packs into it, so a collected frame holds every scenario's copy of the book. Wherever a batch holds more than one scenario, a frame rebuilt from collected values -- `mp = af.collect()`, a column or a join in plain Polars, `af = ActuarialFrame(mp)` -- is refused by name, and a plan that ran with two scenarios can be refused with fifty. Write the setup the way the refusal says: compute a figure across the book (a share of sum assured) on the model points before the run, bring a side table in with `af.join(table, on=...)` and do per-row work by assignment, closing Phase 1 with `af.materialize()`; or, where the values genuinely have to leave the frame, run one scenario a batch, `plan.run(af, model.main, batch_size=1)`. Worked example: `model-building` → [references/scenarios.md](../gaspatchio-model-building/references/scenarios.md#phase-1-under-a-plan-keep-the-setup-on-the-frame).
 
@@ -329,7 +334,7 @@ Auto-generated observations. At minimum:
 - `plan.source_sha()` — pin this in the report so the run is reproducible.
 - `result.audit_path` — the audit sidecar. `plan.run(af, model.main, audit=True)` writes `<run_id>.audit.json` into `./gaspatchio_audit/`, relative to the working directory — or into `sink_dir` when one is given; `audit="evidence/q3.audit.json"` writes exactly there. The `<run_id>` is the time to the second and the plan's sha, so a second run of one plan in the same second is refused (`FileExistsError`, nothing written over the first); a path you name is yours, and a later run replaces it. Name one path per run for release evidence.
 - The sidecar's `run_metadata` carries the same library keys as an audit file's `producer.versions` — core and extension versions, the extension's digest, Polars, Python, platform — plus `ddsketch_version`; it does **not** carry `imports` or git. `run(versions="withheld")` withholds them for a sidecar committed as a golden.
-- The audit file of the scenario run: `gspio calc-graph model.py data.parquet --scenarios run_scenarios.py -o scenarios.audit.json` runs the plan once and writes the run's own sidecar beside it as `scenarios.run.audit.json`. The script declares `SCENARIO_RUN` (a `ScenarioRun`, or a function returning one) and `MODEL_FN`; it is imported to reach them, so its own run goes under `if __name__ == "__main__":`.
+- The audit file of the scenario run: `gspio audit export model.py data.parquet --scenarios run_scenarios.py -o scenarios.audit.json` runs the plan once and writes the run's own sidecar beside it as `scenarios.run.audit.json`. The script declares `SCENARIO_RUN` (a `ScenarioRun`, or a function returning one) and `MODEL_FN`; it is imported to reach them, so its own run goes under `if __name__ == "__main__":`.
 
 ---
 
@@ -385,7 +390,7 @@ These are the most common ways agents try to shortcut scenario analysis. Each is
 
 | Temptation | Correct Response |
 |---|---|
-| "I'll just modify the model for each scenario" | `model.py` stays unchanged. `plan.run(af, model.main)` runs it as reconciled; shocks name their tables and columns. The model must remain debuggable with `gspio run-model`. |
+| "I'll just modify the model for each scenario" | `model.py` stays unchanged. `plan.run(af, model.main)` runs it as reconciled; shocks name their tables and columns. The model must remain debuggable with `gspio run`. |
 | "I'll add an `assumptions_override` parameter / a `model_fn` wrapper / a `scenario_id` guard" | Not needed — the plan answers the model's own reads. Each of those is a door the reconciled model never had. |
 | "I'll move the valuation rate into a one-row table so I can shock it" | `AdditiveShock(0.01, column="valuation_rate")` shocks the model-point column where it is. |
 | "I don't need a report" | Reports with the plan SHA + JSON audit sidecar are required for governance. `plan.run(audit=True)` writes the sidecar; copy `plan.source_sha()` into the report. A scenario analysis without these is incomplete. |
@@ -405,7 +410,7 @@ These are the most common ways agents try to shortcut scenario analysis. Each is
 - `gaspatchio-model-building` — when the base model is complete and stress testing is needed
 - `gaspatchio-model-reconciliation` — when the base case is reconciled and scenario variants are needed
 
-**REQUIRED next step:**
+**Recommended next step (optional):**
 - `gaspatchio-model-review` — after scenarios are complete, review the full model including scenario infrastructure
 
 **Routes to when needed:**

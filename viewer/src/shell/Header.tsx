@@ -60,7 +60,7 @@
  *
  * **Where the command named the two sides, the names come first.** A side read
  * from a revision of a repository is told apart by that revision, which neither
- * its date nor its seal says, so `gspio diff` hands each document a label and
+ * its date nor its seal says, so `gspio audit diff` hands each document a label and
  * the page shows it before that side's date, as the command wrote it. Like the
  * link note it is not the document's own statement about itself, and it is
  * text: it is never read as markup. Where the strip has no room for the whole
