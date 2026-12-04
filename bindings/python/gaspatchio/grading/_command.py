@@ -550,7 +550,8 @@ def _the_projection(
 def _since_the_process_began() -> float:
     """Return the seconds since this process began, or 0 where it cannot be read."""
     try:
-        return max(0.0, time.time() - psutil.Process().create_time())
+        began: float = psutil.Process().create_time()
+        return max(0.0, time.time() - began)
     except psutil.Error:
         return 0.0
 

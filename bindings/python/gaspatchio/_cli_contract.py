@@ -96,12 +96,13 @@ JsonOutput = Annotated[
 
 def an_output_option(what: str) -> typer.models.OptionInfo:
     """Return the ``-o/--output`` option, its help naming ``what`` it writes."""
-    return typer.Option(
+    option: typer.models.OptionInfo = typer.Option(
         "--output",
         "-o",
         help=what,
         rich_help_panel="Output Options",
     )
+    return option
 
 
 def report_output_option() -> typer.models.OptionInfo:
@@ -273,7 +274,7 @@ class _Tee(io.TextIOBase):
         self._stream = stream
         self._copy = copy
 
-    def write(self, text: str) -> int:  # type: ignore[override]
+    def write(self, text: str) -> int:
         """Write ``text`` to stderr, less line padding, and keep a copy."""
         text = _PADDING.sub(r"\1", text)
         self._copy.write(text)

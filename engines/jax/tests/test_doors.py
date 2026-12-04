@@ -66,7 +66,8 @@ def test_the_file_door_writes_a_result_with_its_manifest_in_a_fresh_process(
     finished = subprocess.run(  # noqa: S603 -- this project's own venv and fixtures
         [
             str(GSPIO),
-            "audit", "run",
+            "audit",
+            "run",
             str(document),
             str(book),
             "--engine",

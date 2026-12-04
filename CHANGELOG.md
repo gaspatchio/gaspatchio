@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.0] — 2026-12-04 — A model shows its work
+
+The first stable release of 1.0. It is 1.0.0rc4 with nothing changed in what
+a model computes, what a command prints or what an audit file holds.
+Everything under 1.0.0rc4, 1.0.0rc3, 1.0.0rc2 and 1.0.0rc1 below applies.
+Besides the version, it differs from 1.0.0rc4 in two ways:
+
+- The committed documents and fixtures that name the version that produced
+  them say 1.0.0.
+- mypy and pyright report nothing on the package again, which CI requires:
+  type annotations, one comment and two annotated locals, and no change at
+  run time.
+
+The packages move to gaspatchio 1.0.0 and gaspatchio-jax and
+gaspatchio-viewer 0.1.0; the extras pin them exactly.
+
 ## [1.0.0rc4] — 2026-12-02 — Release candidate 4
 
 The fourth release candidate for 1.0, and the build 1.0.0 is meant to equal

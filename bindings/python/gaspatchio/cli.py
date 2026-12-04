@@ -1741,7 +1741,10 @@ def _the_one_policy(
             "audit export --policies.[/red]"
         )
         raise typer.Exit(Status.NO_ANSWER)
-    (one,) = chosen
+    # select_policies never returns an empty selection (it refuses one), so
+    # after the check above exactly one is left; pyright's length narrowing
+    # cannot see that and offers the empty tuple too.
+    (one,) = chosen  # pyright: ignore[reportAssignmentType]
     assert one.policy_id is not None  # noqa: S101 -- an id column was resolved
     return one.policy_id
 
@@ -5989,7 +5992,10 @@ def _print_search_text(
     console.print(
         Text(f"{_counted(search.count, 'result')} for {search.query!r} ({took})")
     )
-    for number, result in enumerate(search.results, start=1):
+    # Read as either kind of result: over the union of the two lists mypy
+    # would otherwise take the common base, which has none of their fields.
+    results: Sequence[DocResult | KnowledgeResult] = search.results
+    for number, result in enumerate(results, start=1):
         console.print(Text(f"\n{number}. {_result_heading(result)}", style="bold"))
         console.print(Padding(Text(result.text), _TEXT_INDENT))
         if result.truncated:
@@ -6036,7 +6042,8 @@ def _say_the_answer(
         console.print(Text("\nNo source was drawn on.", style="dim"))
         return
     console.print(Text("\nSources:", style="bold"))
-    for number, source in enumerate(result.sources, start=1):
+    sources: Sequence[DocResult | KnowledgeResult] = result.sources
+    for number, source in enumerate(sources, start=1):
         console.print(Text(f"  {number}. {_result_heading(source)}"))
 
 
