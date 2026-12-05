@@ -436,6 +436,21 @@ class StateGraph:
         CMI-style multi-state bases. All exits from one state are converted
         together, so one state's exits are either all intensities or all
         probabilities.
+
+        How a force becomes a move: each force is read as constant through a
+        period of length ``h`` years. A state whose forces out total ``H`` keeps
+        ``exp(-h H)`` of its lives, and an exit at force ``λ`` takes
+        ``(1 - exp(-h H)) λ / H`` of them. A life makes at most one move in a
+        period. This is not the matrix exponential of the generator (the
+        Kolmogorov solution, where a life can fall ill and die within one
+        month), so the two differ wherever lives can pass through a state
+        within a period, by an amount that shrinks in proportion to ``h``. On
+        an income protection basis with recovery at 0.2 to 1.2 a year, projected
+        monthly over 25 years, the disabled lives differ by up to about 1% to 5%
+        of their number; projected annually, by 12% to 75%. When
+        every move leads to a state no move leaves, they agree. To come closer
+        to a Kolmogorov solution, project on a finer fixed step, or declare the
+        per-period probabilities your basis gives with ``g.probability``.
         """
         self._add_edge(src, dst, expr, kind="intensity")
 

@@ -28,6 +28,17 @@ For one policy:
 Every rate in `assumptions.py` is already a **monthly probability**. Use it as
 it stands; do not convert it.
 
+If a basis of your own gives annual **forces** instead, declare them with
+`g.intensity(...)` rather than `g.probability(...)`, and StateGraph converts
+them on the month. Each state's forces are taken as constant through the month
+and a life makes at most one move in a month, so the answer is not the
+Kolmogorov solution of the same forces. It differs wherever a life could fall
+ill and recover, or fall ill and die, within one month, by an amount that
+shrinks with the step: with recovery at 0.2 to 1.2 a year, monthly over 25
+years, the lives on claim differ by up to about 1% to 5% of their number, and
+ten steps a month cut that tenfold. To come closer, project on a finer step, or convert the
+forces to monthly probabilities yourself and declare those.
+
 ### States
 
 Three states:

@@ -11024,7 +11024,14 @@ constant through a period: with *H* the total force out of a state and *h* the l
 period in the unit `intensity_basis` names — a twelfth of a year for an annual intensity on a
 monthly axis, the step itself on a fixed-step axis, one period for a per-period intensity —
 staying put is exp(−*H*·*h*), and an exit at force *λ* takes (1 − exp(−*H*·*h*))·*λ*/*H* of the
-lives in the state, none where *H* is zero. A weekly or daily axis has no length in years this
+lives in the state, none where *H* is zero. **A life makes at most one move in a period.** The
+lives that leave a state are shared among its exits, and none of them moves again before the
+next period. So this is not the matrix exponential exp(*Q*·*h*) of the generator *Q*, the
+Kolmogorov solution in which a life can fall ill and die within one month. The two answers differ
+wherever lives can reach a state through another one within a period, and agree when every move
+leads to a state no move leaves. The difference shrinks in proportion to *h*. A product that must
+come closer to a Kolmogorov solution is laid on a finer fixed step, or declares the per-period
+probabilities its basis gives. A weekly or daily axis has no length in years this
 section states, so an annual intensity on one is outside the section, and a producer refuses it
 by name. **The axis carries the length of a period and the period an intensity is quoted per**,
 because with a constant intensity an annual rate and a per-period one reach the same answer, so
