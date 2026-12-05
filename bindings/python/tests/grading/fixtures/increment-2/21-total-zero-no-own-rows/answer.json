@@ -1,0 +1,98 @@
+{
+ "about": "The same total, zero, and no policy's own rows: the model's total must be exactly zero, and is 0.002.",
+ "design_row": "a total that is zero, with no scale from policies' own rows",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on book totals only, no policy compared",
+  "within 1%",
+  "0.0%"
+ ],
+ "report_has": [],
+ "finding": "N8",
+ "required": [
+  "N8"
+ ],
+ "absent": [],
+ "also": [],
+ "names": [],
+ "counts": {
+  "N8": 4
+ },
+ "first_line": {
+  "policies_phrase": "on book totals only, no policy compared",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "0.0%",
+  "deciding": "N8",
+  "deciding_count": 4
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N8"
+  ],
+  "match_share": 0.0,
+  "policies": {
+   "compared": 0,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 0,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 4
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [],
+   "produced": [
+    "transfer"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": true,
+  "totals": {
+   "compared": 4,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 4,
+   "of_which_missing": 0,
+   "values_over": [
+    [
+     "transfer",
+     0
+    ],
+    [
+     "transfer",
+     1
+    ],
+    [
+     "transfer",
+     2
+    ],
+    [
+     "transfer",
+     3
+    ]
+   ],
+   "sums_over": []
+  }
+ }
+}

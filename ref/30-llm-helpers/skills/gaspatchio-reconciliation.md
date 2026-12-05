@@ -100,18 +100,18 @@ Consult the selection table below. Read the appropriate reference file. Execute 
 
 Do NOT add scikit-learn, statsmodels, matplotlib, seaborn, or plotly. Everything is covered by scipy + numpy + altair.
 
-### Team Coordination for Diagnostics
+### Acting on a Diagnosis
 
-When diagnostics reveal specific types of issues, engage the right specialist:
+When diagnostics reveal a specific type of issue, take the matching next step yourself:
 
-| Finding | Engage | Ask For |
-|---|---|---|
-| Excel formula appears different from gaspatchio | spreadsheet-expert | Trace formula chain for the specific cell/variable |
-| Gaspatchio API producing unexpected results | docs-expert | Verify API behavior, parameters, timing conventions |
-| Actuarial methodology question | actuary | Confirm interpretation of rates, timing, conventions |
-| Code change needed | model-dev | Implement the fix based on your root cause finding |
+| Finding | Next step |
+|---|---|
+| Excel formula appears different from gaspatchio | Trace the formula chain for the specific cell/variable in the source |
+| Gaspatchio API producing unexpected results | Verify API behavior, parameters and timing conventions: `uv run gspio docs "<method>"` |
+| Actuarial methodology question | Confirm the interpretation of rates, timing and conventions: `uv run gspio knowledge "<topic>"`; ask the user where the source leaves it open |
+| Code change needed | Make the fix your root-cause finding names, then rerun the comparison |
 
-You are the diagnostician, not the fixer. Identify the problem precisely, then route to the right specialist.
+Diagnose before you fix: identify the problem precisely, then change the one thing it names.
 
 ### Tolerance Tiers (when to accept vs investigate)
 
@@ -387,17 +387,17 @@ Do not "explain away" differences with hand-wavy reasoning; either align the mod
 ## Running Comparisons
 
 ```bash
-# Run single policy — ALWAYS use --output-file for machine-readable output
-uv run gspio run-single-policy model.py data.parquet POLICY_ID --output-file /tmp/result.parquet
+# Run single policy — ALWAYS use -o for machine-readable output
+uv run gspio run model.py data.parquet --policies POLICY_ID -o /tmp/result.parquet
 
 # Run all policies
-uv run gspio run-model model.py data.parquet --output-file /tmp/results.parquet
+uv run gspio run model.py data.parquet -o /tmp/results.parquet
 
 # Inspect structure of result
 uv run gspio describe /tmp/result.parquet --json
 ```
 
-**Always use `--output-file`**. Do NOT parse stdout for reconciliation — use parquet (typed, schema-preserved) for machine diffs.
+**Always use `-o`**. Do NOT parse stdout for reconciliation — use parquet (typed, schema-preserved) for machine diffs.
 
 Use Polars to compare the gaspatchio outputs to the reference model outputs at the **column + time-step** level.
 

@@ -4,7 +4,7 @@ Four runnable scripts that exercise the memory-bounded scale runners
 (`run_aggregated`, `run_to_parquet`) and double as a reference vocabulary
 for LLMs writing portfolio-scale jobs against this API.
 
-For small portfolios and interactive development, `gspio run-model` and
+For small portfolios and interactive development, `gspio run` and
 `af.collect()` materialise the full result into memory — the right tool when
 you want to inspect every column. At portfolio scale (tens of thousands of
 policies and up) that OOMs. These runners slice `model_points` into batches,
@@ -65,8 +65,7 @@ its own directory and cleans them up — never under `/tmp`.
 
 ## Provenance
 
-The batched aggregate-and-stream design lives in the repo under
-`ref/41-backend-portability` (GSP-89, shipped in PR #111). `run_aggregated` and
+The batched aggregate-and-stream design shipped in PR #111. `run_aggregated` and
 `run_to_parquet` are the user-facing surface of that work: cap peak memory at
 roughly one batch regardless of total portfolio scale, while keeping the
 aggregate bit-for-bit identical to a full-frame run.

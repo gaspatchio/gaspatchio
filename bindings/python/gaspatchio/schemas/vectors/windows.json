@@ -1,0 +1,4115 @@
+{
+  "schema": "gaspatchio-operation-vectors/v0-preview.1",
+  "artifact_schema": "gaspatchio-graph/v0-preview.2",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "family": "The periods each aggregation reads, held by moving one cell",
+  "cases": [
+    {
+      "id": "window-cum_sum",
+      "covers": [
+        "cum_sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            3.0,
+            7.0,
+            15.0
+          ],
+          [
+            16.0,
+            48.0,
+            112.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-cum_sum-moved",
+      "covers": [
+        "cum_sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              104.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            3.0,
+            107.0,
+            115.0
+          ],
+          [
+            16.0,
+            48.0,
+            112.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-cum_sum",
+        "operand": "x",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "window-cum_sum-reverse",
+      "covers": [
+        "cum_sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            15.0,
+            14.0,
+            12.0,
+            8.0
+          ],
+          [
+            112.0,
+            96.0,
+            64.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-cum_sum-reverse-moved",
+      "covers": [
+        "cum_sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              102.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            115.0,
+            114.0,
+            12.0,
+            8.0
+          ],
+          [
+            112.0,
+            96.0,
+            64.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-cum_sum-reverse",
+        "operand": "x",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-cum_prod",
+      "covers": [
+        "cum_prod"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_prod",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            2.0,
+            4.0,
+            8.0,
+            16.0
+          ],
+          [
+            0.5,
+            0.25,
+            0.125
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-cum_prod-moved",
+      "covers": [
+        "cum_prod"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              3.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_prod",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            2.0,
+            4.0,
+            12.0,
+            24.0
+          ],
+          [
+            0.5,
+            0.25,
+            0.125
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-cum_prod",
+        "operand": "x",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "window-cum_prod-reverse",
+      "covers": [
+        "cum_prod"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_prod",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            16.0,
+            8.0,
+            4.0,
+            2.0
+          ],
+          [
+            0.125,
+            0.25,
+            0.5
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-cum_prod-reverse-moved",
+      "covers": [
+        "cum_prod"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              3.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_prod",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            24.0,
+            12.0,
+            4.0,
+            2.0
+          ],
+          [
+            0.125,
+            0.25,
+            0.5
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-cum_prod-reverse",
+        "operand": "x",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-survival",
+      "covers": [
+        "projection.cumulative_survival"
+      ],
+      "inputs": {
+        "q": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.5,
+              0.5,
+              0.5
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.cumulative_survival",
+        "args": [
+          {
+            "op": "col",
+            "name": "q"
+          }
+        ],
+        "attrs": {
+          "start_at": null,
+          "from_survival": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.5,
+            0.25,
+            0.125,
+            0.0625
+          ],
+          [
+            0.75,
+            0.375,
+            0.09375
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-survival-moved",
+      "covers": [
+        "projection.cumulative_survival"
+      ],
+      "inputs": {
+        "q": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.5,
+              0.75,
+              0.5
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.cumulative_survival",
+        "args": [
+          {
+            "op": "col",
+            "name": "q"
+          }
+        ],
+        "attrs": {
+          "start_at": null,
+          "from_survival": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.5,
+            0.25,
+            0.0625,
+            0.03125
+          ],
+          [
+            0.75,
+            0.375,
+            0.09375
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-survival",
+        "operand": "q",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "window-survival-start_at",
+      "covers": [
+        "projection.cumulative_survival"
+      ],
+      "inputs": {
+        "q": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.5,
+              0.5,
+              0.5
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.cumulative_survival",
+        "args": [
+          {
+            "op": "col",
+            "name": "q"
+          }
+        ],
+        "attrs": {
+          "start_at": 1.0,
+          "from_survival": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            0.5,
+            0.25,
+            0.125
+          ],
+          [
+            1.0,
+            0.75,
+            0.375
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-survival-start_at-moved",
+      "covers": [
+        "projection.cumulative_survival"
+      ],
+      "inputs": {
+        "q": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.75,
+              0.5,
+              0.5
+            ],
+            [
+              0.25,
+              0.5,
+              0.75
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.cumulative_survival",
+        "args": [
+          {
+            "op": "col",
+            "name": "q"
+          }
+        ],
+        "attrs": {
+          "start_at": 1.0,
+          "from_survival": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            0.5,
+            0.125,
+            0.0625
+          ],
+          [
+            1.0,
+            0.75,
+            0.375
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-survival-start_at",
+        "operand": "q",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": -1
+          }
+        }
+      }
+    },
+    {
+      "id": "window-accumulate",
+      "covers": [
+        "projection.accumulate"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            10.0,
+            1.0
+          ]
+        },
+        "multiplier": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "addend": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "multiplier"
+          },
+          {
+            "op": "col",
+            "name": "addend"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            21.0,
+            43.0,
+            87.0,
+            175.0
+          ],
+          [
+            1.5,
+            1.75,
+            1.875
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-accumulate-moved-multiplier",
+      "covers": [
+        "projection.accumulate"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            10.0,
+            1.0
+          ]
+        },
+        "multiplier": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              3.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "addend": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "multiplier"
+          },
+          {
+            "op": "col",
+            "name": "addend"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            21.0,
+            43.0,
+            130.0,
+            261.0
+          ],
+          [
+            1.5,
+            1.75,
+            1.875
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-accumulate",
+        "operand": "multiplier",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "window-accumulate-moved-addend",
+      "covers": [
+        "projection.accumulate"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            10.0,
+            1.0
+          ]
+        },
+        "multiplier": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "addend": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              5.0,
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "multiplier"
+          },
+          {
+            "op": "col",
+            "name": "addend"
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            21.0,
+            47.0,
+            95.0,
+            191.0
+          ],
+          [
+            1.5,
+            1.75,
+            1.875
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-accumulate",
+        "operand": "addend",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "window-accumulate-reverse",
+      "covers": [
+        "projection.accumulate"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            10.0,
+            1.0
+          ]
+        },
+        "multiplier": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "addend": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "multiplier"
+          },
+          {
+            "op": "col",
+            "name": "addend"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            175.0,
+            87.0,
+            43.0,
+            21.0
+          ],
+          [
+            1.875,
+            1.75,
+            1.5
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-accumulate-reverse-moved-multiplier",
+      "covers": [
+        "projection.accumulate"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            10.0,
+            1.0
+          ]
+        },
+        "multiplier": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              3.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "addend": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "multiplier"
+          },
+          {
+            "op": "col",
+            "name": "addend"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            261.0,
+            130.0,
+            43.0,
+            21.0
+          ],
+          [
+            1.875,
+            1.75,
+            1.5
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-accumulate-reverse",
+        "operand": "multiplier",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-accumulate-reverse-moved-addend",
+      "covers": [
+        "projection.accumulate"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            10.0,
+            1.0
+          ]
+        },
+        "multiplier": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              2.0,
+              2.0,
+              2.0,
+              2.0
+            ],
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "addend": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              5.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "multiplier"
+          },
+          {
+            "op": "col",
+            "name": "addend"
+          }
+        ],
+        "attrs": {
+          "reverse": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            191.0,
+            95.0,
+            47.0,
+            21.0
+          ],
+          [
+            1.875,
+            1.75,
+            1.5
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-accumulate-reverse",
+        "operand": "addend",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-remaining_sum",
+      "covers": [
+        "projection.remaining_sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.remaining_sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            15.0,
+            14.0,
+            12.0,
+            8.0
+          ],
+          [
+            112.0,
+            96.0,
+            64.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-remaining_sum-moved",
+      "covers": [
+        "projection.remaining_sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              102.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.remaining_sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            115.0,
+            114.0,
+            12.0,
+            8.0
+          ],
+          [
+            112.0,
+            96.0,
+            64.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-remaining_sum",
+        "operand": "x",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-prospective_value",
+      "covers": [
+        "projection.prospective_value"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              8.0,
+              8.0,
+              8.0,
+              8.0
+            ],
+            [
+              4.0,
+              4.0,
+              4.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.prospective_value",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          }
+        ],
+        "attrs": {
+          "timing": "end_of_period",
+          "discount_kind": "rate"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            7.5,
+            7.0,
+            6.0,
+            4.0
+          ],
+          [
+            12.0,
+            8.0,
+            4.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-prospective_value-moved-cashflow",
+      "covers": [
+        "projection.prospective_value"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              8.0,
+              8.0,
+              16.0,
+              8.0
+            ],
+            [
+              4.0,
+              4.0,
+              4.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.prospective_value",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          }
+        ],
+        "attrs": {
+          "timing": "end_of_period",
+          "discount_kind": "rate"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            8.5,
+            9.0,
+            10.0,
+            4.0
+          ],
+          [
+            12.0,
+            8.0,
+            4.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-prospective_value",
+        "operand": "cf",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-prospective_value-moved-rate",
+      "covers": [
+        "projection.prospective_value"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              8.0,
+              8.0,
+              8.0,
+              8.0
+            ],
+            [
+              4.0,
+              4.0,
+              4.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              3.0,
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.prospective_value",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          }
+        ],
+        "attrs": {
+          "timing": "end_of_period",
+          "discount_kind": "rate"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            5.75,
+            3.5,
+            6.0,
+            4.0
+          ],
+          [
+            12.0,
+            8.0,
+            4.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-prospective_value",
+        "operand": "rate",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-prospective_value-beginning",
+      "covers": [
+        "projection.prospective_value"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              8.0,
+              8.0,
+              8.0,
+              8.0
+            ],
+            [
+              4.0,
+              4.0,
+              4.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.prospective_value",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          }
+        ],
+        "attrs": {
+          "timing": "beginning_of_period",
+          "discount_kind": "rate"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            15.0,
+            14.0,
+            12.0,
+            8.0
+          ],
+          [
+            12.0,
+            8.0,
+            4.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-prospective_value-beginning-moved-rate",
+      "covers": [
+        "projection.prospective_value"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              8.0,
+              8.0,
+              8.0,
+              8.0
+            ],
+            [
+              4.0,
+              4.0,
+              4.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              3.0,
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.prospective_value",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          }
+        ],
+        "attrs": {
+          "timing": "beginning_of_period",
+          "discount_kind": "rate"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            13.5,
+            11.0,
+            12.0,
+            8.0
+          ],
+          [
+            12.0,
+            8.0,
+            4.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-prospective_value-beginning",
+        "operand": "rate",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": 0,
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-sum",
+      "covers": [
+        "sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          15.0,
+          112.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-sum-moved",
+      "covers": [
+        "sum"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              104.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "sum",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          115.0,
+          112.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-sum",
+        "operand": "x",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-mean",
+      "covers": [
+        "mean"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              3.0,
+              6.0
+            ],
+            [
+              2.0,
+              4.0,
+              6.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "mean",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          3.0,
+          4.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-mean-moved",
+      "covers": [
+        "mean"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              3.0,
+              10.0
+            ],
+            [
+              2.0,
+              4.0,
+              6.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "mean",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          4.0,
+          4.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-mean",
+        "operand": "x",
+        "policy": 0,
+        "period": 3,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-min",
+      "covers": [
+        "min"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              4.0,
+              3.0,
+              2.0,
+              5.0
+            ],
+            [
+              7.0,
+              8.0,
+              9.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "min",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          2.0,
+          7.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-min-moved",
+      "covers": [
+        "min"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              4.0,
+              3.0,
+              1.0,
+              5.0
+            ],
+            [
+              7.0,
+              8.0,
+              9.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "min",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          1.0,
+          7.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-min",
+        "operand": "x",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-max",
+      "covers": [
+        "max"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              4.0,
+              3.0,
+              2.0,
+              5.0
+            ],
+            [
+              7.0,
+              8.0,
+              9.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "max",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          5.0,
+          9.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-max-moved",
+      "covers": [
+        "max"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              4.0,
+              3.0,
+              2.0,
+              6.0
+            ],
+            [
+              7.0,
+              8.0,
+              9.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "max",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          6.0,
+          9.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-max",
+        "operand": "x",
+        "policy": 0,
+        "period": 3,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-irr",
+      "covers": [
+        "excel.irr"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              -100.0,
+              100.0
+            ],
+            [
+              -100.0,
+              0.0,
+              100.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "excel.irr",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          }
+        ],
+        "attrs": {
+          "default_guess": null
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.0,
+          0.0
+        ]
+      },
+      "comparison": {
+        "atol": 1e-07,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-irr-moved",
+      "covers": [
+        "excel.irr"
+      ],
+      "inputs": {
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              -100.0,
+              110.0
+            ],
+            [
+              -100.0,
+              0.0,
+              100.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "excel.irr",
+        "args": [
+          {
+            "op": "col",
+            "name": "cf"
+          }
+        ],
+        "attrs": {
+          "default_guess": null
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.1,
+          0.0
+        ]
+      },
+      "comparison": {
+        "atol": 1e-07,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-irr",
+        "operand": "cf",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-list-reverse",
+      "covers": [
+        "list.reverse"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              3.0,
+              4.0
+            ],
+            [
+              5.0,
+              6.0,
+              7.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.reverse",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            4.0,
+            3.0,
+            2.0,
+            1.0
+          ],
+          [
+            7.0,
+            6.0,
+            5.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-list-reverse-moved",
+      "covers": [
+        "list.reverse"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              2.0,
+              3.0,
+              4.0
+            ],
+            [
+              5.0,
+              6.0,
+              7.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.reverse",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            4.0,
+            3.0,
+            2.0,
+            10.0
+          ],
+          [
+            7.0,
+            6.0,
+            5.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-list-reverse",
+        "operand": "x",
+        "policy": 0,
+        "period": 0,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    },
+    {
+      "id": "window-discount_factor-forward",
+      "covers": [
+        "finance.discount_factor"
+      ],
+      "inputs": {
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            [
+              3.0,
+              3.0,
+              3.0
+            ]
+          ]
+        },
+        "period": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            [
+              0.0,
+              1.0,
+              2.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "finance.discount_factor",
+        "args": [
+          {
+            "op": "col",
+            "name": "rate"
+          },
+          {
+            "op": "col",
+            "name": "period"
+          }
+        ],
+        "attrs": {
+          "method": "forward"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            0.5,
+            0.25,
+            0.125
+          ],
+          [
+            1.0,
+            0.25,
+            0.0625
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-discount_factor-forward-moved",
+      "covers": [
+        "finance.discount_factor"
+      ],
+      "inputs": {
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              3.0,
+              1.0,
+              1.0
+            ],
+            [
+              3.0,
+              3.0,
+              3.0
+            ]
+          ]
+        },
+        "period": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.0,
+              1.0,
+              2.0,
+              3.0
+            ],
+            [
+              0.0,
+              1.0,
+              2.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "finance.discount_factor",
+        "args": [
+          {
+            "op": "col",
+            "name": "rate"
+          },
+          {
+            "op": "col",
+            "name": "period"
+          }
+        ],
+        "attrs": {
+          "method": "forward"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            0.5,
+            0.125,
+            0.0625
+          ],
+          [
+            1.0,
+            0.25,
+            0.0625
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-discount_factor-forward",
+        "operand": "rate",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": -1
+          }
+        }
+      }
+    },
+    {
+      "id": "window-list-get",
+      "covers": [
+        "list.get"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.get",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          2.0,
+          32.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-list-get-moved-at-the-position",
+      "covers": [
+        "list.get"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              3.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.get",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          3.0,
+          32.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-list-get",
+        "operand": "x",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "position": 1
+        }
+      }
+    },
+    {
+      "id": "window-list-get-moved-elsewhere",
+      "covers": [
+        "list.get"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              100.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.get",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          2.0,
+          32.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-list-get",
+        "operand": "x",
+        "policy": 0,
+        "period": 3,
+        "window": {
+          "position": 1
+        }
+      }
+    },
+    {
+      "id": "window-list-get-last",
+      "covers": [
+        "list.get"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.get",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": -1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          8.0,
+          64.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-list-get-last-moved",
+      "covers": [
+        "list.get"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              65.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.get",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": -1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          8.0,
+          65.0
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-list-get-last",
+        "operand": "x",
+        "policy": 1,
+        "period": 2,
+        "window": {
+          "position": -1
+        }
+      }
+    },
+    {
+      "id": "window-cum_sum-of-previous_period",
+      "covers": [
+        "cum_sum",
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_sum",
+        "args": [
+          {
+            "op": "call",
+            "name": "projection.previous_period",
+            "args": [
+              {
+                "op": "col",
+                "name": "x"
+              },
+              {
+                "op": "lit",
+                "value": 0.0
+              }
+            ],
+            "attrs": {}
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            1.0,
+            3.0,
+            7.0
+          ],
+          [
+            0.0,
+            16.0,
+            48.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "window-cum_sum-of-previous_period-moved",
+      "covers": [
+        "cum_sum",
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              102.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "cum_sum",
+        "args": [
+          {
+            "op": "call",
+            "name": "projection.previous_period",
+            "args": [
+              {
+                "op": "col",
+                "name": "x"
+              },
+              {
+                "op": "lit",
+                "value": 0.0
+              }
+            ],
+            "attrs": {}
+          }
+        ],
+        "attrs": {
+          "reverse": false
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            1.0,
+            103.0,
+            107.0
+          ],
+          [
+            0.0,
+            16.0,
+            48.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "perturbation": {
+        "of": "window-cum_sum-of-previous_period",
+        "operand": "x",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": -1
+          }
+        }
+      }
+    },
+    {
+      "id": "window-rollforward",
+      "covers": [
+        "rollforward.state"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            100.0,
+            200.0
+          ]
+        },
+        "credit": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              0.0
+            ],
+            [
+              0.0,
+              5.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.25
+            ],
+            [
+              0.5,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "rollforward.state",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "credit"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          },
+          {
+            "op": "state",
+            "name": "fund@eop"
+          }
+        ],
+        "attrs": {
+          "fingerprint": "sha256:796f330e9ef3766fffbb2d27c88909600a02d1f8c3c3221ce85dd31de441864f",
+          "schedule": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18",
+          "state": "fund",
+          "point": "eop",
+          "shared": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            55.0,
+            41.25
+          ],
+          [
+            100.0,
+            105.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "source_sha": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "n_periods": 2,
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "anchor": "month_end",
+            "start_date": "2024-01-31"
+          }
+        }
+      ],
+      "compilations": {
+        "sha256:796f330e9ef3766fffbb2d27c88909600a02d1f8c3c3221ce85dd31de441864f": {
+          "points": [
+            "bop",
+            "eop"
+          ],
+          "states": [
+            {
+              "name": "fund",
+              "init": {
+                "op": "col",
+                "name": "initial"
+              }
+            }
+          ],
+          "increments": [
+            {
+              "label": "credit",
+              "operation": "Add",
+              "target": "fund@eop",
+              "reads_running_balance": false,
+              "operands": [
+                {
+                  "op": "col",
+                  "name": "credit"
+                }
+              ],
+              "settings": {}
+            },
+            {
+              "label": "fee",
+              "operation": "Charge",
+              "target": "fund@eop",
+              "reads_running_balance": true,
+              "operands": [
+                {
+                  "op": "col",
+                  "name": "rate"
+                },
+                {
+                  "op": "state",
+                  "name": "fund@eop"
+                }
+              ],
+              "settings": {
+                "round_charge": null
+              }
+            }
+          ],
+          "track_increments": false,
+          "lapse_when_all_non_positive": [],
+          "contract_boundary": null,
+          "engine_binding": "portable",
+          "batch_axes": [
+            "policy"
+          ],
+          "schedule": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18"
+        }
+      },
+      "producer_build": {
+        "states": {
+          "fund": "initial"
+        },
+        "steps": [
+          {
+            "state": "fund",
+            "method": "add",
+            "operand": "credit",
+            "label": "credit"
+          },
+          {
+            "state": "fund",
+            "method": "charge",
+            "operand": "rate",
+            "label": "fee"
+          }
+        ],
+        "schedule": {
+          "kind": "from_calendar_grid",
+          "n_periods": 2,
+          "frequency": "1M",
+          "calendar": "NullCalendar",
+          "convention": "Unadjusted",
+          "day_count": "OneTwelfth",
+          "anchor": "month_end",
+          "start_date": "2024-01-31"
+        },
+        "track_increments": false
+      },
+      "structural_covers": [
+        "rollforward"
+      ]
+    },
+    {
+      "id": "window-rollforward-moved",
+      "covers": [
+        "rollforward.state"
+      ],
+      "inputs": {
+        "initial": {
+          "dtype": "f64",
+          "values": [
+            100.0,
+            200.0
+          ]
+        },
+        "credit": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0
+            ],
+            [
+              0.0,
+              5.0
+            ]
+          ]
+        },
+        "rate": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.25
+            ],
+            [
+              0.5,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "rollforward.state",
+        "args": [
+          {
+            "op": "col",
+            "name": "initial"
+          },
+          {
+            "op": "col",
+            "name": "credit"
+          },
+          {
+            "op": "col",
+            "name": "rate"
+          },
+          {
+            "op": "state",
+            "name": "fund@eop"
+          }
+        ],
+        "attrs": {
+          "fingerprint": "sha256:796f330e9ef3766fffbb2d27c88909600a02d1f8c3c3221ce85dd31de441864f",
+          "schedule": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18",
+          "state": "fund",
+          "point": "eop",
+          "shared": true
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            55.0,
+            56.25
+          ],
+          [
+            100.0,
+            105.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value",
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "source_sha": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "n_periods": 2,
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "anchor": "month_end",
+            "start_date": "2024-01-31"
+          }
+        }
+      ],
+      "compilations": {
+        "sha256:796f330e9ef3766fffbb2d27c88909600a02d1f8c3c3221ce85dd31de441864f": {
+          "points": [
+            "bop",
+            "eop"
+          ],
+          "states": [
+            {
+              "name": "fund",
+              "init": {
+                "op": "col",
+                "name": "initial"
+              }
+            }
+          ],
+          "increments": [
+            {
+              "label": "credit",
+              "operation": "Add",
+              "target": "fund@eop",
+              "reads_running_balance": false,
+              "operands": [
+                {
+                  "op": "col",
+                  "name": "credit"
+                }
+              ],
+              "settings": {}
+            },
+            {
+              "label": "fee",
+              "operation": "Charge",
+              "target": "fund@eop",
+              "reads_running_balance": true,
+              "operands": [
+                {
+                  "op": "col",
+                  "name": "rate"
+                },
+                {
+                  "op": "state",
+                  "name": "fund@eop"
+                }
+              ],
+              "settings": {
+                "round_charge": null
+              }
+            }
+          ],
+          "track_increments": false,
+          "lapse_when_all_non_positive": [],
+          "contract_boundary": null,
+          "engine_binding": "portable",
+          "batch_axes": [
+            "policy"
+          ],
+          "schedule": "sha256:ffbf3d15686aa2cca7cd2d58d559e66ac07ecf278e175f68625c24a18430bc18"
+        }
+      },
+      "producer_build": {
+        "states": {
+          "fund": "initial"
+        },
+        "steps": [
+          {
+            "state": "fund",
+            "method": "add",
+            "operand": "credit",
+            "label": "credit"
+          },
+          {
+            "state": "fund",
+            "method": "charge",
+            "operand": "rate",
+            "label": "fee"
+          }
+        ],
+        "schedule": {
+          "kind": "from_calendar_grid",
+          "n_periods": 2,
+          "frequency": "1M",
+          "calendar": "NullCalendar",
+          "convention": "Unadjusted",
+          "day_count": "OneTwelfth",
+          "anchor": "month_end",
+          "start_date": "2024-01-31"
+        },
+        "track_increments": false
+      },
+      "structural_covers": [
+        "rollforward"
+      ],
+      "perturbation": {
+        "of": "window-rollforward",
+        "operand": "credit",
+        "policy": 0,
+        "period": 1,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "window-state_graph-occupancy",
+      "covers": [
+        "state_graph.occupancy"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.012,
+              0.014,
+              0.016,
+              0.018,
+              0.02,
+              0.022
+            ],
+            [
+              0.02,
+              0.024,
+              0.028,
+              0.032,
+              0.036,
+              0.04,
+              0.044
+            ]
+          ]
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              40.0,
+              40.083333333333336,
+              40.166666666666664,
+              40.25,
+              40.333333333333336,
+              40.416666666666664,
+              40.5
+            ],
+            [
+              41.0,
+              41.083333333333336,
+              41.166666666666664,
+              41.25,
+              41.333333333333336,
+              41.416666666666664,
+              41.5
+            ]
+          ]
+        },
+        "q": {
+          "dtype": "f64",
+          "values": [
+            0.001,
+            0.002
+          ]
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": [
+            7,
+            7
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.occupancy",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+          "given": "active",
+          "state": "disabled"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.01,
+            0.02103633333333333,
+            0.03296205894444444,
+            0.04589158031261111,
+            0.059703768366798575,
+            0.07428054055084377
+          ],
+          [
+            0.0,
+            0.02,
+            0.041708666666666665,
+            0.06474546988888888,
+            0.08928813338,
+            0.11500567844720273,
+            0.1415808131758355
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036": {
+          "name": "di_open",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "time_in",
+                    "state": "disabled"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 2
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": null
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ]
+    },
+    {
+      "id": "window-state_graph-occupancy-moved",
+      "covers": [
+        "state_graph.occupancy"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.012,
+              0.05,
+              0.016,
+              0.018,
+              0.02,
+              0.022
+            ],
+            [
+              0.02,
+              0.024,
+              0.028,
+              0.032,
+              0.036,
+              0.04,
+              0.044
+            ]
+          ]
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              40.0,
+              40.083333333333336,
+              40.166666666666664,
+              40.25,
+              40.333333333333336,
+              40.416666666666664,
+              40.5
+            ],
+            [
+              41.0,
+              41.083333333333336,
+              41.166666666666664,
+              41.25,
+              41.333333333333336,
+              41.416666666666664,
+              41.5
+            ]
+          ]
+        },
+        "q": {
+          "dtype": "f64",
+          "values": [
+            0.001,
+            0.002
+          ]
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": [
+            7,
+            7
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.occupancy",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+          "given": "active",
+          "state": "disabled"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.01,
+            0.02103633333333333,
+            0.06813206694444444,
+            0.07756217251661111,
+            0.08815862312849257,
+            0.10068894785090082
+          ],
+          [
+            0.0,
+            0.02,
+            0.041708666666666665,
+            0.06474546988888888,
+            0.08928813338,
+            0.11500567844720273,
+            0.1415808131758355
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:6370cb320faaed2208e879e66741e64a6b9ca54c55d1a01f085c30e39b15b036": {
+          "name": "di_open",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "time_in",
+                    "state": "disabled"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 2
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": null
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ],
+      "perturbation": {
+        "of": "window-state_graph-occupancy",
+        "operand": "inc",
+        "policy": 0,
+        "period": 2,
+        "window": {
+          "periods": {
+            "from": "first",
+            "to": "last"
+          }
+        }
+      }
+    }
+  ]
+}

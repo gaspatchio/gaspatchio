@@ -16,7 +16,23 @@ from gaspatchio.rollforward._engine_binding import derive_engine_binding
 from gaspatchio.rollforward._fingerprint import spec_fingerprint
 
 if TYPE_CHECKING:
+    import polars as pl
+
     from gaspatchio.rollforward._ir import IR
+
+
+def _opening(init: pl.Expr) -> str:
+    """Return a state's opening value as a reader wrote it: the number, or the column.
+
+    A number is held as ``pl.lit(float)``, whose engine display text --
+    ``dyn float: 1000`` -- is not what anyone wrote, so the number is shown.
+    """
+    from gaspatchio.frame.lowering.rules.rollforward import (  # noqa: PLC0415 — rules load lazily
+        literal_number,
+    )
+
+    number = literal_number(init)
+    return repr(number) if number is not None else str(init)
 
 
 def explain(ir: IR) -> str:
@@ -28,7 +44,7 @@ def explain(ir: IR) -> str:
     lines.append("")
 
     lines.append("States:")
-    lines.extend(f"  {s.name}:  init={s.init}" for s in ir.states)
+    lines.extend(f"  {s.name}:  init={_opening(s.init)}" for s in ir.states)
     lines.append("")
 
     lines.append(f"Points:  {', '.join(ir.points)}")

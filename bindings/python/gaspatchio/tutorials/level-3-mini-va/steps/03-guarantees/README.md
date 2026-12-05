@@ -41,11 +41,11 @@ af.claims_death = af.av_pp * af.pols_death
 af.claim_pp_death = (
     when(af.has_gmdb)
     .then(
-        when(af.av_pp_mid_mth > af.sum_assured_f)    # nested when!
+        when(af.av_pp_mid_mth > af.sum_assured_f)  # nested when!
         .then(af.av_pp_mid_mth)
-        .otherwise(af.sum_assured_f)                   # guarantee kicks in
+        .otherwise(af.sum_assured_f)  # guarantee kicks in
     )
-    .otherwise(af.av_pp_mid_mth)                       # no guarantee: just AV
+    .otherwise(af.av_pp_mid_mth)  # no guarantee: just AV
 )
 ```
 
@@ -85,7 +85,7 @@ Notice: claims are now broken out by type (death, lapse). Lapse claims are reduc
 uv run python tutorial/level-3-mini-va/steps/03-guarantees/model.py
 
 # Via CLI
-uv run gspio run-single-policy tutorial/level-3-mini-va/steps/03-guarantees/model.py tutorial/level-3-mini-va/steps/03-guarantees/data/model_points.parquet 1
+uv run gspio run tutorial/level-3-mini-va/steps/03-guarantees/model.py tutorial/level-3-mini-va/steps/03-guarantees/data/model_points.parquet --policies 1
 ```
 
 ## When a user asks about this

@@ -1,0 +1,2584 @@
+{
+  "schema": "gaspatchio-graph/v0-preview.3",
+  "profile": "audit",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "producer": {
+    "name": "gaspatchio",
+    "version": "1.0.0",
+    "versions": {
+      "core_version": "1.0.0",
+      "extension_version": "1.0.0",
+      "polars_version": "1.42.1",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python_version": "3.13.0",
+      "extension_sha256": "sha256:35bfe91cc3ea62894614ee0594d4d83b907b9c23d36c9a3ff6b52bf0624730fd",
+      "imports": {}
+    }
+  },
+  "created_at": "2026-12-01T19:16:00Z",
+  "model": {
+    "label": null,
+    "source_path": "frozen_projection.py",
+    "source_sha": "sha256:c4dd78700ed420ec4dea057cca25af3a9ba71f81bb7ee3f8a3c99d17abf526ac",
+    "modules": [],
+    "git": null,
+    "model_points": {
+      "path": "book.parquet",
+      "fingerprint": "sha256:f4506d53c349706ef042643f93d35d0d8d4ec6dc6ac6f57076c167fdc0cb5905"
+    },
+    "results": {
+      "path": "model.results.parquet",
+      "fingerprint": "sha256:920e10a696176e7753c73fcf99fdf0a944fc4dee83fedfcb8ef3662d7ed4cd58"
+    }
+  },
+  "graph_fingerprint": "sha256:ce6c2358801fb8aa5c126f6b3631fbc6d4a90a6e5c98b9da74d47b6850e91446",
+  "formulas_fingerprint": "sha256:b258c910dacf4d9c519f4901390cb0722ba5ee784f36814ca2ebc7ddb5ab129d",
+  "book": {
+    "columns": [
+      "age",
+      "annual_premium",
+      "policy_id",
+      "sum_assured"
+    ],
+    "digest": "sha256:14e1c790e0871a6399563cfc83fb291a1ef8f204c4a2953e606168449be0b3fe"
+  },
+  "facets_used": [
+    "gaspatchio_column_transformation"
+  ],
+  "facets_required": [],
+  "nodes": [
+    {
+      "id": "policy_id",
+      "column": "policy_id",
+      "version": null,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b398b35427f0f53c4e58d7cef7eec6c65b1f946cfc1d9785381196ef10541a59",
+      "fingerprint": "sha256:78b37d7dd3523f7be5e475317b76036afa247a5657685f9f33267fd531412ef2",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        "P-001",
+        "P-002",
+        "P-003"
+      ],
+      "trace": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "age",
+      "column": "age",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:6d069d845d916caef77bea838a2a2e88c5ac50290a259af9fbf0001307bd3dc7",
+      "fingerprint": "sha256:45fdcc51b013181d3cc67b681bb53e5943632d7b05001fd07a970bb30fcdef3b",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        35,
+        42,
+        50
+      ],
+      "trace": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "sum_assured",
+      "column": "sum_assured",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b643510e5bc2884efbc56ffc1b90fca82f7cc07abb692dd75abb3cf7d1f60b38",
+      "fingerprint": "sha256:c7d944982f89b2858870c74491fff1c28758dbead932cdaa6ba90157ec2b3778",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        100000.0,
+        250000.0,
+        75000.0
+      ],
+      "trace": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "annual_premium",
+      "column": "annual_premium",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:5e3559f6e87b88652821f6ab5a9dea406dfb00ed6317057f35cfb2daf597eb34",
+      "fingerprint": "sha256:10b98cc0323fe215b04b26d862fa4fff149d9903bfa1ba27cfe655f04f745bfb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": [
+        240.0,
+        610.0,
+        455.0
+      ],
+      "trace": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "id": "projection_start_date@1",
+      "column": "projection_start_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:6448dcec72f80b4c7cf5aaec1f67486f8bb1d87c602ae1169709e60369dbd140",
+      "fingerprint": "sha256:e09281c0139d21f13862e355a5e05a2046c99924a8809b1efab7436678a28cdb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:26",
+      "facets": {},
+      "value_sample": [
+        "2025-01-31",
+        "2025-01-31",
+        "2025-01-31"
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-01-31",
+            "result": "2025-01-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-01-31",
+            "result": "2025-01-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_start_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_start_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2025-01-31",
+            "result": "2025-01-31"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "projection_end_date@1",
+      "column": "projection_end_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:6448dcec72f80b4c7cf5aaec1f67486f8bb1d87c602ae1169709e60369dbd140",
+      "fingerprint": "sha256:e09281c0139d21f13862e355a5e05a2046c99924a8809b1efab7436678a28cdb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:26",
+      "facets": {},
+      "value_sample": [
+        "2027-01-31",
+        "2027-01-31",
+        "2027-01-31"
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2027-01-31",
+            "result": "2027-01-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2027-01-31",
+            "result": "2027-01-31"
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "projection_end_date"
+          },
+          {
+            "step": 2,
+            "expr": "projection_end_date",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "2027-01-31",
+            "result": "2027-01-31"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "num_proj_months@1",
+      "column": "num_proj_months",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:6448dcec72f80b4c7cf5aaec1f67486f8bb1d87c602ae1169709e60369dbd140",
+      "fingerprint": "sha256:e09281c0139d21f13862e355a5e05a2046c99924a8809b1efab7436678a28cdb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:26",
+      "facets": {},
+      "value_sample": [
+        25,
+        25,
+        25
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "25",
+            "result": 25
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "25",
+            "result": 25
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "num_proj_months"
+          },
+          {
+            "step": 2,
+            "expr": "num_proj_months",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "25",
+            "result": 25
+          }
+        ]
+      ]
+    },
+    {
+      "id": "month@1",
+      "column": "month",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:6448dcec72f80b4c7cf5aaec1f67486f8bb1d87c602ae1169709e60369dbd140",
+      "fingerprint": "sha256:e09281c0139d21f13862e355a5e05a2046c99924a8809b1efab7436678a28cdb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:26",
+      "facets": {},
+      "value_sample": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (25 periods)",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 1, 2, \u2025, 24]  (25 periods)",
+            "result": 0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 24 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (25 periods)",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 1, 2, \u2025, 24]  (25 periods)",
+            "result": 0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 24 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "month"
+          },
+          {
+            "step": 2,
+            "expr": "month  (25 periods)",
+            "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+          },
+          {
+            "step": 3,
+            "expr": "[0, 1, 2, \u2025, 24]  (25 periods)",
+            "result": 0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 24 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "attained_age@1",
+      "column": "attained_age",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.age + af.month // 12",
+      "reads": [
+        "age",
+        "month@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:a3072dc24273f7a17d041d75badaabfc8c9c6fa03cf839e491933d85fc00ef2b",
+      "fingerprint": "sha256:024dd4406e23f5bdc5417a8d6f8c196295c9c077c793ffd6c8a0b0903e2236bc",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:29",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "age",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "month@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          37
+        ],
+        [
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          44
+        ],
+        [
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          52
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(age) + (month.eval((element()) // (12)))"
+          },
+          {
+            "step": 2,
+            "expr": "((35)) + (([0, 1, 2, \u2025, 24]).eval((element()) // (12)))  (25 periods)",
+            "values": {
+              "month": "[0, 1, 2, \u2025, 24] (25 periods)",
+              "age": 35
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[35, 35, 35, \u2025, 37]  (25 periods)",
+            "result": 35,
+            "shape": "25 periods \u00b7 first 35 \u00b7 last 37 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(age) + (month.eval((element()) // (12)))"
+          },
+          {
+            "step": 2,
+            "expr": "((42)) + (([0, 1, 2, \u2025, 24]).eval((element()) // (12)))  (25 periods)",
+            "values": {
+              "month": "[0, 1, 2, \u2025, 24] (25 periods)",
+              "age": 42
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[42, 42, 42, \u2025, 44]  (25 periods)",
+            "result": 42,
+            "shape": "25 periods \u00b7 first 42 \u00b7 last 44 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(age) + (month.eval((element()) // (12)))"
+          },
+          {
+            "step": 2,
+            "expr": "((50)) + (([0, 1, 2, \u2025, 24]).eval((element()) // (12)))  (25 periods)",
+            "values": {
+              "month": "[0, 1, 2, \u2025, 24] (25 periods)",
+              "age": 50
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[50, 50, 50, \u2025, 52]  (25 periods)",
+            "result": 50,
+            "shape": "25 periods \u00b7 first 50 \u00b7 last 52 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "qx_annual@1",
+      "column": "qx_annual",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "MORTALITY.lookup(age=af.attained_age)",
+      "reads": [
+        "attained_age@1"
+      ],
+      "reads_assumptions": [
+        "frozen_mortality"
+      ],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:f4918590aecb309b55c48328d898fdff7120e9a264da31eeee24f3b813bb65ae",
+      "fingerprint": "sha256:70442f5e9f0037f7328cf2a1813b400043923a17efe7d730a9af48429449f87e",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:30",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "attained_age@1",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "JOIN"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0012308991639200005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0013416800886728005,
+          0.0014624312966533526
+        ],
+        [
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.002250131825426318,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0024526436897146864,
+          0.0026733816217890086
+        ],
+        [
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.00448352861422264,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.004887046189502678,
+          0.0053268803465579195
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "attained_age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "([35, 35, 35, \u2025, 37]) [lookup]  (25 periods)",
+            "values": {
+              "attained_age": "[35, 35, 35, \u2025, 37] (25 periods)"
+            },
+            "comment": "one value per row read out of the frozen_mortality base at attained_age, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "[0.001231, 0.001231, 0.001231, \u2025, 0.001462]  (25 periods)",
+            "result": 0.0012308991639200005,
+            "shape": "25 periods \u00b7 first 0.001231 \u00b7 last 0.001462 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=24 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "attained_age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "([42, 42, 42, \u2025, 44]) [lookup]  (25 periods)",
+            "values": {
+              "attained_age": "[42, 42, 42, \u2025, 44] (25 periods)"
+            },
+            "comment": "one value per row read out of the frozen_mortality base at attained_age, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "[0.00225, 0.00225, 0.00225, \u2025, 0.002673]  (25 periods)",
+            "result": 0.002250131825426318,
+            "shape": "25 periods \u00b7 first 0.00225 \u00b7 last 0.002673 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=24 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "attained_age [lookup]"
+          },
+          {
+            "step": 2,
+            "expr": "([50, 50, 50, \u2025, 52]) [lookup]  (25 periods)",
+            "values": {
+              "attained_age": "[50, 50, 50, \u2025, 52] (25 periods)"
+            },
+            "comment": "one value per row read out of the frozen_mortality base at attained_age, a key the base does not carry stopping the run"
+          },
+          {
+            "step": 3,
+            "expr": "[0.004484, 0.004484, 0.004484, \u2025, 0.005327]  (25 periods)",
+            "result": 0.00448352861422264,
+            "shape": "25 periods \u00b7 first 0.004484 \u00b7 last 0.005327 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=24 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "qx_monthly@1",
+      "column": "qx_monthly",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "1 - (1 - af.qx_annual) ** (1 / 12)",
+      "reads": [
+        "qx_annual@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:e32ae3f0d40cfd36ecf835c0e93877fbfa6972e481c958aa5caab9b4f922d1ea",
+      "fingerprint": "sha256:c9ab7e39e29f3d0648a114f296f0717f3fbfa39a276f1f020dd388c36ff23ccd",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:31",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "qx_annual@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00010263284476597079,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00011187548707669581,
+          0.00012195103778567251
+        ],
+        [
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00018770464594519698,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00020461709200347844,
+          0.00022305524348698036
+        ],
+        [
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.00037439737686206787,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004081689138136779,
+          0.0004449941907359589
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(1.repeat_by((1.repeat_by(qx_annual.length())) - (qx_annual).pow(0.08333333333333333).length())) - ((1.repeat_by(qx_annual.length())) - (qx_annual).pow(0.08333333333333333))"
+          },
+          {
+            "step": 2,
+            "expr": "(1.repeat_by((1.repeat_by(([0.001231, 0.001231, 0.001231, \u2025, 0.001462]).length())) - (([0.001231, 0.001231, 0.001231, \u2025, 0.001462])).pow(0.08333333333333333).length())) - ((1.repeat_by(([0.001231, 0.001231, 0.001231, \u2025, 0.001462]).length())) - (([0.001231, 0.001231, 0.001231, \u2025, 0.001462])).pow(0.08333333333333333))  (25 periods)",
+            "values": {
+              "qx_annual": "[0.001231, 0.001231, 0.001231, \u2025, 0.001462] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0.000103, 0.000103, 0.000103, \u2025, 0.000122]  (25 periods)",
+            "result": 0.00010263284476597079,
+            "shape": "25 periods \u00b7 first 0.000103 \u00b7 last 0.000122 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=24 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(1.repeat_by((1.repeat_by(qx_annual.length())) - (qx_annual).pow(0.08333333333333333).length())) - ((1.repeat_by(qx_annual.length())) - (qx_annual).pow(0.08333333333333333))"
+          },
+          {
+            "step": 2,
+            "expr": "(1.repeat_by((1.repeat_by(([0.00225, 0.00225, 0.00225, \u2025, 0.002673]).length())) - (([0.00225, 0.00225, 0.00225, \u2025, 0.002673])).pow(0.08333333333333333).length())) - ((1.repeat_by(([0.00225, 0.00225, 0.00225, \u2025, 0.002673]).length())) - (([0.00225, 0.00225, 0.00225, \u2025, 0.002673])).pow(0.08333333333333333))  (25 periods)",
+            "values": {
+              "qx_annual": "[0.00225, 0.00225, 0.00225, \u2025, 0.002673] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0.000188, 0.000188, 0.000188, \u2025, 0.000223]  (25 periods)",
+            "result": 0.00018770464594519698,
+            "shape": "25 periods \u00b7 first 0.000188 \u00b7 last 0.000223 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=24 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(1.repeat_by((1.repeat_by(qx_annual.length())) - (qx_annual).pow(0.08333333333333333).length())) - ((1.repeat_by(qx_annual.length())) - (qx_annual).pow(0.08333333333333333))"
+          },
+          {
+            "step": 2,
+            "expr": "(1.repeat_by((1.repeat_by(([0.004484, 0.004484, 0.004484, \u2025, 0.005327]).length())) - (([0.004484, 0.004484, 0.004484, \u2025, 0.005327])).pow(0.08333333333333333).length())) - ((1.repeat_by(([0.004484, 0.004484, 0.004484, \u2025, 0.005327]).length())) - (([0.004484, 0.004484, 0.004484, \u2025, 0.005327])).pow(0.08333333333333333))  (25 periods)",
+            "values": {
+              "qx_annual": "[0.004484, 0.004484, 0.004484, \u2025, 0.005327] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0.000374, 0.000374, 0.000374, \u2025, 0.000445]  (25 periods)",
+            "result": 0.00037439737686206787,
+            "shape": "25 periods \u00b7 first 0.000374 \u00b7 last 0.000445 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=24 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "in_force@1",
+      "column": "in_force",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.qx_monthly.projection.cumulative_survival(\n        rate_timing=\"beginning_of_period\"\n    )",
+      "reads": [
+        "qx_monthly@1"
+      ],
+      "reads_assumptions": [],
+      "settings": {
+        "start_at": 1.0,
+        "from_survival": false
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:aed63637cfd75f5c739b1bce2a97e53abc8716ca1aecc8bb98825ed2536dbd77",
+      "fingerprint": "sha256:018931afad89b520d681629dcb2019853cdbd4078ccae4e808d8d8be8ea46247",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:32",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "qx_monthly@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": "first",
+                    "to": -1
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          1.0,
+          0.999897367155234,
+          0.9997947448439689,
+          0.9996921330651235,
+          0.9995895318176169,
+          0.9994869411003682,
+          0.9993843609122967,
+          0.9992817912523216,
+          0.9991792321193625,
+          0.999076683512339,
+          0.9989741454301708,
+          0.9988716178717777,
+          0.9987691008360795,
+          0.9986573630564464,
+          0.9985456377775317,
+          0.998433924997937,
+          0.998322224716264,
+          0.9982105369311144,
+          0.9980988616410902,
+          0.9979871988447934,
+          0.9978755485408263,
+          0.9977639107277914,
+          0.9976522854042912,
+          0.9975406725689284,
+          0.997429072220306
+        ],
+        [
+          1.0,
+          0.9998122953540548,
+          0.9996246259411438,
+          0.9994369917546534,
+          0.9992493927879715,
+          0.9990618290344874,
+          0.9988743004875911,
+          0.9986868071406743,
+          0.9984993489871298,
+          0.9983119260203517,
+          0.9981245382337351,
+          0.9979371856206768,
+          0.9977498681745743,
+          0.9975457114980016,
+          0.9973415965953744,
+          0.9971375234581449,
+          0.9969334920777674,
+          0.9967295024456976,
+          0.9965255545533931,
+          0.9963216483923132,
+          0.996117783953919,
+          0.9959139612296735,
+          0.995710180211041,
+          0.9955064408894879,
+          0.9953027432564824
+        ],
+        [
+          1.0,
+          0.9996256026231379,
+          0.9992513454196716,
+          0.9988772283371207,
+          0.998503251323024,
+          0.9981294143249404,
+          0.9977557172904483,
+          0.9973821601671456,
+          0.9970087429026501,
+          0.9966354654445988,
+          0.9962623277406486,
+          0.995889329738476,
+          0.995516471385777,
+          0.9951101325089678,
+          0.9947039594870567,
+          0.9942979522523467,
+          0.9938921107371688,
+          0.9934864348738812,
+          0.9930809245948701,
+          0.9926755798325491,
+          0.9922704005193594,
+          0.99186538658777,
+          0.9914605379702771,
+          0.9910558545994047,
+          0.9906513364077042
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "qx_monthly.eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([0.000103, 0.000103, 0.000103, \u2025, 0.000122]).eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))  (25 periods)",
+            "values": {
+              "qx_monthly": "[0.000103, 0.000103, 0.000103, \u2025, 0.000122] (25 periods)"
+            },
+            "comment": "cumulative survival from qx_monthly: a running product of one minus each period's decrement across 25 periods, opening at 1.0"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 0.999897, 0.999795, \u2025, 0.997429]  (25 periods)",
+            "result": 1.0,
+            "shape": "25 periods \u00b7 first 1 \u00b7 last 0.997429 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "qx_monthly.eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([0.000188, 0.000188, 0.000188, \u2025, 0.000223]).eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))  (25 periods)",
+            "values": {
+              "qx_monthly": "[0.000188, 0.000188, 0.000188, \u2025, 0.000223] (25 periods)"
+            },
+            "comment": "cumulative survival from qx_monthly: a running product of one minus each period's decrement across 25 periods, opening at 1.0"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 0.999812, 0.999625, \u2025, 0.995303]  (25 periods)",
+            "result": 1.0,
+            "shape": "25 periods \u00b7 first 1 \u00b7 last 0.995303 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "qx_monthly.eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([0.000374, 0.000374, 0.000374, \u2025, 0.000445]).eval(.when((element().is_null().cum_sum()) > (0)).then(null).otherwise((1) - (element()).cum_prod()).shift_and_fill(1, 1))  (25 periods)",
+            "values": {
+              "qx_monthly": "[0.000374, 0.000374, 0.000374, \u2025, 0.000445] (25 periods)"
+            },
+            "comment": "cumulative survival from qx_monthly: a running product of one minus each period's decrement across 25 periods, opening at 1.0"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 0.999626, 0.999251, \u2025, 0.990651]  (25 periods)",
+            "result": 1.0,
+            "shape": "25 periods \u00b7 first 1 \u00b7 last 0.990651 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "in_force_prev@1",
+      "column": "in_force_prev",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.in_force.projection.previous_period(fill_value=1.0)",
+      "reads": [
+        "in_force@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:2904f5006b28f373427bc0a648805abd70259fda423a26648d3de90eb54929ff",
+      "fingerprint": "sha256:4bb78edd3e602d534398f41c5764b281a3832f318c7db334715c6500851173eb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:35",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "in_force@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION",
+                  "offset": -1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          1.0,
+          1.0,
+          0.999897367155234,
+          0.9997947448439689,
+          0.9996921330651235,
+          0.9995895318176169,
+          0.9994869411003682,
+          0.9993843609122967,
+          0.9992817912523216,
+          0.9991792321193625,
+          0.999076683512339,
+          0.9989741454301708,
+          0.9988716178717777,
+          0.9987691008360795,
+          0.9986573630564464,
+          0.9985456377775317,
+          0.998433924997937,
+          0.998322224716264,
+          0.9982105369311144,
+          0.9980988616410902,
+          0.9979871988447934,
+          0.9978755485408263,
+          0.9977639107277914,
+          0.9976522854042912,
+          0.9975406725689284
+        ],
+        [
+          1.0,
+          1.0,
+          0.9998122953540548,
+          0.9996246259411438,
+          0.9994369917546534,
+          0.9992493927879715,
+          0.9990618290344874,
+          0.9988743004875911,
+          0.9986868071406743,
+          0.9984993489871298,
+          0.9983119260203517,
+          0.9981245382337351,
+          0.9979371856206768,
+          0.9977498681745743,
+          0.9975457114980016,
+          0.9973415965953744,
+          0.9971375234581449,
+          0.9969334920777674,
+          0.9967295024456976,
+          0.9965255545533931,
+          0.9963216483923132,
+          0.996117783953919,
+          0.9959139612296735,
+          0.995710180211041,
+          0.9955064408894879
+        ],
+        [
+          1.0,
+          1.0,
+          0.9996256026231379,
+          0.9992513454196716,
+          0.9988772283371207,
+          0.998503251323024,
+          0.9981294143249404,
+          0.9977557172904483,
+          0.9973821601671456,
+          0.9970087429026501,
+          0.9966354654445988,
+          0.9962623277406486,
+          0.995889329738476,
+          0.995516471385777,
+          0.9951101325089678,
+          0.9947039594870567,
+          0.9942979522523467,
+          0.9938921107371688,
+          0.9934864348738812,
+          0.9930809245948701,
+          0.9926755798325491,
+          0.9922704005193594,
+          0.99186538658777,
+          0.9914605379702771,
+          0.9910558545994047
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "in_force.eval(element().shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([1, 0.999897, 0.999795, \u2025, 0.997429]).eval(element().shift_and_fill(1, 1))  (25 periods)",
+            "values": {
+              "in_force": "[1, 0.999897, 0.999795, \u2025, 0.997429] (25 periods)"
+            },
+            "comment": "in_force read one period back -- t-1 -- with 1.0 at the projection's start"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 1, 0.999897, \u2025, 0.997541]  (25 periods)",
+            "result": 1.0,
+            "shape": "25 periods \u00b7 first 1 \u00b7 last 0.997541 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "in_force.eval(element().shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([1, 0.999812, 0.999625, \u2025, 0.995303]).eval(element().shift_and_fill(1, 1))  (25 periods)",
+            "values": {
+              "in_force": "[1, 0.999812, 0.999625, \u2025, 0.995303] (25 periods)"
+            },
+            "comment": "in_force read one period back -- t-1 -- with 1.0 at the projection's start"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 1, 0.999812, \u2025, 0.995506]  (25 periods)",
+            "result": 1.0,
+            "shape": "25 periods \u00b7 first 1 \u00b7 last 0.995506 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "in_force.eval(element().shift_and_fill(1, 1))"
+          },
+          {
+            "step": 2,
+            "expr": "([1, 0.999626, 0.999251, \u2025, 0.990651]).eval(element().shift_and_fill(1, 1))  (25 periods)",
+            "values": {
+              "in_force": "[1, 0.999626, 0.999251, \u2025, 0.990651] (25 periods)"
+            },
+            "comment": "in_force read one period back -- t-1 -- with 1.0 at the projection's start"
+          },
+          {
+            "step": 3,
+            "expr": "[1, 1, 0.999626, \u2025, 0.991056]  (25 periods)",
+            "result": 1.0,
+            "shape": "25 periods \u00b7 first 1 \u00b7 last 0.991056 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "deaths@1",
+      "column": "deaths",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.in_force_prev - af.in_force",
+      "reads": [
+        "in_force_prev@1",
+        "in_force@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:88ea5db16e4e459e7a17fe9a3641a5aba978278be58fbfa78398204e847b87c7",
+      "fingerprint": "sha256:45e4b795d14b685fed59ac4e3ad80450ef21f3412b018c49419ebbb558ab0858",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:36",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "in_force_prev@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "in_force@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          0.0,
+          0.00010263284476597079,
+          0.00010262231126512145,
+          0.00010261177884540729,
+          0.00010260124750660626,
+          0.00010259071724871838,
+          0.00010258018807152158,
+          0.00010256965997501588,
+          0.00010255913295909025,
+          0.00010254860702352264,
+          0.00010253808216820204,
+          0.00010252755839312844,
+          0.00010251703569819082,
+          0.00011173777963313647,
+          0.0001117252789146761,
+          0.00011171277959465264,
+          0.00011170028167306612,
+          0.00011168778514958344,
+          0.00011167529002420462,
+          0.00011166279629681863,
+          0.00011165030396709241,
+          0.00011163781303491493,
+          0.00011162532350017518,
+          0.00011161283536276212,
+          0.00011160034862245372
+        ],
+        [
+          0.0,
+          0.00018770464594519698,
+          0.0001876694129110401,
+          0.00018763418649037078,
+          0.00018759896668185672,
+          0.00018756375348416565,
+          0.0001875285468962984,
+          0.00018749334691681163,
+          0.00018745815354448414,
+          0.00018742296677809467,
+          0.000187387786616533,
+          0.00018735261305835582,
+          0.00018731744610245293,
+          0.00020415667657269765,
+          0.0002041149026272837,
+          0.00020407313722947684,
+          0.00020403138037750068,
+          0.00020398963206980092,
+          0.00020394789230449017,
+          0.00020390616107990311,
+          0.00020386443839415236,
+          0.00020382272424557257,
+          0.00020378101863249842,
+          0.00020373932155304253,
+          0.00020369763300553956
+        ],
+        [
+          0.0,
+          0.00037439737686206787,
+          0.0003742572034662883,
+          0.0003741170825509732,
+          0.0003739770140966936,
+          0.0003738369980835765,
+          0.000373697034492082,
+          0.0003735571233026702,
+          0.0003734172644955791,
+          0.0003732774580512688,
+          0.0003731377039501993,
+          0.0003729980021726087,
+          0.00037285835269895706,
+          0.0004063388768091869,
+          0.00040617302191114923,
+          0.0004060072347099597,
+          0.00040584151517797373,
+          0.0004056758632875468,
+          0.00040551027901114534,
+          0.0004053447623210138,
+          0.00040517931318961864,
+          0.00040501393158942633,
+          0.00040484861749290335,
+          0.00040468337087240513,
+          0.0004045181917005092
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(in_force_prev) - (in_force)"
+          },
+          {
+            "step": 2,
+            "expr": "(([1, 1, 0.999897, \u2025, 0.997541])) - (([1, 0.999897, 0.999795, \u2025, 0.997429]))  (25 periods)",
+            "values": {
+              "in_force_prev": "[1, 1, 0.999897, \u2025, 0.997541] (25 periods)",
+              "in_force": "[1, 0.999897, 0.999795, \u2025, 0.997429] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0, 0.000103, 0.000103, \u2025, 0.000112]  (25 periods)",
+            "result": 0.0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 0.000112 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(in_force_prev) - (in_force)"
+          },
+          {
+            "step": 2,
+            "expr": "(([1, 1, 0.999812, \u2025, 0.995506])) - (([1, 0.999812, 0.999625, \u2025, 0.995303]))  (25 periods)",
+            "values": {
+              "in_force_prev": "[1, 1, 0.999812, \u2025, 0.995506] (25 periods)",
+              "in_force": "[1, 0.999812, 0.999625, \u2025, 0.995303] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0, 0.000188, 0.000188, \u2025, 0.000204]  (25 periods)",
+            "result": 0.0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 0.000204 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(in_force_prev) - (in_force)"
+          },
+          {
+            "step": 2,
+            "expr": "(([1, 1, 0.999626, \u2025, 0.991056])) - (([1, 0.999626, 0.999251, \u2025, 0.990651]))  (25 periods)",
+            "values": {
+              "in_force_prev": "[1, 1, 0.999626, \u2025, 0.991056] (25 periods)",
+              "in_force": "[1, 0.999626, 0.999251, \u2025, 0.990651] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0, 0.000374, 0.000374, \u2025, 0.000405]  (25 periods)",
+            "result": 0.0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 0.000405 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "claims@1",
+      "column": "claims",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.sum_assured * af.deaths",
+      "reads": [
+        "sum_assured",
+        "deaths@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:aba21f5fb5402a2bc204f05ce0d2d7624692352c279f5c5284c01bf10334c082",
+      "fingerprint": "sha256:31efdc80af809f4374380c3bcec05aad7633b7bc2016c735a8e1055c0ae93b2e",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:37",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "deaths@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          0.0,
+          10.263284476597079,
+          10.262231126512145,
+          10.261177884540729,
+          10.260124750660626,
+          10.259071724871838,
+          10.258018807152158,
+          10.256965997501588,
+          10.255913295909025,
+          10.254860702352264,
+          10.253808216820204,
+          10.252755839312844,
+          10.251703569819082,
+          11.173777963313647,
+          11.17252789146761,
+          11.171277959465264,
+          11.170028167306612,
+          11.168778514958344,
+          11.167529002420462,
+          11.166279629681863,
+          11.165030396709241,
+          11.163781303491493,
+          11.162532350017518,
+          11.161283536276212,
+          11.160034862245372
+        ],
+        [
+          0.0,
+          46.92616148629924,
+          46.91735322776003,
+          46.908546622592695,
+          46.89974167046418,
+          46.890938371041415,
+          46.8821367240746,
+          46.873336729202904,
+          46.86453838612103,
+          46.855741694523665,
+          46.84694665413325,
+          46.838153264588954,
+          46.82936152561324,
+          51.03916914317441,
+          51.028725656820924,
+          51.018284307369214,
+          51.00784509437517,
+          50.997408017450226,
+          50.986973076122545,
+          50.97654026997578,
+          50.96610959853809,
+          50.95568106139314,
+          50.945254658124604,
+          50.934830388260636,
+          50.92440825138489
+        ],
+        [
+          0.0,
+          28.07980326465509,
+          28.069290259971623,
+          28.05878119132299,
+          28.048276057252018,
+          28.03777485626824,
+          28.027277586906152,
+          28.016784247700265,
+          28.006294837168433,
+          27.995809353845157,
+          27.985327796264947,
+          27.974850162945653,
+          27.96437645242178,
+          30.475415760689017,
+          30.46297664333619,
+          30.450542603246976,
+          30.438113638348028,
+          30.425689746566007,
+          30.4132709258359,
+          30.400857174076034,
+          30.388448489221396,
+          30.376044869206975,
+          30.363646311967752,
+          30.351252815430385,
+          30.338864377538187
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (deaths)"
+          },
+          {
+            "step": 2,
+            "expr": "((100000)) * (([0, 0.000103, 0.000103, \u2025, 0.000112]))  (25 periods)",
+            "values": {
+              "sum_assured": 100000.0,
+              "deaths": "[0, 0.000103, 0.000103, \u2025, 0.000112] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0, 10.2633, 10.2622, \u2025, 11.16]  (25 periods)",
+            "result": 0.0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 11.16 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (deaths)"
+          },
+          {
+            "step": 2,
+            "expr": "((250000)) * (([0, 0.000188, 0.000188, \u2025, 0.000204]))  (25 periods)",
+            "values": {
+              "sum_assured": 250000.0,
+              "deaths": "[0, 0.000188, 0.000188, \u2025, 0.000204] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0, 46.9262, 46.9174, \u2025, 50.9244]  (25 periods)",
+            "result": 0.0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 50.9244 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(sum_assured) * (deaths)"
+          },
+          {
+            "step": 2,
+            "expr": "((75000)) * (([0, 0.000374, 0.000374, \u2025, 0.000405]))  (25 periods)",
+            "values": {
+              "sum_assured": 75000.0,
+              "deaths": "[0, 0.000374, 0.000374, \u2025, 0.000405] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[0, 28.0798, 28.0693, \u2025, 30.3389]  (25 periods)",
+            "result": 0.0,
+            "shape": "25 periods \u00b7 first 0 \u00b7 last 30.3389 \u00b7 mixed \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "premium@1",
+      "column": "premium",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "when(af.month == 0)\n        .then(af.annual_premium)\n        .otherwise(af.annual_premium / 12 * af.in_force)",
+      "reads": [
+        "month@1",
+        "annual_premium",
+        "in_force@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:837a6a1acbfc7cb5971e42ecd0a7a9caa8531d756a7e83446e4f08c256bd0d9e",
+      "fingerprint": "sha256:7e9a29b0c914277b24df2c8b410f47c027ef861cb24c484f32bdfa60f97f6d41",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:38",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "month@1",
+              "transformations": [
+                {
+                  "type": "INDIRECT",
+                  "subtype": "CONDITIONAL"
+                }
+              ]
+            },
+            {
+              "source": "annual_premium",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "in_force@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          240.0,
+          19.99794734310468,
+          19.995894896879378,
+          19.99384266130247,
+          19.991790636352338,
+          19.989738822007364,
+          19.987687218245934,
+          19.985635825046433,
+          19.98358464238725,
+          19.98153367024678,
+          19.979482908603416,
+          19.977432357435553,
+          19.97538201672159,
+          19.97314726112893,
+          19.970912755550636,
+          19.96867849995874,
+          19.96644449432528,
+          19.96421073862229,
+          19.961977232821802,
+          19.95974397689587,
+          19.957510970816525,
+          19.955278214555825,
+          19.953045708085824,
+          19.95081345137857,
+          19.94858144440612
+        ],
+        [
+          610.0,
+          50.82379168049779,
+          50.81425181867481,
+          50.80471374752822,
+          50.79517746672189,
+          50.78564297591978,
+          50.77611027478588,
+          50.766579362984274,
+          50.7570502401791,
+          50.74752290603455,
+          50.73799736021487,
+          50.728473602384405,
+          50.71895163220753,
+          50.70857366781509,
+          50.69819782693153,
+          50.68782410912237,
+          50.67745251395318,
+          50.66708304098963,
+          50.65671568979749,
+          50.64635045994259,
+          50.63598735099089,
+          50.625626362508406,
+          50.61526749406125,
+          50.60491074521564,
+          50.594556115537856
+        ],
+        [
+          455.0,
+          37.90247076612731,
+          37.88828018049588,
+          37.87409490778249,
+          37.85991494599799,
+          37.84574029315399,
+          37.83157094726283,
+          37.8174069063376,
+          37.803248168392145,
+          37.78909473144103,
+          37.77494659349959,
+          37.76080375258388,
+          37.746666206710714,
+          37.73125919096503,
+          37.71585846388423,
+          37.70046402290148,
+          37.68507586545098,
+          37.66969398896799,
+          37.65431839088882,
+          37.63894906865082,
+          37.623586019692375,
+          37.608229241452946,
+          37.592878731373006,
+          37.577534486894095,
+          37.56219650545878
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": ".when((month) == (0)).then(annual_premium).otherwise(((annual_premium) / (12)) * (in_force))"
+          },
+          {
+            "step": 2,
+            "expr": ".when((([0, 1, 2, \u2025, 24])) == (0)).then((240)).otherwise((((240)) / (12)) * (([1, 0.999897, 0.999795, \u2025, 0.997429])))  (25 periods)",
+            "values": {
+              "annual_premium": 240.0,
+              "in_force": "[1, 0.999897, 0.999795, \u2025, 0.997429] (25 periods)",
+              "month": "[0, 1, 2, \u2025, 24] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[240, 19.9979, 19.9959, \u2025, 19.9486]  (25 periods)",
+            "result": 240.0,
+            "shape": "25 periods \u00b7 first 240 \u00b7 last 19.9486 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": ".when((month) == (0)).then(annual_premium).otherwise(((annual_premium) / (12)) * (in_force))"
+          },
+          {
+            "step": 2,
+            "expr": ".when((([0, 1, 2, \u2025, 24])) == (0)).then((610)).otherwise((((610)) / (12)) * (([1, 0.999812, 0.999625, \u2025, 0.995303])))  (25 periods)",
+            "values": {
+              "annual_premium": 610.0,
+              "in_force": "[1, 0.999812, 0.999625, \u2025, 0.995303] (25 periods)",
+              "month": "[0, 1, 2, \u2025, 24] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[610, 50.8238, 50.8143, \u2025, 50.5946]  (25 periods)",
+            "result": 610.0,
+            "shape": "25 periods \u00b7 first 610 \u00b7 last 50.5946 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": ".when((month) == (0)).then(annual_premium).otherwise(((annual_premium) / (12)) * (in_force))"
+          },
+          {
+            "step": 2,
+            "expr": ".when((([0, 1, 2, \u2025, 24])) == (0)).then((455)).otherwise((((455)) / (12)) * (([1, 0.999626, 0.999251, \u2025, 0.990651])))  (25 periods)",
+            "values": {
+              "annual_premium": 455.0,
+              "in_force": "[1, 0.999626, 0.999251, \u2025, 0.990651] (25 periods)",
+              "month": "[0, 1, 2, \u2025, 24] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[455, 37.9025, 37.8883, \u2025, 37.5622]  (25 periods)",
+            "result": 455.0,
+            "shape": "25 periods \u00b7 first 455 \u00b7 last 37.5622 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    },
+    {
+      "id": "net_cf@1",
+      "column": "net_cf",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.premium - af.claims",
+      "reads": [
+        "premium@1",
+        "claims@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:5d82f3e166eeb2fe5c2f54a398da4e0ff268c151d8933a9290262676b122d36c",
+      "fingerprint": "sha256:9486e49e6060b37f951296923a49e23b9b947773881aa45aa1b0b73ed1ce9c1f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "frozen_projection.py:43",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "premium@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "claims@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "value_sample": [
+        [
+          240.0,
+          9.734662866507602,
+          9.733663770367233,
+          9.732664776761741,
+          9.731665885691712,
+          9.730667097135527,
+          9.729668411093776,
+          9.728669827544845,
+          9.727671346478225,
+          9.726672967894515,
+          9.725674691783212,
+          9.72467651812271,
+          9.723678446902507,
+          8.799369297815282,
+          8.798384864083026,
+          8.797400540493477,
+          8.796416327018669,
+          8.795432223663944,
+          8.79444823040134,
+          8.793464347214005,
+          8.792480574107284,
+          8.791496911064332,
+          8.790513358068306,
+          8.789529915102356,
+          8.788546582160748
+        ],
+        [
+          610.0,
+          3.8976301941985483,
+          3.8968985909147804,
+          3.8961671249355234,
+          3.8954357962577078,
+          3.8947046048783633,
+          3.89397355071128,
+          3.8932426337813695,
+          3.892511854058064,
+          3.8917812115108816,
+          3.8910507060816215,
+          3.890320337795451,
+          3.889590106594291,
+          -0.3305954753593241,
+          -0.330527829889391,
+          -0.3304601982468469,
+          -0.33039258042199293,
+          -0.3303249764605951,
+          -0.33025738632505863,
+          -0.3301898100331897,
+          -0.33012224754720165,
+          -0.33005469888473726,
+          -0.32998716406335404,
+          -0.3299196430449953,
+          -0.3298521358470339
+        ],
+        [
+          455.0,
+          9.822667501472218,
+          9.81898992052426,
+          9.815313716459503,
+          9.811638888745975,
+          9.807965436885748,
+          9.80429336035668,
+          9.800622658637337,
+          9.796953331223712,
+          9.793285377595875,
+          9.789618797234645,
+          9.785953589638229,
+          9.782289754288932,
+          7.255843430276009,
+          7.2528818205480405,
+          7.249921419654502,
+          7.246962227102955,
+          7.244004242401985,
+          7.241047465052919,
+          7.238091894574783,
+          7.235137530470979,
+          7.232184372245971,
+          7.229232419405253,
+          7.22628167146371,
+          7.223332127920592
+        ]
+      ],
+      "trace": [
+        [
+          {
+            "step": 1,
+            "expr": "(premium) - (claims)"
+          },
+          {
+            "step": 2,
+            "expr": "(([240, 19.9979, 19.9959, \u2025, 19.9486])) - (([0, 10.2633, 10.2622, \u2025, 11.16]))  (25 periods)",
+            "values": {
+              "premium": "[240, 19.9979, 19.9959, \u2025, 19.9486] (25 periods)",
+              "claims": "[0, 10.2633, 10.2622, \u2025, 11.16] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[240, 9.73466, 9.73366, \u2025, 8.78855]  (25 periods)",
+            "result": 240.0,
+            "shape": "25 periods \u00b7 first 240 \u00b7 last 8.78855 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(premium) - (claims)"
+          },
+          {
+            "step": 2,
+            "expr": "(([610, 50.8238, 50.8143, \u2025, 50.5946])) - (([0, 46.9262, 46.9174, \u2025, 50.9244]))  (25 periods)",
+            "values": {
+              "premium": "[610, 50.8238, 50.8143, \u2025, 50.5946] (25 periods)",
+              "claims": "[0, 46.9262, 46.9174, \u2025, 50.9244] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[610, 3.89763, 3.8969, \u2025, -0.329852]  (25 periods)",
+            "result": 610.0,
+            "shape": "25 periods \u00b7 first 610 \u00b7 last -0.329852 \u00b7 mixed \u00b7 0 without a number \u00b7 12 negative (first at t=13)",
+            "pointer": "first sign change at t=13 (the first period whose sign differs from the period before it)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ],
+        [
+          {
+            "step": 1,
+            "expr": "(premium) - (claims)"
+          },
+          {
+            "step": 2,
+            "expr": "(([455, 37.9025, 37.8883, \u2025, 37.5622])) - (([0, 28.0798, 28.0693, \u2025, 30.3389]))  (25 periods)",
+            "values": {
+              "premium": "[455, 37.9025, 37.8883, \u2025, 37.5622] (25 periods)",
+              "claims": "[0, 28.0798, 28.0693, \u2025, 30.3389] (25 periods)"
+            }
+          },
+          {
+            "step": 3,
+            "expr": "[455, 9.82267, 9.81899, \u2025, 7.22333]  (25 periods)",
+            "result": 455.0,
+            "shape": "25 periods \u00b7 first 455 \u00b7 last 7.22333 \u00b7 \u2193 \u00b7 0 without a number \u00b7 0 negative",
+            "pointer": "largest single-period move at t=1 (more than half of all the period-to-period movement in this run, a reading taken only over 3 moves or more)",
+            "comment": "``result`` is period 0 of 25."
+          }
+        ]
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "age",
+      "target": "attained_age@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "month@1",
+      "target": "attained_age@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "attained_age@1",
+      "target": "qx_annual@1",
+      "relationship": "INDIRECT"
+    },
+    {
+      "source": "qx_annual@1",
+      "target": "qx_monthly@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "qx_monthly@1",
+      "target": "in_force@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "in_force@1",
+      "target": "in_force_prev@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "in_force_prev@1",
+      "target": "deaths@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "in_force@1",
+      "target": "deaths@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "deaths@1",
+      "target": "claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "month@1",
+      "target": "premium@1",
+      "relationship": "INDIRECT"
+    },
+    {
+      "source": "annual_premium",
+      "target": "premium@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "in_force@1",
+      "target": "premium@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "premium@1",
+      "target": "net_cf@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "claims@1",
+      "target": "net_cf@1",
+      "relationship": "DIRECT"
+    }
+  ],
+  "assumptions": [
+    {
+      "kind": "table",
+      "name": "frozen_mortality",
+      "fingerprint": "sha256:896ddabc777f2cb82618fb435d29605b072ecf681c321625439fa4bde404a3ad",
+      "payload": {
+        "dimensions": [
+          "age"
+        ],
+        "value": "qx",
+        "columns": [
+          {
+            "name": "age",
+            "dtype": "f64"
+          },
+          {
+            "name": "qx",
+            "dtype": "f64"
+          }
+        ],
+        "rows": [
+          [
+            30.0,
+            0.0008
+          ],
+          [
+            31.0,
+            0.000872
+          ],
+          [
+            32.0,
+            0.0009504800000000002
+          ],
+          [
+            33.0,
+            0.0010360232000000001
+          ],
+          [
+            34.0,
+            0.0011292652880000005
+          ],
+          [
+            35.0,
+            0.0012308991639200005
+          ],
+          [
+            36.0,
+            0.0013416800886728005
+          ],
+          [
+            37.0,
+            0.0014624312966533526
+          ],
+          [
+            38.0,
+            0.0015940501133521548
+          ],
+          [
+            39.0,
+            0.0017375146235538489
+          ],
+          [
+            40.0,
+            0.0018938909396736955
+          ],
+          [
+            41.0,
+            0.002064341124244328
+          ],
+          [
+            42.0,
+            0.002250131825426318
+          ],
+          [
+            43.0,
+            0.0024526436897146864
+          ],
+          [
+            44.0,
+            0.0026733816217890086
+          ],
+          [
+            45.0,
+            0.0029139859677500195
+          ],
+          [
+            46.0,
+            0.0031762447048475214
+          ],
+          [
+            47.0,
+            0.0034621067282837987
+          ],
+          [
+            48.0,
+            0.003773696333829341
+          ],
+          [
+            49.0,
+            0.004113329003873982
+          ],
+          [
+            50.0,
+            0.00448352861422264
+          ],
+          [
+            51.0,
+            0.004887046189502678
+          ],
+          [
+            52.0,
+            0.0053268803465579195
+          ],
+          [
+            53.0,
+            0.005806299577748133
+          ],
+          [
+            54.0,
+            0.006328866539745465
+          ],
+          [
+            55.0,
+            0.0068984645283225576
+          ],
+          [
+            56.0,
+            0.007519326335871588
+          ],
+          [
+            57.0,
+            0.008196065706100032
+          ],
+          [
+            58.0,
+            0.008933711619649036
+          ],
+          [
+            59.0,
+            0.00973774566541745
+          ],
+          [
+            60.0,
+            0.010614142775305022
+          ]
+        ]
+      },
+      "source_file": "assumptions/frozen_mortality.parquet",
+      "shaped_by": []
+    }
+  ],
+  "holes": [],
+  "boundaries": [],
+  "sources": [
+    {
+      "path": "frozen_projection.py",
+      "fingerprint": "sha256:c4dd78700ed420ec4dea057cca25af3a9ba71f81bb7ee3f8a3c99d17abf526ac",
+      "payload": {
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n# ruff: noqa: INP001\n\n\"\"\"Monthly expected claims and premiums over two years, from a mortality file.\"\"\"\n\nimport datetime\nfrom pathlib import Path\n\nfrom gaspatchio import ActuarialFrame, when\nfrom gaspatchio.assumptions import Table\n\nHERE = Path(__file__).resolve().parent\n\nMORTALITY = Table(\n    name=\"frozen_mortality\",\n    source=HERE / \"assumptions\" / \"frozen_mortality.parquet\",\n    dimensions={\"age\": \"age\"},\n    value=\"qx\",\n)\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Project each policy's survivors, claims and premiums month by month.\"\"\"\n    af = af.projection.set(\n        start_date=datetime.date(2025, 1, 31), n_periods=24, frequency=\"monthly\"\n    )\n    af.attained_age = af.age + af.month // 12\n    af.qx_annual = MORTALITY.lookup(age=af.attained_age)\n    af.qx_monthly = 1 - (1 - af.qx_annual) ** (1 / 12)\n    af.in_force = af.qx_monthly.projection.cumulative_survival(\n        rate_timing=\"beginning_of_period\"\n    )\n    af.in_force_prev = af.in_force.projection.previous_period(fill_value=1.0)\n    af.deaths = af.in_force_prev - af.in_force\n    af.claims = af.sum_assured * af.deaths\n    af.premium = (\n        when(af.month == 0)\n        .then(af.annual_premium)\n        .otherwise(af.annual_premium / 12 * af.in_force)\n    )\n    af.net_cf = af.premium - af.claims\n    return af\n"
+      }
+    }
+  ],
+  "enrichment": {
+    "policy_id": "P-001",
+    "aggregation": null,
+    "periods": null,
+    "filter": null
+  },
+  "policies": [
+    {
+      "policy_id": "P-001",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 0 of 3 in book.parquet, selected by ':10'"
+    },
+    {
+      "policy_id": "P-002",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 1 of 3 in book.parquet, selected by ':10'"
+    },
+    {
+      "policy_id": "P-003",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 2 of 3 in book.parquet, selected by ':10'"
+    }
+  ],
+  "facets": {},
+  "document_digest": "sha256:538e8a2de6a557c399333f1c412a9755c94a2421b243868a1ca69d5d6300fa13"
+}

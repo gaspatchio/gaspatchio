@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 from gaspatchio.scenarios._memory import (
     DEFAULTS,
@@ -21,6 +21,7 @@ from gaspatchio.scenarios._memory import (
     memory_budget,
     read_cgroup_limit,
     read_cgroup_usage,
+    stated_limit,
 )
 
 
@@ -132,6 +133,57 @@ def test_effective_limit_uses_cgroup_headroom(tmp_path: Path) -> None:
     assert eff == 1_610_612_736 - 536_870_912
 
 
+def test_reclaimable_file_cache_is_headroom_not_use_v2(tmp_path: Path) -> None:
+    """Inactive file cache counts as headroom: the kernel reclaims it before a kill.
+
+    memory.current counts the page cache of every file the cgroup read or
+    wrote. In a long-lived scope -- a grading job, a container that copied
+    its data in -- that cache fills it, and counted as use it left a 16 GB
+    scope with no headroom: the run was refused as if one policy did not fit.
+    Usage is the working set, memory.current less memory.stat's inactive_file.
+    """
+    _write(
+        tmp_path,
+        {
+            "scope/memory.max": str(16 * 1024**3),
+            "scope/memory.current": str(16 * 1024**3 - 50 * 1024**2),
+            "scope/memory.stat": (
+                "anon 104857600\nfile 16000000000\nactive_file 1000000\n"
+                f"inactive_file {15 * 1024**3}\n"
+            ),
+        },
+    )
+    eff = effective_limit(
+        host_available=_HOST,
+        host_physical=_HOST,
+        root=tmp_path,
+        proc_cgroup_text="0::/scope\n",
+    )
+    assert eff == 15 * 1024**3 + 50 * 1024**2
+
+
+def test_reclaimable_file_cache_is_headroom_not_use_v1(tmp_path: Path) -> None:
+    """Under cgroup v1 the same figure is memory.stat's total_inactive_file."""
+    _write(
+        tmp_path,
+        {
+            "memory/pod/memory.limit_in_bytes": str(8 * 1024**3),
+            "memory/pod/memory.usage_in_bytes": str(7 * 1024**3),
+            "memory/pod/memory.stat": (
+                f"cache 6000000000\ninactive_file 1\n"
+                f"total_inactive_file {6 * 1024**3}\n"
+            ),
+        },
+    )
+    eff = effective_limit(
+        host_available=_HOST,
+        host_physical=_HOST,
+        root=tmp_path,
+        proc_cgroup_text="4:memory:/pod\n",
+    )
+    assert eff == 7 * 1024**3
+
+
 def test_effective_limit_unlimited_falls_back_to_host(tmp_path: Path) -> None:
     """An unlimited cgroup ('max') returns host_available unchanged."""
     _write(tmp_path, {"mypod/memory.max": "max\n"})
@@ -239,3 +291,95 @@ def test_sizing_defaults_has_ladder_and_safety_margin():
     # ladder is ascending and starts at 1 (the always-feasible-to-probe floor batch)
     assert DEFAULTS.ladder[0] == 1
     assert list(DEFAULTS.ladder) == sorted(DEFAULTS.ladder)
+
+
+_GIB = 1024**3
+
+
+def test_a_stated_limit_caps_the_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stated limit is the cap the run lives under, where nothing else says so.
+
+    Inside a jail that hides the cgroup, the sizer sees the host's memory and
+    sizes batches the cap kills. GASPATCHIO_MEMORY_LIMIT states the cap.
+    """
+    monkeypatch.setenv("GASPATCHIO_MEMORY_LIMIT", "4G")
+    _write(tmp_path, {"mypod/memory.max": "max\n"})
+    b = memory_budget(
+        0.5,
+        host_available=64 * _GIB,
+        host_physical=64 * _GIB,
+        base_rss_bytes=1 * _GIB,
+        root=tmp_path,
+        proc_cgroup_text="0::/mypod\n",
+    )
+    assert b == int(0.5 * 3 * _GIB)
+
+
+def test_a_tighter_cgroup_wins_over_a_stated_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stated limit never raises the budget above what the machine can give."""
+    monkeypatch.setenv("GASPATCHIO_MEMORY_LIMIT", "64G")
+    _write(tmp_path, {"mypod/memory.max": str(2 * _GIB), "mypod/memory.current": "0"})
+    b = memory_budget(
+        0.5,
+        host_available=64 * _GIB,
+        host_physical=128 * _GIB,
+        base_rss_bytes=0,
+        root=tmp_path,
+        proc_cgroup_text="0::/mypod\n",
+    )
+    assert b == 1 * _GIB
+
+
+@pytest.mark.parametrize(
+    ("text", "limit"),
+    [
+        ("16G", 16 * _GIB),
+        ("16g", 16 * _GIB),
+        ("16GiB", 16 * _GIB),
+        ("512M", 512 * 1024**2),
+        ("1.5G", int(1.5 * _GIB)),
+        ("2T", 2 * 1024**4),
+        ("64K", 64 * 1024),
+        ("17179869184", 16 * _GIB),
+    ],
+)
+def test_a_stated_limit_is_read_as_systemd_reads_memory_max(
+    text: str, limit: int
+) -> None:
+    assert stated_limit(text) == limit
+
+
+@pytest.mark.parametrize("text", ["16GB", "16 gigs", "0", "-1G", "G", ""])
+def test_a_limit_with_no_one_meaning_is_refused(text: str) -> None:
+    # "16GB" could be 16e9 or 16 GiB; the refusal names the spelling that is meant.
+    with pytest.raises(ValueError, match="16G"):
+        stated_limit(text)
+
+
+def test_no_stated_limit_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GASPATCHIO_MEMORY_LIMIT", raising=False)
+    assert stated_limit() is None
+
+
+@pytest.mark.parametrize("text", ["", "  "])
+def test_a_variable_set_to_nothing_states_no_limit(
+    monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    # A CI template that sets every variable it knows, empty where unused,
+    # must not stop every run that sizes batches.
+    monkeypatch.setenv("GASPATCHIO_MEMORY_LIMIT", text)
+    assert stated_limit() is None
+
+
+def test_a_stated_limit_too_small_for_one_policy_is_named_in_the_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from gaspatchio.scenarios._auto_batch import size_to_budget
+
+    monkeypatch.setenv("GASPATCHIO_MEMORY_LIMIT", "16")
+    with pytest.raises(IrreducibleCellError, match="GASPATCHIO_MEMORY_LIMIT=16"):
+        size_to_budget(1_000, 10)

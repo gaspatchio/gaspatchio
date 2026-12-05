@@ -6,6 +6,7 @@
 # ABOUTME: Validates command groups and LLM guidance text.
 """Tests for gspio --help output."""
 
+import pytest
 from typer.testing import CliRunner
 
 from gaspatchio.cli import app
@@ -68,3 +69,94 @@ class TestMainHelp:
         assert "gspio" in result.output
         # Should have examples section
         assert "example" in result.output.lower()
+
+
+class TestViewerExtraNamed:
+    """The --html help names the extra it needs, brackets and all."""
+
+    @pytest.mark.parametrize(
+        "command",
+        [("audit", "export"), ("audit", "diff")],
+        ids=["audit export", "audit diff"],
+    )
+    def test_html_help_names_the_viewer_extra(self, command: tuple[str, ...]):
+        """``gaspatchio[viewer]`` survives rich markup in the help text.
+
+        Rich reads ``[viewer]`` as a style tag, and the unescaped help printed
+        "needs the gaspatchio extra" -- an install line that installs nothing
+        the page needs. Whitespace and the panel's borders are dropped before
+        the search, so a narrow terminal folding the name cannot hide it.
+        """
+        result = runner.invoke(app, [*command, "--help"], env={"COLUMNS": "200"})
+        assert result.exit_code == 0
+        flattened = "".join(result.output.replace("\u2502", "").split())
+        assert "needsthegaspatchio[viewer]extra" in flattened, result.output
+
+
+class TestAuditPanel:
+    """The commands that read or write an audit file are listed together."""
+
+    _AUDIT = ("export", "validate", "diff", "sheet", "compare", "verify", "run")
+    _QUESTIONS = (
+        "precedents",
+        "dependents",
+        "trace",
+        "affected",
+        "unused",
+        "holes",
+        "tiers",
+    )
+
+    def _panels(self, *argv: str) -> dict[str, list[str]]:
+        result = runner.invoke(app, [*argv, "--help"], env={"COLUMNS": "200"})
+        assert result.exit_code == 0
+        panels: dict[str, list[str]] = {}
+        current: str | None = None
+        for line in result.output.splitlines():
+            if line.startswith("╭─ "):
+                current = line.split("─ ", 1)[1].split(" ─", 1)[0]
+                panels[current] = []
+            elif line.startswith("╰"):
+                current = None
+            elif current is not None:
+                words = line.strip("│ ").split()
+                if words:
+                    panels[current].append(words[0])
+        return panels
+
+    def test_the_audit_commands_sit_under_one_panel(self):
+        """The export sat under Model Execution, the rest under Data Inspection.
+
+        Now every command that writes, reads, checks or runs an audit file is
+        a subcommand of the one ``audit`` group, which sits alone under the
+        Audit panel; ``run`` and ``grade`` are Model Execution. Inside the group, one
+        panel holds them all, ``audit run`` among them.
+        """
+        panels = self._panels()
+        assert panels["Audit"] == ["audit"]
+        assert panels["Model Execution"] == ["run", "grade"]
+        assert panels["Data Inspection"] == ["describe"]
+        group = self._panels("audit")
+        listed = {name for names in group.values() for name in names}
+        assert set(self._AUDIT) <= listed
+        assert "Model Execution" not in group, group
+        assert "run" in group["Audit"], group
+        assert set(self._QUESTIONS) <= listed
+
+    @pytest.mark.parametrize(
+        "command",
+        [("run",), ("audit", "export"), ("audit", "run")],
+        ids=["run", "audit export", "audit run"],
+    )
+    def test_the_policy_id_help_names_the_columns_it_looks_for(
+        self, command: tuple[str, ...]
+    ):
+        """'auto-detected if omitted' named nothing a reader could check."""
+        result = runner.invoke(app, [*command, "--help"], env={"COLUMNS": "200"})
+        assert result.exit_code == 0
+        flattened = " ".join(result.output.replace("│", " ").split())
+        assert "auto-detected" not in flattened
+        assert (
+            "policy_id, policy_number, policy number, policyid, pol_id, point_id "
+            "or id, the first the book carries, in any case"
+        ) in flattened

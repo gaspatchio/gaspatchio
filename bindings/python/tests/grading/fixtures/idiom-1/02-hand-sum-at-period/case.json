@@ -1,0 +1,210 @@
+{
+ "about": "a sum of the next six periods' values, added up by hand with at_period in a loop.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "x_ahead": [
+     2700.0,
+     2500.0,
+     2200.0,
+     1800.0,
+     1300.0,
+     700.0,
+     0.0
+    ]
+   },
+   {
+    "policy_id": 102,
+    "x_ahead": [
+     6750.0,
+     6250.0,
+     5500.0,
+     4500.0,
+     3250.0,
+     1750.0,
+     0.0
+    ]
+   },
+   {
+    "policy_id": 103,
+    "x_ahead": [
+     4050.0,
+     3750.0,
+     3300.0,
+     2700.0,
+     1950.0,
+     1050.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "x_ahead",
+    0,
+    2700.0
+   ],
+   [
+    "101",
+    "x_ahead",
+    1,
+    2500.0
+   ],
+   [
+    "101",
+    "x_ahead",
+    2,
+    2200.0
+   ],
+   [
+    "101",
+    "x_ahead",
+    3,
+    1800.0
+   ],
+   [
+    "101",
+    "x_ahead",
+    4,
+    1300.0
+   ],
+   [
+    "101",
+    "x_ahead",
+    5,
+    700.0
+   ],
+   [
+    "101",
+    "x_ahead",
+    6,
+    0.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    0,
+    6750.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    1,
+    6250.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    2,
+    5500.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    3,
+    4500.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    4,
+    3250.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    5,
+    1750.0
+   ],
+   [
+    "102",
+    "x_ahead",
+    6,
+    0.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    0,
+    4050.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    1,
+    3750.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    2,
+    3300.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    3,
+    2700.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    4,
+    1950.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    5,
+    1050.0
+   ],
+   [
+    "103",
+    "x_ahead",
+    6,
+    0.0
+   ]
+  ]
+ }
+}

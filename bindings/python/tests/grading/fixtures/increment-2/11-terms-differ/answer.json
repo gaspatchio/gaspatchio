@@ -1,0 +1,84 @@
+{
+ "about": "Policies of 6, 12 and 9 periods. The total at each period is over the policies that reach it. The model is right.",
+ "design_row": "a total over policies of different term lengths",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "on book totals only, no policy compared",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N6",
+  "N7",
+  "N8"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on book totals only, no policy compared",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 0,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 0,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 12
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": true,
+  "totals": {
+   "compared": 12,
+   "match": 12,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "values_over": [],
+   "sums_over": []
+  }
+ }
+}

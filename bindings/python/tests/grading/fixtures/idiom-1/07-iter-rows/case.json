@@ -1,0 +1,78 @@
+{
+ "about": "a loop over the rows of a rate table with iter_rows, to set a load by smoker status.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "load": 0.0
+   },
+   {
+    "policy_id": 102,
+    "load": 0.25
+   },
+   {
+    "policy_id": 103,
+    "load": 0.0
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "load",
+    null,
+    0.0
+   ],
+   [
+    "102",
+    "load",
+    null,
+    0.25
+   ],
+   [
+    "103",
+    "load",
+    null,
+    0.0
+   ]
+  ]
+ }
+}

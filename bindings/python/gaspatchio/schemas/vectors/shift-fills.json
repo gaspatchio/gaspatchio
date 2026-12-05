@@ -1,0 +1,918 @@
+{
+  "schema": "gaspatchio-operation-vectors/v0-preview.1",
+  "artifact_schema": "gaspatchio-graph/v0-preview.2",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "family": "A shift filled with a column or with a run of its own",
+  "cases": [
+    {
+      "id": "shift-column-fill-previous_period",
+      "covers": [
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "f64",
+          "values": [
+            0.5,
+            0.25
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.previous_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.5,
+            1.0,
+            2.0,
+            4.0
+          ],
+          [
+            0.25,
+            16.0,
+            32.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-column-fill-next_period",
+      "covers": [
+        "projection.next_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "f64",
+          "values": [
+            0.5,
+            0.25
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.next_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            2.0,
+            4.0,
+            8.0,
+            0.5
+          ],
+          [
+            32.0,
+            64.0,
+            0.25
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-column-fill-at_period-two-back",
+      "covers": [
+        "projection.at_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "f64",
+          "values": [
+            0.5,
+            0.25
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.at_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {
+          "relative_period": -2
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.5,
+            0.5,
+            1.0,
+            2.0
+          ],
+          [
+            0.25,
+            0.25,
+            16.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-expression-fill-previous_period",
+      "covers": [
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "f64",
+          "values": [
+            0.5,
+            0.25
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.previous_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "fill"
+            },
+            "right": {
+              "op": "lit",
+              "value": 2.0
+            }
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          [
+            0.5,
+            16.0,
+            32.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-previous_period",
+      "covers": [
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.previous_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            10.0,
+            1.0,
+            2.0,
+            4.0
+          ],
+          [
+            50.0,
+            16.0,
+            32.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-next_period",
+      "covers": [
+        "projection.next_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.next_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            2.0,
+            4.0,
+            8.0,
+            40.0
+          ],
+          [
+            32.0,
+            64.0,
+            70.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-at_period-two-back",
+      "covers": [
+        "projection.at_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.at_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {
+          "relative_period": -2
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            10.0,
+            20.0,
+            1.0,
+            2.0
+          ],
+          [
+            50.0,
+            60.0,
+            16.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-at_period-past-the-run",
+      "covers": [
+        "projection.at_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.at_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {
+          "relative_period": 5
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            10.0,
+            20.0,
+            30.0,
+            40.0
+          ],
+          [
+            50.0,
+            60.0,
+            70.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-at_period-no-distance",
+      "covers": [
+        "projection.at_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.at_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {
+          "relative_period": 0
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            1.0,
+            2.0,
+            4.0,
+            8.0
+          ],
+          [
+            16.0,
+            32.0,
+            64.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-previous_period-empty-run",
+      "covers": [
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0
+            ],
+            []
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.previous_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            10.0,
+            1.0
+          ],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "shift-period-fill-previous_period-short",
+      "covers": [
+        "projection.previous_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.previous_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "refusal": "period-count-mismatch",
+      "case_kind": "portable-domain-refusal",
+      "producer_message": "length"
+    },
+    {
+      "id": "shift-period-fill-next_period-long",
+      "covers": [
+        "projection.next_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0,
+              70.0,
+              80.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.next_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "refusal": "period-count-mismatch",
+      "case_kind": "portable-domain-refusal",
+      "producer_message": "length"
+    },
+    {
+      "id": "shift-period-fill-at_period-no-distance-short",
+      "covers": [
+        "projection.at_period"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              4.0,
+              8.0
+            ],
+            [
+              16.0,
+              32.0,
+              64.0
+            ]
+          ]
+        },
+        "fill": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              50.0,
+              60.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.at_period",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "fill"
+          }
+        ],
+        "attrs": {
+          "relative_period": 0
+        }
+      },
+      "producer_check": true,
+      "refusal": "period-count-mismatch",
+      "case_kind": "portable-domain-refusal",
+      "producer_message": "length"
+    }
+  ]
+}

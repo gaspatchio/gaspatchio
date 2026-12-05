@@ -20,7 +20,31 @@ records per-size:
 
 `run_comparison_benchmarks.py` runs gaspatchio against `lifelib` on the
 same model-point sets so the two engines can be compared at matched
-scale.
+scale. A speed comparison is only one when both engines do the same work,
+so the run holds to five rules (rc4, after the rc3 baseline found the
+larger sizes comparing unequal work):
+
+- **Every policy to the end of its term, in both engines.** gaspatchio is
+  given a horizon covering the file's longest term and lifelib's own monthly
+  fund returns (the tutorial ships 180 months; lifelib generates 1,800).
+- **Generated policies above eight.** Every larger size runs on
+  `generate_model_points.py --for-comparison`'s files, whose policies are all
+  inside their term at the valuation date and inside the mortality table.
+  The other series keep their own generated files, unchanged, so their work
+  does not move.
+- **Agreement in the same run.** At each size the nine present values of
+  every policy are compared (`comparison_agreement.py`), at the tolerance the
+  Level 4 tutorial reconciles to: 0.0001 percent of the lifelib value. The
+  job exits 1, after writing its results, when any size does not agree.
+- **Peak process memory.** Each engine at each size runs in a process of its
+  own (`comparison_one.py`) and reports its peak resident memory, which
+  counts native buffers as well as Python's allocations.
+- **Medians.** Each size runs `--repeats` times (default 3), the engines
+  alternating, and the medians are published, with every run kept in
+  `comparison-results.json`.
+
+lifelib and modelx are pinned exactly in the `benchmark` dependency group,
+so the published series says which lifelib it timed.
 
 The lifelib reference (modelx project + assumption tables + model-point
 CSVs) lives in the sibling **gaspatchio-benchmarks** repository. The

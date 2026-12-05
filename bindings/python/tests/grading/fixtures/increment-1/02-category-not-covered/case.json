@@ -1,0 +1,243 @@
+{
+ "about": "Smokers' claims are 50% high in the model. The table holds the two non-smokers only.",
+ "design_row": "the wrong assumption for a category the given policy does not belong to",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "claims": [
+     40.0,
+     43.2,
+     46.66,
+     50.39,
+     54.42,
+     58.77,
+     63.47,
+     68.55,
+     74.04,
+     79.96,
+     86.36,
+     93.27
+    ]
+   },
+   {
+    "policy_id": 102,
+    "claims": [
+     225.0,
+     243.0,
+     262.44,
+     283.44,
+     306.11,
+     330.6,
+     357.05,
+     385.61,
+     416.46,
+     449.78,
+     485.76,
+     524.62
+    ]
+   },
+   {
+    "policy_id": 103,
+    "claims": [
+     60.0,
+     64.8,
+     69.98,
+     75.58,
+     81.63,
+     88.16,
+     95.21,
+     102.83,
+     111.06,
+     119.94,
+     129.54,
+     139.9
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "claims",
+    0,
+    40.0
+   ],
+   [
+    "101",
+    "claims",
+    1,
+    43.2
+   ],
+   [
+    "101",
+    "claims",
+    2,
+    46.66
+   ],
+   [
+    "101",
+    "claims",
+    3,
+    50.39
+   ],
+   [
+    "101",
+    "claims",
+    4,
+    54.42
+   ],
+   [
+    "101",
+    "claims",
+    5,
+    58.77
+   ],
+   [
+    "101",
+    "claims",
+    6,
+    63.47
+   ],
+   [
+    "101",
+    "claims",
+    7,
+    68.55
+   ],
+   [
+    "101",
+    "claims",
+    8,
+    74.04
+   ],
+   [
+    "101",
+    "claims",
+    9,
+    79.96
+   ],
+   [
+    "101",
+    "claims",
+    10,
+    86.36
+   ],
+   [
+    "101",
+    "claims",
+    11,
+    93.27
+   ],
+   [
+    "103",
+    "claims",
+    0,
+    60.0
+   ],
+   [
+    "103",
+    "claims",
+    1,
+    64.8
+   ],
+   [
+    "103",
+    "claims",
+    2,
+    69.98
+   ],
+   [
+    "103",
+    "claims",
+    3,
+    75.58
+   ],
+   [
+    "103",
+    "claims",
+    4,
+    81.63
+   ],
+   [
+    "103",
+    "claims",
+    5,
+    88.16
+   ],
+   [
+    "103",
+    "claims",
+    6,
+    95.21
+   ],
+   [
+    "103",
+    "claims",
+    7,
+    102.83
+   ],
+   [
+    "103",
+    "claims",
+    8,
+    111.06
+   ],
+   [
+    "103",
+    "claims",
+    9,
+    119.94
+   ],
+   [
+    "103",
+    "claims",
+    10,
+    129.54
+   ],
+   [
+    "103",
+    "claims",
+    11,
+    139.9
+   ]
+  ]
+ }
+}

@@ -1,0 +1,148 @@
+{
+ "about": "Policy 101 moves 100 a period, policy 102 minus 100 and 103 nothing; the source's book total is zero. The model's 102 is 0.002 short, so its total is 0.002. The total is a stated line of zeros, held to rounding: 0.002 is over 1e-6 of the compared policies' scale (100), which is 0.0001, so it is over tolerance. Policy 101's and 103's own rows match.",
+ "design_row": "a total that is zero, measured against the scale of the compared policies' own rows",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "transfer": [
+     100.0,
+     100.0,
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "policy_id": 102,
+    "transfer": [
+     -99.998,
+     -99.998,
+     -99.998,
+     -99.998
+    ]
+   },
+   {
+    "policy_id": 103,
+    "transfer": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "transfer",
+    0,
+    100.0
+   ],
+   [
+    "101",
+    "transfer",
+    1,
+    100.0
+   ],
+   [
+    "101",
+    "transfer",
+    2,
+    100.0
+   ],
+   [
+    "101",
+    "transfer",
+    3,
+    100.0
+   ],
+   [
+    "103",
+    "transfer",
+    0,
+    0.0
+   ],
+   [
+    "103",
+    "transfer",
+    1,
+    0.0
+   ],
+   [
+    "103",
+    "transfer",
+    2,
+    0.0
+   ],
+   [
+    "103",
+    "transfer",
+    3,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    0,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    1,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    2,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    3,
+    0.0
+   ]
+  ],
+  "totals_policies": 3
+ }
+}

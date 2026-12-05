@@ -180,7 +180,7 @@ chart.save(f"reconciliation/plots/timeseries_mean_{variable}.png")
 | **Step change at period N** | Something triggers at that specific time | Rate schedule change, policy anniversary, assumption update, leap year, year boundary |
 | **Oscillating (12-month cycle)** | Monthly vs annual timing mismatch | Check annualization, monthly rate derivation, YEARFRAC |
 | **Flat then sudden divergence** | A boundary condition triggers | Max age, maturity, end-of-guarantee period, CSO boundary |
-| **Convergence over time** | Error self-corrects | Initialization offset that washes out (may be acceptable) |
+| **Convergence over time** | Error self-corrects | Initialization offset that washes out (still a mismatch wherever it is over 1%) |
 | **All policies drift the same way** | Global systematic error | Discount rate, survival probability, or shared timing convention |
 | **Some policies drift, others don't** | Cohort-specific time-dependent error | Cross-reference with Cohort Analysis by the drifting policies |
 

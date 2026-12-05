@@ -1,0 +1,78 @@
+{
+ "about": "a hand-built column accessor whose method composes expressions only. No finding: the accessor rule was dropped, and nothing in it is opaque. Same numbers as 01.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "fee": 3.6
+   },
+   {
+    "policy_id": 102,
+    "fee": 12.4
+   },
+   {
+    "policy_id": 103,
+    "fee": 4.0
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "fee",
+    null,
+    3.6
+   ],
+   [
+    "102",
+    "fee",
+    null,
+    12.4
+   ],
+   [
+    "103",
+    "fee",
+    null,
+    4.0
+   ]
+  ]
+ }
+}

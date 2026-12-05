@@ -1,0 +1,25 @@
+{
+ "about": "The model raises. A table is given.",
+ "design_row": "a model that does not run",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [],
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "model_ran": false
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "about": "The model raises. The table holds book totals only.",
+ "design_row": "a model that does not run, with a table of totals",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": false,
+  "rows": []
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    null,
+    "claims",
+    0,
+    250.0
+   ],
+   [
+    null,
+    "claims",
+    1,
+    270.0
+   ],
+   [
+    null,
+    "claims",
+    2,
+    291.6
+   ],
+   [
+    null,
+    "claims",
+    3,
+    314.93
+   ],
+   [
+    null,
+    "claims",
+    4,
+    340.12
+   ],
+   [
+    null,
+    "claims",
+    5,
+    367.33
+   ],
+   [
+    null,
+    "claims",
+    6,
+    396.71
+   ],
+   [
+    null,
+    "claims",
+    7,
+    428.45
+   ],
+   [
+    null,
+    "claims",
+    8,
+    462.74
+   ],
+   [
+    null,
+    "claims",
+    9,
+    499.75
+   ],
+   [
+    null,
+    "claims",
+    10,
+    539.74
+   ],
+   [
+    null,
+    "claims",
+    11,
+    582.92
+   ]
+  ],
+  "totals_policies": 3
+ }
+}

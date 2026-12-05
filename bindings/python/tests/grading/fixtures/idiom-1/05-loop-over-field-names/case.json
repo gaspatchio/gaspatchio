@@ -1,0 +1,120 @@
+{
+ "about": "a loop over three field names, not over data. No finding.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "a_x": 65.0,
+    "b_x": 130.0,
+    "c_x": 195.0
+   },
+   {
+    "policy_id": 102,
+    "a_x": 155.0,
+    "b_x": 310.0,
+    "c_x": 465.0
+   },
+   {
+    "policy_id": 103,
+    "a_x": 75.0,
+    "b_x": 150.0,
+    "c_x": 225.0
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "a_x",
+    null,
+    65.0
+   ],
+   [
+    "102",
+    "a_x",
+    null,
+    155.0
+   ],
+   [
+    "103",
+    "a_x",
+    null,
+    75.0
+   ],
+   [
+    "101",
+    "b_x",
+    null,
+    130.0
+   ],
+   [
+    "102",
+    "b_x",
+    null,
+    310.0
+   ],
+   [
+    "103",
+    "b_x",
+    null,
+    150.0
+   ],
+   [
+    "101",
+    "c_x",
+    null,
+    195.0
+   ],
+   [
+    "102",
+    "c_x",
+    null,
+    465.0
+   ],
+   [
+    "103",
+    "c_x",
+    null,
+    225.0
+   ]
+  ]
+ }
+}

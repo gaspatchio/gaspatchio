@@ -1,0 +1,97 @@
+{
+  "aggregator_identity": {
+    "claims": {
+      "by": [
+        "scenario_id"
+      ],
+      "inner": {
+        "column": "claims",
+        "kind": "Sum",
+        "within": "sum"
+      },
+      "kind": "_Partitioned"
+    }
+  },
+  "aggregator_outputs": {
+    "claims": [
+      {
+        "claims": 1048.147767114297,
+        "scenario_id": "BASE"
+      },
+      {
+        "claims": 1257.7773205371564,
+        "scenario_id": "MORT_UP"
+      }
+    ]
+  },
+  "bases": {
+    "frozen_plan_mortality": {
+      "fingerprint": "sha256:2f3831f5ebe51016b5d79430563faa56ca783efc2657dfdc1a0d367e66331130",
+      "source_file": "assumptions/frozen_plan_mortality.parquet"
+    }
+  },
+  "graph_fingerprint": null,
+  "graph_fingerprint_by_scenario": {
+    "BASE": "sha256:d65568e3e4e960d2e15a2ac7665e7ef51f8808cb00c4011361157c5ec41ebe65",
+    "MORT_UP": "sha256:ea1a30c93443801a8d83d3bb0e0a3873df925c357f5f6206485d3e470565a7f8"
+  },
+  "input_data_fingerprint": {
+    "model_points": "sha256:6befb71ddd034667cdbcd0a4ccc4352cb6e4fd9c88190e1b751c8223766f6427"
+  },
+  "plan_canonical_form": {
+    "aggregations": {
+      "claims": {
+        "by": [
+          "scenario_id"
+        ],
+        "inner": {
+          "column": "claims",
+          "kind": "Sum",
+          "within": "sum"
+        },
+        "kind": "_Partitioned"
+      }
+    },
+    "base_tables": {},
+    "kind": "ScenarioRun",
+    "master_seed": null,
+    "shocks": {
+      "BASE": [],
+      "MORT_UP": [
+        {
+          "column": null,
+          "factor": 1.2,
+          "kind": "MultiplicativeShock",
+          "table": "frozen_plan_mortality"
+        }
+      ]
+    }
+  },
+  "run_metadata": {
+    "batch_size": 1,
+    "batch_size_resolution": "auto_search",
+    "core_version": "1.0.0",
+    "ddsketch_version": "3.0.1",
+    "extension_sha256": "sha256:35bfe91cc3ea62894614ee0594d4d83b907b9c23d36c9a3ff6b52bf0624730fd",
+    "extension_version": "1.0.0",
+    "master_seed": null,
+    "n_scenarios": 2,
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "polars_version": "1.42.1",
+    "python_version": "3.13.0",
+    "selection_engine": "streaming",
+    "selection_probed": [
+      {
+        "batch": 1,
+        "engine": "streaming",
+        "fits": true,
+        "peak_mb": 0.15234375,
+        "per_sc_s": 0.0007915740134194493
+      }
+    ],
+    "selection_reason": "fastest_fitting",
+    "wall_time_s": 0.013091147993691266
+  },
+  "schema_version": "2.1",
+  "source_sha": "sha256:d60e251d792638d5a359fc3de6c285e298e0b8f6403eb2d17e9e3fe192b93137"
+}

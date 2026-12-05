@@ -1,0 +1,81 @@
+{
+ "about": "the sweep of 01 in a module the entry file imports: the finding is in recursion.py, not model.py.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "expected": "expected.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "on 3 of 3 policies",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N6",
+  "N7"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "idiom": [
+  {
+   "code": "I-loop",
+   "file": "recursion.py",
+   "line": 6,
+   "count": 1
+  }
+ ],
+ "idiom_note": "I-loop is a placeholder for the finding's code. Idiom findings are counted beside the first line and never turn it to NO.",
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 21,
+   "match": 21,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "av"
+   ],
+   "produced": [
+    "av"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

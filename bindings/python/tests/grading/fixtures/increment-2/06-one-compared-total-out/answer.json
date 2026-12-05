@@ -1,0 +1,172 @@
+{
+ "about": "The table holds policy 101's rows and the book's totals. Policy 103, not compared one by one, has claims 10% high, so the book's claims are 2.4% high at the start.",
+ "design_row": "a book total out because an uncompared policy is wrong: what the totals are for",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "1 of 3 policies",
+  "on 1 of 3 policies",
+  "within 1%",
+  "50.0%"
+ ],
+ "report_has": [],
+ "finding": "N8",
+ "required": [
+  "N8"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4"
+ ],
+ "also": [
+  "N6",
+  "N7",
+  "N9"
+ ],
+ "names": [],
+ "counts": {
+  "N6": 1,
+  "N7": [
+   {
+    "column": "smoker",
+    "count": 1
+   },
+   {
+    "column": "issue_age",
+    "count": 1
+   },
+   {
+    "column": "sum_assured",
+    "count": 1
+   },
+   {
+    "column": "term_years",
+    "count": 1
+   }
+  ],
+  "N8": 12,
+  "N9": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 1 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "50.0%",
+  "deciding": "N8",
+  "deciding_count": 12
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N6",
+   "N7",
+   "N8",
+   "N9"
+  ],
+  "match_share": 0.5,
+  "policies": {
+   "compared": 1,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 12,
+   "match": 12,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 12
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims"
+   ],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": [
+   "smoker",
+   "issue_age",
+   "sum_assured",
+   "term_years"
+  ],
+  "on_book_totals_only": false,
+  "totals": {
+   "compared": 12,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 12,
+   "of_which_missing": 0,
+   "values_over": [
+    [
+     "claims",
+     0
+    ],
+    [
+     "claims",
+     1
+    ],
+    [
+     "claims",
+     2
+    ],
+    [
+     "claims",
+     3
+    ],
+    [
+     "claims",
+     4
+    ],
+    [
+     "claims",
+     5
+    ],
+    [
+     "claims",
+     6
+    ],
+    [
+     "claims",
+     7
+    ],
+    [
+     "claims",
+     8
+    ],
+    [
+     "claims",
+     9
+    ],
+    [
+     "claims",
+     10
+    ],
+    [
+     "claims",
+     11
+    ]
+   ],
+   "sums_over": [
+    "claims"
+   ]
+  }
+ }
+}

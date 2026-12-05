@@ -78,6 +78,7 @@ walkthrough.
 | Guide | Concept | Key API |
 |---|---|---|
 | `patterns/rollforward-patterns/` | Stateful per-period rollforward (fund growth, GMDB ratchet, lapse stop) | `af.projection.rollforward(...)`, `compile_rollforward` |
+| `patterns/disability-income/` | Disability income on a state graph: select termination, waiting period, both reserves, reconciled cell by cell to an independent numpy triangle | `StateGraph`, `g.held_reserve`, `g.grid` |
 | `patterns/aggregate-at-scale/` | Memory-bounded portfolio runs — batched aggregation **==** full | `run_aggregated`, `run_to_parquet`, `AggregatedResult`, `SpillResult` |
 | `patterns/period-aggregators/` | Per-period term structures (CTE / quantile regulatory risk measures) | `PeriodSum`, `PeriodMean`, `PeriodCTE`, `PeriodQuantile` |
 | `patterns/curves-and-scheduling/` | Term-structure discounting + day-count / schedule conventions | `Curve`, `Schedule`, `ActualActualISDA`, `OneTwelfth` |
@@ -102,22 +103,22 @@ uv run python tutorial/level-3-mini-va/base/model.py
 **Single policy** -- run one policy through the CLI and see every computed variable. This is the primary debugging tool.
 
 ```bash
-uv run gspio run-single-policy tutorial/level-3-mini-va/steps/01-from-files/model.py \
-    tutorial/level-3-mini-va/steps/01-from-files/data/model_points.parquet 1
+uv run gspio run tutorial/level-3-mini-va/steps/01-from-files/model.py \
+    tutorial/level-3-mini-va/steps/01-from-files/data/model_points.parquet --policies 1
 ```
 
-Add `--output-file /tmp/result.parquet` to save the output for further analysis.
+Add `-o /tmp/result.parquet` to save the output for further analysis.
 
 **All policies** -- run the full model point set.
 
 ```bash
-uv run gspio run-model tutorial/level-3-mini-va/steps/01-from-files/model.py \
+uv run gspio run tutorial/level-3-mini-va/steps/01-from-files/model.py \
     tutorial/level-3-mini-va/steps/01-from-files/data/model_points.parquet
 ```
 
 The base model uses inline data, so it only needs the first form. Steps 01 onward load data from files and can use all three forms.
 
-**The contract with the CLI forms:** `run-model` and `run-single-policy` build the frame from your model-points file and call `main()` with only those columns — the `if __name__ == "__main__":` block never runs. A column attached in that block exists only for the standalone form, so everything `main()` needs must either be in the model-points file or be created inside `main()` itself.
+**The contract with the CLI forms:** `gspio run`, with or without `--policies`, builds the frame from your model-points file and calls `main()` with only those columns — the `if __name__ == "__main__":` block never runs. A column attached in that block exists only for the standalone form, so everything `main()` needs must either be in the model-points file or be created inside `main()` itself.
 
 ## On-ramps
 
@@ -206,6 +207,7 @@ tutorial/
 │   └── stress/                  <- feature_variants + perf_scaling probes
 └── patterns/                   <- concept guides (each asserts against a closed form)
     ├── rollforward-patterns/   <- stateful per-period rollforward
+    ├── disability-income/      <- StateGraph DI model reconciled to a triangle
     ├── aggregate-at-scale/     <- run_aggregated / run_to_parquet / batching
     ├── period-aggregators/     <- Period* term-structure risk measures
     └── curves-and-scheduling/  <- Curve + Schedule + day-counts

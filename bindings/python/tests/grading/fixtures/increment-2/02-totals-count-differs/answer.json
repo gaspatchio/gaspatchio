@@ -1,0 +1,33 @@
+{
+ "about": "The table says its totals cover 5 policies. The policy data holds 3.",
+ "design_row": "book totals that cover a different number of policies than the policy data holds",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 5
+ },
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [
+  "5",
+  "3"
+ ],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "the totals cover a different number of policies than the policy data holds",
+   "names": [
+    5,
+    3
+   ]
+  }
+ }
+}

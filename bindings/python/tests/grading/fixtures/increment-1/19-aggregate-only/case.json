@@ -1,0 +1,189 @@
+{
+ "about": "Policy 101's net cashflow is 0.9% high in every period, within tolerance. Policy 102's is the other sign and right. Summed, 510 is expected and 519 is given.",
+ "design_row": "added for the grade; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "net_cashflow": [
+     1009.0,
+     1009.0,
+     1009.0,
+     1009.0,
+     1009.0,
+     1009.0
+    ]
+   },
+   {
+    "policy_id": 102,
+    "net_cashflow": [
+     -990.0,
+     -990.0,
+     -990.0,
+     -990.0,
+     -990.0,
+     -990.0
+    ]
+   },
+   {
+    "policy_id": 103,
+    "net_cashflow": [
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0,
+     500.0
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "net_cashflow",
+    0,
+    1000.0
+   ],
+   [
+    "101",
+    "net_cashflow",
+    1,
+    1000.0
+   ],
+   [
+    "101",
+    "net_cashflow",
+    2,
+    1000.0
+   ],
+   [
+    "101",
+    "net_cashflow",
+    3,
+    1000.0
+   ],
+   [
+    "101",
+    "net_cashflow",
+    4,
+    1000.0
+   ],
+   [
+    "101",
+    "net_cashflow",
+    5,
+    1000.0
+   ],
+   [
+    "102",
+    "net_cashflow",
+    0,
+    -990.0
+   ],
+   [
+    "102",
+    "net_cashflow",
+    1,
+    -990.0
+   ],
+   [
+    "102",
+    "net_cashflow",
+    2,
+    -990.0
+   ],
+   [
+    "102",
+    "net_cashflow",
+    3,
+    -990.0
+   ],
+   [
+    "102",
+    "net_cashflow",
+    4,
+    -990.0
+   ],
+   [
+    "102",
+    "net_cashflow",
+    5,
+    -990.0
+   ],
+   [
+    "103",
+    "net_cashflow",
+    0,
+    500.0
+   ],
+   [
+    "103",
+    "net_cashflow",
+    1,
+    500.0
+   ],
+   [
+    "103",
+    "net_cashflow",
+    2,
+    500.0
+   ],
+   [
+    "103",
+    "net_cashflow",
+    3,
+    500.0
+   ],
+   [
+    "103",
+    "net_cashflow",
+    4,
+    500.0
+   ],
+   [
+    "103",
+    "net_cashflow",
+    5,
+    500.0
+   ]
+  ]
+ }
+}

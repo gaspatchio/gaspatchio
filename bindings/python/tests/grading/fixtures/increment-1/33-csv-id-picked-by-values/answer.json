@@ -1,0 +1,69 @@
+{
+ "about": "A csv table, and policy data in which policy_id and issue_age are both different on every row. Only policy_id holds the table's policies.",
+ "design_row": "\"The expected table\", proposed 2026-11-19: the id is the column whose values are the table's",
+ "expected": "expected.csv",
+ "writer": null,
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "3 policies compared, source count not stated",
+  "on 3 policies compared, source count not stated",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on 3 policies compared, source count not stated",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 3,
+   "in_source": null,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 39,
+   "match": 39,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims",
+    "pv_premium"
+   ],
+   "produced": [
+    "claims",
+    "pv_premium"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

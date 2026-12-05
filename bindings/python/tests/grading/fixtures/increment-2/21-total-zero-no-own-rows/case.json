@@ -1,0 +1,100 @@
+{
+ "about": "The same total, zero, and no policy's own rows: the model's total must be exactly zero, and is 0.002.",
+ "design_row": "a total that is zero, with no scale from policies' own rows",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "transfer": [
+     100.0,
+     100.0,
+     100.0,
+     100.0
+    ]
+   },
+   {
+    "policy_id": 102,
+    "transfer": [
+     -99.998,
+     -99.998,
+     -99.998,
+     -99.998
+    ]
+   },
+   {
+    "policy_id": 103,
+    "transfer": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    null,
+    "transfer",
+    0,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    1,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    2,
+    0.0
+   ],
+   [
+    null,
+    "transfer",
+    3,
+    0.0
+   ]
+  ],
+  "totals_policies": 3
+ }
+}

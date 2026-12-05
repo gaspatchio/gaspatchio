@@ -7,10 +7,13 @@
 """HTTP client for Gaspatchio knowledge API."""
 
 import os
+import re
 import typing
 
 import httpx
 from loguru import logger
+
+from gaspatchio._version import package_version
 
 from .models import (
     DocsAnswerResponse,
@@ -34,6 +37,90 @@ class APIConnectionError(Exception):
         """Store the message and the HTTP status, if a response arrived."""
         super().__init__(message)
         self.status_code = status_code
+
+
+def knowledge_filters(
+    *,
+    tags: list[str] | None,
+    jurisdiction: str | None,
+    doc_type: str | None,
+) -> dict[str, str | list[str]]:
+    """Spell knowledge filters the way the index stores them: in lower case.
+
+    The index keeps every tag, jurisdiction and document type in lower case
+    and matches them exactly, so ``IFRS17`` matched nothing where ``ifrs17``
+    matched. Case carries no meaning in these values; their spelling does,
+    and that is left exactly as given.
+
+    Returns:
+        The filters given, lower-cased, keyed as the request payload names
+        them. A filter not given is left out.
+
+    """
+    filters: dict[str, str | list[str]] = {}
+    if tags is not None:
+        filters["tags"] = [tag.lower() for tag in tags]
+    if jurisdiction is not None:
+        filters["jurisdiction"] = jurisdiction.lower()
+    if doc_type is not None:
+        filters["doc_type"] = doc_type.lower()
+    return filters
+
+
+# The shape of a version the docs index can be asked for. Anything else -- an
+# uninstalled checkout's "unknown", a local build tag with a space -- is left
+# out of the request, and the server answers with its newest release's docs.
+_DOCS_VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+
+
+def _docs_payload(
+    query: str,
+    limit: int,
+    search_type: str,
+    content_type: list[str] | None,
+    version: str | None,
+) -> dict[str, typing.Any]:
+    """Build the request body a docs search and a docs answer share.
+
+    ``content_type`` is sent only when given, and the docs version only when
+    ``docs_version`` names one.
+    """
+    payload: dict[str, typing.Any] = {
+        "query": query,
+        "limit": limit,
+        "search_type": search_type,
+    }
+    if content_type is not None:
+        payload["content_type"] = content_type
+    if (wanted := docs_version(version)) is not None:
+        payload["version"] = wanted
+    return payload
+
+
+def docs_version(version: str | None = None) -> str | None:
+    """Return the gaspatchio version whose docs a request asks for.
+
+    ``version`` when given, else the installed gaspatchio's version, so an
+    install is answered with the docs for the API it has. ``None`` when that
+    is not a version the docs index could hold.
+
+    Args:
+        version: A version to ask for instead of the installed one.
+
+    Returns:
+        The version to send, or ``None`` to send none.
+
+    Examples:
+        >>> docs_version("0.9.0")
+        '0.9.0'
+        >>> docs_version("unknown") is None
+        True
+
+    """
+    wanted = version if version is not None else package_version()
+    if wanted == "unknown" or not _DOCS_VERSION.match(wanted):
+        return None
+    return wanted
 
 
 class KnowledgeAPIClient:
@@ -69,16 +156,17 @@ class KnowledgeAPIClient:
     def _raise_connection_error(self, e: httpx.ConnectError) -> typing.NoReturn:
         """Raise connection error with formatted message."""
         msg = (
-            f"API unavailable: Could not connect to {self.base_url}. "
-            "Please check your network connection or try again later."
+            f"API unavailable: Could not connect to {self.base_url}. The query was "
+            "not at fault: check the network, then run the same command again."
         )
         raise APIConnectionError(msg) from e
 
     def _raise_timeout_error(self, e: httpx.TimeoutException) -> typing.NoReturn:
         """Raise timeout error with formatted message."""
         msg = (
-            f"API unavailable: Request to {self.base_url} timed out. "
-            "Please try again later."
+            f"API unavailable: Request to {self.base_url} timed out after "
+            f"{self.timeout:g} s. The query was not at fault: run the same command "
+            "again."
         )
         raise APIConnectionError(msg) from e
 
@@ -112,7 +200,7 @@ class KnowledgeAPIClient:
         self,
         endpoint: str,
         payload: dict[str, typing.Any],
-    ) -> dict[str, typing.Any]:
+    ) -> object:
         """Make a POST request to the API.
 
         Args:
@@ -120,7 +208,8 @@ class KnowledgeAPIClient:
             payload: Request payload.
 
         Returns:
-            Parsed JSON response.
+            Parsed JSON response, whatever its shape: each caller validates it
+            against the response model it expects.
 
         Raises:
             APIConnectionError: If the API is unavailable or returns an error.
@@ -148,6 +237,7 @@ class KnowledgeAPIClient:
         limit: int = 10,
         search_type: str = "hybrid",
         content_type: list[str] | None = None,
+        version: str | None = None,
     ) -> DocsSearchResponse:
         """Search Gaspatchio framework documentation.
 
@@ -156,6 +246,9 @@ class KnowledgeAPIClient:
             limit: Maximum number of results to return.
             search_type: Search method - "hybrid", "semantic", or "keyword".
             content_type: Filter by content types (e.g., ["code", "docstring"]).
+            version: Gaspatchio version whose docs to search; the installed
+                version by default. The response's ``version`` says which
+                docs were searched, and ``version_note`` why when they differ.
 
         Returns:
             DocsSearchResponse with search results.
@@ -164,14 +257,7 @@ class KnowledgeAPIClient:
             APIConnectionError: If the API is unavailable.
 
         """
-        payload: dict[str, typing.Any] = {
-            "query": query,
-            "limit": limit,
-            "search_type": search_type,
-        }
-        if content_type is not None:
-            payload["content_type"] = content_type
-
+        payload = _docs_payload(query, limit, search_type, content_type, version)
         data = self._post("/api/v1/docs/search", payload)
         return DocsSearchResponse.model_validate(data)
 
@@ -182,6 +268,7 @@ class KnowledgeAPIClient:
         limit: int = 5,
         search_type: str = "hybrid",
         content_type: list[str] | None = None,
+        version: str | None = None,
     ) -> DocsAnswerResponse:
         """Get a generated answer from Gaspatchio documentation.
 
@@ -190,6 +277,8 @@ class KnowledgeAPIClient:
             limit: Number of sources to use for generation.
             search_type: Search method - "hybrid", "semantic", or "keyword".
             content_type: Filter by content types (e.g., ["code", "docstring"]).
+            version: Gaspatchio version whose docs to draw on, as for
+                ``search_docs``.
 
         Returns:
             DocsAnswerResponse with generated answer and sources.
@@ -198,14 +287,7 @@ class KnowledgeAPIClient:
             APIConnectionError: If the API is unavailable.
 
         """
-        payload: dict[str, typing.Any] = {
-            "query": query,
-            "limit": limit,
-            "search_type": search_type,
-        }
-        if content_type is not None:
-            payload["content_type"] = content_type
-
+        payload = _docs_payload(query, limit, search_type, content_type, version)
         data = self._post("/api/v1/docs/answer", payload)
         return DocsAnswerResponse.model_validate(data)
 
@@ -228,9 +310,12 @@ class KnowledgeAPIClient:
             search_type: Search method - "hybrid", "semantic", or "keyword".
             retrieval_mode: How to retrieve results - "summaries", "chunks",
                 or "hierarchical".
-            tags: Filter by tags (e.g., ["IFRS17", "reserving"]).
-            jurisdiction: Filter by jurisdiction (e.g., "US", "EU").
-            doc_type: Filter by document type.
+            tags: Filter by tags (e.g., ["ifrs17", "reserve"]); a result
+                carrying any one of them matches. Sent in lower case.
+            jurisdiction: Filter by jurisdiction (e.g., "us", "eu"). Sent in
+                lower case.
+            doc_type: Filter by document type (e.g., "standard"). Sent in
+                lower case.
 
         Returns:
             KnowledgeSearchResponse with search results.
@@ -244,13 +329,10 @@ class KnowledgeAPIClient:
             "limit": limit,
             "search_type": search_type,
             "retrieval_mode": retrieval_mode,
+            **knowledge_filters(
+                tags=tags, jurisdiction=jurisdiction, doc_type=doc_type
+            ),
         }
-        if tags is not None:
-            payload["tags"] = tags
-        if jurisdiction is not None:
-            payload["jurisdiction"] = jurisdiction
-        if doc_type is not None:
-            payload["doc_type"] = doc_type
 
         data = self._post("/api/v1/knowledge/search", payload)
         return KnowledgeSearchResponse.model_validate(data)
@@ -274,9 +356,9 @@ class KnowledgeAPIClient:
             search_type: Search method - "hybrid", "semantic", or "keyword".
             retrieval_mode: How to retrieve results - "summaries", "chunks",
                 or "hierarchical".
-            tags: Filter by tags (e.g., ["IFRS17", "reserving"]).
-            jurisdiction: Filter by jurisdiction (e.g., "US", "EU").
-            doc_type: Filter by document type.
+            tags: Filter by tags, as for ``search_knowledge``.
+            jurisdiction: Filter by jurisdiction, as for ``search_knowledge``.
+            doc_type: Filter by document type, as for ``search_knowledge``.
 
         Returns:
             KnowledgeAnswerResponse with generated answer and sources.
@@ -290,13 +372,10 @@ class KnowledgeAPIClient:
             "limit": limit,
             "search_type": search_type,
             "retrieval_mode": retrieval_mode,
+            **knowledge_filters(
+                tags=tags, jurisdiction=jurisdiction, doc_type=doc_type
+            ),
         }
-        if tags is not None:
-            payload["tags"] = tags
-        if jurisdiction is not None:
-            payload["jurisdiction"] = jurisdiction
-        if doc_type is not None:
-            payload["doc_type"] = doc_type
 
         data = self._post("/api/v1/knowledge/answer", payload)
         return KnowledgeAnswerResponse.model_validate(data)

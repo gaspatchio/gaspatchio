@@ -33,16 +33,16 @@ def grade_numeric(artifact: str, case: dict, workdir: Path) -> OracleResult:
     uv = shutil.which("uv") or "uv"
     try:
         proc = subprocess.run(  # noqa: S603
-            [uv, "run", "gspio", "run-model", str(workdir / "model.py"),
-             str(workdir / case["fixture_data"]), "--output-file", str(out),
+            [uv, "run", "gspio", "run", str(workdir / "model.py"),
+             str(workdir / case["fixture_data"]), "--output", str(out),
              "--mode", "debug"],
             cwd=_BINDINGS, capture_output=True, text=True,
             timeout=_TIMEOUT, check=False,
         )
     except subprocess.TimeoutExpired:
-        return OracleResult(0.0, f"run-model timed out after {_TIMEOUT}s")
+        return OracleResult(0.0, f"gspio run timed out after {_TIMEOUT}s")
     if proc.returncode != 0 or not out.exists():
-        return OracleResult(0.0, f"run-model failed: {proc.stderr.strip()[-300:]}")
+        return OracleResult(0.0, f"gspio run failed: {proc.stderr.strip()[-300:]}")
     got = pl.read_parquet(out)
     ref = pl.read_parquet(workdir / case["reference"])
     tol = float(case.get("tolerance", 1e-6))

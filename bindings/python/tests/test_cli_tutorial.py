@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# ABOUTME: Tests for gspio tutorial list/init/verify.
+# ABOUTME: Tests for gspio tutorial list/init/check.
 # ABOUTME: Covers sequential levels and the patterns/ collections (gh#94).
 """Tests for the gspio tutorial subcommands."""
 
@@ -38,7 +38,7 @@ class TestTutorialInit:
     def test_init_level_copies_base(self, tmp_path: Path):
         """A level init copies the level's base/ contents."""
         dest = tmp_path / "level-one"
-        result = runner.invoke(tutorial_app, ["init", "level-1", "--dest", str(dest)])
+        result = runner.invoke(tutorial_app, ["init", "level-1", "--output", str(dest)])
         assert result.exit_code == 0
         assert (dest / "model.py").exists()
 
@@ -46,7 +46,7 @@ class TestTutorialInit:
         """A pattern init resolves the bare collection name (gh#94)."""
         dest = tmp_path / "rf-patterns"
         result = runner.invoke(
-            tutorial_app, ["init", "rollforward-patterns", "--dest", str(dest)]
+            tutorial_app, ["init", "rollforward-patterns", "--output", str(dest)]
         )
         assert result.exit_code == 0
         assert (dest / "01_single_state_fund.py").exists()
@@ -59,7 +59,7 @@ class TestTutorialInit:
         dest = tmp_path / "rf-patterns-full"
         result = runner.invoke(
             tutorial_app,
-            ["init", "patterns/rollforward-patterns", "--dest", str(dest)],
+            ["init", "patterns/rollforward-patterns", "--output", str(dest)],
         )
         assert result.exit_code == 0
         assert (dest / "01_single_state_fund.py").exists()
@@ -71,15 +71,15 @@ class TestTutorialInit:
         assert "rollforward-patterns" in result.output
 
 
-class TestTutorialVerify:
-    """Tests for `gspio tutorial verify`."""
+class TestTutorialCheck:
+    """Tests for `gspio tutorial check`."""
 
-    def test_verify_pattern_runs_all_scripts(self):
-        """Verifying a pattern collection runs its numbered scripts (gh#94).
+    def test_check_pattern_runs_all_scripts(self):
+        """Checking a pattern collection runs its numbered scripts (gh#94).
 
         The scripts assert internally against closed-form expectations, so a
         clean exit is a real verification, not just a smoke run.
         """
-        result = runner.invoke(tutorial_app, ["verify", "rollforward-patterns"])
+        result = runner.invoke(tutorial_app, ["check", "rollforward-patterns"])
         assert result.exit_code == 0
         assert "PASS" in result.output

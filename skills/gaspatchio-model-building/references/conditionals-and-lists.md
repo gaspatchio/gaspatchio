@@ -44,6 +44,26 @@ af.pols_if = af.survival_prob * af.policy_count * (af.duration_mth_t < af.maturi
 
 The two forms produce identical results.
 
+### Stored conditions combine with `&`, `|`, `~`
+
+A condition stored as a column (it is held as 1.0/0.0) combines with `&`, `|` and `~` like the
+comparison it came from; a column holding anything other than exactly 0.0 or 1.0 — a
+probability, a null — is refused as a condition.
+
+```python
+af.old = af.age > 60
+af.long = af.term >= 10
+af.both = af.old & af.long
+af.either = af.old | af.long
+af.young = ~af.old
+af.pay = when(af.both).then(af.benefit).otherwise(0.0)
+```
+
+The refusal comes when the frame is collected, not at the line: `Column 'half' is used as a
+condition but holds a value that is neither 0.0 nor 1.0.` A probability is not a condition on
+its own — compare it and use the comparison, `when(af.half > 0.5)`; as an operand of `&`, `|`
+or `~` the comparison goes in brackets, `(af.half == 1.0) & af.old`.
+
 ---
 
 ## String-valued conditionals and broadcasting
@@ -80,23 +100,20 @@ af.freq_pp = af.frequency.projection.broadcast_to_periods(like=af.premiums)
 
 ## Year-Varying Rate Pattern
 
-When a rate changes by year (e.g., inflation schedule), use vectorized masks:
+When a rate changes by year (e.g., inflation schedule), chain `when/then`:
 
 ```python
 def _year_rate(af_year, rates: tuple):
     """Build a year-varying column without loops or map_elements."""
     n = len(rates)
     if all(r == rates[0] for r in rates):
-        return af_year * 0 + rates[0]  # flat — scalar broadcast
+        return rates[0]  # flat — a scalar broadcasts against any list it meets
 
-    result = af_year * 0.0
-    for i in range(n - 1):
-        mask = when(af_year == i + 1).then(1.0).otherwise(0.0)
-        result = result + mask * rates[i]
     # Last rate applies to all subsequent years
-    last_mask = when(af_year >= n).then(1.0).otherwise(0.0)
-    result = result + last_mask * rates[n - 1]
-    return result
+    rate = when(af_year >= n).then(rates[n - 1])
+    for i in range(n - 1):
+        rate = rate.when(af_year == i + 1).then(rates[i])
+    return rate.otherwise(0.0)
 ```
 
 Note: this `for` loop builds an expression tree — it does NOT iterate over data rows. The loop runs once at build time, not per policy.
@@ -124,9 +141,9 @@ af.pv_claims = (af.claims * af.discount_factors).list.sum()
 af.survival = af.mort_rate.projection.cumulative_survival()
 
 # Cumulative sum
-af.running_total = af.cashflow.list.cumsum()
+af.running_total = af.cashflow.cum_sum()
 
-# Cumulative product (raw Polars, available on ExpressionProxy)
+# Cumulative product along each policy's periods
 af.compound_factor = af.growth_rate.cum_prod()
 ```
 
@@ -135,13 +152,13 @@ af.compound_factor = af.growth_rate.cum_prod()
 For values that depend on their own prior state — account values, fund balances, cumulative gains:
 
 ```python
-# Linear recurrence: state[t] = state[t-1] * multiply[t] + add[t]
+# Linear recurrence: state[t] = state[t-1] * multiplier[t] + addend[t]
 # Example: account value with growth and deposits
 af.shifted_growth = af.growth_factor.projection.previous_period(fill_value=1.0)
 af.account_value = af.shifted_growth.projection.accumulate(
     initial=af.opening_balance,
-    multiply=af.shifted_growth,
-    add=af.deposits,
+    multiplier=af.shifted_growth,
+    addend=af.deposits,
 )
 ```
 
@@ -180,3 +197,9 @@ result = df.with_columns(
     pl.col("full_list").list.head(pl.col("n")).alias("sliced")
 )
 ```
+
+---
+
+## Polars free functions, MAX and MIN
+
+**The duck-typing stops at gaspatchio's boundary.** Polars *free functions* do not know the proxy: `pl.max_horizontal(af["a"], af["b"])` raises `cannot create expression literal for value of type ColumnProxy` (gh#102), and the rest of the `*_horizontal` family fails the same way. For Excel's `MAX`/`MIN` against fixed bounds — the clamp — write `.clip()`: `af["age_key"].clip(AGE_MIN, AGE_MAX)`, or `.clip(lower_bound=…)` / `.clip(upper_bound=…)` one-sided. For an element-wise max/min of two *columns*, write the conditional: `when(af.a > af.b).then(af.a).otherwise(af.b)` — it broadcasts on list columns, where the polars horizontal functions would not. **Null contract:** this is not Excel's blank-ignoring `MAX`. A null comparison takes the `otherwise` branch (scalar: `MAX(7, null)` → null, where Excel returns 7), and on list columns a null in *either* operand nulls that element. If an operand can be null, `fill_null()` it first to state explicitly what a blank means.

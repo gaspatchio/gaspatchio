@@ -1,0 +1,96 @@
+{
+ "about": "the base's files, unchanged. The test moves fee_rates.parquet out of every folder the grade is given after both runs and before audit verify, so the table the record names cannot be found.",
+ "design_row": "an assumption table moved where the command cannot find it, with `--audit`",
+ "expected": "expected.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "audit": true,
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO"
+ ],
+ "report_has": [
+  "fee_rates"
+ ],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N5",
+  "N6",
+  "N7"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "idiom": [],
+ "audit_status": "failed",
+ "audit_findings": [
+  {
+   "check": 2,
+   "code": null,
+   "name": null,
+   "outcome": "could not be checked",
+   "names": [
+    "fee_rates"
+   ],
+   "check_name": "the record names these files",
+   "decides": true
+  }
+ ],
+ "audit_also": [
+  {
+   "check": 3,
+   "check_name": "every number has a source"
+  }
+ ],
+ "audit_note": "The numbers reconcile in every case, so any NO is the audit's. audit_findings are the checks the design's row names, each deciding the first line; code is the grade's (A3 for check 3). audit_also lists checks the installed audit commands showed failing too: hold them loosely.",
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 24,
+   "match": 24,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "av",
+    "fee"
+   ],
+   "produced": [
+    "av",
+    "fee"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

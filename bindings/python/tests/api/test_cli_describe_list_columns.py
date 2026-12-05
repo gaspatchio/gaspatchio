@@ -8,7 +8,7 @@ Regression test for #40: describing a parquet containing a ``list<f64>``
 column failed with "Unsupported key type for array storage: List(Float64)"
 because describe treated every file as a candidate assumption table. Reading
 back a run's own output is the documented agent workflow ("always use
-``--output-file``, then read the parquet"), so the failing path was the one
+``-o``, then read the parquet"), so the failing path was the one
 the CLI's own guidance sends people down.
 """
 

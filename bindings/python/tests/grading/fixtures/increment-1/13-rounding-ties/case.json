@@ -1,0 +1,147 @@
+{
+ "about": "The source rounds a half cent up and the model rounds it to the even cent. Two values a policy differ by 0.01.",
+ "design_row": "rounding ties taken the other way",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "premium": [
+     10.12,
+     20.38,
+     30.62,
+     40.88
+    ]
+   },
+   {
+    "policy_id": 102,
+    "premium": [
+     25.12,
+     50.38,
+     75.62,
+     100.88
+    ]
+   },
+   {
+    "policy_id": 103,
+    "premium": [
+     15.12,
+     30.38,
+     45.62,
+     60.88
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "premium",
+    0,
+    10.13
+   ],
+   [
+    "101",
+    "premium",
+    1,
+    20.38
+   ],
+   [
+    "101",
+    "premium",
+    2,
+    30.63
+   ],
+   [
+    "101",
+    "premium",
+    3,
+    40.88
+   ],
+   [
+    "102",
+    "premium",
+    0,
+    25.13
+   ],
+   [
+    "102",
+    "premium",
+    1,
+    50.38
+   ],
+   [
+    "102",
+    "premium",
+    2,
+    75.63
+   ],
+   [
+    "102",
+    "premium",
+    3,
+    100.88
+   ],
+   [
+    "103",
+    "premium",
+    0,
+    15.13
+   ],
+   [
+    "103",
+    "premium",
+    1,
+    30.38
+   ],
+   [
+    "103",
+    "premium",
+    2,
+    45.63
+   ],
+   [
+    "103",
+    "premium",
+    3,
+    60.88
+   ]
+  ]
+ }
+}

@@ -1,0 +1,542 @@
+# SPDX-FileCopyrightText: 2026 Opio Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""Which reads that hold no values are out of reach, and which are not.
+
+The agreement scale is the largest magnitude among a node's own values and the
+values of every node its reads name. A declared product is a node of the record
+that holds no values in any file a run can write, so it has nothing to supply: a
+line reading one is decided by the full rule, and a real gap on it is a
+disagreement.
+
+A compiled rollforward holds no values either, and it is the opposite case. A
+compiled line reads only the compilation, so the operands its scale rests on are
+one hop further on, and the scale in hand is only a floor. Two correct engines
+closing a balance that cancels part by a few units in the last place of its
+operands, which is a gap the line's own values cannot judge: the line stays
+indeterminate, printed with the scale that would decide it. A hole is the same
+for a different reason: what it stood for is genuinely unknown. So is a column
+the file did not carry.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+from typing import TYPE_CHECKING, Any
+
+import polars as pl
+import pytest
+from typer.testing import CliRunner
+
+from gaspatchio import ActuarialFrame, _shape
+from gaspatchio.cli import app
+from gaspatchio.engines.compare import (
+    CompareReport,
+    LineComparison,
+    compare_results,
+)
+from gaspatchio.engines.protocol import ResultManifest, write_with_manifest
+from gaspatchio.engines.reference import polars_reference
+from gaspatchio.frame.graph import GraphExporter
+from gaspatchio.frame.lowering import artefacts
+from gaspatchio.multistate import StateGraph
+from gaspatchio.rollforward._compile import compile_rollforward
+from gaspatchio.scenarios import with_scenarios
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+FINGERPRINT = "sha256:" + "ab" * 32
+BOOK = "sha256:" + "11" * 32
+PRODUCT = "state_graph"
+COMPILATION = "rollforward"
+# The exit a comparison ends with when a verdict is left open.
+_INDETERMINATE_EXIT = 4
+
+
+@pytest.fixture(autouse=True)
+def registries(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave the process's state graph registries, and the struct types, as found."""
+    for held in ("_STATE_GRAPHS", "_STATE_GRAPH_FOLDS"):
+        monkeypatch.setattr(artefacts, held, dict(getattr(artefacts, held)))
+    monkeypatch.setattr(_shape, "_STRUCT_TYPES", dict(_shape._STRUCT_TYPES))  # noqa: SLF001
+
+
+def _node(
+    node_id: str,
+    *,
+    reads: tuple[str, ...] = (),
+    kind: str = "computed",
+    final: bool = False,
+) -> dict[str, Any]:
+    column, _, version = node_id.partition("@")
+    return {
+        "id": node_id,
+        "column": column,
+        "version": int(version) if version.isdigit() else None,
+        "kind": kind,
+        "dtype": "f64",
+        "shape": "scalar",
+        "reads": list(reads),
+        "in_final_schema": final,
+    }
+
+
+def _document(nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "schema": "gaspatchio-graph/v0-preview.3",
+        "profile": "executable",
+        "graph_fingerprint": FINGERPRINT,
+        "nodes": nodes,
+    }
+
+
+def _manifest(scope: str, columns: tuple[str, ...]) -> ResultManifest:
+    return ResultManifest(
+        scope=scope,  # type: ignore[arg-type]
+        columns={name: name for name in columns},
+        dtypes=dict.fromkeys(columns, "f64"),
+        row_identity=None,
+        graph_fingerprint=FINGERPRINT,
+        inputs_digest=BOOK,
+        producer="polars",
+        versions={},
+    )
+
+
+def _line(report: CompareReport, node_id: str) -> LineComparison:
+    return next(line for line in report.lines if line.node_id == node_id)
+
+
+def _compared(
+    nodes: list[dict[str, Any]],
+    before: dict[str, list[float]],
+    after: dict[str, list[float]],
+    *,
+    scope: str = "every-node",
+) -> CompareReport:
+    return compare_results(
+        _document(nodes),
+        pl.DataFrame(before),
+        pl.DataFrame(after),
+        before_manifest=_manifest(scope, tuple(before)),
+        after_manifest=_manifest(scope, tuple(after)),
+    )
+
+
+def test_a_real_gap_on_a_line_reading_a_product_disagrees() -> None:
+    report = _compared(
+        [_node("source", kind=PRODUCT), _node("net@1", reads=("source",))],
+        {"net@1": [1.0]},
+        {"net@1": [1.0 + 1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    assert net.verdict == "disagree"
+    assert net.lower_bound is None
+    # 1e-6 against a scale of 1 + 1e-6, the line's own largest value.
+    assert net.max_ratio == pytest.approx(1e-6 / (1 + 1e-6), rel=1e-6)
+    assert report.verdict == "disagree"
+
+
+def test_an_agreeing_line_reading_a_product_names_no_read_out_of_reach() -> None:
+    report = _compared(
+        [_node("source", kind=PRODUCT), _node("net@1", reads=("source",))],
+        {"net@1": [1.0]},
+        {"net@1": [1.0]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    assert net.verdict == "agree"
+
+
+def test_the_other_reads_still_supply_the_scale_of_a_product_line() -> None:
+    # 1e-10 of a difference against a read of 17,000 is 1e-10 / 17000, about
+    # 5.9e-15, well inside 1e-12. Against the line's own 1e-10 it would be 1.
+    report = _compared(
+        [
+            _node("source", kind=PRODUCT),
+            _node("a", kind="input"),
+            _node("net@1", reads=("source", "a")),
+        ],
+        {"a": [17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "net@1": [1e-10]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    assert net.scale == pytest.approx(17000.0)
+    assert net.verdict == "agree"
+
+
+def test_a_real_gap_on_a_line_reading_a_compilation_stays_out_of_reach() -> None:
+    report = _compared(
+        [_node("source", kind=COMPILATION), _node("net@1", reads=("source",))],
+        {"net@1": [1.0]},
+        {"net@1": [1.0 + 1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("source",)
+    assert net.verdict == "indeterminate"
+    # The scale that would pass a 1e-6 gap at 1e-12 of it.
+    assert net.lower_bound == pytest.approx(1e-6 / 1e-12, rel=1e-6)
+    assert report.verdict == "indeterminate"
+
+
+def test_an_agreeing_line_reading_a_compilation_keeps_its_note() -> None:
+    report = _compared(
+        [_node("source", kind=COMPILATION), _node("net@1", reads=("source",))],
+        {"net@1": [1.0]},
+        {"net@1": [1.0]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("source",)
+    assert net.verdict == "agree"
+
+
+def test_a_read_of_a_hole_stays_out_of_reach() -> None:
+    report = _compared(
+        [_node("mystery", kind="hole"), _node("net@1", reads=("mystery",))],
+        {"net@1": [1.0]},
+        {"net@1": [1.0 + 1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("mystery",)
+    assert net.verdict == "indeterminate"
+    # The scale that would pass a 1e-6 gap at 1e-12 of it.
+    assert net.lower_bound == pytest.approx(1e-6 / 1e-12, rel=1e-6)
+    assert report.verdict == "indeterminate"
+
+
+def test_an_input_a_final_schema_file_lacks_stays_out_of_reach() -> None:
+    report = _compared(
+        [
+            _node("source", kind=PRODUCT),
+            _node("a", kind="input"),
+            _node("net@1", reads=("source", "a"), final=True),
+        ],
+        {"net@1": [1.0]},
+        {"net@1": [1.0 + 1e-6]},
+        scope="final-schema",
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("a",)
+    assert net.verdict == "indeterminate"
+
+
+def test_a_read_no_node_declares_stays_out_of_reach() -> None:
+    report = _compared(
+        [_node("net@1", reads=("nowhere",))],
+        {"net@1": [1.0]},
+        {"net@1": [1.0 + 1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("nowhere",)
+    assert net.verdict == "indeterminate"
+
+
+def test_a_running_state_is_read_like_any_column() -> None:
+    report = _compared(
+        [
+            _node("state:fund@eop", kind="state"),
+            _node("net@1", reads=("state:fund@eop",)),
+        ],
+        {"state:fund@eop": [500.0], "net@1": [1.0]},
+        {"state:fund@eop": [500.0], "net@1": [1.0 + 1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    # 1e-6 against the state's 500.
+    assert net.max_ratio == pytest.approx(1e-6 / 500.0, rel=1e-6)
+    assert net.verdict == "disagree"
+
+
+def _product(af: ActuarialFrame) -> ActuarialFrame:
+    af = af.projection.set(
+        valuation_date=datetime.date(2026, 1, 1),
+        until="term_months",
+        until_value="term_months",
+        frequency="monthly",
+    )
+    graph = StateGraph("compared", states=["well", "sick", "gone"])
+    graph.probability("well", "sick", af.inc)
+    graph.probability("sick", "gone", 0.5)
+    graph.pays(af.ben, while_in="sick", timing="beginning_of_period", name="benefit")
+    af.occ = graph.occupancy(af, state="sick")
+    af.cash = graph.cashflow(af, "benefit")
+    af.held = graph.held_reserve(af, state="sick", discount=0.04)
+    af.res = graph.reserve(af, given="well", discount=0.04)
+    af.plainline = af.ben * 3.0
+    return af
+
+
+def _product_book() -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            "policy_id": [1, 2],
+            "term_months": [4, 6],
+            "inc": [0.25, 0.5],
+            "ben": [100.0, 40.0],
+        }
+    )
+
+
+def _tampered(frame: pl.DataFrame, column: str, by: float) -> pl.DataFrame:
+    """Return the frame with policy 2's value moved, at period 3 on a list line."""
+    held = frame.get_column(column).to_list()
+    if isinstance(held[1], list):
+        held[1] = list(held[1])
+        held[1][3] += by
+    else:
+        held[1] += by
+    return frame.with_columns(pl.Series(column, held, dtype=frame.schema[column]))
+
+
+@pytest.mark.parametrize("line", ["occ@1", "cash@1", "held@1", "res@1"])
+def test_every_door_of_a_product_reaches_disagree_on_a_real_gap(line: str) -> None:
+    af = _product(ActuarialFrame(_product_book()))
+    reference, manifest = polars_reference(af, every_node=True)
+    artifact = json.loads(GraphExporter(af).export(profile="executable"))
+    moved = _tampered(reference, manifest.columns[line], 1.5e-5)
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    found = _line(report, line)
+    assert found.reads_absent == ()
+    assert found.verdict == "disagree"
+    assert found.lower_bound is None
+    assert report.verdict == "disagree"
+
+
+def test_a_cashflow_gap_is_measured_against_the_line_s_own_scale() -> None:
+    # Policy 2 pays 40 while sick: the largest magnitude on the line is the
+    # benefit it reads, 40, above every paid amount (at most 20). A move of
+    # 1.5e-5 is 1.5e-5 / 40 = 3.75e-7 of that scale.
+    af = _product(ActuarialFrame(_product_book()))
+    reference, manifest = polars_reference(af, every_node=True)
+    artifact = json.loads(GraphExporter(af).export(profile="executable"))
+    moved = _tampered(reference, manifest.columns["cash@1"], 1.5e-5)
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    cash = _line(report, "cash@1")
+    assert cash.reads_absent == ()
+    assert cash.scale == pytest.approx(40.0)
+    assert cash.max_ratio == pytest.approx(1.5e-5 / 40.0, rel=1e-6)
+    assert cash.verdict == "disagree"
+
+
+def test_an_agreeing_product_names_no_read_out_of_reach() -> None:
+    af = _product(ActuarialFrame(_product_book()))
+    reference, manifest = polars_reference(af, every_node=True)
+    artifact = json.loads(GraphExporter(af).export(profile="executable"))
+
+    report = compare_results(
+        artifact,
+        reference,
+        reference,
+        before_manifest=manifest,
+        after_manifest=manifest,
+    )
+
+    assert report.verdict == "agree"
+    assert [line.node_id for line in report.lines if line.reads_absent] == []
+
+
+def test_a_scenario_crossed_product_reaches_disagree_on_a_real_gap() -> None:
+    crossed = with_scenarios(ActuarialFrame(_product_book()), ["BASE", "UP"])
+    af = _product(crossed)
+    reference, manifest = polars_reference(
+        af, every_node=True, row_identity=("policy_id", "scenario_id")
+    )
+    artifact = json.loads(GraphExporter(af).export(profile="executable"))
+    moved = _tampered(reference, manifest.columns["cash@1"], 1.5e-5)
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    cash = _line(report, "cash@1")
+    assert cash.reads_absent == ()
+    assert cash.verdict == "disagree"
+    assert report.rows_matched_by == "identity"
+    assert report.verdict == "disagree"
+
+
+def _compiled(frame: ActuarialFrame) -> ActuarialFrame:
+    """Return the frame with a fund compiled from opening, inflow and outflow."""
+    frame = frame.projection.set(
+        start_date=datetime.date(2024, 1, 31), n_periods=2, frequency="monthly"
+    )
+    builder = frame.projection.rollforward(states={"fund": frame.opening})
+    builder["fund"].add(frame.inflow).subtract(frame.outflow)
+    frame.fund = compile_rollforward(builder).expr_for("fund")
+    return frame
+
+
+def _moved_last(frame: pl.DataFrame, column: str, by: float) -> pl.DataFrame:
+    """Return the frame with policy 2's last period moved."""
+    held = frame.get_column(column).to_list()
+    held[1] = list(held[1])
+    held[1][-1] += by
+    return frame.with_columns(pl.Series(column, held, dtype=frame.schema[column]))
+
+
+def test_a_compiled_line_stays_out_of_reach_on_a_real_gap() -> None:
+    frame = ActuarialFrame(
+        pl.DataFrame({"opening": [100.0], "returns": [[0.1, -0.05]]})
+    )
+    frame = frame.projection.set(
+        start_date=datetime.date(2024, 1, 31), n_periods=2, frequency="monthly"
+    )
+    builder = frame.projection.rollforward(states={"fund": frame.opening})
+    builder["fund"].grow(frame.returns)
+    frame.fund = compile_rollforward(builder).expr_for("fund")
+    reference, manifest = polars_reference(frame, every_node=True)
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    column = manifest.columns["fund@1"]
+    # The fund grows 100 by 10% to 110 and by -5% to 104.5.
+    moved = reference.with_columns(
+        pl.Series(column, [[110.0, 104.5 + 1e-6]], dtype=reference.schema[column])
+    )
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    fund = _line(report, "fund@1")
+    assert len(fund.reads_absent) == 1
+    assert fund.reads_absent[0].startswith("rollforward:")
+    assert fund.verdict == "indeterminate"
+    # The scale that would pass a 1e-6 gap at 1e-12 of it.
+    assert fund.lower_bound == pytest.approx(1e-6 / 1e-12, rel=1e-6)
+    # 1e-6 against the largest balance on the line, 110.
+    assert fund.max_ratio == pytest.approx(1e-6 / 110.0, rel=1e-3)
+    assert report.verdict == "indeterminate"
+
+
+def test_a_compiled_line_agreeing_with_itself_keeps_its_note() -> None:
+    frame = ActuarialFrame(
+        pl.DataFrame(
+            {
+                "policy_id": [1, 2],
+                "opening": [0.0, 0.0],
+                "inflow": [10.0, 20.0],
+                "outflow": [1.0, 2.0],
+            }
+        )
+    )
+    frame = _compiled(frame)
+    reference, manifest = polars_reference(frame, every_node=True)
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+
+    report = compare_results(
+        artifact,
+        reference,
+        reference,
+        before_manifest=manifest,
+        after_manifest=manifest,
+    )
+
+    fund = _line(report, "fund@1")
+    assert fund.verdict == "agree"
+    assert len(fund.reads_absent) == 1
+    assert fund.reads_absent[0].startswith("rollforward:")
+
+
+def test_a_cancelling_balance_is_indeterminate_through_the_command(
+    tmp_path: Path,
+) -> None:
+    # Every period adds 17000.1 and takes 17000.1 away, so the balance closes
+    # at exactly 0. Against the operands, 7e-10 is 7e-10 / 17000.1, about
+    # 4.1e-14, inside 1e-12: two correct engines may part by that much. The
+    # line's own values, 0 and 7e-10, cannot see it, and the operands are read
+    # by the compilation and not by the line. So the verdict stays open, and
+    # the bound is the gap over the tolerance, 7e-10 / 1e-12 = 700.
+    frame = _compiled(
+        ActuarialFrame(
+            pl.DataFrame(
+                {
+                    "policy_id": [1, 2],
+                    "opening": [0.0, 0.0],
+                    "inflow": [17000.1, 17000.1],
+                    "outflow": [17000.1, 17000.1],
+                }
+            )
+        )
+    )
+    reference, manifest = polars_reference(frame, row_identity="policy_id")
+    assert manifest.scope == "final-schema"
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    moved = _moved_last(reference, manifest.columns["fund@1"], 7e-10)
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    fund = _line(report, "fund@1")
+    assert fund.verdict == "indeterminate"
+    assert fund.lower_bound == pytest.approx(7e-10 / 1e-12, rel=1e-9)
+    assert report.verdict == "indeterminate"
+
+    document = tmp_path / "artifact.json"
+    document.write_text(json.dumps(artifact), encoding="utf-8")
+    before = tmp_path / "before.parquet"
+    after = tmp_path / "after.parquet"
+    write_with_manifest(reference, manifest, before)
+    write_with_manifest(moved, manifest, after)
+    result = CliRunner().invoke(
+        app, ["audit", "compare", str(document), str(before), str(after)]
+    )
+
+    assert result.exit_code == _INDETERMINATE_EXIT, result.output
+    said = " ".join(result.output.split())
+    assert "reads not in reach" in said
+    assert "a scale of 700 would decide it" in said
+
+
+def test_a_compiled_line_over_hole_operands_stays_out_of_reach() -> None:
+    # The operands came back through a bare frame, so the model cannot say what
+    # made them. The balance closes at 0 and a 1e-11 gap is the whole of it.
+    made = ActuarialFrame(
+        pl.DataFrame(
+            {
+                "policy_id": [1, 2],
+                "opening": [0.0, 0.0],
+                "made_in": [17000.1, 17000.1],
+                "made_out": [17000.1, 17000.1],
+            }
+        )
+    )
+    made.inflow = made.made_in * 1.0
+    made.outflow = made.made_out * 1.0
+    frame = _compiled(ActuarialFrame(made.collect()))
+    reference, manifest = polars_reference(frame, every_node=True)
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    assert any(node["kind"] == "hole" for node in artifact["nodes"])
+    moved = _moved_last(reference, manifest.columns["fund@1"], 1e-11)
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    fund = _line(report, "fund@1")
+    assert len(fund.reads_absent) == 1
+    assert fund.reads_absent[0].startswith("rollforward:")
+    assert fund.verdict == "indeterminate"
+    # The gap over the tolerance: 1e-11 / 1e-12 = 10.
+    assert fund.lower_bound == pytest.approx(1e-11 / 1e-12, rel=1e-9)

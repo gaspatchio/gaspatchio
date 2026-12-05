@@ -50,13 +50,13 @@ uv run gspio knowledge "<concept>" -T <tag>
 Always use `uv run` for Python commands — the system Python does not have gaspatchio or polars installed:
 
 ```bash
-uv run gspio run-model model.py data.parquet              # full run
-uv run gspio run-single-policy model.py data.parquet 123   # single policy (POSITIONAL arg, not --policy-id)
-uv run gspio run-single-policy model.py data.parquet 123 --output-file /tmp/result.parquet  # save for analysis
+uv run gspio run model.py data.parquet                                  # full run
+uv run gspio run model.py data.parquet --policies 123                   # single policy (--policies, not --policy-id)
+uv run gspio run model.py data.parquet --policies 123 -o /tmp/result.parquet  # save for analysis
 uv run python3 -c "import polars as pl; ..."               # inline scripts
 ```
 
-**Agent workflow**: Always use `--output-file` to save model results as parquet. Read the parquet with `gspio describe --json` or inline Polars for validation. Do NOT parse stdout.
+**Agent workflow**: Always use `-o` to save model results as parquet. Read the parquet with `gspio describe --json` or inline Polars for validation. Do NOT parse stdout.
 
 Model directories (e.g., `my-model/`) are NOT Python packages. To import a model file programmatically, use `importlib.util.spec_from_file_location()`.
 
@@ -143,7 +143,7 @@ These are the top mistakes from real model-building sessions. Each links to the 
 | 3 | `proj_year` vs `year` confusion | Stress scenarios silently wrong — mass lapse never fires | [timing-and-dates.md](references/timing-and-dates.md) |
 | 4 | Assuming `af.t` exists | No built-in period counter — must derive it yourself | [model-phases.md](references/model-phases.md) |
 | 5 | `python3` instead of `uv run python3` | `ModuleNotFoundError: No module named 'polars'` | (this file, Environment section) |
-| 6 | `--policy-id` flag | It's a positional arg, not a flag. `--policy-id-column` is a different thing | (this file, Environment section) |
+| 6 | `--policy-id` flag | One policy is `--policies 123`. `--policy-id-column` is a different thing | (this file, Environment section) |
 | 7 | `prospective_value` timing | `end_of_period` = ordinary annuity (Excel type 0), `beginning_of_period` = annuity-due (type 1); BoP is worth more | [timing-and-dates.md](references/timing-and-dates.md) |
 | 8 | `ceil(t/12)` for proj_year | Leap years cause 1-month offset that compounds under stress | [timing-and-dates.md](references/timing-and-dates.md) |
 | 9 | Column name case mismatch | Polars is case-sensitive; always check `df.columns` first | [common-mistakes.md](references/common-mistakes.md) |
@@ -174,7 +174,7 @@ Load these when working in the relevant area:
 ## Validate Incrementally
 
 - Build in **sections**, not entire models at once.
-- After each section: `uv run gspio run-single-policy model.py data.parquet 1 --output-file /tmp/result.parquet` and check output for a single policy.
+- After each section: `uv run gspio run model.py data.parquet --policies 1 -o /tmp/result.parquet` and check output for a single policy.
 - Only move on when the current section is clearly correct.
 - If reconciling, pair with `gaspatchio-reconciliation` and follow its loop strictly.
 

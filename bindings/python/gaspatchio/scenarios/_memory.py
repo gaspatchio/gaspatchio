@@ -17,6 +17,8 @@ RAM, which OOM-kills inside a capped cgroup.
 
 from __future__ import annotations
 
+import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,7 +32,8 @@ class SizingDefaults:
     target_memory_fraction: float = 0.5
     # Streaming-batch search (shape-aware driver) + policy-axis budget sizer:
     ladder: tuple[int, ...] = (1, 4, 16, 64)  # geometric rungs to probe
-    safety_margin: float = 1.3  # inflate measured/predicted peak before the budget comparison
+    # Inflate measured/predicted peak before the budget comparison.
+    safety_margin: float = 1.3
     # Probe-gate inflation for the scenario cross-join under the STREAMING engine:
     # peak is NOT linear-in-batch at high policy counts (Polars #20786) -- a CI cell
     # measured the b=4 rung at ~8.6x the b=1 rung (2.2x above linear extrapolation).
@@ -140,6 +143,32 @@ def read_cgroup_usage(root: Path, proc_cgroup_text: str) -> int:
         return 0
 
 
+def _reclaimable_cache(directory: Path, key: str) -> int:
+    """Return the file cache a cgroup holds that the kernel reclaims before a kill.
+
+    A cgroup's usage counts the page cache of every file it read or wrote,
+    and in a long-lived scope -- a grading job, a container that copied its
+    data in -- that cache grows until the usage nears the limit. The kernel
+    drops inactive file pages before it kills anything, so they are headroom,
+    not use: usage less this is the working set, as container runtimes count
+    it. ``key`` is ``inactive_file`` under cgroup v2 and
+    ``total_inactive_file`` (the hierarchy's, as its usage is) under v1. 0
+    where ``memory.stat`` is missing or does not say.
+    """
+    try:
+        lines = (directory / "memory.stat").read_text().splitlines()
+    except OSError:
+        return 0
+    for line in lines:
+        name, _, value = line.partition(" ")
+        if name == key:
+            try:
+                return max(0, int(value.strip()))
+            except ValueError:
+                return 0
+    return 0
+
+
 def _tightest_headroom(
     root: Path, proc_cgroup_text: str, *, host_physical: int
 ) -> int | None:
@@ -157,9 +186,11 @@ def _tightest_headroom(
     parts = [p for p in rel.split("/") if p]
     if kind == "v2":
         base, lim_f, use_f = root, "memory.max", "memory.current"
+        cache_key = "inactive_file"
     else:
         base = root / "memory"
         lim_f, use_f = "memory.limit_in_bytes", "memory.usage_in_bytes"
+        cache_key = "total_inactive_file"
     best: int | None = None
     for depth in range(len(parts), -1, -1):  # leaf first, then each parent slice
         directory = base.joinpath(*parts[:depth])
@@ -175,6 +206,7 @@ def _tightest_headroom(
             usage = int((directory / use_f).read_text().strip())
         except (OSError, ValueError):
             usage = 0
+        usage = max(0, usage - _reclaimable_cache(directory, cache_key))
         headroom = max(0, limit - usage)
         best = headroom if best is None else min(best, headroom)
     return best
@@ -190,9 +222,9 @@ def effective_limit(
     """Bytes a batch may safely target: ``min(host_available, cgroup_headroom)``.
 
     Headroom is the BINDING level's own limit minus that SAME level's own usage
-    (counts sidecars and page cache), NOT ``parent_limit - leaf_usage`` (which would
-    overstate it). Fails open to ``host_available`` on any error so it is never worse
-    than today.
+    (counting sidecars, not the file cache the kernel reclaims before a kill),
+    NOT ``parent_limit - leaf_usage`` (which would overstate it). Fails open to
+    ``host_available`` on any error so it is never worse than today.
     """
     try:
         if proc_cgroup_text is None:
@@ -212,6 +244,51 @@ def effective_limit(
         return host_available
 
 
+STATED_LIMIT_VARIABLE = "GASPATCHIO_MEMORY_LIMIT"
+
+# Bytes in each unit a stated limit may carry. Binary, as systemd's MemoryMax
+# and Docker's --memory read them: "16G" is the cap a 16G scope sets.
+_UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
+_A_LIMIT = re.compile(r"(\d+(?:\.\d+)?)([KMGT]?)(IB)?")
+
+
+def stated_limit(text: str | None = None) -> int | None:
+    """Return the memory limit a run was told it lives under, in bytes, or None.
+
+    ``text`` is read as systemd reads ``MemoryMax``: a number of bytes, or a
+    number with K, M, G or T, binary, optionally spelled KiB, MiB, GiB or TiB.
+    Where ``text`` is None, it is ``GASPATCHIO_MEMORY_LIMIT``, and a variable
+    unset or set to nothing states no limit.
+
+    Raises:
+        ValueError: Where the text has no one meaning -- "16GB" could be
+            16 x 10**9 bytes or 16 GiB -- or states no memory at all.
+
+    """
+    named = ""
+    if text is None:
+        text = os.environ.get(STATED_LIMIT_VARIABLE)
+        # Set to nothing is unset: a CI template sets every variable it knows.
+        if text is None or not text.strip():
+            return None
+        named = f"{STATED_LIMIT_VARIABLE}="
+    matched = _A_LIMIT.fullmatch(text.strip().upper())
+    limit = (
+        int(float(matched.group(1)) * _UNITS[matched.group(2)])
+        if matched and (matched.group(2) or not matched.group(3))
+        else 0
+    )
+    if limit <= 0:
+        msg = (
+            f"{named}{text!r} is not a memory limit: write it as systemd's MemoryMax "
+            "does, a number of bytes or a number with K, M, G or T (binary) -- "
+            "16G is the cap of a 16G scope. 'GB' is refused because it could "
+            "mean 10**9 bytes or 2**30."
+        )
+        raise ValueError(msg)
+    return limit
+
+
 def current_base_rss() -> int:
     """Resident size of this process right now (interpreter + loaded tables)."""
     return int(psutil.Process().memory_info().rss)
@@ -228,7 +305,9 @@ def memory_budget(  # noqa: PLR0913
 ) -> int:
     """Bytes one batch may target. Cgroup-aware, base-RSS-subtracted, never negative.
 
-    Defaults read live host RAM + base RSS; tests inject all three for determinism.
+    A limit stated in ``GASPATCHIO_MEMORY_LIMIT`` caps what the machine and
+    the cgroup give, where it is lower. Defaults read live host RAM + base
+    RSS; tests inject all three for determinism.
     """
     vm = psutil.virtual_memory()
     ha = host_available if host_available is not None else int(vm.available)
@@ -240,4 +319,9 @@ def memory_budget(  # noqa: PLR0913
         root=root,
         proc_cgroup_text=proc_cgroup_text,
     )
+    # A stated limit is a cap like a cgroup's, for a jail that hides the
+    # cgroup: it lowers what the machine can give, and never raises it.
+    stated = stated_limit()
+    if stated is not None:
+        eff = min(eff, stated)
     return max(0, int(fraction * (eff - base)))

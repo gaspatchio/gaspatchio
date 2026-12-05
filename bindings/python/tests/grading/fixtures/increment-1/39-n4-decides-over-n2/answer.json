@@ -1,0 +1,89 @@
+{
+ "about": "Policy 101's slow release is 1,000 then 300 zeros and the model gives 0.04 at each zero: every value is within tolerance through the floor and the line's sum, 12, is over 1% (N2). Policy 103's list is null at period 5 (N4). No value is over, so N4 decides the first line, by the order N1, N4, N2.",
+ "design_row": "added for the grade; not a row of the design's table",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "66.6%"
+ ],
+ "report_has": [],
+ "finding": "N4",
+ "required": [
+  "N4",
+  "N2"
+ ],
+ "absent": [
+  "N1"
+ ],
+ "also": [
+  "N5",
+  "N10"
+ ],
+ "names": [],
+ "counts": {
+  "N2": 1,
+  "N4": 1,
+  "N5": 300,
+  "N10": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "66.6%",
+  "deciding": "N4",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N2",
+   "N4",
+   "N5",
+   "N10"
+  ],
+  "match_share": 0.6666666666666666,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 903,
+   "match": 602,
+   "within_tolerance": 300,
+   "over_tolerance": 1,
+   "of_which_missing": 1
+  },
+  "policy_totals_over": [
+   [
+    "101",
+    "slow_release"
+   ]
+  ],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": [
+    "slow_release"
+   ]
+  },
+  "variables": {
+   "compared": [
+    "slow_release"
+   ],
+   "produced": [
+    "slow_release"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

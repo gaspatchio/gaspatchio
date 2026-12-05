@@ -19,12 +19,15 @@ Standard gaspatchio models have 3 phases. Aggregate models add a 4th:
 
 | Phase | What Happens | Tools |
 |---|---|---|
-| **Phase 1** | Setup: load data, join parameters, create AF | `Table()`, `.collect()`, `.join()` |
+| **Phase 1** | Setup: load data, join parameters, create AF | `Table()`, `af.join()`, close with `af.materialize()` |
 | **Phase 2** | Timeline: `af.projection.set(...)` | `af.projection.set(valuation_date=..., until=..., until_value=..., frequency=...)` |
 | **Phase 3** | Per-entity calculations using AF | Column ops, `accumulate`, `when/then`, `Table.lookup` |
 | **Phase 4** | Aggregate + fund-level outputs | `.collect()` → `group_by().agg()` → fund financials |
 
 **Phase 4 is where `.collect()` is OK again.** The per-entity projection is complete; now you're aggregating results.
+Phase 4 is post-processing of the run's results, and it sits outside the model's record:
+`af.graph` and the audit file describe the frame up to the collect, and nothing computed on
+the collected Polars DataFrame is recorded in them.
 
 ---
 
@@ -72,7 +75,7 @@ These CAN be handled with gaspatchio methods — the same tools used in Phase 3 
 | Pattern | Method |
 |---------|--------|
 | "Prior period's value" | `previous_period(fill_value=0.0)` or Polars `.shift(1).fill_null(0.0)` |
-| "Running balance" | `initial + flow.cum_sum()` — a growth-free balance is a cumulative sum, not a recursion; `accumulate()` is for genuine growth (a scalar `multiply` broadcasts to the flow's timeline) |
+| "Running balance" | `initial + flow.cum_sum()` — a growth-free balance is a cumulative sum, not a recursion; `accumulate()` is for genuine growth (a scalar `multiplier` broadcasts to the flow's timeline) |
 | "Cumulative total" | `af.x.cum_sum()` (applies within a list column) or Polars `.cum_sum()` (across rows) |
 | "Circular dependency" (expenses depend on equity, equity depends on expenses) | Rearrange into `accumulate()` form — see example below |
 
@@ -111,8 +114,8 @@ helper_af = ActuarialFrame({
 })
 helper_af.equity = helper_af.mult.projection.accumulate(
     initial=0.0,
-    multiply=helper_af.mult,
-    add=helper_af.add,
+    multiplier=helper_af.mult,
+    addend=helper_af.add,
 )
 equity_values = helper_af.collect()["equity"][0].to_list()
 fund = fund.with_columns(pl.Series("total_equity", equity_values))

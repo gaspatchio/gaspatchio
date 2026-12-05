@@ -1,0 +1,69 @@
+{
+  "written_by": {
+    "gaspatchio": "1.0.0"
+  },
+  "cases": {
+    "projection_table": {
+      "model": "frozen_projection.py",
+      "model_points": "book.parquet",
+      "audit": "model.audit.json",
+      "results": "model.results.parquet",
+      "assumptions": "assumptions",
+      "scenarios": null,
+      "profile": "audit",
+      "column": "net_cf"
+    },
+    "rollforward_fund": {
+      "model": "frozen_rollforward.py",
+      "model_points": "book.parquet",
+      "audit": "model.audit.json",
+      "results": "model.results.parquet",
+      "assumptions": null,
+      "scenarios": null,
+      "profile": "audit",
+      "column": "fee"
+    },
+    "scenario_plan": {
+      "model": "frozen_plan_model.py",
+      "model_points": "book.parquet",
+      "audit": "model.audit.json",
+      "results": "model.results.parquet",
+      "assumptions": "assumptions",
+      "scenarios": "frozen_plan_run.py",
+      "profile": "audit",
+      "column": "claims"
+    },
+    "executable_reserve": {
+      "model": "frozen_executable.py",
+      "model_points": "book.parquet",
+      "audit": "model.audit.json",
+      "results": "model.results.parquet",
+      "assumptions": null,
+      "scenarios": null,
+      "profile": "executable",
+      "column": "reserve"
+    }
+  },
+  "files": {
+    "executable_reserve/book.parquet": "952f69c3d378afca1f08738e978d71a4d5d425e8a5b94a6e2d65d84bbeec4cc0",
+    "executable_reserve/frozen_executable.py": "f0272a597de2b0f5260a015d49ea3a668740a73476070c5154ee22e357d482bb",
+    "executable_reserve/model.audit.json": "8327145bbe4c6fe252e815db553892823eb8d3adc74e0a9091f3882ea64ba898",
+    "executable_reserve/model.results.parquet": "3e083ff357aa6813e3183ecf30aea970722f824db8b7cd7ff2e137e1945b0455",
+    "projection_table/assumptions/frozen_mortality.parquet": "9071573ebd925913ef7caa848f9de2dd4b3c72599d59dc41701e6b4fa275eb85",
+    "projection_table/book.parquet": "f4506d53c349706ef042643f93d35d0d8d4ec6dc6ac6f57076c167fdc0cb5905",
+    "projection_table/frozen_projection.py": "c4dd78700ed420ec4dea057cca25af3a9ba71f81bb7ee3f8a3c99d17abf526ac",
+    "projection_table/model.audit.json": "4c9e5458ac3d91d116c743db12f6adc38d558b2e05ac9f358a9c117531bbff8c",
+    "projection_table/model.results.parquet": "920e10a696176e7753c73fcf99fdf0a944fc4dee83fedfcb8ef3662d7ed4cd58",
+    "rollforward_fund/book.parquet": "5bcc58ac3f6042904a0a1eecd7b5d2c215306557cffab57eb358cd5ee304740e",
+    "rollforward_fund/frozen_rollforward.py": "eb9639744d0eae81a3577a75e8f6f73a400bef271e581c2fcf20be5145630efe",
+    "rollforward_fund/model.audit.json": "29332420b6ebbc2d3646e865077e1ccd028f4c629678b19be63710b99131908c",
+    "rollforward_fund/model.results.parquet": "81d9c68d15bb050f7f4033d9667c701a5a2dede340c597227831fe4b5025f603",
+    "scenario_plan/assumptions/frozen_plan_mortality.parquet": "2080ab406f29084fd023426f112fd280e113aec5635badb784eed95557fd9989",
+    "scenario_plan/book.parquet": "b2ac741f262e22699d3963be99f4d37b6f1d7245b0f73674d7da74ae6e440cd4",
+    "scenario_plan/frozen_plan_model.py": "13277c5da02cd070d5ee79ccb0810cadc54721539bd0be57a99b6fb6f8f97dd7",
+    "scenario_plan/frozen_plan_run.py": "f7b32b3570cc4f34808e8cb9dcfcffb2d320ab3bdba63e3f1eb1896e6351f4c2",
+    "scenario_plan/model.audit.json": "be6d1ac99a43ca40c839f22c6ed93879bd712de9430d0d9609aa1243181c0557",
+    "scenario_plan/model.results.parquet": "57911a039cba625465b400f1516da4546a114efe7410ac8050bb605a69d54baa",
+    "scenario_plan/model.run.audit.json": "713e0934c42ab76a9769ff69711c227e3bed20bbb64ba03729301be622f5ce3b"
+  }
+}

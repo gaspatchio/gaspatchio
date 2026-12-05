@@ -1,0 +1,74 @@
+{
+ "about": "The model's output has no row for policy 102.",
+ "design_row": "a policy missing from the output",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "66.6%"
+ ],
+ "report_has": [],
+ "finding": "N4",
+ "required": [
+  "N4"
+ ],
+ "absent": [],
+ "also": [],
+ "names": [
+  "102"
+ ],
+ "counts": {
+  "N4": 13
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "66.6%",
+  "deciding": "N4",
+  "deciding_count": 13
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N4"
+  ],
+  "match_share": 0.6666666666666666,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 39,
+   "match": 26,
+   "within_tolerance": 0,
+   "over_tolerance": 13,
+   "of_which_missing": 13
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims",
+    "pv_premium"
+   ],
+   "produced": [
+    "claims",
+    "pv_premium"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

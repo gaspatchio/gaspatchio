@@ -92,3 +92,21 @@ def test_bounded_seed_size_at_least_one():
 
     assert bounded_seed_size(1) == 1
     assert bounded_seed_size(5) == 1  # 5 // 10 == 0 -> floored to 1
+
+
+def test_size_to_budget_counts_reserved_bytes_against_the_budget(monkeypatch):
+    from gaspatchio.scenarios._auto_batch import size_to_budget
+
+    # budget=2300, less 1000 the writer holds in flight -> 1300; per_cell=100,
+    # margin=1.3 -> B=10, as the unreserved 1300 gives.
+    _patch_budget(monkeypatch, 2300)
+    assert size_to_budget(100, 1000, safety_margin=1.3, reserved_bytes=1000) == 10
+
+
+def test_size_to_budget_refuses_where_the_reserve_leaves_nothing(monkeypatch):
+    from gaspatchio.scenarios import _memory
+    from gaspatchio.scenarios._auto_batch import size_to_budget
+
+    _patch_budget(monkeypatch, 500)
+    with pytest.raises(_memory.IrreducibleCellError):
+        size_to_budget(100, 10, reserved_bytes=450)

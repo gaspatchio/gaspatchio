@@ -20,13 +20,13 @@ def test_antipattern_fixture_exists() -> None:
 
 
 def test_antipattern_has_map_elements() -> None:
-    """Fixture contains map_elements (Critical anti-pattern)."""
+    """Fixture contains map_elements (High anti-pattern)."""
     content = (FIXTURES_DIR / "model_with_antipatterns.py").read_text()
     assert "map_elements" in content
 
 
 def test_antipattern_has_for_loop() -> None:
-    """Fixture contains a for-loop over rows (Critical anti-pattern)."""
+    """Fixture contains a for-loop over rows (High anti-pattern)."""
     content = (FIXTURES_DIR / "model_with_antipatterns.py").read_text()
     assert "iter_rows" in content or "for row in" in content
 

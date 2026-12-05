@@ -34,20 +34,20 @@ See `reconciliation_report.md` for the full breakdown including upstream bugs fo
 
 ```bash
 # Single policy (2023Q4IF)
-uv run gspio run-single-policy tutorial/level-4-lifelib/base/model.py \
-    tutorial/level-4-lifelib/base/model_points.parquet 1
+uv run gspio run tutorial/level-4-lifelib/base/model.py \
+    tutorial/level-4-lifelib/base/model_points.parquet --policies 1
 
 # All 8 policies
-uv run gspio run-model tutorial/level-4-lifelib/base/model.py \
+uv run gspio run tutorial/level-4-lifelib/base/model.py \
     tutorial/level-4-lifelib/base/model_points.parquet
 
 # With output file for analysis
-uv run gspio run-single-policy tutorial/level-4-lifelib/base/model.py \
-    tutorial/level-4-lifelib/base/model_points.parquet 1 \
-    --output-file /tmp/result.parquet
+uv run gspio run tutorial/level-4-lifelib/base/model.py \
+    tutorial/level-4-lifelib/base/model_points.parquet --policies 1 \
+    -o /tmp/result.parquet
 
 # 2022Q4IF model points (all male, underwater AVs)
-uv run gspio run-model tutorial/level-4-lifelib/base/model.py \
+uv run gspio run tutorial/level-4-lifelib/base/model.py \
     tutorial/level-4-lifelib/base/model_points_2022Q4IF.parquet
 ```
 

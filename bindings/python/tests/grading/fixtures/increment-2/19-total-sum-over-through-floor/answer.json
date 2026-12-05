@@ -1,0 +1,93 @@
+{
+ "about": "The book's total is 1,000 and then 300 zeros. The model gives 0.04 at each zero: every value is within tolerance through the floor, and the sum, 12, is over 1% of 1,000, so the total's sum is over (N9) and no total value is (N8).",
+ "design_row": "the check on a total's sum along the timeline, isolated",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on book totals only, no policy compared",
+  "within 1%",
+  "0.3%"
+ ],
+ "report_has": [],
+ "finding": "N9",
+ "required": [
+  "N9",
+  "N5"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N8",
+  "N10"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {
+  "N5": 300,
+  "N9": 1
+ },
+ "first_line": {
+  "policies_phrase": "on book totals only, no policy compared",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "0.3%",
+  "deciding": "N9",
+  "deciding_count": 1
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N5",
+   "N9"
+  ],
+  "match_share": 0.0033222591362126247,
+  "policies": {
+   "compared": 0,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 0,
+   "match": 0,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "totals_compared": 301
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [],
+   "produced": [
+    "slow_release"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": true,
+  "totals": {
+   "compared": 301,
+   "match": 1,
+   "within_tolerance": 300,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "values_over": [],
+   "sums_over": [
+    "slow_release"
+   ]
+  }
+ }
+}

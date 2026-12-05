@@ -1,0 +1,104 @@
+{
+ "about": "A right model, and a table that holds one policy.",
+ "design_row": "added for the grade; not a row of the design's table",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "1 of 3 policies",
+  "on 1 of 3 policies",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": "N6",
+ "required": [
+  "N6"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4"
+ ],
+ "also": [
+  "N7"
+ ],
+ "names": [],
+ "counts": {
+  "N6": 1,
+  "N7": [
+   {
+    "column": "smoker",
+    "count": 1
+   },
+   {
+    "column": "issue_age",
+    "count": 1
+   },
+   {
+    "column": "sum_assured",
+    "count": 1
+   },
+   {
+    "column": "term_years",
+    "count": 1
+   }
+  ]
+ },
+ "first_line": {
+  "policies_phrase": "on 1 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [
+   "N6",
+   "N7"
+  ],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 1,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 13,
+   "match": 13,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims",
+    "pv_premium"
+   ],
+   "produced": [
+    "claims",
+    "pv_premium"
+   ]
+  },
+  "columns_with_one_value_across_compared": [
+   "smoker",
+   "issue_age",
+   "sum_assured",
+   "term_years"
+  ]
+ }
+}

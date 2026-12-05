@@ -1,0 +1,140 @@
+{
+ "about": "The source discounts a month at 5% a year. The model takes off the whole 5% every month.",
+ "design_row": "a monthly rate used as annual",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "8.3%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [],
+ "also": [
+  "N2",
+  "N3",
+  "N10"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 33,
+  "N2": 3,
+  "N3": 11,
+  "N10": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "8.3%",
+  "deciding": "N1",
+  "deciding_count": 33
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N2",
+   "N3",
+   "N10"
+  ],
+  "match_share": 0.08333333333333333,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 36,
+   "match": 3,
+   "within_tolerance": 0,
+   "over_tolerance": 33,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [
+   [
+    "101",
+    "discount_factor"
+   ],
+   [
+    "102",
+    "discount_factor"
+   ],
+   [
+    "103",
+    "discount_factor"
+   ]
+  ],
+  "aggregate": {
+   "values_over": [
+    [
+     "discount_factor",
+     1
+    ],
+    [
+     "discount_factor",
+     2
+    ],
+    [
+     "discount_factor",
+     3
+    ],
+    [
+     "discount_factor",
+     4
+    ],
+    [
+     "discount_factor",
+     5
+    ],
+    [
+     "discount_factor",
+     6
+    ],
+    [
+     "discount_factor",
+     7
+    ],
+    [
+     "discount_factor",
+     8
+    ],
+    [
+     "discount_factor",
+     9
+    ],
+    [
+     "discount_factor",
+     10
+    ],
+    [
+     "discount_factor",
+     11
+    ]
+   ],
+   "totals_over": [
+    "discount_factor"
+   ]
+  },
+  "variables": {
+   "compared": [
+    "discount_factor"
+   ],
+   "produced": [
+    "discount_factor"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

@@ -1,0 +1,315 @@
+{
+ "about": "The source discounts a month at 5% a year. The model takes off the whole 5% every month.",
+ "design_row": "a monthly rate used as annual",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "issue_age": "int",
+   "sum_assured": "float",
+   "term_years": "int"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "issue_age": 35,
+    "sum_assured": 100000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "issue_age": 42,
+    "sum_assured": 250000.0,
+    "term_years": 10
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "issue_age": 42,
+    "sum_assured": 150000.0,
+    "term_years": 20
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "discount_factor": [
+     1.0,
+     0.952381,
+     0.907029,
+     0.863838,
+     0.822702,
+     0.783526,
+     0.746215,
+     0.710681,
+     0.676839,
+     0.644609,
+     0.613913,
+     0.584679
+    ]
+   },
+   {
+    "policy_id": 102,
+    "discount_factor": [
+     1.0,
+     0.952381,
+     0.907029,
+     0.863838,
+     0.822702,
+     0.783526,
+     0.746215,
+     0.710681,
+     0.676839,
+     0.644609,
+     0.613913,
+     0.584679
+    ]
+   },
+   {
+    "policy_id": 103,
+    "discount_factor": [
+     1.0,
+     0.952381,
+     0.907029,
+     0.863838,
+     0.822702,
+     0.783526,
+     0.746215,
+     0.710681,
+     0.676839,
+     0.644609,
+     0.613913,
+     0.584679
+    ]
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "discount_factor",
+    0,
+    1.0
+   ],
+   [
+    "101",
+    "discount_factor",
+    1,
+    0.995942
+   ],
+   [
+    "101",
+    "discount_factor",
+    2,
+    0.991901
+   ],
+   [
+    "101",
+    "discount_factor",
+    3,
+    0.987877
+   ],
+   [
+    "101",
+    "discount_factor",
+    4,
+    0.983868
+   ],
+   [
+    "101",
+    "discount_factor",
+    5,
+    0.979876
+   ],
+   [
+    "101",
+    "discount_factor",
+    6,
+    0.9759
+   ],
+   [
+    "101",
+    "discount_factor",
+    7,
+    0.97194
+   ],
+   [
+    "101",
+    "discount_factor",
+    8,
+    0.967997
+   ],
+   [
+    "101",
+    "discount_factor",
+    9,
+    0.964069
+   ],
+   [
+    "101",
+    "discount_factor",
+    10,
+    0.960157
+   ],
+   [
+    "101",
+    "discount_factor",
+    11,
+    0.956261
+   ],
+   [
+    "102",
+    "discount_factor",
+    0,
+    1.0
+   ],
+   [
+    "102",
+    "discount_factor",
+    1,
+    0.995942
+   ],
+   [
+    "102",
+    "discount_factor",
+    2,
+    0.991901
+   ],
+   [
+    "102",
+    "discount_factor",
+    3,
+    0.987877
+   ],
+   [
+    "102",
+    "discount_factor",
+    4,
+    0.983868
+   ],
+   [
+    "102",
+    "discount_factor",
+    5,
+    0.979876
+   ],
+   [
+    "102",
+    "discount_factor",
+    6,
+    0.9759
+   ],
+   [
+    "102",
+    "discount_factor",
+    7,
+    0.97194
+   ],
+   [
+    "102",
+    "discount_factor",
+    8,
+    0.967997
+   ],
+   [
+    "102",
+    "discount_factor",
+    9,
+    0.964069
+   ],
+   [
+    "102",
+    "discount_factor",
+    10,
+    0.960157
+   ],
+   [
+    "102",
+    "discount_factor",
+    11,
+    0.956261
+   ],
+   [
+    "103",
+    "discount_factor",
+    0,
+    1.0
+   ],
+   [
+    "103",
+    "discount_factor",
+    1,
+    0.995942
+   ],
+   [
+    "103",
+    "discount_factor",
+    2,
+    0.991901
+   ],
+   [
+    "103",
+    "discount_factor",
+    3,
+    0.987877
+   ],
+   [
+    "103",
+    "discount_factor",
+    4,
+    0.983868
+   ],
+   [
+    "103",
+    "discount_factor",
+    5,
+    0.979876
+   ],
+   [
+    "103",
+    "discount_factor",
+    6,
+    0.9759
+   ],
+   [
+    "103",
+    "discount_factor",
+    7,
+    0.97194
+   ],
+   [
+    "103",
+    "discount_factor",
+    8,
+    0.967997
+   ],
+   [
+    "103",
+    "discount_factor",
+    9,
+    0.964069
+   ],
+   [
+    "103",
+    "discount_factor",
+    10,
+    0.960157
+   ],
+   [
+    "103",
+    "discount_factor",
+    11,
+    0.956261
+   ]
+  ]
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "about": "The model raises. No table is given.",
+ "design_row": "a model that does not run",
+ "expected": null,
+ "writer": null,
+ "answer": "not_shown",
+ "exit": 4,
+ "first_line_has": [
+  "NOT SHOWN"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [],
+ "reference": {
+  "answer": "not_shown",
+  "exit": 4
+ }
+}

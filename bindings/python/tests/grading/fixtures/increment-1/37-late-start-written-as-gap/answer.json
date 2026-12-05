@@ -1,0 +1,72 @@
+{
+ "about": "Policy 103's claims start late: the value list the writer is given has nulls at its first two periods. A null inside the list is a gap, the source states nothing there, and no row is written for it. The model is right everywhere.",
+ "design_row": "a policy that starts late, written as a gap by the writer",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "yes",
+ "exit": 0,
+ "first_line_has": [
+  "YES",
+  "3 of 3 policies",
+  "on 3 of 3 policies",
+  "within 1%",
+  "100.0%"
+ ],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4",
+  "N10"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {},
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "100.0%",
+  "deciding": null,
+  "deciding_count": null
+ },
+ "reference": {
+  "answer": "yes",
+  "exit": 0,
+  "id_column": "policy_id",
+  "findings": [],
+  "match_share": 1.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 34,
+   "match": 34,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims"
+   ],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "not_stated": 2
+ }
+}

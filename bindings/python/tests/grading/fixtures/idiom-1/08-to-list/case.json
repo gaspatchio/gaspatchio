@@ -1,0 +1,99 @@
+{
+ "about": "a loop over a column's to_list: one flag column for each smoker status in a table. Case 05 loops over names written out, this loops over data.",
+ "design_row": "an idiom case; not a row of the design's table",
+ "policy_data": {
+  "columns": {
+   "policy_id": "int",
+   "smoker": "text",
+   "sum_assured": "float",
+   "premium": "float",
+   "annual_rate": "float"
+  },
+  "rows": [
+   {
+    "policy_id": 101,
+    "smoker": "N",
+    "sum_assured": 100000.0,
+    "premium": 130.0,
+    "annual_rate": 0.03
+   },
+   {
+    "policy_id": 102,
+    "smoker": "S",
+    "sum_assured": 250000.0,
+    "premium": 310.0,
+    "annual_rate": 0.04
+   },
+   {
+    "policy_id": 103,
+    "smoker": "N",
+    "sum_assured": 150000.0,
+    "premium": 150.0,
+    "annual_rate": 0.03
+   }
+  ]
+ },
+ "output": {
+  "runs": true,
+  "rows": [
+   {
+    "policy_id": 101,
+    "is_n": 1.0,
+    "is_s": 0.0
+   },
+   {
+    "policy_id": 102,
+    "is_n": 0.0,
+    "is_s": 1.0
+   },
+   {
+    "policy_id": 103,
+    "is_n": 1.0,
+    "is_s": 0.0
+   }
+  ]
+ },
+ "table": {
+  "form": "timelines",
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "rows": [
+   [
+    "101",
+    "is_n",
+    null,
+    1.0
+   ],
+   [
+    "102",
+    "is_n",
+    null,
+    0.0
+   ],
+   [
+    "103",
+    "is_n",
+    null,
+    1.0
+   ],
+   [
+    "101",
+    "is_s",
+    null,
+    0.0
+   ],
+   [
+    "102",
+    "is_s",
+    null,
+    1.0
+   ],
+   [
+    "103",
+    "is_s",
+    null,
+    0.0
+   ]
+  ]
+ }
+}

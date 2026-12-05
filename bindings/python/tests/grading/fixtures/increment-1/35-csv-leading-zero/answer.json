@@ -1,0 +1,27 @@
+{
+ "about": "The csv table writes policy 101 as 0101.",
+ "design_row": "an id with a leading zero added matches nothing and is refused as an unknown policy",
+ "expected": "expected.csv",
+ "writer": null,
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [
+  "0101"
+ ],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "a policy the policy data does not hold",
+   "names": [
+    "0101"
+   ]
+  }
+ }
+}

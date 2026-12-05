@@ -85,12 +85,12 @@ class TestValidate:
         with pytest.raises(ValueError, match="targets unknown point 'ghost'"):
             Validate().apply(ir)
 
-    def test_track_increments_requires_label_on_every_op(
+    def test_track_increments_accepts_an_unlabelled_op(
         self,
         base_schedule: Schedule,
     ) -> None:
-        # Floor doesn't take a label — but Add etc. with label=None should fail
-        # when track_increments=True.
+        # An unlabelled Add under track_increments takes the default key
+        # ``add@1``, as Floor and Round do (decided 2026-11-24).
         ir = IR(
             states=(State(name="av", init=pl.col("init")),),
             points=("bop", "eop"),
@@ -107,8 +107,7 @@ class TestValidate:
             lapse_when_all_non_positive=(),
             contract_boundary=None,
         )
-        with pytest.raises(ValueError, match="track_increments=True.*requires.*label"):
-            Validate().apply(ir)
+        Validate().apply(ir)
 
     def test_pass_name(self) -> None:
         assert Validate().name() == "validate"

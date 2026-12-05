@@ -1,0 +1,2752 @@
+{
+  "schema": "gaspatchio-graph/v0-preview.3",
+  "profile": "executable",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "producer": {
+    "name": "gaspatchio",
+    "version": "1.0.0",
+    "versions": {
+      "omitted": "withheld"
+    }
+  },
+  "created_at": "2026-11-09T05:29:21Z",
+  "model": {
+    "label": null,
+    "source_path": "engines/jax/tests/models/state_graph/ip_low_force.py",
+    "source_sha": "sha256:b2b69b2e33a9ea06d010ecd7bf90396fe426af8156bd3c56c1ec3f81ae0dbd52",
+    "modules": [],
+    "git": {
+      "commit": "e266c793ed4e1fceec7eb94bb544ee27472511da",
+      "dirty": true
+    },
+    "model_points": {
+      "path": "engines/jax/tests/models/state_graph/book.parquet",
+      "fingerprint": "sha256:539eb0b90eca52ada23e6f1ed50c488a85656f944bf7187fb7a0207559e489c1"
+    }
+  },
+  "graph_fingerprint": "sha256:d9a5c7ed5b6ce8480b054726c3a83f336521ca3678ad1fbcf61ee48b229af4c2",
+  "formulas_fingerprint": "sha256:86419351a31ebc4c55fcd97e7ce1322f9a2b8e1873b15afbb9f867ca27257af2",
+  "book": {
+    "columns": [
+      "age_at_claim",
+      "issue_age",
+      "low_force",
+      "monthly_benefit",
+      "monthly_premium",
+      "months_on_claim",
+      "occ_class",
+      "policy_id",
+      "sex",
+      "sum_assured",
+      "term_months",
+      "valuation_rate",
+      "waiting_months"
+    ],
+    "digest": "sha256:c7f388ff2eda44a757edc5f8068cb3bd5d10e1d16db5f338b8cc9feb48fb2df5"
+  },
+  "facets_used": [
+    "gaspatchio_column_transformation"
+  ],
+  "facets_required": [],
+  "nodes": [
+    {
+      "id": "policy_id",
+      "column": "policy_id",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:019c6e04d2520cf6463c26a6c7a2e0289ffcd7837b7d60f0bfd0b78a16d441e3",
+      "fingerprint": "sha256:27eb5e9b3af7ec4b2c7bce2e82fdf29aecea1e17e68ca32b3a5f390825ac45b9",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 1,
+      "trace": null
+    },
+    {
+      "id": "issue_age",
+      "column": "issue_age",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:45de65cbc4208d55c69342f203efd178a89c8febab19a5841622bbe80fc0ca7a",
+      "fingerprint": "sha256:f7e954b8774c236351097c62d7f5489257a65e1bab70b4c8d262e3179d5836eb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 25,
+      "trace": null
+    },
+    {
+      "id": "sex",
+      "column": "sex",
+      "version": null,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:3b9a309985ee0ec4e64aae02d58b82526553ada57402bdb8e1eb4d1874ea3a01",
+      "fingerprint": "sha256:358ef186b4d91c4667ef23ff33a60662011530dfb8d75737eed95bfccbde7a63",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": "F",
+      "trace": null
+    },
+    {
+      "id": "occ_class",
+      "column": "occ_class",
+      "version": null,
+      "kind": "input",
+      "dtype": "str",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:bc681655158b79ec38ff8ab5e1c9c0e19934303ae97ad5c83278cb4a3bad28d2",
+      "fingerprint": "sha256:6b6deb78d03df716b92e7957bdc25ee52124a8fe1a3b2897cb6a069c4fa4f480",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": "manual",
+      "trace": null
+    },
+    {
+      "id": "term_months",
+      "column": "term_months",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:38d7c6bf06195d2a5efcaa0b12e4724f75ddba1d00fa2f0b5e39694bcfea8a0d",
+      "fingerprint": "sha256:509b7b5720ec612971d881ce41d1e0606f2585ceebae80acaf518ca29599e402",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 60,
+      "trace": null
+    },
+    {
+      "id": "monthly_benefit",
+      "column": "monthly_benefit",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b197873c18cf4a416f11fe5e94ff93454ed96f9f65e8476211c88950113ffa14",
+      "fingerprint": "sha256:5727432492df3366aecea9ca0bf58bf78db90936f196cfe15b40571f205a3f36",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 500.0,
+      "trace": null
+    },
+    {
+      "id": "monthly_premium",
+      "column": "monthly_premium",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:eef68296efd759f6b899a446b52b9b19043c90cea973bf3590684f68908b45e7",
+      "fingerprint": "sha256:ebd547efd5caed21769ba83f774194a37be8521822245cab7391776ffc180cd5",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 30.0,
+      "trace": null
+    },
+    {
+      "id": "sum_assured",
+      "column": "sum_assured",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:b643510e5bc2884efbc56ffc1b90fca82f7cc07abb692dd75abb3cf7d1f60b38",
+      "fingerprint": "sha256:c7d944982f89b2858870c74491fff1c28758dbead932cdaa6ba90157ec2b3778",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 50000.0,
+      "trace": null
+    },
+    {
+      "id": "waiting_months",
+      "column": "waiting_months",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:9e4c619d7ce1d891f7feec5f639ce8a148f0bd8d63d493b53559cf9c0ca17d08",
+      "fingerprint": "sha256:8459c3627b8bfae4851082cfd19dc33ffaeded759befcd4e69f45a77864ec4eb",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 0,
+      "trace": null
+    },
+    {
+      "id": "valuation_rate",
+      "column": "valuation_rate",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:129bc881f4144907603b8f43aa9cdc6155f8cbae35b06405f01bd8579a77498b",
+      "fingerprint": "sha256:03d0a7b8f7adb085a564c69c0c54320e7dd5010fdff7dfa0aac2c20fc3c00015",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 0.02,
+      "trace": null
+    },
+    {
+      "id": "months_on_claim",
+      "column": "months_on_claim",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:9264194daf4a0cd66c65c2f49eca91c9ce5895b9bb2ee3cc0884b36515e95252",
+      "fingerprint": "sha256:cc293df7870b6299a9b44939ac6b26ecec24cddae517e2d8c2e195e3c7d2f495",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 0,
+      "trace": null
+    },
+    {
+      "id": "age_at_claim",
+      "column": "age_at_claim",
+      "version": null,
+      "kind": "input",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:cebeda33da4295b00218c1a7121dde99147855fdc427c7d853c7cd94d00b364c",
+      "fingerprint": "sha256:11e549c432b32b13258705c8a9bf96718b989145ca421c762c8e8e0c6ebbe46f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 25,
+      "trace": null
+    },
+    {
+      "id": "low_force",
+      "column": "low_force",
+      "version": null,
+      "kind": "input",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "model_points",
+      "formula": null,
+      "reads": [],
+      "reads_assumptions": [],
+      "tier": null,
+      "local_fingerprint": "sha256:51a7c5362c2df962297ea4f09c0d4c3d9b2ae92fcb4a7be23f48d83bb03f23d0",
+      "fingerprint": "sha256:cdd06f97c05099094dd9ea2f53eb0b01e7494fc4c2990aab8bc364ed2136b672",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {},
+      "value_sample": 1e-05,
+      "trace": null
+    },
+    {
+      "id": "projection_start_date@1",
+      "column": "projection_start_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:31",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [
+          {
+            "op": "col",
+            "name": "term_months"
+          }
+        ],
+        "attrs": {
+          "frequency": "monthly",
+          "until": "term_months",
+          "until_value": "term_months",
+          "valuation_date": "2026-01-01"
+        }
+      },
+      "value_sample": "2026-01-01",
+      "trace": [
+        {
+          "step": 1,
+          "expr": "projection_start_date"
+        },
+        {
+          "step": 2,
+          "expr": "projection_start_date",
+          "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+        },
+        {
+          "step": 3,
+          "expr": "2026-01-01",
+          "result": "2026-01-01"
+        }
+      ]
+    },
+    {
+      "id": "projection_end_date@1",
+      "column": "projection_end_date",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "date",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:31",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [
+          {
+            "op": "col",
+            "name": "term_months"
+          }
+        ],
+        "attrs": {
+          "frequency": "monthly",
+          "until": "term_months",
+          "until_value": "term_months",
+          "valuation_date": "2026-01-01"
+        }
+      },
+      "value_sample": "2031-01-01",
+      "trace": [
+        {
+          "step": 1,
+          "expr": "projection_end_date"
+        },
+        {
+          "step": 2,
+          "expr": "projection_end_date",
+          "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+        },
+        {
+          "step": 3,
+          "expr": "2031-01-01",
+          "result": "2031-01-01"
+        }
+      ]
+    },
+    {
+      "id": "num_proj_months@1",
+      "column": "num_proj_months",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "i64",
+      "shape": "scalar",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:31",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [
+          {
+            "op": "col",
+            "name": "term_months"
+          }
+        ],
+        "attrs": {
+          "frequency": "monthly",
+          "until": "term_months",
+          "until_value": "term_months",
+          "valuation_date": "2026-01-01"
+        }
+      },
+      "value_sample": 61,
+      "trace": [
+        {
+          "step": 1,
+          "expr": "num_proj_months"
+        },
+        {
+          "step": 2,
+          "expr": "num_proj_months",
+          "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+        },
+        {
+          "step": 3,
+          "expr": "61",
+          "result": 61
+        }
+      ]
+    },
+    {
+      "id": "month@1",
+      "column": "month",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[i64]",
+      "shape": "list",
+      "provenance": "projection",
+      "formula": null,
+      "reads": [
+        "term_months"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:549469db697fe831f5bac09ebf2472048ddf05fb4869c21fa047fda7354ec769",
+      "fingerprint": "sha256:8bda9bbfa42ce06f776eebc244896b53b3cda47cd674a2d5ffb771029d0a7f3f",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:31",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection_set",
+        "args": [
+          {
+            "op": "col",
+            "name": "term_months"
+          }
+        ],
+        "attrs": {
+          "frequency": "monthly",
+          "until": "term_months",
+          "until_value": "term_months",
+          "valuation_date": "2026-01-01"
+        }
+      },
+      "value_sample": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "expr": "month"
+        },
+        {
+          "step": 2,
+          "expr": "month  (61 periods)",
+          "comment": "a column the model's own projection axis mints: monthly boundaries, whose configuration this node carries"
+        },
+        {
+          "step": 3,
+          "expr": "[0, 1, 2, \u2025, 60]  (61 periods)",
+          "result": 0,
+          "shape": "61 periods \u00b7 first 0 \u00b7 last 60 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+          "comment": "``result`` is period 0 of 61."
+        }
+      ]
+    },
+    {
+      "id": "force@1",
+      "column": "force",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "af.low_force * (1.0 + af.month / 1200.0)",
+      "reads": [
+        "low_force",
+        "month@1"
+      ],
+      "reads_assumptions": [],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:54249935647a8084b26364672b626e027ef7e2ba757ab091f8883ab947546a7e",
+      "fingerprint": "sha256:51d21d0703702b7df1dc8895f475d0b0b58ab6590973b12df4af540dfc02780e",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:37",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "low_force",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "month@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "mul",
+        "left": {
+          "op": "col",
+          "name": "low_force"
+        },
+        "right": {
+          "op": "binop",
+          "kind": "add",
+          "left": {
+            "op": "lit",
+            "value": 1.0
+          },
+          "right": {
+            "op": "binop",
+            "kind": "div",
+            "left": {
+              "op": "col",
+              "name": "month"
+            },
+            "right": {
+              "op": "lit",
+              "value": 1200.0
+            }
+          }
+        }
+      },
+      "value_sample": [
+        1e-05,
+        1.0008333333333334e-05,
+        1.0016666666666668e-05,
+        1.0025e-05,
+        1.0033333333333334e-05,
+        1.0041666666666667e-05,
+        1.005e-05,
+        1.0058333333333335e-05,
+        1.0066666666666666e-05,
+        1.0075000000000001e-05,
+        1.0083333333333334e-05,
+        1.0091666666666669e-05,
+        1.0100000000000002e-05,
+        1.0108333333333333e-05,
+        1.0116666666666667e-05,
+        1.0125e-05,
+        1.0133333333333335e-05,
+        1.0141666666666668e-05,
+        1.015e-05,
+        1.0158333333333334e-05,
+        1.0166666666666667e-05,
+        1.0175000000000002e-05,
+        1.0183333333333335e-05,
+        1.0191666666666666e-05,
+        1.02e-05,
+        1.0208333333333334e-05,
+        1.0216666666666668e-05,
+        1.0225000000000001e-05,
+        1.0233333333333336e-05,
+        1.0241666666666667e-05,
+        1.025e-05,
+        1.0258333333333335e-05,
+        1.0266666666666668e-05,
+        1.0275000000000002e-05,
+        1.0283333333333334e-05,
+        1.0291666666666667e-05,
+        1.0300000000000001e-05,
+        1.0308333333333334e-05,
+        1.0316666666666669e-05,
+        1.0325e-05,
+        1.0333333333333335e-05,
+        1.0341666666666668e-05,
+        1.0350000000000001e-05,
+        1.0358333333333336e-05,
+        1.0366666666666667e-05,
+        1.0375000000000001e-05,
+        1.0383333333333334e-05,
+        1.0391666666666667e-05,
+        1.04e-05,
+        1.0408333333333333e-05,
+        1.0416666666666668e-05,
+        1.0425000000000001e-05,
+        1.0433333333333336e-05,
+        1.0441666666666667e-05,
+        1.045e-05,
+        1.0458333333333335e-05,
+        1.0466666666666668e-05,
+        1.0475000000000002e-05,
+        1.0483333333333333e-05,
+        1.0491666666666666e-05,
+        1.0500000000000001e-05
+      ],
+      "trace": [
+        {
+          "step": 1,
+          "expr": "(low_force) * ((1.repeat_by((month) / (1200).length())) + ((month) / (1200)))"
+        },
+        {
+          "step": 2,
+          "expr": "((0.00001)) * ((1.repeat_by((([0, 1, 2, \u2025, 60])) / (1200).length())) + ((([0, 1, 2, \u2025, 60])) / (1200)))  (61 periods)",
+          "values": {
+            "low_force": 1e-05,
+            "month": "[0, 1, 2, \u2025, 60] (61 periods)"
+          }
+        },
+        {
+          "step": 3,
+          "expr": "[0.00001, 0.00001, 0.00001, \u2025, 0.000011]  (61 periods)",
+          "result": 1e-05,
+          "shape": "61 periods \u00b7 first 0.00001 \u00b7 last 0.000011 \u00b7 \u2191 \u00b7 0 without a number \u00b7 0 negative",
+          "comment": "``result`` is period 0 of 61."
+        }
+      ]
+    },
+    {
+      "id": "state_graph:a187c7de9453",
+      "column": null,
+      "version": null,
+      "kind": "state_graph",
+      "dtype": "unknown",
+      "shape": "unknown",
+      "provenance": null,
+      "formula": null,
+      "reads": [
+        "force@1",
+        "waiting_months",
+        "num_proj_months@1"
+      ],
+      "reads_assumptions": [
+        "schedule:65966440"
+      ],
+      "tier": "core",
+      "local_fingerprint": "sha256:1c2dc4f6ba95ccac5d41586f6b50f4c886af7a35672ba5a2a87da34c63dddad6",
+      "fingerprint": "sha256:254bf06379ec7d11e84f46fac5550a8d8fd06ed429b9c62f000ddb4c53a82f50",
+      "in_final_schema": false,
+      "materialized_at": null,
+      "source_location": null,
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "force@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION",
+                  "periods": {
+                    "from": "first",
+                    "to": "last"
+                  }
+                }
+              ]
+            },
+            {
+              "source": "waiting_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            },
+            {
+              "source": "num_proj_months@1",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+          "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30"
+        }
+      },
+      "state_graph": {
+        "name": "low_force_ip",
+        "states": [
+          "active",
+          "disabled",
+          "dead"
+        ],
+        "transitions": [
+          {
+            "from": "active",
+            "to": "dead",
+            "intensity": {
+              "op": "binop",
+              "kind": "mul",
+              "left": {
+                "op": "col",
+                "name": "force"
+              },
+              "right": {
+                "op": "lit",
+                "value": 0.5
+              }
+            }
+          },
+          {
+            "from": "active",
+            "to": "disabled",
+            "intensity": {
+              "op": "col",
+              "name": "force"
+            }
+          },
+          {
+            "from": "disabled",
+            "to": "active",
+            "intensity": {
+              "op": "binop",
+              "kind": "mul",
+              "left": {
+                "op": "col",
+                "name": "force"
+              },
+              "right": {
+                "op": "lit",
+                "value": 0.25
+              }
+            }
+          },
+          {
+            "from": "disabled",
+            "to": "dead",
+            "intensity": {
+              "op": "binop",
+              "kind": "mul",
+              "left": {
+                "op": "col",
+                "name": "force"
+              },
+              "right": {
+                "op": "lit",
+                "value": 0.25
+              }
+            }
+          }
+        ],
+        "clocks": {
+          "disabled": {
+            "ultimate_after": 24
+          }
+        },
+        "entries": [],
+        "payments": [
+          {
+            "name": "benefit",
+            "sign": 1,
+            "while_in": "disabled",
+            "timing": "end_of_period",
+            "pattern": {
+              "op": "when_then",
+              "cond": {
+                "op": "binop",
+                "kind": "lt",
+                "left": {
+                  "op": "time_in",
+                  "state": "disabled"
+                },
+                "right": {
+                  "op": "col",
+                  "name": "waiting_months"
+                }
+              },
+              "then": {
+                "op": "lit",
+                "value": 0.0
+              },
+              "otherwise": {
+                "op": "lit",
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "name": "death_benefit",
+            "sign": 1,
+            "on": [
+              {
+                "from": "active",
+                "to": "dead"
+              },
+              {
+                "from": "disabled",
+                "to": "dead"
+              }
+            ],
+            "timing": "end_of_period",
+            "pattern": null
+          },
+          {
+            "name": "premium",
+            "sign": -1,
+            "while_in": "active",
+            "timing": "beginning_of_period",
+            "pattern": null
+          }
+        ],
+        "time_axis": {
+          "periods": "num_proj_months",
+          "frequency": "monthly",
+          "intensity_basis": "annual"
+        },
+        "basis": [
+          "low_force",
+          "waiting_months"
+        ]
+      },
+      "value_sample": null,
+      "trace": null
+    },
+    {
+      "id": "lives_on_claim@1",
+      "column": "lives_on_claim",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.occupancy(af, state=\"disabled\")",
+      "reads": [
+        "state_graph:a187c7de9453"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "state_graph:a187c7de9453",
+        "state": "disabled",
+        "quantity": "occupancy"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:00295a031a1f636cde1b413acc6368d22d5ebb395ef620e1b1b21b52c02d657d",
+      "fingerprint": "sha256:9f5035eabd80b2961e6abb49767432a1688977d75ce1afc7729e571892ee28cf",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:61",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.occupancy",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+          "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+          "given": "active",
+          "state": "disabled"
+        }
+      },
+      "value_sample": [
+        0.0,
+        8.333328125331717e-07,
+        1.6673586785613503e-06,
+        2.502077594686436e-06,
+        3.3374895573594147e-06,
+        4.173594563102407e-06,
+        5.010392608508661e-06,
+        5.8478836900205154e-06,
+        6.686067804225451e-06,
+        7.5249449475600415e-06,
+        8.364515116606002e-06,
+        9.204778307794136e-06,
+        1.004573451762638e-05,
+        1.0887383742675802e-05,
+        1.1729725979364558e-05,
+        1.2572761224259943e-05,
+        1.3416489473778351e-05,
+        1.4260910724407301e-05,
+        1.5106024972705443e-05,
+        1.595183221508052e-05,
+        1.6798332448011395e-05,
+        1.7645525668048083e-05,
+        1.8493411871589654e-05,
+        1.9341991055106362e-05,
+        2.0191263215065514e-05,
+        2.104122834800559e-05,
+        2.189188645031416e-05,
+        2.274323751844991e-05,
+        2.3595281548868638e-05,
+        2.4448018538097297e-05,
+        2.53014484825119e-05,
+        2.6155571378559615e-05,
+        2.7010387222684717e-05,
+        2.7865896011328597e-05,
+        2.8722097741003785e-05,
+        2.9578992408071892e-05,
+        3.043658000896566e-05,
+        3.129486054011495e-05,
+        3.215383399794676e-05,
+        3.301350037888517e-05,
+        3.3873859679351393e-05,
+        3.473491189583779e-05,
+        3.559665702468578e-05,
+        3.6459095062307944e-05,
+        3.732222600511396e-05,
+        3.818604984951064e-05,
+        3.905056659190188e-05,
+        3.991577622868874e-05,
+        4.078167875626938e-05,
+        4.1648274171039054e-05,
+        4.251556246939016e-05,
+        4.3383543647712197e-05,
+        4.425221770239181e-05,
+        4.512158462981272e-05,
+        4.5991644426355805e-05,
+        4.686239708839903e-05,
+        4.7733842612317504e-05,
+        4.860598099448343e-05,
+        4.9478812231266155e-05,
+        5.035233631903212e-05,
+        5.122655325414488e-05
+      ],
+      "trace": null
+    },
+    {
+      "id": "benefit_paid@1",
+      "column": "benefit_paid",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.cashflow(af, \"benefit\")",
+      "reads": [
+        "monthly_benefit",
+        "state_graph:a187c7de9453"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "state_graph:a187c7de9453",
+        "payment": "benefit",
+        "quantity": "cashflow"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:5aa103cf2fefe3125d707fc0e22a9d6e32218f46eb01087c7cd858495ed59b67",
+      "fingerprint": "sha256:05a941f523e373d96b53bf38df36e1f15423e1e5d98f5c774d25515b5772cbae",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:62",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "monthly_benefit",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "mul",
+        "left": {
+          "op": "col",
+          "name": "monthly_benefit"
+        },
+        "right": {
+          "op": "call",
+          "name": "state_graph.cashflow",
+          "args": [],
+          "attrs": {
+            "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+            "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+            "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+            "given": "active",
+            "payment": "benefit"
+          }
+        }
+      },
+      "value_sample": [
+        0.0,
+        0.00041666640626658585,
+        0.0008336793392806751,
+        0.001251038797343218,
+        0.0016687447786797073,
+        0.0020867972815512034,
+        0.0025051963042543304,
+        0.0029239418450102577,
+        0.0033430339021127257,
+        0.0037624724737800206,
+        0.004182257558303001,
+        0.004602389153897068,
+        0.00502286725881319,
+        0.005443691871337901,
+        0.005864862989682279,
+        0.006286380612129971,
+        0.006708244736889175,
+        0.007130455362203651,
+        0.0075530124863527216,
+        0.00797591610754026,
+        0.008399166224005697,
+        0.008822762834024042,
+        0.009246705935794826,
+        0.009670995527553182,
+        0.010095631607532757,
+        0.010520614174002796,
+        0.01094594322515708,
+        0.011371618759224955,
+        0.011797640774434319,
+        0.012224009269048649,
+        0.012650724241255951,
+        0.013077785689279808,
+        0.013505193611342359,
+        0.0139329480056643,
+        0.014361048870501892,
+        0.014789496204035947,
+        0.01521829000448283,
+        0.015647430270057477,
+        0.01607691699897338,
+        0.016506750189442584,
+        0.016936929839675697,
+        0.017367455947918893,
+        0.01779832851234289,
+        0.018229547531153974,
+        0.018661113002556982,
+        0.019093024924755318,
+        0.019525283295950942,
+        0.01995788811434437,
+        0.020390839378134688,
+        0.02082413708551953,
+        0.02125778123469508,
+        0.0216917718238561,
+        0.022126108851195904,
+        0.022560792314906358,
+        0.0229958222131779,
+        0.023431198544199512,
+        0.02386692130615875,
+        0.024302990497241713,
+        0.024739406115633078,
+        0.02517616815951606,
+        0.0
+      ],
+      "trace": null
+    },
+    {
+      "id": "premium_collected@1",
+      "column": "premium_collected",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.cashflow(af, \"premium\")",
+      "reads": [
+        "monthly_premium",
+        "state_graph:a187c7de9453"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "state_graph:a187c7de9453",
+        "payment": "premium",
+        "quantity": "cashflow"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:12fa056de8c50c3cc988b6a9761c978ecee7b9e01fd1f41e581fde5ea849ca89",
+      "fingerprint": "sha256:ae160824e2cbf3c0dad15df0ffe0da7e7a3437c68af719c0d212c98e972f725d",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:63",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "monthly_premium",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "sub",
+        "left": {
+          "op": "lit",
+          "value": 0.0
+        },
+        "right": {
+          "op": "binop",
+          "kind": "mul",
+          "left": {
+            "op": "col",
+            "name": "monthly_premium"
+          },
+          "right": {
+            "op": "call",
+            "name": "state_graph.cashflow",
+            "args": [],
+            "attrs": {
+              "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+              "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+              "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+              "given": "active",
+              "payment": "premium"
+            }
+          }
+        }
+      },
+      "value_sample": [
+        -30.0,
+        -29.999962500023436,
+        -29.999924968849037,
+        -29.999887406476937,
+        -29.99984981290726,
+        -29.999812188140147,
+        -29.999774532175714,
+        -29.9997368450141,
+        -29.999699126655436,
+        -29.999661377099848,
+        -29.99962359634747,
+        -29.999585784398437,
+        -29.99954794125288,
+        -29.99951006691093,
+        -29.999472161372715,
+        -29.999434224638364,
+        -29.999396256708014,
+        -29.999358257581793,
+        -29.999320227259833,
+        -29.999282165742265,
+        -29.999244073029224,
+        -29.999205949120842,
+        -29.999167794017254,
+        -29.99912960771859,
+        -29.999091390224986,
+        -29.99905314153657,
+        -29.999014861653478,
+        -29.998976550575843,
+        -29.9989382083038,
+        -29.998899834837474,
+        -29.998861430177,
+        -29.998822994322516,
+        -29.998784527274136,
+        -29.99874602903201,
+        -29.99870749959627,
+        -29.998668938967054,
+        -29.998630347144488,
+        -29.998591724128712,
+        -29.99855306991986,
+        -29.99851438451807,
+        -29.998475667923465,
+        -29.99843692013619,
+        -29.99839814115637,
+        -29.99835933098414,
+        -29.998320489619648,
+        -29.998281617063014,
+        -29.998242713314383,
+        -29.99820377837388,
+        -29.998164812241647,
+        -29.99812581491782,
+        -29.99808678640254,
+        -29.998047726695923,
+        -29.998008635798122,
+        -29.997969513709272,
+        -29.997930360429496,
+        -29.997891175958934,
+        -29.99785196029773,
+        -29.997812713446017,
+        -29.997773435403925,
+        -29.9977341261716,
+        0.0
+      ],
+      "trace": null
+    },
+    {
+      "id": "death_paid@1",
+      "column": "death_paid",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.cashflow(af, \"death_benefit\")",
+      "reads": [
+        "sum_assured",
+        "state_graph:a187c7de9453"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "state_graph:a187c7de9453",
+        "payment": "death_benefit",
+        "quantity": "cashflow"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:286bba5f012f6c5d3e91b951248ca7ef72953a7dfd3911d223a809d499d3848a",
+      "fingerprint": "sha256:74b167ef785d59a3af7b52fa70d7c872c923aa33c3df33644b6ecbb147dcd448",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:64",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "mul",
+        "left": {
+          "op": "col",
+          "name": "sum_assured"
+        },
+        "right": {
+          "op": "call",
+          "name": "state_graph.cashflow",
+          "args": [],
+          "attrs": {
+            "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+            "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+            "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+            "given": "active",
+            "payment": "death_benefit"
+          }
+        }
+      },
+      "value_sample": [
+        0.020833320313329292,
+        0.020850664026268687,
+        0.020868007697653408,
+        0.020885351323746665,
+        0.020902694906362762,
+        0.020920038447316013,
+        0.020937381942869614,
+        0.020954725396688252,
+        0.020972068805035122,
+        0.020989412171574878,
+        0.0210067554925708,
+        0.021024098769837136,
+        0.021041442005188205,
+        0.02105878519488722,
+        0.021076128342598862,
+        0.021093471444586332,
+        0.021110814502663937,
+        0.021128157518646003,
+        0.021145500488795717,
+        0.021162843414927444,
+        0.021180186298855368,
+        0.021197529136842874,
+        0.02121487193070413,
+        0.02123221468040314,
+        0.021249557387754213,
+        0.021266900049020546,
+        0.02128424266601653,
+        0.021301585238705976,
+        0.021318927768903203,
+        0.02133627025287161,
+        0.02135361269242531,
+        0.021370955087528395,
+        0.021388297438144653,
+        0.021405639746088417,
+        0.021422982007623097,
+        0.021440324224562813,
+        0.021457666396871647,
+        0.021475008524513395,
+        0.021492350607452082,
+        0.02150969264565175,
+        0.02152703464092644,
+        0.021544376589539737,
+        0.021561718493305668,
+        0.02157906035218828,
+        0.02159640216615163,
+        0.021613743935159458,
+        0.021631085659175927,
+        0.021648427338164775,
+        0.021665768972090042,
+        0.021683110560915812,
+        0.02170045210460581,
+        0.021717793603124196,
+        0.021735135056434707,
+        0.021752476464501402,
+        0.021769817827288367,
+        0.021787159144759285,
+        0.021804500416878248,
+        0.02182184164360934,
+        0.02183918282491625,
+        0.02185652396076319,
+        0.0
+      ],
+      "trace": null
+    },
+    {
+      "id": "active_reserve@1",
+      "column": "active_reserve",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.held_reserve(af, state=\"active\", discount=RISING)",
+      "reads": [
+        "monthly_benefit",
+        "state_graph:a187c7de9453",
+        "term_months",
+        "sum_assured",
+        "monthly_premium"
+      ],
+      "reads_assumptions": [
+        "curve:1811d8a1",
+        "schedule:65966440"
+      ],
+      "extracts": [
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "state": "active",
+          "payment": "benefit",
+          "quantity": "held"
+        },
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "state": "active",
+          "payment": "death_benefit",
+          "quantity": "held"
+        },
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "state": "active",
+          "payment": "premium",
+          "quantity": "held"
+        }
+      ],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:bea53e0da01dae2ca654f721b8af030d87440297589d14efe6233fa77e25edbb",
+      "fingerprint": "sha256:e907795574dfaf17e384ebb354b6920a030089cdc9197ee2253505091d960a11",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:65",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "monthly_benefit",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            },
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "monthly_premium",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "sub",
+        "left": {
+          "op": "binop",
+          "kind": "add",
+          "left": {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "monthly_benefit"
+            },
+            "right": {
+              "op": "call",
+              "name": "state_graph.held",
+              "args": [
+                {
+                  "op": "call",
+                  "name": "curve.discount_factor",
+                  "args": [
+                    {
+                      "op": "call",
+                      "name": "projection_frame.t_years",
+                      "args": [
+                        {
+                          "op": "col",
+                          "name": "term_months"
+                        }
+                      ],
+                      "attrs": {
+                        "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878"
+                      }
+                    }
+                  ],
+                  "attrs": {
+                    "curve": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5"
+                  }
+                }
+              ],
+              "attrs": {
+                "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+                "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+                "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+                "given": "active",
+                "state": "active",
+                "payment": "benefit"
+              }
+            }
+          },
+          "right": {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "sum_assured"
+            },
+            "right": {
+              "op": "call",
+              "name": "state_graph.held",
+              "args": [
+                {
+                  "op": "call",
+                  "name": "curve.discount_factor",
+                  "args": [
+                    {
+                      "op": "call",
+                      "name": "projection_frame.t_years",
+                      "args": [
+                        {
+                          "op": "col",
+                          "name": "term_months"
+                        }
+                      ],
+                      "attrs": {
+                        "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878"
+                      }
+                    }
+                  ],
+                  "attrs": {
+                    "curve": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5"
+                  }
+                }
+              ],
+              "attrs": {
+                "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+                "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+                "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+                "given": "active",
+                "state": "active",
+                "payment": "death_benefit"
+              }
+            }
+          }
+        },
+        "right": {
+          "op": "binop",
+          "kind": "mul",
+          "left": {
+            "op": "col",
+            "name": "monthly_premium"
+          },
+          "right": {
+            "op": "call",
+            "name": "state_graph.held",
+            "args": [
+              {
+                "op": "call",
+                "name": "curve.discount_factor",
+                "args": [
+                  {
+                    "op": "call",
+                    "name": "projection_frame.t_years",
+                    "args": [
+                      {
+                        "op": "col",
+                        "name": "term_months"
+                      }
+                    ],
+                    "attrs": {
+                      "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878"
+                    }
+                  }
+                ],
+                "attrs": {
+                  "curve": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5"
+                }
+              }
+            ],
+            "attrs": {
+              "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+              "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+              "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+              "given": "active",
+              "state": "active",
+              "payment": "premium"
+            }
+          }
+        }
+      },
+      "value_sample": [
+        -1662.4430820950731,
+        -1636.5126510028367,
+        -1610.517981275783,
+        -1584.458913023744,
+        -1558.3352859577933,
+        -1532.1469393892621,
+        -1505.8937122287389,
+        -1479.5754429850588,
+        -1453.1919697643134,
+        -1426.7431302688308,
+        -1400.228761796182,
+        -1373.6487012381535,
+        -1347.0027850797455,
+        -1320.4354993551585,
+        -1293.82126151858,
+        -1267.159047669311,
+        -1240.4478290053007,
+        -1213.6865717415321,
+        -1186.8742370277898,
+        -1160.0097808657943,
+        -1133.092154025732,
+        -1106.1203019621378,
+        -1079.0931647291113,
+        -1052.0096768949054,
+        -1024.8687674558194,
+        -997.6693597494311,
+        -970.4103713671203,
+        -943.0907140659085,
+        -915.7092936795832,
+        -888.2650100290957,
+        -860.7567568322253,
+        -833.1834216125061,
+        -805.5438856073984,
+        -777.837023675689,
+        -750.0617042041187,
+        -722.2167890132114,
+        -694.3011332623176,
+        -666.3135853538371,
+        -638.2529868366153,
+        -610.1181723085107,
+        -581.9079693181081,
+        -553.6211982655758,
+        -525.2566723026432,
+        -496.81319723170265,
+        -468.2895714040098,
+        -439.6845856169691,
+        -410.99702301050246,
+        -382.2256589624772,
+        -353.36926098318423,
+        -324.4265886088569,
+        -295.3963932942084,
+        -266.27741830398327,
+        -237.06839860350175,
+        -207.76806074818845,
+        -178.37512277206747,
+        -148.8882940752116,
+        -119.30627531013185,
+        -89.62775826708952,
+        -59.851425758320275,
+        -29.975951501151364,
+        0.0
+      ],
+      "trace": null
+    },
+    {
+      "id": "value_at_start@1",
+      "column": "value_at_start",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "f64",
+      "shape": "scalar",
+      "provenance": "assignment",
+      "formula": "g.reserve(af, given=\"active\", discount=0.04)",
+      "reads": [
+        "monthly_benefit",
+        "state_graph:a187c7de9453",
+        "sum_assured",
+        "monthly_premium"
+      ],
+      "reads_assumptions": [],
+      "extracts": [
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "payment": "benefit",
+          "quantity": "value0"
+        },
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "payment": "death_benefit",
+          "quantity": "value0"
+        },
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "payment": "premium",
+          "quantity": "value0"
+        }
+      ],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:93d6fbf3a15fb3eefb95929bd03676c5b79667b4b1fd61977066cc74aa80cfef",
+      "fingerprint": "sha256:1c545d0b0f3696697585baff5cd95dc1991dbc62db2a14f57edf7d9cbb58b784",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:66",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "monthly_benefit",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "monthly_premium",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "sub",
+        "left": {
+          "op": "binop",
+          "kind": "add",
+          "left": {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "monthly_benefit"
+            },
+            "right": {
+              "op": "call",
+              "name": "state_graph.value0",
+              "args": [
+                {
+                  "op": "lit",
+                  "value": 0.04
+                }
+              ],
+              "attrs": {
+                "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+                "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+                "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+                "given": "active",
+                "payment": "benefit"
+              }
+            }
+          },
+          "right": {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "sum_assured"
+            },
+            "right": {
+              "op": "call",
+              "name": "state_graph.value0",
+              "args": [
+                {
+                  "op": "lit",
+                  "value": 0.04
+                }
+              ],
+              "attrs": {
+                "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+                "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+                "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+                "given": "active",
+                "payment": "death_benefit"
+              }
+            }
+          }
+        },
+        "right": {
+          "op": "binop",
+          "kind": "mul",
+          "left": {
+            "op": "col",
+            "name": "monthly_premium"
+          },
+          "right": {
+            "op": "call",
+            "name": "state_graph.value0",
+            "args": [
+              {
+                "op": "lit",
+                "value": 0.04
+              }
+            ],
+            "attrs": {
+              "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+              "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+              "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+              "given": "active",
+              "payment": "premium"
+            }
+          }
+        }
+      },
+      "value_sample": -1635.2961691915498,
+      "trace": null
+    },
+    {
+      "id": "lives_of_running_claims@1",
+      "column": "lives_of_running_claims",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.occupancy(\n        af, state=\"disabled\", given=\"disabled\", **running\n    )",
+      "reads": [
+        "state_graph:a187c7de9453",
+        "months_on_claim"
+      ],
+      "reads_assumptions": [],
+      "extracts": {
+        "compilation": "state_graph:a187c7de9453",
+        "state": "disabled",
+        "quantity": "occupancy"
+      },
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:f9e68b68931c533dc310318580dbbd83315a00544fb56e98ad27a0365f9121f0",
+      "fingerprint": "sha256:822de14aff6acd89d1f4e54e22ff969370349f2b7a6b7fc3cde3387fbc8861f7",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:67",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "months_on_claim",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.occupancy",
+        "args": [
+          {
+            "op": "col",
+            "name": "months_on_claim"
+          }
+        ],
+        "attrs": {
+          "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+          "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+          "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+          "given": "disabled",
+          "state": "disabled"
+        }
+      },
+      "value_sample": [
+        1.0,
+        0.9999995833334201,
+        0.9999991663199657,
+        0.9999987489596376,
+        0.9999983312524365,
+        0.9999979131983638,
+        0.9999974947974197,
+        0.9999970760496055,
+        0.9999966569549221,
+        0.99999623751337,
+        0.9999958177249505,
+        0.9999953975896642,
+        0.999994977107512,
+        0.9999945562784948,
+        0.9999941351026137,
+        0.9999937135798691,
+        0.9999932917102623,
+        0.999992869493794,
+        0.9999924469304652,
+        0.9999920240202765,
+        0.999991600763229,
+        0.9999911771593236,
+        0.999990753208561,
+        0.9999903289109425,
+        0.9999899042664685,
+        0.9999894792751401,
+        0.9999890539369582,
+        0.9999886282519236,
+        0.9999882022200374,
+        0.9999877758413002,
+        0.999987349115713,
+        0.9999869220432768,
+        0.9999864946239921,
+        0.9999860668578605,
+        0.9999856387448822,
+        0.9999852102850585,
+        0.9999847814783902,
+        0.9999843523248779,
+        0.9999839228245231,
+        0.9999834929773261,
+        0.9999830627832881,
+        0.99998263224241,
+        0.9999822013546924,
+        0.9999817701201368,
+        0.9999813385387434,
+        0.9999809066105135,
+        0.9999804743354479,
+        0.9999800417135475,
+        0.9999796087448134,
+        0.9999791754292461,
+        0.9999787417668468,
+        0.9999783077576163,
+        0.9999778734015554,
+        0.9999774386986654,
+        0.9999770036489467,
+        0.9999765682524006,
+        0.9999761325090277,
+        0.9999756964188293,
+        0.999975259981806,
+        0.9999748231979587,
+        0.9999743860672883
+      ],
+      "trace": null
+    },
+    {
+      "id": "running_claim_reserve@1",
+      "column": "running_claim_reserve",
+      "version": 1,
+      "kind": "computed",
+      "dtype": "list[f64]",
+      "shape": "list",
+      "provenance": "assignment",
+      "formula": "g.held_reserve(\n        af, state=\"disabled\", given=\"disabled\", discount=RISING, **running\n    )",
+      "reads": [
+        "monthly_benefit",
+        "state_graph:a187c7de9453",
+        "months_on_claim",
+        "term_months",
+        "sum_assured",
+        "monthly_premium"
+      ],
+      "reads_assumptions": [
+        "curve:1811d8a1",
+        "schedule:65966440"
+      ],
+      "extracts": [
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "state": "disabled",
+          "payment": "benefit",
+          "quantity": "held"
+        },
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "state": "disabled",
+          "payment": "death_benefit",
+          "quantity": "held"
+        },
+        {
+          "compilation": "state_graph:a187c7de9453",
+          "state": "disabled",
+          "payment": "premium",
+          "quantity": "held"
+        }
+      ],
+      "engines": [],
+      "tier": "core",
+      "local_fingerprint": "sha256:91ddfe04db90804f1271c1948ee256271b1e5613234d493092b000041c6e05ae",
+      "fingerprint": "sha256:f967dbedcc504e3dcd9a87b06250097f223fb30e45b30e558ee77aab4571d43e",
+      "in_final_schema": true,
+      "materialized_at": null,
+      "source_location": "engines/jax/tests/models/state_graph/ip_low_force.py:70",
+      "facets": {
+        "gaspatchio_column_transformation": {
+          "_producer": "https://gaspatchio.dev/spec/graph-artifact/v0-preview.3",
+          "_schemaURL": "https://gaspatchio.dev/schemas/facets/gaspatchio_column_transformation-v0-preview.1.json",
+          "reads": [
+            {
+              "source": "monthly_benefit",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "state_graph:a187c7de9453",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "months_on_claim",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            },
+            {
+              "source": "term_months",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "AGGREGATION"
+                }
+              ]
+            },
+            {
+              "source": "sum_assured",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            },
+            {
+              "source": "monthly_premium",
+              "transformations": [
+                {
+                  "type": "DIRECT",
+                  "subtype": "TRANSFORMATION"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expr": {
+        "op": "binop",
+        "kind": "sub",
+        "left": {
+          "op": "binop",
+          "kind": "add",
+          "left": {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "monthly_benefit"
+            },
+            "right": {
+              "op": "call",
+              "name": "state_graph.held",
+              "args": [
+                {
+                  "op": "col",
+                  "name": "months_on_claim"
+                },
+                {
+                  "op": "call",
+                  "name": "curve.discount_factor",
+                  "args": [
+                    {
+                      "op": "call",
+                      "name": "projection_frame.t_years",
+                      "args": [
+                        {
+                          "op": "col",
+                          "name": "term_months"
+                        }
+                      ],
+                      "attrs": {
+                        "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878"
+                      }
+                    }
+                  ],
+                  "attrs": {
+                    "curve": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5"
+                  }
+                }
+              ],
+              "attrs": {
+                "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+                "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+                "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+                "given": "disabled",
+                "state": "disabled",
+                "payment": "benefit"
+              }
+            }
+          },
+          "right": {
+            "op": "binop",
+            "kind": "mul",
+            "left": {
+              "op": "col",
+              "name": "sum_assured"
+            },
+            "right": {
+              "op": "call",
+              "name": "state_graph.held",
+              "args": [
+                {
+                  "op": "col",
+                  "name": "months_on_claim"
+                },
+                {
+                  "op": "call",
+                  "name": "curve.discount_factor",
+                  "args": [
+                    {
+                      "op": "call",
+                      "name": "projection_frame.t_years",
+                      "args": [
+                        {
+                          "op": "col",
+                          "name": "term_months"
+                        }
+                      ],
+                      "attrs": {
+                        "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878"
+                      }
+                    }
+                  ],
+                  "attrs": {
+                    "curve": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5"
+                  }
+                }
+              ],
+              "attrs": {
+                "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+                "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+                "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+                "given": "disabled",
+                "state": "disabled",
+                "payment": "death_benefit"
+              }
+            }
+          }
+        },
+        "right": {
+          "op": "binop",
+          "kind": "mul",
+          "left": {
+            "op": "col",
+            "name": "monthly_premium"
+          },
+          "right": {
+            "op": "call",
+            "name": "state_graph.held",
+            "args": [
+              {
+                "op": "col",
+                "name": "months_on_claim"
+              },
+              {
+                "op": "call",
+                "name": "curve.discount_factor",
+                "args": [
+                  {
+                    "op": "call",
+                    "name": "projection_frame.t_years",
+                    "args": [
+                      {
+                        "op": "col",
+                        "name": "term_months"
+                      }
+                    ],
+                    "attrs": {
+                      "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878"
+                    }
+                  }
+                ],
+                "attrs": {
+                  "curve": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5"
+                }
+              }
+            ],
+            "attrs": {
+              "fingerprint": "sha256:a187c7de9453b3f71a09c793961bb36af717f24bd8d27bab993e2336e9812dc3",
+              "schedule": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+              "bases": "sha256:6ebcd9ddfc1e4fe7043a355bfc510a3e299609c63b96cfcf206018119a836f30",
+              "given": "disabled",
+              "state": "disabled",
+              "payment": "premium"
+            }
+          }
+        }
+      },
+      "value_sample": [
+        27660.468457615534,
+        27228.676559136304,
+        26795.819939875986,
+        26361.895974096748,
+        25926.90202958489,
+        25490.835467634904,
+        25053.693643033464,
+        24615.473904043352,
+        24176.173592387375,
+        23735.790043232264,
+        23294.32058517247,
+        22851.762540213964,
+        22408.113223757988,
+        21965.831051852096,
+        21522.780632161142,
+        21078.944973894675,
+        20634.307005755534,
+        20188.849574589258,
+        19742.55544402365,
+        19295.407293097993,
+        18847.387714882065,
+        18398.47921508464,
+        17948.664210651277,
+        17497.925028351365,
+        17046.243903354087,
+        16593.60297779333,
+        16139.984299321126,
+        15685.369819649668,
+        15229.741393081673,
+        14773.080775028733,
+        14315.369620517818,
+        13856.589482685358,
+        13396.7218112591,
+        12935.747951027222,
+        12473.649140294736,
+        12010.406509326951,
+        11546.00107877967,
+        11080.413758116176,
+        10613.625344010525,
+        10145.616518737204,
+        9676.367848546804,
+        9205.859782027492,
+        8734.072648452246,
+        8260.986656111423,
+        7786.5818906306595,
+        7310.838313273683,
+        6833.735759230074,
+        6355.253935887502,
+        5875.372421088397,
+        5394.07066137081,
+        4911.327970193131,
+        4427.123526142607,
+        3941.4363711272763,
+        3454.245408551205,
+        2965.5294014727224,
+        2475.2669707454347,
+        1983.436593141837,
+        1490.0165994591648,
+        994.9851726073725,
+        498.3203456788965,
+        0.0
+      ],
+      "trace": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "term_months",
+      "target": "projection_start_date@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "term_months",
+      "target": "projection_end_date@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "term_months",
+      "target": "num_proj_months@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "term_months",
+      "target": "month@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "low_force",
+      "target": "force@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "month@1",
+      "target": "force@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "force@1",
+      "target": "state_graph:a187c7de9453",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "waiting_months",
+      "target": "state_graph:a187c7de9453",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "num_proj_months@1",
+      "target": "state_graph:a187c7de9453",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "lives_on_claim@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_benefit",
+      "target": "benefit_paid@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "benefit_paid@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_premium",
+      "target": "premium_collected@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "premium_collected@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "death_paid@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "death_paid@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_benefit",
+      "target": "active_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "active_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "term_months",
+      "target": "active_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "active_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_premium",
+      "target": "active_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_benefit",
+      "target": "value_at_start@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "value_at_start@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "value_at_start@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_premium",
+      "target": "value_at_start@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "lives_of_running_claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "months_on_claim",
+      "target": "lives_of_running_claims@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_benefit",
+      "target": "running_claim_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "state_graph:a187c7de9453",
+      "target": "running_claim_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "months_on_claim",
+      "target": "running_claim_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "term_months",
+      "target": "running_claim_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "sum_assured",
+      "target": "running_claim_reserve@1",
+      "relationship": "DIRECT"
+    },
+    {
+      "source": "monthly_premium",
+      "target": "running_claim_reserve@1",
+      "relationship": "DIRECT"
+    }
+  ],
+  "assumptions": [
+    {
+      "kind": "curve",
+      "name": "curve:1811d8a1",
+      "fingerprint": "sha256:1811d8a1d9e626ba45b33d4b7a7965a4f8d58142e44e62544e8de5baccd2a5a5",
+      "payload": {
+        "kind": "Curve",
+        "tenors": [
+          1.0,
+          5.0,
+          10.0,
+          30.0
+        ],
+        "rates": [
+          0.03,
+          0.035,
+          0.04,
+          0.042
+        ],
+        "day_count": "ActualActualISDA",
+        "interpolation": "linear"
+      }
+    },
+    {
+      "kind": "schedule",
+      "name": "schedule:65966440",
+      "fingerprint": "sha256:659664403877228e191188a91535441150b0ac417fa245818d944474a1810878",
+      "payload": {
+        "kind": "per_policy_grid",
+        "frequency": "1M",
+        "calendar": "NullCalendar",
+        "convention": "Unadjusted",
+        "day_count": "OneTwelfth",
+        "start_date": "2026-01-01",
+        "until_kind": "term_months",
+        "until_value_column": "term_months"
+      }
+    }
+  ],
+  "holes": [],
+  "boundaries": [],
+  "sources": [
+    {
+      "path": "engines/jax/tests/models/state_graph/ip_low_force.py",
+      "fingerprint": "sha256:b2b69b2e33a9ea06d010ecd7bf90396fe426af8156bd3c56c1ec3f81ae0dbd52",
+      "payload": {
+        "text": "# SPDX-FileCopyrightText: 2026 Opio Inc.\n#\n# SPDX-License-Identifier: Apache-2.0\n\n\"\"\"An income protection product whose every total force is below 0.01 a year.\n\nConverting a force to a period's probability takes ``1 - exp(-h * H)``, and for a\nsmall ``H`` that subtraction amplifies the last place of the exponential: a\none-place difference between two correct ``exp`` routines becomes a relative\ndifference of around 1e-11 on a probability when ``H`` is near 1e-4. This model\nis how far that reaches a published line. The forces are one column per policy,\nspread across three decades and moving by period, and the lines are the\nip_reserve product's own.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport datetime\n\nfrom gaspatchio import ActuarialFrame, when\nfrom gaspatchio.curves import Curve\nfrom gaspatchio.multistate import StateGraph\n\nRISING = Curve.from_zero_rates(\n    tenors=[1.0, 5.0, 10.0, 30.0], rates=[0.03, 0.035, 0.04, 0.042]\n)\n\n\ndef main(af: ActuarialFrame) -> ActuarialFrame:\n    \"\"\"Read the product through its doors, on forces no total of which reaches 0.01.\"\"\"\n    af = af.projection.set(\n        valuation_date=datetime.date(2026, 1, 1),\n        until=\"term_months\",\n        until_value=\"term_months\",\n        frequency=\"monthly\",\n    )\n    af.force = af.low_force * (1.0 + af.month / 1200.0)\n    g = StateGraph(\"low_force_ip\", states=[\"active\", \"disabled\", \"dead\"])\n    g.clock(\"disabled\", ultimate_after=24)\n    on_claim = g.time_in(\"disabled\")\n    g.intensity(\"active\", \"disabled\", af.force)\n    g.intensity(\"active\", \"dead\", af.force * 0.5)\n    g.intensity(\"disabled\", \"active\", af.force * 0.25)\n    g.intensity(\"disabled\", \"dead\", af.force * 0.25)\n    g.pays(\n        af.monthly_benefit,\n        while_in=\"disabled\",\n        timing=\"end_of_period\",\n        name=\"benefit\",\n        pattern=when(on_claim < af.waiting_months).then(0.0).otherwise(1.0),\n    )\n    g.collects(\n        af.monthly_premium,\n        while_in=\"active\",\n        timing=\"beginning_of_period\",\n        name=\"premium\",\n    )\n    g.pays(af.sum_assured, on=(\"*\", \"dead\"), name=\"death_benefit\")\n    running = {\"time_in\": af.months_on_claim}\n\n    af.lives_on_claim = g.occupancy(af, state=\"disabled\")\n    af.benefit_paid = g.cashflow(af, \"benefit\")\n    af.premium_collected = g.cashflow(af, \"premium\")\n    af.death_paid = g.cashflow(af, \"death_benefit\")\n    af.active_reserve = g.held_reserve(af, state=\"active\", discount=RISING)\n    af.value_at_start = g.reserve(af, given=\"active\", discount=0.04)\n    af.lives_of_running_claims = g.occupancy(\n        af, state=\"disabled\", given=\"disabled\", **running\n    )\n    af.running_claim_reserve = g.held_reserve(\n        af, state=\"disabled\", given=\"disabled\", discount=RISING, **running\n    )\n    return af\n"
+      }
+    }
+  ],
+  "enrichment": {
+    "policy_id": "1",
+    "aggregation": null,
+    "periods": null,
+    "filter": null
+  },
+  "policies": [
+    {
+      "policy_id": "1",
+      "aggregation": null,
+      "periods": null,
+      "filter": null,
+      "why": "row 0 of 40 in book.parquet, selected by ':1'"
+    }
+  ],
+  "facets": {},
+  "document_digest": "sha256:94ae9b0bdf452b50147a701c0ed4aa535b975d9ed73c7055cbf2bb2b4543e856"
+}

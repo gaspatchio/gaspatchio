@@ -1,0 +1,29 @@
+{
+ "about": "One expected value is empty.",
+ "design_row": "\"The expected table\": an expected value that is null or NaN is refused as bad input",
+ "expected": "expected.csv",
+ "writer": null,
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "an expected value is not a number",
+   "names": [
+    [
+     "101",
+     "claims",
+     5
+    ]
+   ]
+  }
+ }
+}

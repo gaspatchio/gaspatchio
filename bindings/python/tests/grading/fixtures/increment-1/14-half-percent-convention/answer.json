@@ -1,0 +1,76 @@
+{
+ "about": "Every claim of every policy is 0.5% high.",
+ "design_row": "a 0.5% convention error",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "3 of 3 policies",
+  "on 3 of 3 policies",
+  "within 1%",
+  "0.0%"
+ ],
+ "report_has": [],
+ "finding": "N5",
+ "required": [
+  "N5"
+ ],
+ "absent": [
+  "N1",
+  "N2",
+  "N3",
+  "N4"
+ ],
+ "also": [],
+ "names": [],
+ "counts": {
+  "N5": 36
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "0.0%",
+  "deciding": "N5",
+  "deciding_count": 36
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N5"
+  ],
+  "match_share": 0.0,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3
+  },
+  "numbers": {
+   "compared": 36,
+   "match": 0,
+   "within_tolerance": 36,
+   "over_tolerance": 0,
+   "of_which_missing": 0
+  },
+  "policy_totals_over": [],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims"
+   ],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": []
+ }
+}

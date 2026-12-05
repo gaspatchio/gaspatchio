@@ -1,0 +1,94 @@
+{
+ "about": "Policy 101's claims are 10.00 high at period 3 and policy 102's are 10.00 low. The book total is right. The table holds both kinds of row.",
+ "design_row": "errors that cancel in the book total: the per-policy rows catch them",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3,
+  "totals_policies": 3
+ },
+ "answer": "no",
+ "exit": 1,
+ "first_line_has": [
+  "NO",
+  "on 3 of 3 policies",
+  "within 1%",
+  "95.8%"
+ ],
+ "report_has": [],
+ "finding": "N1",
+ "required": [
+  "N1"
+ ],
+ "absent": [
+  "N8"
+ ],
+ "also": [
+  "N2"
+ ],
+ "names": [],
+ "counts": {
+  "N1": 2,
+  "N2": 1
+ },
+ "first_line": {
+  "policies_phrase": "on 3 of 3 policies",
+  "tolerance_phrase": "within 1%",
+  "match_share_printed": "95.8%",
+  "deciding": "N1",
+  "deciding_count": 2
+ },
+ "reference": {
+  "answer": "no",
+  "exit": 1,
+  "id_column": "policy_id",
+  "findings": [
+   "N1",
+   "N2"
+  ],
+  "match_share": 0.9583333333333334,
+  "policies": {
+   "compared": 3,
+   "in_source": 3,
+   "in_policy_data": 3,
+   "totals_policies": 3
+  },
+  "numbers": {
+   "compared": 36,
+   "match": 34,
+   "within_tolerance": 0,
+   "over_tolerance": 2,
+   "of_which_missing": 0,
+   "totals_compared": 12
+  },
+  "policy_totals_over": [
+   [
+    "101",
+    "claims"
+   ]
+  ],
+  "aggregate": {
+   "values_over": [],
+   "totals_over": []
+  },
+  "variables": {
+   "compared": [
+    "claims"
+   ],
+   "produced": [
+    "claims"
+   ]
+  },
+  "columns_with_one_value_across_compared": [],
+  "on_book_totals_only": false,
+  "totals": {
+   "compared": 12,
+   "match": 12,
+   "within_tolerance": 0,
+   "over_tolerance": 0,
+   "of_which_missing": 0,
+   "values_over": [],
+   "sums_over": []
+  }
+ }
+}

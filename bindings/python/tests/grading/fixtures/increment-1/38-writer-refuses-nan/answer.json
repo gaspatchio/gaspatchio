@@ -1,0 +1,41 @@
+{
+ "about": "The writer is given a value list with a NaN in policy 101's claims and one with an infinity in policy 102's. It takes neither as a value and refuses the table.",
+ "design_row": "the writer's input holding a NaN or an infinity",
+ "expected": "timelines.parquet",
+ "writer": {
+  "id_column": "policy_id",
+  "source_policies": 3
+ },
+ "answer": "refused",
+ "exit": 2,
+ "first_line_has": [],
+ "report_has": [],
+ "finding": null,
+ "required": [],
+ "absent": [],
+ "also": [],
+ "names": [
+  "101",
+  "102",
+  "claims"
+ ],
+ "reference": {
+  "answer": "refused",
+  "exit": 2,
+  "refused": {
+   "why": "an expected value is not a number",
+   "names": [
+    [
+     "101",
+     "claims",
+     3
+    ],
+    [
+     "102",
+     "claims",
+     5
+    ]
+   ]
+  }
+ }
+}
