@@ -4,6 +4,12 @@
 
 **Fixed**
 
+- `for_each_scenario` no longer raises `OutOfBoundsError: gather indices are
+  out of bounds` for a per-period aggregator partitioned with `.over(...)`,
+  such as `PeriodSum("cf").over("scenario_id")`, when a batch has no period
+  rows: every policy in it holds an empty list, or the model filters every
+  policy out. The batch now contributes nothing, as it already did without
+  `.over(...)` and as it did in 0.9.0. (#175)
 - A per-period aggregator with `within="mean"` over a whole-number column,
   such as `PeriodMean("cf", within="mean")` or `PeriodMedian("cf",
   within="mean")`, now reads each scenario's mean at a period from its exact
