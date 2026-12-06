@@ -147,3 +147,27 @@ def test_a_frame_with_no_rows_still_lays_no_periods() -> None:
         frequency="annual",
     )
     assert empty.collect().height == 0
+
+
+def test_a_nan_term_is_refused_as_a_missing_one() -> None:
+    # A pandas book marks a missing term as NaN in a column of doubles.
+    book = ActuarialFrame(
+        pl.DataFrame({"policy_id": [1, 2], "term": [2.0, float("nan")]})
+    )
+    with pytest.raises(ValueError, match="1 with no term"):
+        book.projection.set(
+            valuation_date=_START,
+            until="term_years",
+            until_value="term",
+            frequency="annual",
+        )
+
+
+def test_a_nan_issue_age_is_refused_as_a_missing_one() -> None:
+    with pytest.raises(ValueError, match="1 with no issue age or no age to run to"):
+        _ages([40.0, float("nan")], [60, 60]).projection.set(
+            valuation_date=_START,
+            until="maximum_age",
+            until_value=60,
+            frequency="annual",
+        )

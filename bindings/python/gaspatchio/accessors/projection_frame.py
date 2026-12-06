@@ -963,7 +963,10 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         """
         if until not in {"term_months", "term_years", "maximum_age"}:
             return
-        said = f"projection.set(until={until!r}, until_value={until_value!r})"
+        written = (
+            str(until_value) if isinstance(until_value, pl.Expr) else repr(until_value)
+        )
+        said = f"projection.set(until={until!r}, until_value={written})"
         if isinstance(until_value, int) and until != "maximum_age":
             if until_value >= 0:
                 return
@@ -982,7 +985,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         if until == "maximum_age":
             # Whole years toward zero, as the count reads it (11.1.1): a life
             # 0.3 of a year past the age is at it, and projects no periods.
-            horizon = (stated - pl.col(issue_age_column)).cast(pl.Int64)
+            horizon = (stated - pl.col(issue_age_column)).cast(pl.Int64, strict=False)
             reads = (
                 f"runs each policy from its issue age in {issue_age_column!r} to "
                 "that age"
@@ -995,8 +998,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
                 "A policy at that age is accepted and projects no periods."
             )
         else:
-            horizon = stated
-            reads = f"reads each policy's term from {until_value!r}"
+            # A NaN term, as a pandas book marks a missing one, is a null.
+            horizon = stated.cast(pl.Int64, strict=False)
+            reads = f"reads each policy's term from {written}"
             none_said, below_said = "with no term", "with a negative term"
             fix = (
                 "Fill each policy's term, or filter out the policies that carry "
