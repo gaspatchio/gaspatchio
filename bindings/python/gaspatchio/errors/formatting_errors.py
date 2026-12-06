@@ -685,6 +685,30 @@ _WIDE_READS: Final[dict[str, tuple[str, str, str]]] = {
         "a mean totals it first, and a total in that type would wrap",
         "wrapping it",
     ),
+    "variance": (
+        "its variance is refused",
+        (
+            "a variance totals it and its square first, and a total in that "
+            "type would wrap"
+        ),
+        "wrapping it",
+    ),
+    "standard deviation": (
+        "its standard deviation is refused",
+        (
+            "a standard deviation totals it and its square first, and a total "
+            "in that type would wrap"
+        ),
+        "wrapping it",
+    ),
+    "per-period statistic": (
+        "a per-period statistic of it across scenarios is refused",
+        (
+            "a per-period statistic would carry each scenario's value at each "
+            "period in that type"
+        ),
+        "carrying it",
+    ),
     "running sum": (
         "a running sum of it is refused",
         "a running sum in that type would wrap",
