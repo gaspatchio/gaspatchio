@@ -175,7 +175,7 @@ def _valuation_model(valuation_date: datetime.date) -> ActuarialFrame:
     af = af.projection.set(
         valuation_date=valuation_date,
         until="maximum_age",
-        until_value=42,
+        until_value=52,
         frequency="monthly",
     )
     af.doubled_month = af.month * 2

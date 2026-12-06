@@ -202,17 +202,21 @@ class TestJaggedAccessors:
         # 24-month policy: anniversaries at months 12 and 24 (indices 11, 23).
         assert [i for i, v in enumerate(rows[0]) if v] == [11, 23]
 
-    def test_negative_term_yields_empty_mask(self) -> None:
-        af = self._jagged([12, -3])
+    def test_a_negative_term_is_refused_at_set(self) -> None:
+        """A negative term states no horizon, so set() refuses it (GitHub #189)."""
+        with pytest.raises(ValueError, match="with a negative term"):
+            self._jagged([12, -3])
+
+    def test_a_null_term_is_refused_at_set(self) -> None:
+        """A null term states no horizon, so set() refuses it (GitHub #189)."""
+        with pytest.raises(ValueError, match="state no horizon it can run"):
+            self._jagged([12, None])
+
+    def test_a_zero_term_yields_an_empty_mask(self) -> None:
+        """A term of 0 lays one boundary and no periods: an empty mask."""
+        af = self._jagged([12, 0])
         af.m = af.projection.is_in_force()
         assert [len(x) for x in af.collect()["m"].to_list()] == [12, 0]
-
-    def test_null_term_yields_empty_mask(self) -> None:
-        af = self._jagged([12, None])
-        af.m = af.projection.is_in_force()
-        rows = af.collect()["m"].to_list()
-        # null term clamps to an empty mask, not a null element.
-        assert [None if x is None else len(x) for x in rows] == [12, 0]
 
     def test_end_date_column_rejected_on_jagged(self) -> None:
         af = self._jagged([12, 12])
@@ -264,9 +268,7 @@ class TestMustFixHardening:
             until_value="term_months",
             frequency="monthly",
         )
-        af.prem = pl.int_ranges(0, pl.col("num_proj_months") - 1).list.eval(
-            pl.lit(1.0)
-        )
+        af.prem = pl.int_ranges(0, pl.col("num_proj_months") - 1).list.eval(pl.lit(1.0))
         before = [len(x) for x in af.collect()["prem"].to_list()]
         af.adj = af.prem.projection.with_period(4, value=0.0)
         after = [len(x) for x in af.collect()["adj"].to_list()]

@@ -1642,12 +1642,14 @@ def test_a_count_the_entry_does_not_state_is_refused(
 def test_the_reader_values_a_curve_on_a_maximum_age_axis_as_the_producer_does() -> None:
     """Each policy to age 100 on a rising curve, from the operand as written.
 
-    Issue ages 97.5, 95 and 100, and one past the age: runs of 8, 20 and 0
-    quarters and no run at all. The reader's boundaries come from the recipe and
-    the issue age, none of them from the producer's own column of times.
+    Issue ages 97.5, 95 and 100, and one 0.3 of a year past the age, which the
+    projection counts as at it: runs of 8, 20, 0 and 0 quarters. (A life a whole
+    year past the age states no horizon and is refused at set(), GitHub #189.)
+    The reader's boundaries come from the recipe and the issue age, none of them
+    from the producer's own column of times.
     """
     book = pl.DataFrame(
-        {"policy_id": [1, 2, 3, 4], "issue_age": [97.5, 95.0, 100.0, 103.0]}
+        {"policy_id": [1, 2, 3, 4], "issue_age": [97.5, 95.0, 100.0, 100.3]}
     )
     frame = ActuarialFrame(book).projection.set(
         valuation_date=datetime.date(2025, 1, 1),
@@ -1691,6 +1693,7 @@ def test_the_reader_values_a_curve_on_a_maximum_age_axis_as_the_producer_does() 
         "basis": [],
     }
     laid = frame.collect().sort("policy_id")
+    assert laid["num_proj_months"].to_list() == [9, 21, 1, 1]
     inputs = {
         "num_proj_months": Column("i64", laid["num_proj_months"].to_list()),
         "issue_age": Column("f64", laid["issue_age"].to_list()),

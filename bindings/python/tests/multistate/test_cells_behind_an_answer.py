@@ -495,13 +495,18 @@ def test_a_policy_s_cells_run_to_its_own_horizon() -> None:
         )
 
 
-def test_a_null_term_has_no_cells_as_its_answer_has_no_periods() -> None:
-    """The projection lays a missing term no boundary, so its answer is empty."""
+def test_a_zero_term_has_one_cell_as_its_answer_has_one_boundary() -> None:
+    """A term of 0 lays one boundary and no periods, so one cell holds nothing.
+
+    The life sits whole in its starting state at the one boundary, and with no
+    period to run there is nothing to value: the answer and every value are 0.
+    (A null term is refused at set(), GitHub #189.)
+    """
     frame = ActuarialFrame(
         pl.DataFrame(
             {
                 "policy_id": [1],
-                "term_months": pl.Series([None], dtype=pl.Int64),
+                "term_months": pl.Series([0], dtype=pl.Int64),
                 "inception": [0.125],
                 "death": [0.0625],
                 "benefit": [100.0],
@@ -516,10 +521,26 @@ def test_a_null_term_has_no_cells_as_its_answer_has_no_periods() -> None:
     )
     g = ip_graph(frame)
     frame.dlr = g.held_reserve(frame, state="disabled", discount=0.04)
-    assert frame.collect().get_column("dlr").item().to_list() == []
+    assert frame.collect().get_column("dlr").item().to_list() == [0.0]
     cells = g.grid(frame, of="dlr")
-    assert cells.height == 0
     assert cells.columns[: len(CONTRACT)] == CONTRACT
+    assert cells.to_dicts() == [
+        {
+            "period": 0,
+            "state": "active",
+            "periods_in_state": None,
+            "pooled": False,
+            "from_start": False,
+            "lives": 1.0,
+            "rate__active__disabled": None,
+            "rate__disabled__dead": None,
+            "rate__active__dead": None,
+            "value__benefit": 0.0,
+            "value__premium": 0.0,
+            "value_net": 0.0,
+            "reserve": 0.0,
+        }
+    ]
 
 
 # --- what is refused ----------------------------------------------------------------

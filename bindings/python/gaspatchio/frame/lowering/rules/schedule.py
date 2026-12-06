@@ -102,7 +102,9 @@ def _per_policy_period_count(schedule: ScheduleData) -> pl.Expr:
     in months (``term_months``) or years (``term_years``);
     ``per_policy_grid`` is only built for month-aligned frequencies (1W/1D
     ``term_*`` are rejected at ``set()``). Null or negative terms clamp to
-    zero periods.
+    zero periods, the count section 11.1.37 states for a book written
+    elsewhere; ``projection.set()`` refuses such a policy before any plan is
+    built (GitHub #189), so a book this package projects holds none.
     """
     from gaspatchio.schedule._data import (  # noqa: PLC0415
         _SCHED_FREQ_MONTHS_PER_PERIOD,

@@ -246,15 +246,17 @@ def test_lives_are_the_same_whatever_the_product_pays(
     assert lives(benefit) == held
 
 
-def test_a_policy_the_projection_lays_no_boundary_is_worth_nothing_at_start(
+def test_a_policy_the_projection_lays_no_period_is_worth_nothing_at_start(
     tables: dict[str, Table],
 ) -> None:
-    """The second policy's term is missing: no period runs, so no payment is made.
+    """The second policy's term is 0: no period runs, so no payment is made.
 
-    Its cash and reserve are empty, as long as its month, and its value at
-    the start is 0.0, the value of no payments -- not a list, and not -0.0.
+    The projection lays it one boundary (a null term is refused at set(),
+    GitHub #189). Its cash and reserve are that one boundary's 0.0, as long as
+    its month, and its value at the start is 0.0, the value of no payments --
+    not a list, and not -0.0.
     """
-    book = policies([55, 60]).with_columns(term_months=pl.Series([120, None]))
+    book = policies([55, 60]).with_columns(term_months=pl.Series([120, 0]))
     af = projected(book)
     folded = fold(af, declare(af, tables))
 
@@ -265,8 +267,8 @@ def test_a_policy_the_projection_lays_no_boundary_is_worth_nothing_at_start(
         start=stream_expr(folded.spec, "value0", "benefit"),
     )[2]
 
-    assert got["cash"] == []
-    assert got["held"] == []
+    assert got["cash"] == [0.0]
+    assert got["held"] == [0.0]
     assert got["start"] == 0.0
     assert str(got["start"]) == "0.0"
 

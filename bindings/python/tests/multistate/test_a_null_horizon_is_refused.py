@@ -6,8 +6,9 @@
 
 Section 17.1 places a policy whose horizon is null, which no projection lays,
 outside occupancy: the producer refuses the line rather than answer it. A null
-term is not that case -- it lays a horizon of 0 and answers an empty list -- so
-the horizon is overwritten to null after the projection is set.
+term never reaches that line -- projection.set() refuses it first (GitHub #189)
+-- so the horizon is overwritten to null after the projection is set. A term of
+0 is a horizon: one boundary, no periods, and an occupancy of that one boundary.
 """
 
 from __future__ import annotations
@@ -48,12 +49,24 @@ def test_a_null_horizon_for_one_policy_is_refused() -> None:
         af.collect()
 
 
-def test_a_null_term_lays_a_horizon_of_nought_and_answers_an_empty_list() -> None:
+def test_a_null_term_is_refused_at_set() -> None:
+    """A null term states no horizon, so set() refuses it (GitHub #189)."""
     af = ActuarialFrame(
         pl.DataFrame(
             {"policy_id": [1, 2], "term_months": pl.Series([3, None], dtype=pl.Int64)}
         )
     )
+    with pytest.raises(ValueError, match="with no term"):
+        af.projection.set(
+            valuation_date=dt.date(2025, 1, 1),
+            until="term_months",
+            until_value="term_months",
+            frequency="monthly",
+        )
+
+
+def test_a_zero_term_lays_one_boundary_and_answers_its_occupancy() -> None:
+    af = ActuarialFrame(pl.DataFrame({"policy_id": [1, 2], "term_months": [3, 0]}))
     af = af.projection.set(
         valuation_date=dt.date(2025, 1, 1),
         until="term_months",
@@ -62,5 +75,5 @@ def test_a_null_term_lays_a_horizon_of_nought_and_answers_an_empty_list() -> Non
     )
     af.z = _graph().occupancy(af, state="sick")
     out = af.collect().sort("policy_id")
-    assert out["num_proj_months"].to_list() == [4, 0]
-    assert out["z"].to_list()[1] == []
+    assert out["num_proj_months"].to_list() == [4, 1]
+    assert out["z"].to_list()[1] == [0.0]

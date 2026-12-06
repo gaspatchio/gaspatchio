@@ -766,6 +766,12 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             self._refuse_an_issue_age_column_that_is_not_an_age(
                 until_value, issue_age_column
             )
+        self._refuse_what_has_no_horizon(
+            schedule,
+            until=until,
+            until_value=until_value,
+            issue_age_column=issue_age_column,
+        )
 
         # Captured before the possible rebuild below: `None` unless the
         # caller passed schedule= directly, which is exactly the case
@@ -919,6 +925,174 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             "example pl.col(name).cast(pl.Int64) in the setup phase."
         )
         raise TypeError(msg)
+
+    def _refuse_what_has_no_horizon(
+        self,
+        schedule: Schedule | None,
+        *,
+        until: str | None,
+        until_value: object,
+        issue_age_column: str,
+    ) -> None:
+        """Refuse a policy with no horizon, from a schedule or the keywords (#189)."""
+        if schedule is not None:
+            self._refuse_a_schedule_with_no_horizon(schedule)
+            return
+        if until is not None:
+            self._refuse_a_policy_with_no_horizon(
+                until=until, until_value=until_value, issue_age_column=issue_age_column
+            )
+
+    def _refuse_a_policy_with_no_horizon(
+        self, *, until: str, until_value: object, issue_age_column: str
+    ) -> None:
+        """Refuse a policy whose term is null or negative (GitHub #189).
+
+        A term, or a maximum age less an issue age, is each policy's own
+        horizon. A null one is missing data and a negative one states no
+        horizon a policy can run: on a per-policy axis such a policy projected
+        zero periods and fell out of every total, and on a shared grid it ran
+        the whole grid, a horizon nobody stated. Both are refused here, naming
+        the column and how many policies, whichever grid follows. A term of
+        zero still projects no periods, and a frame with no rows lays none.
+
+        Raises:
+            ValueError: A policy's term, issue age or target age is null, or
+                its term is negative, or its issue age is past its target age.
+
+        """
+        if until not in {"term_months", "term_years", "maximum_age"}:
+            return
+        said = f"projection.set(until={until!r}, until_value={until_value!r})"
+        if isinstance(until_value, int) and until != "maximum_age":
+            if until_value >= 0:
+                return
+            msg = (
+                f"{said} gives every policy a term of {until_value}, and a term "
+                "cannot be negative. Pass the term each policy runs for; a term "
+                "of zero projects no periods."
+            )
+            raise ValueError(msg)
+        if isinstance(until_value, str):
+            stated = pl.col(until_value)
+        elif isinstance(until_value, pl.Expr):
+            stated = until_value
+        else:
+            stated = pl.lit(until_value, dtype=pl.Int64)
+        if until == "maximum_age":
+            # Whole years toward zero, as the count reads it (11.1.1): a life
+            # 0.3 of a year past the age is at it, and projects no periods.
+            horizon = (stated - pl.col(issue_age_column)).cast(pl.Int64)
+            reads = (
+                f"runs each policy from its issue age in {issue_age_column!r} to "
+                "that age"
+            )
+            none_said = "with no issue age or no age to run to"
+            below_said = "whose issue age is past the age it runs to"
+            fix = (
+                "State each policy's issue age and the age it runs to, and filter "
+                "out the policies already past that age before projection.set(). "
+                "A policy at that age is accepted and projects no periods."
+            )
+        else:
+            horizon = stated
+            reads = f"reads each policy's term from {until_value!r}"
+            none_said, below_said = "with no term", "with a negative term"
+            fix = (
+                "Fill each policy's term, or filter out the policies that carry "
+                "none before projection.set(). A term of zero is accepted and "
+                "projects no periods."
+            )
+        self._refuse_rows_with_no_horizon(
+            horizon,
+            said=said,
+            reads=reads,
+            none_said=none_said,
+            below_said=below_said,
+            fix=fix,
+        )
+
+    def _refuse_rows_with_no_horizon(  # noqa: PLR0913 -- the horizon and its words
+        self,
+        horizon: pl.Expr,
+        *,
+        said: str,
+        reads: str,
+        none_said: str,
+        below_said: str,
+        fix: str,
+    ) -> None:
+        """Count the policies whose ``horizon`` is null or negative, and refuse any."""
+        missing, below, rows, first = (
+            self._plan()
+            .with_row_index("_row")
+            .select(
+                horizon.is_null().sum().alias("_missing"),
+                (horizon < 0).sum().alias("_below"),
+                pl.len().alias("_rows"),
+                pl.col("_row")
+                .filter(horizon.is_null() | (horizon < 0))
+                .first()
+                .alias("_first"),
+            )
+            .collect()
+            .row(0)
+        )
+        if not (missing or below):
+            return
+        counted = [
+            f"{count} {said_as}"
+            for count, said_as in ((missing, none_said), (below, below_said))
+            if count
+        ]
+        msg = (
+            f"{said} {reads}, and {missing + below} of the frame's {rows} "
+            f"policies state no horizon it can run: {' and '.join(counted)} "
+            f"(the first at row {first}). Projecting such a policy for no "
+            "periods would drop it from every total, and running it for the "
+            f"longest term would invent one. {fix}"
+        )
+        raise ValueError(msg)
+
+    def _refuse_a_schedule_with_no_horizon(self, schedule: Schedule) -> None:
+        """Refuse a per-policy schedule's policy whose horizon is null or negative.
+
+        The same refusal as the keyword path (GitHub #189), for a
+        ``Schedule.from_per_policy_grid`` handed over as ``schedule=``.
+        """
+        if schedule._kind != "per_policy_grid":  # noqa: SLF001 -- the schedule's own kind
+            return
+        from gaspatchio.frame.lowering.rules.schedule import (  # noqa: PLC0415
+            _per_policy_horizon,
+        )
+
+        horizon, _ = _per_policy_horizon(schedule)
+        by_age = schedule.until_kind == "maximum_age"
+        self._refuse_rows_with_no_horizon(
+            horizon,
+            said=(
+                f"projection.set(schedule=...) with until_kind={schedule.until_kind!r}"
+            ),
+            reads=(
+                f"runs each policy from its issue age in "
+                f"{schedule.issue_age_column!r} to its age"
+                if by_age
+                else f"reads each policy's term from {schedule.until_value_column!r}"
+            ),
+            none_said=(
+                "with no issue age or no age to run to" if by_age else "with no term"
+            ),
+            below_said=(
+                "whose issue age is past the age it runs to"
+                if by_age
+                else "with a negative term"
+            ),
+            fix=(
+                "Fill each policy's horizon, or filter out the policies that carry "
+                "none before projection.set(). A horizon of zero is accepted and "
+                "projects no periods."
+            ),
+        )
 
     def _refuse_a_horizon_that_is_not_whole(
         self, expr: pl.Expr, *, named: str, said: str, unit: str, until: str
