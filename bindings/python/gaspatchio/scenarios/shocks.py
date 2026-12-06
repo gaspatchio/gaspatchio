@@ -898,7 +898,9 @@ class MaxShock(Shock):
 
     !!! note "When to use"
         - Solvency II lapse down: max(×0.5, -0.2)
-        - Taking the less severe of two shocks
+        - Taking the larger of two shocked values. Which is milder depends on
+          the risk's direction: for lapse down the larger rate is the milder,
+          for mortality it is the more severe.
         - Complex regulatory scenarios
 
     Examples:
@@ -965,7 +967,9 @@ class MinShock(Shock):
             table: a single number the model reads off each policy.
 
     !!! note "When to use"
-        - Taking the more severe of two shocks
+        - Taking the smaller of two shocked values. Which is milder depends on
+          the risk's direction: for mortality the smaller rate is the milder,
+          for lapse down it is the more severe.
         - Cap scenarios (similar to ClipShock but based on transformations)
         - Complex regulatory scenarios
 
