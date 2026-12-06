@@ -36,8 +36,11 @@ Kolmogorov solution of the same forces. It differs wherever a life could fall
 ill and recover, or fall ill and die, within one month, by an amount that
 shrinks with the step: with recovery at 0.2 to 1.2 a year, monthly over 25
 years, the lives on claim differ by up to about 1% to 5% of their number, and
-ten steps a month cut that tenfold. To come closer, project on a finer step, or convert the
-forces to monthly probabilities yourself and declare those.
+ten steps a month cut that tenfold. To come closer, project on a fixed step
+finer than a month (`Schedule.fixed_step(n_periods=..., steps_per_year=120)`),
+or take the monthly transition probabilities from the matrix exponential of your
+generator and declare those with `g.probability`; they reproduce the Kolmogorov
+answer at every month end.
 
 ### States
 

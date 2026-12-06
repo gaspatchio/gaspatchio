@@ -443,14 +443,16 @@ class StateGraph:
         ``(1 - exp(-h H)) λ / H`` of them. A life makes at most one move in a
         period. This is not the matrix exponential of the generator (the
         Kolmogorov solution, where a life can fall ill and die within one
-        month), so the two differ wherever lives can pass through a state
+        period), so the two differ wherever lives can pass through a state
         within a period, by an amount that shrinks in proportion to ``h``. On
         an income protection basis with recovery at 0.2 to 1.2 a year, projected
         monthly over 25 years, the disabled lives differ by up to about 1% to 5%
         of their number; projected annually, by 12% to 75%. When
         every move leads to a state no move leaves, they agree. To come closer
-        to a Kolmogorov solution, project on a finer fixed step, or declare the
-        per-period probabilities your basis gives with ``g.probability``.
+        to a Kolmogorov solution, project on a finer fixed step, or declare with
+        ``g.probability`` the per-period probabilities taken from the matrix
+        exponential of your generator; an exit's own ``1 - exp(-λh)`` is a third
+        answer, not that one.
         """
         self._add_edge(src, dst, expr, kind="intensity")
 
