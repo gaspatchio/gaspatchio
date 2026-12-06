@@ -386,7 +386,9 @@ def _scenario_totals(  # noqa: PLR0913 -- the cells, how they group, and what to
     if within == "mean" and holds_whole_numbers(schema.get(column)):
         # Polars' mean adds integers as doubles: 2**63 - 1, -2**63 and 5
         # read 5/3. Each scenario's mean is its exact total over its count.
-        parts = cells.group_by(keys).agg(_total_and_count(column).alias(column))
+        parts = cells.group_by(keys).agg(
+            _total_and_count(column, schema.get(column)).alias(column)
+        )
         return exact_means_of(parts.collect(), column).lazy()
     if within != "sum":
         reduced = cells.group_by(keys).agg(_within_to_expr(column, within))

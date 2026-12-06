@@ -9,8 +9,10 @@
   within="mean")`, now reads each scenario's mean at a period from its exact
   total and count. It used Polars' `mean`, which adds the values as doubles:
   for 2**63 - 1, -2**63 and 5 it read 5/3 where the mean is 4/3, and every
-  statistic across scenarios then read that figure. The scalar `Mean` was
-  already exact. (#176)
+  statistic across scenarios then read that figure. A 128-bit integer
+  column's mean is now totalled exactly too, on these paths and on the scalar
+  `Mean`, which totalled it in `Int128`: three values of 2**126 wrapped to a
+  negative mean, and a `UInt128` value of 2**127 raised. (#176)
 
 ## [1.0.0] — 2026-12-04 — A model shows its work
 

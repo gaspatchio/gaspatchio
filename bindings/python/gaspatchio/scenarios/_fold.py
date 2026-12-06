@@ -371,7 +371,7 @@ def _within_exactly(inner: Aggregator, schema: pl.Schema) -> pl.Expr:
     """
     column = cast("str", getattr(inner, "column", None))
     if _reduces_whole_numbers(inner, schema, "mean"):
-        return _total_and_count(column)
+        return _total_and_count(column, schema[column])
     if not _sums_whole_numbers(inner, schema):
         return inner.within_expr()
     return _sum_or_null(column, whole=True)
@@ -578,7 +578,7 @@ def _within_observations(
             .group_by(_GROUP, maintain_order=True)
             .agg(
                 *[pl.first(key) for key in [*keys, "scenario_id"]],
-                _total_and_count(column).alias(column),
+                _total_and_count(column, cells.schema[column]).alias(column),
             )
         )
         return exact_means_of(totals, column), False

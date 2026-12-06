@@ -25,6 +25,7 @@ import pytest
 
 from gaspatchio import ActuarialFrame
 from gaspatchio.scenarios import (
+    Mean,
     PeriodMax,
     PeriodMean,
     PeriodMedian,
@@ -34,16 +35,22 @@ from gaspatchio.scenarios import (
 _EXTREMES = [2**63 - 1, -(2**63), 5]
 _SMALL = [1, 1, 2]
 _EXACT = 4 / 3
+_I64 = pl.Int64()
 
 
 def _two_periods(af: ActuarialFrame, *, tables: object, drivers: object) -> Any:  # noqa: ANN401, ARG001 -- the scenario runner's signature
     return af.with_columns(pl.concat_list(pl.col("v"), pl.col("v")).alias("cf"))
 
 
-def _answer(values: list[int], aggregation: Any, batch_size: int) -> list[float]:  # noqa: ANN401 -- any per-period aggregator, named "t"
+def _answer(
+    values: list[int],
+    aggregation: Any,  # noqa: ANN401 -- any aggregator, named "t"
+    batch_size: int,
+    dtype: pl.DataType = _I64,
+) -> list[float]:
     book = ActuarialFrame(
         pl.DataFrame(
-            {"pid": list(range(len(values))), "v": pl.Series(values, dtype=pl.Int64)}
+            {"pid": list(range(len(values))), "v": pl.Series(values, dtype=dtype)}
         )
     )
     result = for_each_scenario(
@@ -53,7 +60,7 @@ def _answer(values: list[int], aggregation: Any, batch_size: int) -> list[float]
         aggregations=[aggregation],
         batch_size=batch_size,
     )
-    return [float(x) for x in np.asarray(result.aggregations["t"])]
+    return [float(x) for x in np.atleast_1d(np.asarray(result.aggregations["t"]))]
 
 
 @pytest.mark.parametrize("batch_size", [1, 2])
@@ -80,3 +87,36 @@ def test_a_sketch_period_fold_reads_the_exact_within_mean(
     answer = _answer(values, PeriodMedian("cf", within="mean").alias("t"), batch_size)
 
     assert answer == pytest.approx([_EXACT, _EXACT], rel=0.02)
+
+
+# A 128-bit column cannot be totalled in Int128: three 2**126 wrap it
+# negative, and a UInt128 2**127 does not fit it. Its means are totalled as
+# Python ints instead, on the per-period paths and on the scalar Mean.
+_WIDE = [
+    (pl.Int128(), [2**126, 2**126, 2**126], 2**126),
+    (pl.UInt128(), [2**127, 1, 2], (2**127 + 3) / 3),
+]
+
+
+@pytest.mark.parametrize(("dtype", "values", "exact"), _WIDE)
+@pytest.mark.parametrize("kind", [PeriodMean, PeriodMax])
+def test_a_128_bit_column_reads_its_exact_within_mean(
+    kind: Any,  # noqa: ANN401 -- a per-period aggregator class
+    dtype: pl.DataType,
+    values: list[int],
+    exact: float,
+) -> None:
+    answer = _answer(values, kind("cf", within="mean").alias("t"), 1, dtype)
+
+    assert answer == [exact, exact]
+
+
+@pytest.mark.parametrize(("dtype", "values", "exact"), _WIDE)
+def test_a_128_bit_column_reads_its_exact_sketch_and_scalar_mean(
+    dtype: pl.DataType, values: list[int], exact: float
+) -> None:
+    sketch = _answer(values, PeriodMedian("cf", within="mean").alias("t"), 1, dtype)
+    scalar = _answer(values, Mean("v", within="mean").alias("t"), 1, dtype)
+
+    assert sketch == pytest.approx([exact, exact], rel=0.02)
+    assert scalar == [exact]
