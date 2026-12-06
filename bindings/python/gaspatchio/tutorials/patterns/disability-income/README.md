@@ -41,8 +41,11 @@ finer than a month (`Schedule.fixed_step(n_periods=..., steps_per_year=120)`),
 or take the monthly transition probabilities from the matrix exponential of your
 generator and declare those with `g.probability`, one exit for every pair of
 states a path joins; this graph already declares active to exited directly, so
-only the probabilities change. They reproduce the Kolmogorov answer at every
-month end.
+only the probabilities change. Where no rate depends on time in a state, they
+reproduce the Kolmogorov answer at every month end. This tutorial's termination
+is select, read on months on claim, and one generator over three states cannot
+carry a rate per claim duration, so here the finer fixed step is the way to come
+closer.
 
 ### States
 
