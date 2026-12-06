@@ -143,3 +143,23 @@ def test_a_128_bit_column_whose_values_fit_i64_answers_its_exact_mean(
     answer = _answer(_SMALL, PeriodMean("cf", within="mean").alias("t"), 1, dtype)
 
     assert answer == [_EXACT, _EXACT]
+
+
+@pytest.mark.parametrize(
+    "aggregation",
+    [
+        pytest.param(lambda: PeriodMean("cf", within="count"), id="PeriodMean"),
+        pytest.param(lambda: Mean("v", within="count"), id="Mean"),
+    ],
+)
+@pytest.mark.parametrize(("dtype", "values"), _WIDE)
+def test_a_mean_of_counts_of_a_column_past_i64_answers(
+    aggregation: Any,  # noqa: ANN401 -- a factory of a counting aggregator
+    dtype: pl.DataType,
+    values: list[int],
+) -> None:
+    # within="count" counts each scenario's policies; the mean across
+    # scenarios averages those counts and never reads a wide value.
+    answer = _answer(values, aggregation().alias("t"), 1, dtype)
+
+    assert answer == [3.0] * len(answer)

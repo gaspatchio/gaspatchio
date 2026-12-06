@@ -92,9 +92,16 @@ def refuse_a_total_over_a_wide_integer(
 
 
 def _the_total_it_takes(inner: Aggregator, *, within_reduces: bool) -> str | None:
-    """Name the read that totals ``inner``'s column -- a sum or a mean -- or None."""
+    """Name the read that totals ``inner``'s column -- a sum or a mean -- or None.
+
+    On the scenario axis ``within="count"`` counts each scenario's policies
+    first, and the statistic across scenarios totals those counts, never the
+    column's values: it reads no wide value, and is left to run.
+    """
     kind = type(inner).__name__
     within = getattr(inner, "within", None) if within_reduces else None
+    if within == "count":
+        return None
     if kind in {"Sum", "PeriodSum"} or within == "sum":
         return "sum"
     if kind in {"Mean", "PeriodMean"} or within == "mean":

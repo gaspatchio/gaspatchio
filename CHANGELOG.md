@@ -23,7 +23,13 @@
   already used: "Column 'v' holds a whole number outside the signed 64-bit
   range, and its mean is refused." A mean totals the column first, and that
   total wrapped: three `Int128` values of 2**126 averaged to -2.8e37. A
-  128-bit column whose values all fit an `Int64` still answers. (#180)
+  128-bit column whose values all fit an `Int64` still answers. This
+  includes a `UInt64` column: a mean of one holding a value past 2**63 - 1
+  answered correctly in 1.0.0 and is now refused, as its sum already was.
+  A statistic reduced `within="count"` averages or totals counts of
+  policies, never the column's values, and is left to run; a `Sum` or
+  `PeriodSum` with `within="count"` over such a column was refused before
+  and now answers. (#180)
 
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
