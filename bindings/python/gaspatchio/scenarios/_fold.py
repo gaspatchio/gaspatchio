@@ -45,7 +45,7 @@ def refuse_a_total_over_a_wide_integer(
     *,
     within_reduces: bool = False,
 ) -> None:
-    """Refuse a sum or a mean over a column holding a whole number past ``i64``.
+    """Refuse a total, or a per-period fold, of a column past ``i64``.
 
     A fold sums a batch's column in the width the column holds, so a
     ``UInt64`` policy number of 7 beside one of 2**64 - 1 summed to 6 in one
@@ -61,13 +61,22 @@ def refuse_a_total_over_a_wide_integer(
     averaged to -2.8e37, the total wrapped, and a ``UInt128`` of 2**127 did
     not fit the total's type at all, where ``Sum`` over the same column was
     refused (GitHub #180). A ``Mean``, a ``PeriodMean``, and on the scenario
-    axis any statistic reduced ``within="mean"``, average the column. The
-    rest -- a least, greatest, first or last value, a count -- read values
-    the column holds, and are left to run.
+    axis any statistic reduced ``within="mean"``, average the column.
+
+    A variance and a standard deviation total the column and its squares:
+    three ``Int128`` values of 2**126 read a variance of -1.09e76, where the
+    exact variance is 0, and their root failed in ``isqrt`` (GitHub #183).
+    They are refused as a mean is. On the scenario axis a per-period
+    statistic of each scenario's least, greatest, first or last value hands
+    that value on as an ``i64`` at each period, and failed in Polars' words
+    where it did not fit; it is refused by name. The rest -- a least,
+    greatest, first or last value of one value per policy, a count -- read
+    values the column holds, and are left to run.
 
     Raises:
-        ValueError: If a summing or averaging aggregator names a column
-            holding a value outside ``[-2**63, 2**63 - 1]``.
+        ValueError: If a summing, averaging or spreading aggregator, or a
+            per-period one on the scenario axis, names a column holding a
+            value outside ``[-2**63, 2**63 - 1]``.
 
     """
     from gaspatchio._dtypes import wider_than_i64_at  # noqa: PLC0415 -- kept local
@@ -92,21 +101,33 @@ def refuse_a_total_over_a_wide_integer(
 
 
 def _the_total_it_takes(inner: Aggregator, *, within_reduces: bool) -> str | None:
-    """Name the read that totals ``inner``'s column -- a sum or a mean -- or None.
+    """Name the read of ``inner``'s column no width past ``i64`` survives, or None.
 
     On the scenario axis ``within="count"`` counts each scenario's policies
     first, and the statistic across scenarios totals those counts, never the
-    column's values: it reads no wide value, and is left to run.
+    column's values: it reads no wide value, and is left to run. There a
+    per-period kind (one with ``batch_reduce``) reduced by a least, greatest,
+    first or last value hands that value on per period as an ``i64``.
     """
-    kind = type(inner).__name__
-    within = getattr(inner, "within", None) if within_reduces else None
+    within: str | None = getattr(inner, "within", None) if within_reduces else None
     if within == "count":
         return None
-    if kind in {"Sum", "PeriodSum"} or within == "sum":
-        return "sum"
-    if kind in {"Mean", "PeriodMean"} or within == "mean":
-        return "mean"
-    return None
+    if within in {"sum", "mean"}:
+        return within
+    read = _TOTALS_TAKEN.get(type(inner).__name__.removeprefix("Period"))
+    if read is None and within is not None and hasattr(inner, "batch_reduce"):
+        return "per-period statistic"
+    return read
+
+
+# The kinds that total their column, by name without "Period", and the read
+# each is refused as.
+_TOTALS_TAKEN: dict[str, str] = {
+    "Sum": "sum",
+    "Mean": "mean",
+    "Variance": "variance",
+    "Std": "standard deviation",
+}
 
 
 def refuse_a_policy_fold_over_periods(
