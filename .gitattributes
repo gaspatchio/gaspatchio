@@ -8,6 +8,7 @@ bindings/python/gaspatchio/tutorials/level-2-assumptions/steps/02-from-files/dat
 bindings/python/gaspatchio/tutorials/level-2-assumptions/steps/03-lapse/data/* -filter -diff -merge -text
 bindings/python/gaspatchio/tutorials/level-2-assumptions/steps/04-conditionals/data/* -filter -diff -merge -text
 bindings/python/gaspatchio/tutorials/level-3-mini-va/steps/01-from-files/data/* -filter -diff -merge -text
+bindings/python/gaspatchio/tutorials/patterns/disability-income/* -filter -diff -merge -text
 bindings/python/jobs/example/assumptions/* -filter -diff -merge -text
 bindings/python/tests/scratch/scenarios/assumptions/disc_rates/* -filter -diff -merge -text
 bindings/python/tests/graph/goldens/* -filter -diff -merge -text
