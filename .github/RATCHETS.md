@@ -582,14 +582,14 @@ so `bindings/python/tests/test_ratchet_documents_agree.py` holds this section
 to that file exactly as it holds the ones above.
 
 <!-- ratchet: VIEWER_BUNDLE_GZIP_MAX -->
-### The reader's bundle, gzipped — `197735`
+### The reader's bundle, gzipped — `197947`
 
 Job: **Viewer (Node)**, step "The bundle's gzip size is not above its
 ceiling". Run from `viewer`:
 
 ```bash
 npm ci && node build.mjs   # on Node 24.21.0; prints jsBytes, cssBytes and the figure below
-# -> 197735
+# -> 197947
 ```
 
 **What it counts.** `viewer/dist/viewer.js` and `viewer/dist/viewer.css`
@@ -599,8 +599,8 @@ that file and is deliberately not counted: its size is the model's, it moves
 with every export, and a ceiling over it would be a ceiling over somebody
 else's data.
 
-**Why it sits at 197735.** The ceiling is written at exactly the size Node
-24.21.0 builds — 596,395 JavaScript bytes and 38,088 CSS bytes before
+**Why it sits at 197947.** The ceiling is written at exactly the size Node
+24.21.0 builds — 597,262 JavaScript bytes and 38,088 CSS bytes before
 compression — so no capability lands without this line moving. It was measured
 by hand on macOS with that Node, which gives the Viewer job's own figure for
 the tree before it byte for byte. It was raised by 90 bytes for the grid
@@ -625,7 +625,9 @@ showing how far each change moved over the whole book, less 105 when
 the page stopped refusing a pair gspio audit diff compares, and by 1,327 for the
 comparison page naming a moved hole, the lines under it and the model's own
 files, and by 515 for a cheaper period step on the comparison page's
-scrub, which missed its frame budget on slow runners; what they
+scrub, which missed its frame budget on slow runners, and by 212 for five
+viewer changes that landed after that reading without the Viewer job running,
+measured by that job at public main; what they
 bought is beside the value in `ratchets.env`. The figure is Node's as much as
 the bundle's: zlib's output moves between Node releases and platforms, and a
 Mac on Node 24.3.0 compresses the same bytes to 190,899. The lane therefore
