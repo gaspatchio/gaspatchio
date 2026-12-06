@@ -102,7 +102,9 @@ def _per_policy_period_count(schedule: ScheduleData) -> pl.Expr:
     in months (``term_months``) or years (``term_years``);
     ``per_policy_grid`` is only built for month-aligned frequencies (1W/1D
     ``term_*`` are rejected at ``set()``). Null or negative terms clamp to
-    zero periods.
+    zero periods, the count section 11.1.37 states for a book written
+    elsewhere; ``projection.set()`` refuses such a policy before any plan is
+    built (GitHub #189), so a book this package projects holds none.
     """
     from gaspatchio.schedule._data import (  # noqa: PLC0415
         _SCHED_FREQ_MONTHS_PER_PERIOD,
@@ -116,7 +118,9 @@ def _per_policy_period_count(schedule: ScheduleData) -> pl.Expr:
     return (months // per_period).clip(lower_bound=0)
 
 
-def _per_policy_horizon(schedule: ScheduleData) -> tuple[pl.Expr, str]:
+def _per_policy_horizon(
+    schedule: ScheduleData, *, strict: bool = True
+) -> tuple[pl.Expr, str]:
     """Return each policy's own horizon as a whole number, and its unit.
 
     A term is read from its column in months (``term_months``) or years
@@ -142,13 +146,13 @@ def _per_policy_horizon(schedule: ScheduleData) -> tuple[pl.Expr, str]:
         else:  # pragma: no cover - the constructor takes exactly one form
             msg = "maximum-age per_policy_grid Schedule states no age"
             raise RuntimeError(msg)
-        years = (age - pl.col(schedule.issue_age_column)).cast(pl.Int64)
+        years = (age - pl.col(schedule.issue_age_column)).cast(pl.Int64, strict=strict)
         return years, "y"
     if schedule.until_value_column is None:
         msg = "per_policy_grid Schedule missing until_value_column"
         raise RuntimeError(msg)  # unreachable given constructor invariant
     unit = _UNTIL_KIND_TO_OFFSET_UNIT[schedule.until_kind or "term_months"]
-    return pl.col(schedule.until_value_column).cast(pl.Int64), unit
+    return pl.col(schedule.until_value_column).cast(pl.Int64, strict=strict), unit
 
 
 # --- inception-anchored grid -------------------------------------------------

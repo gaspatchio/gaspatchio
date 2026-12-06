@@ -2415,7 +2415,8 @@ period, which the four month-aligned cadences have and the other two have not (s
   is the whole number `until_value` states, or that policy's value of the column `until_value`
   names and the node reads; `trunc` drops a fraction toward zero. An age the record carries
   only as an expression's rendering is outside what this entry states a count for, and so is
-  a policy whose issue age is past its `A_i`, as a negative term is (11.1.37).
+  a policy whose issue age is past its `A_i`, which a producer refuses as a negative term
+  (below).
 - **`fixed_date`** gives `T = months_between(valuation_date, until_value) // m`: the
   calendar months between the two dates with the days ignored, as 11.1.33 counts them, then
   the same floor.
@@ -2491,16 +2492,22 @@ all, and nothing in the artifact says that its rows are policies rather than per
 
 **On a jagged axis all four columns are per-policy**, and the list-valued ones vary in
 length: each row's `num_proj_months` is its own boundary count and each row's `month` its
-own index, neither padded to the longest-lived policy. A row whose horizon is null carries
-an empty index and a count of zero rather than a null — a policy that projects nowhere has
-no boundaries, which is a length and not an absence.
+own index, neither padded to the longest-lived policy.
+
+**A policy with no horizon it can run is refused.** A producer refuses, at `projection_set`,
+a policy whose horizon is null or below nought: a null or negative term, a null issue age or
+target age under `maximum_age`, and an issue age past its target age once the difference is
+taken in whole years toward nought. It names the column, how many policies it found and the
+first of them, on a jagged axis and a shared grid alike. A missing term is missing data:
+projecting the policy for no periods would drop it from every total, and running it for the
+longest term in the book would state a horizon nobody gave. A term of nought is a horizon, and
+lays one boundary and no period.
 
 **A frame with no rows lays an axis of no periods.** A selection that keeps no policy (§7.6) —
 over the whole book, or in one batch of a run cut into several — leaves no horizon to read, and
 a producer lays zero periods over the zero rows and answers no rows; it does not fail for want
-of a longest horizon. So does a jagged axis whose every row's horizon is null, each row
-projecting nowhere as above. One shared grid sized from rows whose horizon is null in every one
-has no length to read, and is refused, naming the column. A jagged axis states no longest
+of a longest horizon. A book whose every row's horizon is null is refused as above, on either
+kind of axis. A jagged axis states no longest
 horizon (11.1.37): each policy's boundaries are its own, so a policy's axis is the one
 `collect()` over the book lays it, whatever else shares its batch.
 
@@ -4886,8 +4893,10 @@ The four schedule kinds have distinct axes:
   digest when another policy's term changes, when one policy runs alone and at
   every batch size. The longest horizon in a book is a fact of the run, the
   folded record's `run_metadata.n_periods` (§13.2), never of the recipe; a
-  consumer that wants it reads it there or from the book. Null/negative terms have count zero, but are outside the boundary-date domain;
-  there is no inferred expiry date for an unknown term. With `until_kind`
+  consumer that wants it reads it there or from the book. Null/negative terms have count zero,
+  but are outside the boundary-date domain; there is no inferred expiry date for an unknown term.
+  A producer refuses such a policy at `projection_set` (11.1.1), so no book it projects holds
+  one; the count is stated for a consumer that reads a book written elsewhere. With `until_kind`
   `maximum_age` the recipe states `issue_age_column` and the age as exactly one of
   `maximum_age` (an integer), `until_value_column` (a column the call reads) or
   `until_value_expr` (an expression's rendering, outside this entry's count domain),
@@ -4917,7 +4926,7 @@ year fraction or in-force flag is implied by the final boundary.
 
 | Operation | Output and applicable kind |
 |---|---|
-| `schedule.per_policy_period_count` | `i64` T_i, including zero for null/negative terms; per_policy_grid only. |
+| `schedule.per_policy_period_count` | `i64` T_i, including zero for null/negative terms, which a producer refuses at `projection_set` (11.1.1); per_policy_grid only. |
 | `schedule.per_policy_period_dates` | `list[date]` boundaries, per_policy_grid only. A known zero term gives `[start]`. |
 | `schedule.period_dates` | `list[date]` boundaries, from_inception only. |
 | `schedule.year_fractions` | `list[f64]` of T copies of m/12, for all three kinds in the stated day-count domain. |
@@ -9982,6 +9991,14 @@ across a change by a shim that was never written.
   of a state at any rate, zero included, makes it a state lives can leave, so a payment while in
   it is valued as declared. No member, value or encoding moved, no product's fingerprint moves,
   and the token and the corpus of section 12.5 are unchanged. Landed 2026-11-14.
+- `v0-preview.3` — **A policy with no horizon it can run is refused** (section 11.1.1). A
+  producer laid a policy whose term was null or negative, or whose issue age was null or past
+  its maximum age, no boundary on a jagged axis and the whole grid on a shared one, and
+  answered for it without a word. Section 11.1.1 now says such a policy is refused at
+  `projection_set`, naming the column and the count, and that a term of nought still lays one
+  boundary and no period. `schedule.per_policy_period_count` keeps its stated count for a book
+  written elsewhere. No member, value or encoding moved, no digest moves, and the token and the
+  corpus of section 12.5 are unchanged. GitHub #189.
 
 ### 14.2 The change report
 
@@ -11211,9 +11228,8 @@ a life that moves into a clocked state is counted in it from boundary *t* + 1, a
 a seeded life keeps a lane of its own, so a claim open at valuation never shares a count with
 one the projection opened. The lives in a state are the sum over its counts and lanes, and a
 state no life has reached holds 0, written `0.0`, never `-0.0`. A policy whose projection lays
-no period answers its boundary 0 alone; a policy with no boundary at all, its term being
-null, answers an empty list, as §17.2's `cashflow` and `held` do (a null term lays a horizon of
-0, not a null one). A clock pooled at *K* answers
+no period answers its boundary 0 alone. A null or negative term is refused at `projection_set`
+(11.1.1), so a projection lays no policy without a boundary. A clock pooled at *K* answers
 what the full grid answers: a producer pools only where it has shown the state's rates the
 same from count *K* on, from their trees or their values, and refuses the line naming the
 state and the move where they are not. A book of no policies answers no rows.
