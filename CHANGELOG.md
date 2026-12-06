@@ -30,6 +30,36 @@
   policies, never the column's values, and is left to run; a `Sum` or
   `PeriodSum` with `within="count"` over such a column was refused before
   and now answers. (#180)
+- A variance or standard deviation over a column holding a whole number
+  outside the signed 64-bit range -- a `Variance`, `Std`, `PeriodVariance`
+  or `PeriodStd` -- is now refused in the same words: "... and its variance
+  is refused." It totals the column and its squares, and that total wrapped:
+  three `Int128` values of 2**126, whose variance is 0, read
+  -1.0855508365998393e+76 with no warning, and their standard deviation
+  failed with `isqrt() argument must be nonnegative`. On the scenario axis,
+  a per-period statistic reduced `within="max"`, `"min"`, `"first"` or
+  `"last"`, such as `PeriodMax("cf", within="max")`, failed with Polars'
+  `conversion from i128 to i64 failed`; it is now refused by name: "... and
+  a per-period statistic of it across scenarios is refused." A 128-bit
+  column whose values all fit an `Int64` still answers. Two answers 1.0.0
+  gave correctly are now refused with the rest: a variance or standard
+  deviation over policies of a `UInt64` column holding a value past
+  2**63 - 1, and a `Variance` or `Std` across scenarios reduced
+  `within="max"`, `"min"`, `"first"` or `"last"` over such a column. A
+  scalar `Max` or `Min` of the values each scenario holds is left to run.
+  (#183)
+
+**Documentation**
+
+- The specification (section 17), `g.intensity()`'s docstring and the
+  disability-income tutorial now state the rule a `StateGraph` force follows:
+  each force is held constant through the period, a life makes at most one
+  move in a period, and a state's exits are shared among its forces. This is
+  not the matrix exponential of the generator (the Kolmogorov solution); the
+  two differ wherever a life can pass through a state within a period, by an
+  amount that shrinks in proportion to the step. A finer fixed step, or
+  per-period probabilities declared as such, comes closer. No calculation
+  changes. (#190)
 
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
