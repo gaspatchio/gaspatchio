@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796595999306,
+  "lastUpdate": 1796597953795,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -13061,6 +13061,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.95,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "565c67a52e64f12e56b64b9f1443c16bdb28a70a",
+          "message": "docs(scenarios): BatchSnapshot counts the probe batches it folded (#198)\n\nscenarios_done is len(folded), and under batch_size='auto' the search's\nprobe batches fold into the results like any other batch, so they are\ncounted. The docstring said they were never counted, and called the rest\n'real' scenarios.",
+          "timestamp": "2026-12-07T11:54:12+13:00",
+          "tree_id": "ce34c34eb925117869685909b13dee19c5b2fc0d",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/565c67a52e64f12e56b64b9f1443c16bdb28a70a"
+        },
+        "date": 1796597952278,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.397,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.225,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.1,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 80,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 238.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.681,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 198.5,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.81,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.232,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 4310.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 280.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.13,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 885,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 265.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.87,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.373,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 7283.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 674.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.153,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 4644.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 883.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.57,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 13.209,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 7570.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4242.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 15.144,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 6603.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8570.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.15,
             "unit": "x"
           }
         ]
