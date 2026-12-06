@@ -53,3 +53,26 @@ def test_an_empty_batch_folds_to_an_empty_partitioned_total(
     assert len(unpartitioned) == 0
     assert isinstance(partitioned, pl.DataFrame)
     assert partitioned.height == 0
+
+
+def _filters_scenario_one(
+    af: ActuarialFrame,
+    *,
+    tables: object,  # noqa: ARG001 -- the scenario runner's signature
+    drivers: object,  # noqa: ARG001 -- as above
+) -> Any:  # noqa: ANN401 -- a frame
+    return af.with_columns(pl.lit([1.0, 2.0]).alias("cf")).filter(
+        pl.col("scenario_id") != 1
+    )
+
+
+@pytest.mark.parametrize("by", ["scenario_id", "g"])
+def test_an_empty_batch_beside_a_full_one_leaves_the_full_ones_answer(by: str) -> None:
+    # batch_size=1: scenario 1's batch is empty, scenario 2's is not. The run
+    # answers scenario 2's figures alone, as if scenario 1 had no policies.
+    alone = _total(_filters_scenario_one, PeriodSum("cf").alias("total").over(by), 1)
+    together = _total(_filters_scenario_one, PeriodSum("cf").alias("total").over(by), 2)
+
+    assert isinstance(alone, pl.DataFrame)
+    assert alone.height > 0
+    assert alone.equals(together)
