@@ -4,7 +4,7 @@
   "fingerprint_algorithm": "gspv0-preview-3",
   "producer": {
     "name": "gaspatchio",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "versions": {
       "omitted": "withheld"
     }
@@ -866,5 +866,5 @@
     }
   ],
   "facets": {},
-  "document_digest": "sha256:9a6669683fc5b71db3a2c69f7a812d145bfe25bd45f9fd0741c095566c5fcb74"
+  "document_digest": "sha256:175336ffe2d0b965defeccb2282d2d1fe2ada17407953f3045aa74710708b303"
 }
