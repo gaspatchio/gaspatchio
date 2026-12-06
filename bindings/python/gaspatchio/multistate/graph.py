@@ -451,8 +451,9 @@ class StateGraph:
         every move leads to a state no move leaves, they agree. To come closer
         to a Kolmogorov solution, project on a finer fixed step, or declare with
         ``g.probability`` the per-period probabilities taken from the matrix
-        exponential of your generator; an exit's own ``1 - exp(-λh)`` is a third
-        answer, not that one.
+        exponential of your generator, with an exit for every pair of states a
+        path joins (healthy to dead through sickness, say); an exit's own
+        ``1 - exp(-λh)`` is a third answer, not that one.
         """
         self._add_edge(src, dst, expr, kind="intensity")
 
