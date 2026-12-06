@@ -49,6 +49,18 @@
   scalar `Max` or `Min` of the values each scenario holds is left to run.
   (#183)
 
+**Documentation**
+
+- The specification (section 17), `g.intensity()`'s docstring and the
+  disability-income tutorial now state the rule a `StateGraph` force follows:
+  each force is held constant through the period, a life makes at most one
+  move in a period, and a state's exits are shared among its forces. This is
+  not the matrix exponential of the generator (the Kolmogorov solution); the
+  two differ wherever a life can pass through a state within a period, by an
+  amount that shrinks in proportion to the step. A finer fixed step, or
+  per-period probabilities declared as such, comes closer. No calculation
+  changes. (#190)
+
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
 The first stable release of 1.0. It is 1.0.0rc4 with nothing changed in what

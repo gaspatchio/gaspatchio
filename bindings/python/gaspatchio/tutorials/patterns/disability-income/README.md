@@ -28,6 +28,25 @@ For one policy:
 Every rate in `assumptions.py` is already a **monthly probability**. Use it as
 it stands; do not convert it.
 
+If a basis of your own gives annual **forces** instead, declare them with
+`g.intensity(...)` rather than `g.probability(...)`, and StateGraph converts
+them on the month. Each state's forces are taken as constant through the month
+and a life makes at most one move in a month, so the answer is not the
+Kolmogorov solution of the same forces. It differs wherever a life could fall
+ill and recover, or fall ill and die, within one month, by an amount that
+shrinks with the step: with recovery at 0.2 to 1.2 a year, monthly over 25
+years, the lives on claim differ by up to about 1% to 5% of their number, and
+ten steps a month cut that tenfold. To come closer, project on a fixed step
+finer than a month (`Schedule.fixed_step(n_periods=..., steps_per_year=120)`),
+or take the monthly transition probabilities from the matrix exponential of your
+generator and declare those with `g.probability`, one exit for every pair of
+states a path joins; this graph already declares active to exited directly, so
+only the probabilities change. Where no rate depends on time in a state, they
+reproduce the Kolmogorov answer at every month end. This tutorial's termination
+is select, read on months on claim, and one generator over three states cannot
+carry a rate per claim duration, so here the finer fixed step is the way to come
+closer.
+
 ### States
 
 Three states:
