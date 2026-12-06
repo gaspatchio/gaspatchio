@@ -40,7 +40,7 @@ ten steps a month cut that tenfold. To come closer, project on a fixed step
 finer than a month (`Schedule.fixed_step(n_periods=..., steps_per_year=120)`),
 or take the monthly transition probabilities from the matrix exponential of your
 generator and declare those with `g.probability`, one exit for every pair of
-states a path joins (active to exited through on_claim, say); they reproduce the
+states a path joins (active to exited through disabled, say); they reproduce the
 Kolmogorov answer at every month end.
 
 ### States
