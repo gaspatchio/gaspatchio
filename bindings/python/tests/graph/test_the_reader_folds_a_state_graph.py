@@ -505,12 +505,12 @@ def test_the_reader_converts_annual_forces_on_the_axis_as_the_producer_does(
 
 
 def test_the_reader_folds_a_book_of_uneven_terms_as_the_producer_does() -> None:
-    """Each policy over its own boundaries, one of them none at all."""
+    """Each policy over its own boundaries, one of them a single boundary."""
     af = ActuarialFrame(
         pl.DataFrame(
             {
                 "issue_age": [40, 41, 42],
-                "term_months": pl.Series([3, 5, None], dtype=pl.Int64),
+                "term_months": pl.Series([3, 5, 0], dtype=pl.Int64),
                 "q": [0.01, 0.02, 0.03],
             }
         )
@@ -528,7 +528,7 @@ def test_the_reader_folds_a_book_of_uneven_terms_as_the_producer_does() -> None:
         "lapsed", "alive", when(g.time_in("lapsed") < 2).then(0.3).otherwise(0.0)
     )
 
-    assert af.collect()["num_proj_months"].to_list() == [4, 6, 0]
+    assert af.collect()["num_proj_months"].to_list() == [4, 6, 1]
     _held_to_the_producer(af, g, ["q", "num_proj_months"])
 
 

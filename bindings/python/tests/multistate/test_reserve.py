@@ -893,14 +893,14 @@ def test_calc_graph_writes_the_product_and_the_reserve_line(tmp_path: Path) -> N
 
 
 def test_a_policy_with_no_period_has_nothing_to_value() -> None:
-    """A term of 3 months, of none, and missing: a run, one boundary, no boundary.
+    """A term of 3 months and of none: a run, and one boundary.
 
     The second policy runs no period, so its cash and held lines are one
-    boundary of 0.0 and its value at the start 0.0; the third has no
-    boundary at all, so its lines are empty, and its value at the start is
-    still 0.0, the value of no payment.
+    boundary of 0.0 and its value at the start 0.0, the value of no payment.
+    A missing term lays no horizon at all and is refused at set() (GitHub
+    #189), so it has no line here.
     """
-    book = BOOK.with_columns(term_months=pl.Series([3, 0, None], dtype=pl.Int64))
+    book = BOOK.head(2).with_columns(term_months=pl.Series([3, 0], dtype=pl.Int64))
     af = ActuarialFrame(book).projection.set(
         valuation_date=datetime.date(2025, 1, 1),
         until="term_months",
@@ -912,9 +912,9 @@ def test_a_policy_with_no_period_has_nothing_to_value() -> None:
     af.death_cash = g.cashflow(af, "death")
     af.value_at_start = g.reserve(af, given="active", discount=0.0)
 
-    assert _column(af, "dlr") == [[0.0, 76.5625, 68.359375, 0.0], [0.0], []]
-    assert _column(af, "death_cash") == [[62.5, 82.03125, 90.087890625, 0.0], [0.0], []]
-    assert _column(af, "value_at_start") == [241.923828125, 0.0, 0.0]
+    assert _column(af, "dlr") == [[0.0, 76.5625, 68.359375, 0.0], [0.0]]
+    assert _column(af, "death_cash") == [[62.5, 82.03125, 90.087890625, 0.0], [0.0]]
+    assert _column(af, "value_at_start") == [241.923828125, 0.0]
     for name in ("dlr", "death_cash", "value_at_start"):
         assert _no_negative_zero(_column(af, name)), name
 
@@ -1713,14 +1713,15 @@ def test_following_the_duration_refusal_values_the_stream_in_days() -> None:
 def test_a_policy_with_no_period_answers_nothing_whatever_its_amount(
     amount: float | None,
 ) -> None:
-    """A term of nought lays one boundary and no period; a null term none.
+    """A term of nought lays one boundary and no period.
 
-    The first answers 0.0 at that boundary, the second no boundary at all,
-    and each is worth 0.0 at the start.
+    It answers 0.0 at that boundary and is worth 0.0 at the start, whatever
+    amount it states. (A null term lays no horizon and is refused at set(),
+    GitHub #189.)
     """
-    book = BOOK.with_columns(
-        term_months=pl.Series([3, 0, None], dtype=pl.Int64),
-        benefit=pl.Series([100.0, amount, amount], dtype=pl.Float64),
+    book = BOOK.head(2).with_columns(
+        term_months=pl.Series([3, 0], dtype=pl.Int64),
+        benefit=pl.Series([100.0, amount], dtype=pl.Float64),
     )
     af = ActuarialFrame(book).projection.set(
         valuation_date=datetime.date(2025, 1, 1),
@@ -1735,9 +1736,9 @@ def test_a_policy_with_no_period_answers_nothing_whatever_its_amount(
 
     done = af.collect().sort("policy_id")
 
-    assert done["cash"].to_list()[1:] == [[0.0], []]
-    assert done["dlr"].to_list()[1:] == [[0.0], []]
-    assert done["v0"].to_list()[1:] == [0.0, 0.0]
+    assert done["cash"].to_list()[1:] == [[0.0]]
+    assert done["dlr"].to_list()[1:] == [[0.0]]
+    assert done["v0"].to_list()[1:] == [0.0]
     for name in ("cash", "dlr", "v0"):
         assert _no_negative_zero(done[name].to_list()), name
 

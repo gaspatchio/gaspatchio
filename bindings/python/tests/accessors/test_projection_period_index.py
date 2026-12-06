@@ -330,9 +330,8 @@ def test_jagged_timeline_month_lengths_differ_per_policy() -> None:
         assert months == list(range(len(months)))
 
 
-def test_null_horizon_stamps_an_empty_index_not_a_null_one() -> None:
-    """Matches num_proj_months' own null guard four lines above it."""
-    mp = pl.DataFrame(
+def _two_policies(second_term: int | None) -> pl.DataFrame:
+    return pl.DataFrame(
         {
             "policy_id": [1, 2],
             "issue_age": [40, 60],
@@ -340,16 +339,31 @@ def test_null_horizon_stamps_an_empty_index_not_a_null_one() -> None:
                 datetime.date(2020, 1, 1),
                 datetime.date(2020, 1, 1),
             ],
-            "policy_term": [5, None],
+            "policy_term": [5, second_term],
         }
     )
-    af = ActuarialFrame(mp).projection.set(
+
+
+def test_a_null_horizon_is_refused_before_an_index_is_stamped() -> None:
+    """A null term states no horizon, so set() refuses it (GitHub #189)."""
+    with pytest.raises(ValueError, match="with no term"):
+        ActuarialFrame(_two_policies(None)).projection.set(
+            valuation_date=datetime.date(2025, 1, 1),
+            until="term_years",
+            until_value="policy_term",
+            frequency="monthly",
+            per_policy=True,
+        )
+
+
+def test_a_zero_horizon_stamps_the_one_boundary_it_lays() -> None:
+    """A term of 0 lays one boundary and no periods, so month is [0]."""
+    af = ActuarialFrame(_two_policies(0)).projection.set(
         valuation_date=datetime.date(2025, 1, 1),
         until="term_years",
         until_value="policy_term",
         frequency="monthly",
         per_policy=True,
     )
-    out = af.collect()
-    months = out["month"].to_list()
-    assert months[1] == [], f"null horizon must stamp [], got {months[1]!r}"
+    months = af.collect()["month"].to_list()
+    assert months[1] == [0], f"a zero horizon must stamp [0], got {months[1]!r}"

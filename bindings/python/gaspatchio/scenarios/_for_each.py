@@ -133,8 +133,10 @@ class BatchSnapshot:
 
     Attributes:
         batch_idx: 0-based batch index (equals the loop ``enumerate`` index).
-        scenarios_done: Cumulative count of real scenarios folded so far,
-            inclusive of this batch. Probe scenarios are never counted.
+        scenarios_done: Cumulative count of scenarios folded so far,
+            inclusive of this batch. Under ``batch_size='auto'`` this includes
+            the search's probe batches, which fold into the results like any
+            other batch.
         total_scenarios: Total scenarios in the run (``len(sids)``).
         outputs: ``{alias: agg.extract_output(running_accumulator)}`` — the
             running partial per aggregator. Scalar for plain aggregators, a
@@ -158,7 +160,7 @@ class BatchSnapshot:
 
     @property
     def fraction_done(self) -> float:
-        """Fraction of real scenarios folded so far, in [0, 1]."""
+        """Fraction of scenarios folded so far, in [0, 1]."""
         if self.total_scenarios == 0:
             return 0.0
         return self.scenarios_done / self.total_scenarios
@@ -169,8 +171,9 @@ class BatchSnapshot:
 
         Linear extrapolation from elapsed wall time and fraction done. A guide
         only: under ``batch_size='auto'`` batch sizes vary (and the streaming
-        search probes deliberately differ), so this is approximate. ``elapsed_s``
-        includes probe time while ``scenarios_done`` excludes probe scenarios.
+        search's probe batches deliberately differ in size), so this is
+        approximate. Both ``elapsed_s`` and ``scenarios_done`` include the
+        probe batches.
         """
         if self.scenarios_done >= self.total_scenarios:
             return 0.0
@@ -180,7 +183,7 @@ class BatchSnapshot:
 
     @property
     def throughput(self) -> float | None:
-        """Real scenarios folded per second so far; None if no time elapsed."""
+        """Scenarios folded per second so far; None if no time elapsed."""
         if self.elapsed_s <= 0:
             return None
         return self.scenarios_done / self.elapsed_s

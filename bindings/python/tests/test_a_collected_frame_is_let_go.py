@@ -29,7 +29,7 @@ def _a_projected_frame() -> ActuarialFrame:
     af = af.projection.set(
         valuation_date=datetime.date(2025, 1, 1),
         until="maximum_age",
-        until_value=45,
+        until_value=55,
         issue_age_column="age",
         frequency="annual",
     )

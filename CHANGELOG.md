@@ -61,6 +61,23 @@
   per-period probabilities declared as such, comes closer. No calculation
   changes. (#190)
 
+**Changed**
+
+- `projection.set()` refuses a policy whose horizon is null or negative: a
+  null or negative `term_years` / `term_months`, a null issue age or target
+  age under `until="maximum_age"`, or an issue age past the target age. The
+  refusal names the column, how many policies and the first one's row:
+  "projection.set(until='term_years', until_value='term') reads each policy's
+  term from 'term', and 2 of the frame's 3 policies state no horizon it can
+  run: 1 with no term, or one too large to count; 1 with a negative term (the
+  first at row 1). ..."
+  In 1.0.0 such a policy projected zero periods on a per-policy axis, and so
+  dropped out of every total, or ran the whole shared grid, a horizon nobody
+  stated. A term of zero is still accepted and lays one boundary and no
+  period, and a frame with no rows still lays no periods. A model whose book
+  carries such policies now stops at `projection.set()`: fill each policy's
+  term, or filter out the policies that carry none first. (#189)
+
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
 The first stable release of 1.0. It is 1.0.0rc4 with nothing changed in what

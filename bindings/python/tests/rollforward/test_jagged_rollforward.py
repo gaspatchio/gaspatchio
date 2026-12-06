@@ -163,12 +163,27 @@ class TestPerPolicyProjectionRollforward:
         lengths = [len(x) for x in af.collect().get_column("av").to_list()]
         assert lengths == [2, 4]  # per-policy, not the portfolio-max 4
 
-    def test_null_term_rollforward_emits_empty(self) -> None:
-        """A null term_months policy projects an empty list end-to-end — the
-        num_proj_months feeder must stamp 0 (not null), else the kernel rejects
-        the resulting null input list.
+    def test_a_null_term_is_refused_at_set(self) -> None:
+        """A null term_months policy states no horizon (GitHub #189).
+
+        set() refuses it before any rollforward is built.
         """
         af = ActuarialFrame({"init": [100.0, 100.0], "term_months": [None, 3]})
+        with pytest.raises(ValueError, match="state no horizon it can run"):
+            af.projection.set(
+                valuation_date=date(2025, 1, 31),
+                until="term_months",
+                until_value="term_months",
+                frequency="monthly",
+            )
+
+    def test_zero_term_rollforward_emits_empty(self) -> None:
+        """A term of 0 lays one boundary and no period: an empty rollforward.
+
+        The rollforward projects an empty list end-to-end — the kernel takes
+        the empty input list without a crash.
+        """
+        af = ActuarialFrame({"init": [100.0, 100.0], "term_months": [0, 3]})
         af = af.projection.set(
             valuation_date=date(2025, 1, 31),
             until="term_months",
@@ -182,7 +197,7 @@ class TestPerPolicyProjectionRollforward:
         b["av"].add(af["premium"])
         af.av = compile_rollforward(b).expr_for("av")
         av = af.collect().get_column("av").to_list()
-        assert av[0] == []  # null term -> empty projection, no crash
+        assert av[0] == []  # zero term -> no period, empty projection
         assert av[1] == pytest.approx([110.0, 120.0, 130.0])
 
     def test_multistate_jagged_rollforward(self) -> None:
@@ -201,9 +216,7 @@ class TestPerPolicyProjectionRollforward:
         af.prem = pl.int_ranges(0, pl.col("num_proj_months") - 1).list.eval(
             pl.lit(10.0)
         )
-        af.draw = pl.int_ranges(0, pl.col("num_proj_months") - 1).list.eval(
-            pl.lit(5.0)
-        )
+        af.draw = pl.int_ranges(0, pl.col("num_proj_months") - 1).list.eval(pl.lit(5.0))
         b = af.projection.rollforward(states={"av": af["av0"], "res": af["res0"]})
         b["av"].add(af["prem"])
         b["res"].subtract(af["draw"])

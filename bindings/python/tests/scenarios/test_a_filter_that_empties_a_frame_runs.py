@@ -148,23 +148,23 @@ def test_a_scenario_run_over_a_book_the_filter_empties_runs_to_nothing(
     assert result.aggregations["t"] is None
 
 
-def test_a_jagged_horizon_null_on_every_row_projects_nowhere() -> None:
-    """A policy whose horizon is null carries no boundaries (section 11.1.1)."""
+def test_a_jagged_horizon_null_on_every_row_is_refused_at_set() -> None:
+    """A policy whose horizon is null states none it can run (GitHub #189)."""
     book = _BOOK.with_columns(term_months=pl.lit(None, dtype=pl.Int64))
     main = _model({"until": "term_months", "until_value": "term_months"})
 
-    answered = main(ActuarialFrame(book)).collect()
-
-    assert answered["num_proj_months"].to_list() == [0, 0]
+    with pytest.raises(ValueError, match="2 of the frame's 2 policies state no"):
+        main(ActuarialFrame(book))
 
 
 def test_a_shared_grid_sized_from_rows_all_null_is_refused_by_name() -> None:
+    """The null horizons are refused before the grid's length is read (#189)."""
     book = _BOOK.with_columns(term_months=pl.lit(None, dtype=pl.Int64))
     main = _model(
         {"until": "term_months", "until_value": "term_months", "per_policy": False}
     )
 
-    with pytest.raises(ValueError, match=r"null in every one of the frame's 2 rows"):
+    with pytest.raises(ValueError, match="2 with no term"):
         main(ActuarialFrame(book))
 
 

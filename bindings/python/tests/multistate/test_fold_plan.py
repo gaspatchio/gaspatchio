@@ -366,22 +366,23 @@ def test_a_policy_with_no_periods_answers_the_life_where_it_starts(
 
 
 @pytest.mark.parametrize("engine", ["in-memory", "streaming"])
-def test_a_policy_the_projection_lays_no_boundary_answers_empty_lives(
+def test_a_policy_the_projection_lays_one_boundary_answers_its_starting_lives(
     tables: dict[str, Table], engine: str
 ) -> None:
-    """The second policy's term is missing, so the projection lays it no boundary.
+    """The second policy's term is 0, so the projection lays it one boundary.
 
-    Its lives in every state are empty, as long as its month; the rest of the
-    book is valued as it is on its own.
+    Its lives are the life where it starts, as long as its month; the rest of
+    the book is valued as it is on its own. (A null term is refused at set(),
+    GitHub #189.)
     """
-    book = policies([55, 60]).with_columns(term_months=pl.Series([120, None]))
+    book = policies([55, 60]).with_columns(term_months=pl.Series([120, 0]))
     af = projected(book)
     folded = lives(af, spec_of(declare(af, tables)), engine=engine)
     months = af._df.select("policy_id", pl.col("month").list.len()).collect()  # noqa: SLF001 -- the frame's plan
     boundaries = dict(months.iter_rows())
-    assert boundaries[2] == 0
+    assert boundaries[2] == 1
     for state in IP_STATES:
-        assert folded[2][state] == [], state
+        assert folded[2][state] == [1.0 if state == "active" else 0.0], state
         assert len(folded[2][state]) == boundaries[2], state
     alone = projected(book.filter(pl.col("policy_id") == 1))
     assert folded[1] == lives(alone, spec_of(declare(alone, tables)), engine=engine)[1]
