@@ -118,7 +118,9 @@ def _per_policy_period_count(schedule: ScheduleData) -> pl.Expr:
     return (months // per_period).clip(lower_bound=0)
 
 
-def _per_policy_horizon(schedule: ScheduleData) -> tuple[pl.Expr, str]:
+def _per_policy_horizon(
+    schedule: ScheduleData, *, strict: bool = True
+) -> tuple[pl.Expr, str]:
     """Return each policy's own horizon as a whole number, and its unit.
 
     A term is read from its column in months (``term_months``) or years
@@ -144,14 +146,13 @@ def _per_policy_horizon(schedule: ScheduleData) -> tuple[pl.Expr, str]:
         else:  # pragma: no cover - the constructor takes exactly one form
             msg = "maximum-age per_policy_grid Schedule states no age"
             raise RuntimeError(msg)
-        # NaN reads as null, as a missing value: projection.set() refuses it.
-        years = (age - pl.col(schedule.issue_age_column)).cast(pl.Int64, strict=False)
+        years = (age - pl.col(schedule.issue_age_column)).cast(pl.Int64, strict=strict)
         return years, "y"
     if schedule.until_value_column is None:
         msg = "per_policy_grid Schedule missing until_value_column"
         raise RuntimeError(msg)  # unreachable given constructor invariant
     unit = _UNTIL_KIND_TO_OFFSET_UNIT[schedule.until_kind or "term_months"]
-    return pl.col(schedule.until_value_column).cast(pl.Int64, strict=False), unit
+    return pl.col(schedule.until_value_column).cast(pl.Int64, strict=strict), unit
 
 
 # --- inception-anchored grid -------------------------------------------------

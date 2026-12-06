@@ -201,3 +201,34 @@ def test_a_nan_term_in_a_schedule_handed_over_is_refused() -> None:
     )
     with pytest.raises(ValueError, match=_NONE):
         book.projection.set(schedule=schedule)
+
+
+def test_a_book_with_a_column_named_like_a_row_index_still_projects() -> None:
+    book = ActuarialFrame(
+        pl.DataFrame({"policy_id": [1, 2], "term": [2, 3], "_row": [7, 8]})
+    )
+    laid = book.projection.set(
+        valuation_date=_START,
+        until="term_years",
+        until_value="term",
+        frequency="annual",
+    )
+    assert laid.collect()["num_proj_months"].to_list() == [3, 4]
+
+
+def test_a_rollforward_outside_set_still_refuses_an_unreadable_term() -> None:
+    # Only the refusal reads the horizon leniently; the lowering keeps failing
+    # loudly on a term no whole number holds, rather than running it for zero.
+    from gaspatchio.frame.lowering.rules.schedule import (
+        _per_policy_period_count,
+    )
+
+    schedule = Schedule.from_per_policy_grid(
+        start_date=_START,
+        frequency="1Y",
+        until_kind="term_years",
+        until_value_column="term",
+    )
+    book = pl.DataFrame({"term": [2.0, 1e30]})
+    with pytest.raises(pl.exceptions.InvalidOperationError):
+        book.select(_per_policy_period_count(schedule))

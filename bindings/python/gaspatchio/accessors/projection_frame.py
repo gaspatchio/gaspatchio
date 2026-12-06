@@ -1034,15 +1034,13 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         """Count the policies whose ``horizon`` is null or negative, and refuse any."""
         missing, below, rows, first = (
             self._plan()
-            .with_row_index("_row")
             .select(
-                horizon.is_null().sum().alias("_missing"),
-                (horizon < 0).sum().alias("_below"),
-                pl.len().alias("_rows"),
-                pl.col("_row")
-                .filter(horizon.is_null() | (horizon < 0))
-                .first()
-                .alias("_first"),
+                horizon.is_null().sum().alias("missing"),
+                (horizon < 0).sum().alias("below"),
+                pl.len().alias("rows"),
+                # The first offending row's position, read without adding a
+                # column a book of the model's own could already carry.
+                (horizon.is_null() | (horizon < 0)).arg_true().first().alias("first"),
             )
             .collect()
             .row(0)
@@ -1075,7 +1073,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             _per_policy_horizon,
         )
 
-        horizon, _ = _per_policy_horizon(schedule)
+        # Read leniently here only: NaN, or a term no whole number holds, reads
+        # as null and is counted, where the lowering would fail on it.
+        horizon, _ = _per_policy_horizon(schedule, strict=False)
         by_age = schedule.until_kind == "maximum_age"
         self._refuse_rows_with_no_horizon(
             horizon,
