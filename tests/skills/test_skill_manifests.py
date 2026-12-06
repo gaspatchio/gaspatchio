@@ -120,7 +120,6 @@ def test_readme_says_how_to_install_for_codex() -> None:
     text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "codex plugin marketplace add gaspatchio/gaspatchio" in text
     assert "codex plugin add gaspatchio@gaspatchio" in text
-    assert "--ref release/1.0" in text
 
 
 def test_plugin_meta_loads() -> None:

@@ -137,9 +137,6 @@ codex plugin marketplace add gaspatchio/gaspatchio
 codex plugin add gaspatchio@gaspatchio
 ```
 
-To install a release candidate, add `--ref release/1.0` to the first command, because `main`
-holds the last final release.
-
 **VS Code / GitHub Copilot** — search `@agentPlugins gaspatchio` in VS Code, or add to user
 settings (Agent Plugins is in preview, so it also needs `"chat.plugins.enabled": true`):
 
