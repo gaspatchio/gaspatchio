@@ -30,6 +30,8 @@ from gaspatchio.scenarios import (
     PeriodMax,
     PeriodMean,
     PeriodMedian,
+    PeriodSum,
+    Sum,
     for_each_scenario,
     run_aggregated,
 )
@@ -163,3 +165,23 @@ def test_a_mean_of_counts_of_a_column_past_i64_answers(
     answer = _answer(values, aggregation().alias("t"), 1, dtype)
 
     assert answer == [3.0] * len(answer)
+
+
+@pytest.mark.parametrize(
+    "aggregation",
+    [
+        pytest.param(lambda: PeriodSum("cf", within="count"), id="PeriodSum"),
+        pytest.param(lambda: Sum("v", within="count"), id="Sum"),
+    ],
+)
+@pytest.mark.parametrize(("dtype", "values"), _WIDE)
+def test_a_sum_of_counts_of_a_column_past_i64_answers(
+    aggregation: Any,  # noqa: ANN401 -- a factory of a counting aggregator
+    dtype: pl.DataType,
+    values: list[int],
+) -> None:
+    # Three policies counted in each of two scenarios total 6; 1.0.0 refused
+    # these as a sum of the wide column.
+    answer = _answer(values, aggregation().alias("t"), 1, dtype)
+
+    assert answer == [6.0] * len(answer)
