@@ -59,8 +59,10 @@ from gaspatchio.errors.formatting_errors import integer_total_refusal
 from gaspatchio.scenarios._aggregators import (
     _BaseAggregator,
     _sum_or_null,
+    _total_and_count,
     _whole_moment_sums,
     _within_to_expr,
+    exact_means_of,
     nearest_root,
     scenario_aggregator,
     total_of_squares,
@@ -381,6 +383,11 @@ def _scenario_totals(  # noqa: PLR0913 -- the cells, how they group, and what to
     ``last``): a mean is a double; the others of whole numbers are whole and
     handed on as ``Int64``, as a total is.
     """
+    if within == "mean" and holds_whole_numbers(schema.get(column)):
+        # Polars' mean adds integers as doubles: 2**63 - 1, -2**63 and 5
+        # read 5/3. Each scenario's mean is its exact total over its count.
+        parts = cells.group_by(keys).agg(_total_and_count(column).alias(column))
+        return exact_means_of(parts.collect(), column).lazy()
     if within != "sum":
         reduced = cells.group_by(keys).agg(_within_to_expr(column, within))
         if within == "mean":

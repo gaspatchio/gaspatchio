@@ -10,6 +10,26 @@
   rows: every policy in it holds an empty list, or the model filters every
   policy out. The batch now contributes nothing, as it already did without
   `.over(...)` and as it did in 0.9.0. (#175)
+- A per-period aggregator with `within="mean"` over a whole-number column,
+  such as `PeriodMean("cf", within="mean")` or `PeriodMedian("cf",
+  within="mean")`, now reads each scenario's mean at a period from its exact
+  total and count. It used Polars' `mean`, which adds the values as doubles:
+  for 2**63 - 1, -2**63 and 5 it read 5/3 where the mean is 4/3, and every
+  statistic across scenarios then read that figure. The scalar `Mean` was
+  already exact. (#176)
+- A mean over a column holding a whole number outside the signed 64-bit
+  range -- a `Mean`, a `PeriodMean`, or any statistic reduced
+  `within="mean"` -- is now refused, in the words a `Sum` over the same column
+  already used: "Column 'v' holds a whole number outside the signed 64-bit
+  range, and its mean is refused." A mean totals the column first, and that
+  total wrapped: three `Int128` values of 2**126 averaged to -2.8e37. A
+  128-bit column whose values all fit an `Int64` still answers. This
+  includes a `UInt64` column: a mean of one holding a value past 2**63 - 1
+  answered correctly in 1.0.0 and is now refused, as its sum already was.
+  A statistic reduced `within="count"` averages or totals counts of
+  policies, never the column's values, and is left to run; a `Sum` or
+  `PeriodSum` with `within="count"` over such a column was refused before
+  and now answers. (#180)
 
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
