@@ -39,7 +39,8 @@
   refusal names the column, how many policies and the first one's row:
   "projection.set(until='term_years', until_value='term') reads each policy's
   term from 'term', and 2 of the frame's 3 policies state no horizon it can
-  run: 1 with no term and 1 with a negative term (the first at row 1). ..."
+  run: 1 with no term, or one too large to count; 1 with a negative term (the
+  first at row 1). ..."
   In 1.0.0 such a policy projected zero periods on a per-policy axis, and so
   dropped out of every total, or ran the whole shared grid, a horizon nobody
   stated. A term of zero is still accepted and lays one boundary and no

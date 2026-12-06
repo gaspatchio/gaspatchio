@@ -65,7 +65,10 @@ def test_a_null_and_a_negative_term_are_refused_on_either_grid(
     said = str(refused.value)
     assert "reads each policy's term from 'term'" in said
     assert "2 of the frame's 3 policies" in said
-    assert "1 with no term and 1 with a negative term (the first at row 1)" in said
+    assert (
+        "1 with no term, or one too large to count; "
+        "1 with a negative term (the first at row 1)" in said
+    )
     assert "Fill each policy's term" in said
 
 
@@ -136,7 +139,9 @@ def test_a_per_policy_schedule_handed_over_is_refused_the_same_way() -> None:
     )
     with pytest.raises(ValueError, match=_NONE) as refused:
         _terms([2, None]).projection.set(schedule=schedule)
-    assert "1 with no term (the first at row 1)" in str(refused.value)
+    assert "1 with no term, or one too large to count (the first at row 1)" in str(
+        refused.value
+    )
 
 
 def test_a_frame_with_no_rows_still_lays_no_periods() -> None:
@@ -171,3 +176,28 @@ def test_a_nan_issue_age_is_refused_as_a_missing_one() -> None:
             until_value=60,
             frequency="annual",
         )
+
+
+def test_a_term_too_large_to_count_is_refused() -> None:
+    book = ActuarialFrame(pl.DataFrame({"policy_id": [1, 2], "term": [2.0, 1e30]}))
+    with pytest.raises(ValueError, match="1 with no term, or one too large to count"):
+        book.projection.set(
+            valuation_date=_START,
+            until="term_years",
+            until_value="term",
+            frequency="annual",
+        )
+
+
+def test_a_nan_term_in_a_schedule_handed_over_is_refused() -> None:
+    schedule = Schedule.from_per_policy_grid(
+        start_date=_START,
+        frequency="1Y",
+        until_kind="term_years",
+        until_value_column="term",
+    )
+    book = ActuarialFrame(
+        pl.DataFrame({"policy_id": [1, 2], "term": [2.0, float("nan")]})
+    )
+    with pytest.raises(ValueError, match=_NONE):
+        book.projection.set(schedule=schedule)

@@ -990,7 +990,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
                 f"runs each policy from its issue age in {issue_age_column!r} to "
                 "that age"
             )
-            none_said = "with no issue age or no age to run to"
+            none_said = (
+                "with no issue age or no age to run to, or one too large to count"
+            )
             below_said = "whose issue age is past the age it runs to"
             fix = (
                 "State each policy's issue age and the age it runs to, and filter "
@@ -1001,7 +1003,10 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             # A NaN term, as a pandas book marks a missing one, is a null.
             horizon = stated.cast(pl.Int64, strict=False)
             reads = f"reads each policy's term from {written}"
-            none_said, below_said = "with no term", "with a negative term"
+            none_said, below_said = (
+                "with no term, or one too large to count",
+                "with a negative term",
+            )
             fix = (
                 "Fill each policy's term, or filter out the policies that carry "
                 "none before projection.set(). A term of zero is accepted and "
@@ -1051,7 +1056,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         ]
         msg = (
             f"{said} {reads}, and {missing + below} of the frame's {rows} "
-            f"policies state no horizon it can run: {' and '.join(counted)} "
+            f"policies state no horizon it can run: {'; '.join(counted)} "
             f"(the first at row {first}). Projecting such a policy for no "
             "periods would drop it from every total, and running it for the "
             f"longest term would invent one. {fix}"
@@ -1084,7 +1089,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
                 else f"reads each policy's term from {schedule.until_value_column!r}"
             ),
             none_said=(
-                "with no issue age or no age to run to" if by_age else "with no term"
+                "with no issue age or no age to run to, or one too large to count"
+                if by_age
+                else "with no term, or one too large to count"
             ),
             below_said=(
                 "whose issue age is past the age it runs to"
