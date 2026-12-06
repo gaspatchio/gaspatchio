@@ -540,6 +540,11 @@ def _fold_vector_in_order(
     # assemble row by row, so one assembly over the whole frame is cut at the
     # runs; a kind whose partial is not row-shaped assembles each run's slice.
     runs = _in_slices(partials, [_POS, *extra], [])
+    # A batch with no period rows -- every list empty, or every policy
+    # filtered out -- contributes nothing, as it does unpartitioned. Cutting
+    # it into runs would still open one at row 0 of an empty frame.
+    if runs.height == 0:
+        return
     group = runs[_GROUP].to_numpy()
     starts = np.flatnonzero(np.r_[True, group[1:] != group[:-1]])
     ends = np.r_[starts[1:], group.shape[0]]

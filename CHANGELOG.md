@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+**Fixed**
+
+- `for_each_scenario` no longer raises `OutOfBoundsError: gather indices are
+  out of bounds` for a per-period aggregator partitioned with `.over(...)`,
+  such as `PeriodSum("cf").over("scenario_id")`, when a batch has no period
+  rows: every policy in it holds an empty list, or the model filters every
+  policy out. The batch now contributes nothing, as it already did without
+  `.over(...)` and as it did in 0.9.0. (#175)
+
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
 The first stable release of 1.0. It is 1.0.0rc4 with nothing changed in what
