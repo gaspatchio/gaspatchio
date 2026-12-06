@@ -42,13 +42,20 @@ def af() -> ActuarialFrame:
     })
 
 
+# Each scenario scales the book by its own factor, so the scenarios' values
+# differ and a fold that rounded differently by batch would show it. Every
+# scenario holding the same value would agree at any batch size trivially.
+_SHOCK = {f"S{i:03d}": 1.0 + ((i * 37) % 64) / 191.0 for i in range(64)}
+
+
 def _model_fn(
     af: ActuarialFrame,
     *,
     tables: dict | None = None,  # noqa: ARG001
     drivers: dict | None = None,  # noqa: ARG001
 ) -> ActuarialFrame:
-    return af.with_columns(pl.col("premium").alias("value"))
+    factor = pl.col("scenario_id").replace_strict(_SHOCK, return_dtype=pl.Float64)
+    return af.with_columns((pl.col("premium") * factor).alias("value"))
 
 
 # Scalar-valued aggregators: (alias, instance, abs_tolerance).
@@ -63,23 +70,19 @@ def _model_fn(
 #   Median/CTE/Quantile/QuantileRank: DDSketch is integer-bucket counts;
 #     bucket merge is commutative integer addition; final quantile is a
 #     deterministic interpolation off bucket boundaries.
-#
-# Numerically stable but NOT bit-exact across batch_size:
-#   Mean/Variance/Std: Welford-Chan. The merge formula divides by n_total,
-#     which rounds differently when (n_a, n_b) split differently across
-#     batches. Drift is O(eps * log N) -- well below any actuarially
-#     meaningful threshold but not zero. Documented in
-#     concepts/scenarios/performance.md.
+#   Mean/Variance/Std: across scenarios the answer does not move with how
+#     the scenarios were batched, and the documentation promises every
+#     built-in aggregator is bit-identical across scenario batch sizes. They
+#     were held only to a tolerance here; they are held to the bit now, so
+#     the promise is pinned rather than stated.
 SCALAR_AGGREGATORS: list[tuple[str, Any, float]] = [
     ("sum", Sum("value").alias("sum"), 0.0),
     ("count", Count("value").alias("count"), 0.0),
     ("min", Min("value").alias("min"), 0.0),
     ("max", Max("value").alias("max"), 0.0),
-    # Welford-Chan: stable but not bit-exact. Tolerances are calibrated to the
-    # fixture scale below (values ~100-350, mean ~225, variance ~6000).
-    ("mean", Mean("value").alias("mean"), 1e-10),
-    ("variance", Variance("value").alias("variance"), 1e-8),
-    ("std", Std("value").alias("std"), 1e-9),
+    ("mean", Mean("value").alias("mean"), 0.0),
+    ("variance", Variance("value").alias("variance"), 0.0),
+    ("std", Std("value").alias("std"), 0.0),
     # DDSketch-backed: bucket counts are integer-exact; the only fuzz is the
     # sketch's relative_accuracy=1e-4 (~5 units at the fixture scale, but
     # cross-batch_size drift inside the sketch is zero).
