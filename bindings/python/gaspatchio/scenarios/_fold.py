@@ -22,7 +22,7 @@ from gaspatchio.scenarios._aggregators import (
     _AGGREGATOR_REGISTRY,
     _sum_or_null,
     _total_and_count,
-    exact_mean,
+    exact_means_of,
 )
 from gaspatchio.scenarios._metric import Aggregator, _Partitioned
 from gaspatchio.scenarios._period_aggregators import _tidy_partitioned_vector
@@ -391,8 +391,7 @@ def _with_exact_means(
     for alias, agg in members:
         if not _reduces_whole_numbers(_inner(agg), schema, "mean"):
             continue
-        means = [exact_mean(parts) for parts in reduced.get_column(alias).to_list()]
-        reduced = reduced.with_columns(pl.Series(alias, means, dtype=pl.Float64))
+        reduced = exact_means_of(reduced, alias)
     return reduced
 
 
@@ -569,7 +568,6 @@ def _within_observations(
     """
     from gaspatchio.scenarios._aggregators import (  # noqa: PLC0415 -- cycle
         _within_to_expr,
-        exact_means_of,
     )
 
     if within == "mean" and whole:
