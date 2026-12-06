@@ -94,6 +94,18 @@ def exact_mean(parts: dict[str, Any] | None) -> float | None:
     return int(parts["total"]) / int(parts["count"])
 
 
+def exact_means_of(reduced: pl.DataFrame, column: str) -> pl.DataFrame:
+    """Return ``reduced`` with ``column``'s total-and-count structs read as means.
+
+    ``column`` holds the :func:`_total_and_count` of each group. Each becomes
+    the double nearest the group's exact mean, divided once by
+    :func:`exact_mean`, so 2**63 - 1, -2**63 and 5 average to 4/3, where
+    Polars' ``mean`` of the same integers reads 5/3.
+    """
+    means = [exact_mean(parts) for parts in reduced.get_column(column).to_list()]
+    return reduced.with_columns(pl.Series(column, means, dtype=pl.Float64))
+
+
 _WITHIN_TABLE: dict[str, Callable[[str], pl.Expr]] = {
     "sum": _sum_or_null,
     "mean": lambda c: pl.col(c).mean(),

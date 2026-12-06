@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+**Fixed**
+
+- A per-period aggregator with `within="mean"` over a whole-number column,
+  such as `PeriodMean("cf", within="mean")` or `PeriodMedian("cf",
+  within="mean")`, now reads each scenario's mean at a period from its exact
+  total and count. It used Polars' `mean`, which adds the values as doubles:
+  for 2**63 - 1, -2**63 and 5 it read 5/3 where the mean is 4/3, and every
+  statistic across scenarios then read that figure. The scalar `Mean` was
+  already exact. (#176)
+
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
 The first stable release of 1.0. It is 1.0.0rc4 with nothing changed in what

@@ -569,8 +569,21 @@ def _within_observations(
     """
     from gaspatchio.scenarios._aggregators import (  # noqa: PLC0415 -- cycle
         _within_to_expr,
+        exact_means_of,
     )
 
+    if within == "mean" and whole:
+        # Polars' mean adds integers as doubles: 2**63 - 1, -2**63 and 5
+        # read 5/3. Each scenario's mean is its exact total over its count.
+        totals = (
+            _in_slices(cells, keys, [_ROW])
+            .group_by(_GROUP, maintain_order=True)
+            .agg(
+                *[pl.first(key) for key in [*keys, "scenario_id"]],
+                _total_and_count(column).alias(column),
+            )
+        )
+        return exact_means_of(totals, column), False
     observations = (
         _in_slices(cells, keys, [_ROW])
         .group_by(_GROUP, maintain_order=True)
