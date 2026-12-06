@@ -25,11 +25,13 @@ import pytest
 
 from gaspatchio import ActuarialFrame
 from gaspatchio.scenarios import (
+    Max,
     Mean,
     PeriodMax,
     PeriodMean,
     PeriodMedian,
     for_each_scenario,
+    run_aggregated,
 )
 
 _EXTREMES = [2**63 - 1, -(2**63), 5]
@@ -89,34 +91,55 @@ def test_a_sketch_period_fold_reads_the_exact_within_mean(
     assert answer == pytest.approx([_EXACT, _EXACT], rel=0.02)
 
 
-# A 128-bit column cannot be totalled in Int128: three 2**126 wrap it
-# negative, and a UInt128 2**127 does not fit it. Its means are totalled as
-# Python ints instead, on the per-period paths and on the scalar Mean.
+# A 128-bit column holding a value past i64 is refused by every mean, as by
+# every sum (GitHub #180): a mean totals the column first, and three Int128
+# values of 2**126 wrapped that total negative.
 _WIDE = [
-    (pl.Int128(), [2**126, 2**126, 2**126], 2**126),
-    (pl.UInt128(), [2**127, 1, 2], (2**127 + 3) / 3),
+    pytest.param(pl.Int128(), [2**126, 2**126, 2**126], id="Int128"),
+    pytest.param(pl.UInt128(), [2**127, 1, 2], id="UInt128"),
 ]
+_AVERAGING = [
+    pytest.param(lambda: PeriodMean("cf", within="mean"), id="PeriodMean"),
+    pytest.param(lambda: PeriodMax("cf", within="mean"), id="PeriodMax-within-mean"),
+    pytest.param(
+        lambda: PeriodMedian("cf", within="mean"), id="PeriodMedian-within-mean"
+    ),
+    pytest.param(lambda: PeriodMean("cf", within="max"), id="PeriodMean-within-max"),
+    pytest.param(lambda: Mean("v", within="mean"), id="Mean"),
+    pytest.param(lambda: Max("v", within="mean"), id="Max-within-mean"),
+]
+_REFUSED = (
+    "holds a whole number outside the signed 64-bit range, and its mean is refused"
+)
 
 
-@pytest.mark.parametrize(("dtype", "values", "exact"), _WIDE)
-@pytest.mark.parametrize("kind", [PeriodMean, PeriodMax])
-def test_a_128_bit_column_reads_its_exact_within_mean(
-    kind: Any,  # noqa: ANN401 -- a per-period aggregator class
+@pytest.mark.parametrize("aggregation", _AVERAGING)
+@pytest.mark.parametrize(("dtype", "values"), _WIDE)
+def test_a_mean_of_a_column_past_i64_is_refused(
+    aggregation: Any,  # noqa: ANN401 -- a factory of any averaging aggregator
     dtype: pl.DataType,
     values: list[int],
-    exact: float,
 ) -> None:
-    answer = _answer(values, kind("cf", within="mean").alias("t"), 1, dtype)
+    with pytest.raises(ValueError, match=_REFUSED):
+        _answer(values, aggregation().alias("t"), 1, dtype)
 
-    assert answer == [exact, exact]
 
-
-@pytest.mark.parametrize(("dtype", "values", "exact"), _WIDE)
-def test_a_128_bit_column_reads_its_exact_sketch_and_scalar_mean(
-    dtype: pl.DataType, values: list[int], exact: float
+@pytest.mark.parametrize(("dtype", "values"), _WIDE)
+def test_a_policy_mean_of_a_column_past_i64_is_refused(
+    dtype: pl.DataType, values: list[int]
 ) -> None:
-    sketch = _answer(values, PeriodMedian("cf", within="mean").alias("t"), 1, dtype)
-    scalar = _answer(values, Mean("v", within="mean").alias("t"), 1, dtype)
+    book = pl.DataFrame({"pid": [1, 2, 3], "v": pl.Series(values, dtype=dtype)})
 
-    assert sketch == pytest.approx([exact, exact], rel=0.02)
-    assert scalar == [exact]
+    with pytest.raises(ValueError, match=_REFUSED):
+        run_aggregated(
+            lambda af: af, book, aggregations=[Mean("v").alias("t")], batch_size=1
+        )
+
+
+@pytest.mark.parametrize("dtype", [pl.Int128(), pl.UInt128()])
+def test_a_128_bit_column_whose_values_fit_i64_answers_its_exact_mean(
+    dtype: pl.DataType,
+) -> None:
+    answer = _answer(_SMALL, PeriodMean("cf", within="mean").alias("t"), 1, dtype)
+
+    assert answer == [_EXACT, _EXACT]

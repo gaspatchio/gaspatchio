@@ -32,7 +32,7 @@ from __future__ import annotations
 import math
 import numbers
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, ClassVar, Final, Literal, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 import polars as pl
 
@@ -68,26 +68,14 @@ def _sum_or_null(column: str, *, whole: bool = False) -> pl.Expr:
     return pl.when(pl.col(column).count() > 0).then(values.sum())
 
 
-_WIDE_INTEGERS: Final = (pl.Int128, pl.UInt128)
-
-
-def _total_and_count(column: str, dtype: pl.DataType | None = None) -> pl.Expr:
+def _total_and_count(column: str) -> pl.Expr:
     """Return a group's exact total of an integer ``column`` beside its count.
 
     Polars' ``mean`` of an integer column turns each value into a double
     before adding them, so 2**63 - 1, -2**63 and 5 averaged to 5/3 where the
-    exact mean is 4/3. A column of at most 64 bits is totalled in ``Int128``,
-    where none of its values can wrap the total, and :func:`exact_mean`
-    divides it by the count once.
-
-    A 128-bit ``dtype`` (a list column's inner type counts) is not: three
-    2**126 wrap an ``Int128`` total negative, and a ``UInt128`` 2**127 does
-    not fit an ``Int128`` at all. Its group's values are handed over instead,
-    and :func:`exact_mean` totals them as Python ints, which nothing wraps.
+    exact mean is 4/3. The total is taken in ``Int128``, where no ``i64``
+    values can wrap it, and :func:`exact_mean` divides it by the count once.
     """
-    inner = dtype.inner if isinstance(dtype, pl.List) else dtype
-    if isinstance(inner, _WIDE_INTEGERS):
-        return pl.struct(pl.col(column).drop_nulls().implode().alias("values"))
     return pl.struct(
         _sum_or_null(column, whole=True).alias("total"),
         pl.col(column).count().alias("count"),
@@ -98,16 +86,10 @@ def exact_mean(parts: dict[str, Any] | None) -> float | None:
     """Return the double nearest a group's exact total over its count.
 
     Python divides one ``int`` by another correctly rounded, so the answer is
-    the double nearest the exact mean, rounded once. ``parts`` is a total
-    beside its count, or, for a 128-bit column, the group's values, totalled
-    here as Python ints. A group that counted nothing has no mean.
+    the double nearest the exact mean, rounded once. A group that counted
+    nothing has no mean.
     """
-    if parts is None:
-        return None
-    if "values" in parts:
-        values = parts["values"] or []
-        return sum(int(v) for v in values) / len(values) if values else None
-    if parts["total"] is None or not parts["count"]:
+    if parts is None or parts["total"] is None or not parts["count"]:
         return None
     return int(parts["total"]) / int(parts["count"])
 

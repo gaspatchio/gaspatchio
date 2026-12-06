@@ -40,7 +40,7 @@ from gaspatchio.scenarios._fold import (
     _inner,
     refuse_a_period_fold_over_policies,
     refuse_a_policy_fold_over_periods,
-    refuse_a_sum_over_a_wide_integer,
+    refuse_a_total_over_a_wide_integer,
 )
 from gaspatchio.scenarios._for_each import agreed_graph, note_graph
 from gaspatchio.scenarios._metric import _Partitioned, refuse_a_multi_level_over
@@ -194,7 +194,7 @@ def _fold_batch(
     """Fold one collected batch frame into every aggregator's accumulator."""
     refuse_a_policy_fold_over_periods(proj.schema, aggregations)
     refuse_a_period_fold_over_policies(proj.schema, aggregations)
-    refuse_a_sum_over_a_wide_integer(proj, aggregations)
+    refuse_a_total_over_a_wide_integer(proj, aggregations)
     for agg in aggregations:
         alias = _alias_of(agg)
         if hasattr(_inner(agg), "batch_reduce"):
@@ -262,7 +262,7 @@ def _fold_per_policy(
             )
             raise TypeError(msg)
     refuse_a_policy_fold_over_periods(frame.schema, aggregations)
-    refuse_a_sum_over_a_wide_integer(frame, aggregations)
+    refuse_a_total_over_a_wide_integer(frame, aggregations)
     for agg in aggregations:
         _fold_one_value_per_policy(frame, agg, accumulators, _alias_of(agg))
 

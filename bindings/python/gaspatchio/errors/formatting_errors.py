@@ -680,6 +680,11 @@ def _wide_read_sentence(
 # go wrong in the column's own width, and what the run declined to do.
 _WIDE_READS: Final[dict[str, tuple[str, str, str]]] = {
     "sum": ("its sum is refused", "a sum in that type would wrap", "wrapping it"),
+    "mean": (
+        "its mean is refused",
+        "a mean totals it first, and a total in that type would wrap",
+        "wrapping it",
+    ),
     "running sum": (
         "a running sum of it is refused",
         "a running sum in that type would wrap",

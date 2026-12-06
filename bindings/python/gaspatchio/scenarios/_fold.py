@@ -39,13 +39,13 @@ def _inner(agg: Aggregator | _Partitioned) -> Aggregator:
     return agg.inner if isinstance(agg, _Partitioned) else agg
 
 
-def refuse_a_sum_over_a_wide_integer(
+def refuse_a_total_over_a_wide_integer(
     frame: pl.DataFrame,
     aggregations: Sequence[Aggregator | _Partitioned],
     *,
     within_reduces: bool = False,
 ) -> None:
-    """Refuse a sum over a column holding a whole number past ``i64``.
+    """Refuse a sum or a mean over a column holding a whole number past ``i64``.
 
     A fold sums a batch's column in the width the column holds, so a
     ``UInt64`` policy number of 7 beside one of 2**64 - 1 summed to 6 in one
@@ -54,11 +54,20 @@ def refuse_a_sum_over_a_wide_integer(
     the ``Int64`` its values fit, and keeps the width only where one does not;
     there a sum would wrap, so it is refused by name, as arithmetic on the
     column is. A ``Sum``, a ``PeriodSum``, and on the scenario axis any
-    statistic reduced ``within="sum"``, sum the column; the rest do not.
+    statistic reduced ``within="sum"``, sum the column.
+
+    A mean totals the column before it divides, so it is refused in the same
+    words with its own operation named: three ``Int128`` values of 2**126
+    averaged to -2.8e37, the total wrapped, and a ``UInt128`` of 2**127 did
+    not fit the total's type at all, where ``Sum`` over the same column was
+    refused (GitHub #180). A ``Mean``, a ``PeriodMean``, and on the scenario
+    axis any statistic reduced ``within="mean"``, average the column. The
+    rest -- a least, greatest, first or last value, a count -- read values
+    the column holds, and are left to run.
 
     Raises:
-        ValueError: If a summing aggregator names a column holding a value
-            outside ``[-2**63, 2**63 - 1]``.
+        ValueError: If a summing or averaging aggregator names a column
+            holding a value outside ``[-2**63, 2**63 - 1]``.
 
     """
     from gaspatchio._dtypes import wider_than_i64_at  # noqa: PLC0415 -- kept local
@@ -71,17 +80,26 @@ def refuse_a_sum_over_a_wide_integer(
         column = getattr(inner, "column", None)
         if not isinstance(column, str) or column not in frame.columns:
             continue
-        sums = type(inner).__name__ in {"Sum", "PeriodSum"} or (
-            within_reduces and getattr(inner, "within", None) == "sum"
-        )
+        read = _the_total_it_takes(inner, within_reduces=within_reduces)
         depth = wider_than_i64_at(frame.schema[column])
-        if not sums or depth is None:
+        if read is None or depth is None:
             continue
         values = frame.get_column(column)
         for _ in range(depth):
             values = values.explode()
         if values.cast(pl.Int64, strict=False).null_count() > values.null_count():
-            raise ValueError(wide_read_refusal(column, "sum"))
+            raise ValueError(wide_read_refusal(column, read))
+
+
+def _the_total_it_takes(inner: Aggregator, *, within_reduces: bool) -> str | None:
+    """Name the read that totals ``inner``'s column -- a sum or a mean -- or None."""
+    kind = type(inner).__name__
+    within = getattr(inner, "within", None) if within_reduces else None
+    if kind in {"Sum", "PeriodSum"} or within == "sum":
+        return "sum"
+    if kind in {"Mean", "PeriodMean"} or within == "mean":
+        return "mean"
+    return None
 
 
 def refuse_a_policy_fold_over_periods(
@@ -293,7 +311,7 @@ def fold_scenario_batch(
         proj_eager.schema, aggregations, within_reduces=True
     )
     refuse_a_period_fold_over_policies(proj_eager.schema, aggregations)
-    refuse_a_sum_over_a_wide_integer(proj_eager, aggregations, within_reduces=True)
+    refuse_a_total_over_a_wide_integer(proj_eager, aggregations, within_reduces=True)
     position = {sid: index for index, sid in enumerate(order)}
     frame = (
         proj_eager.with_row_index(_ROW)
@@ -371,7 +389,7 @@ def _within_exactly(inner: Aggregator, schema: pl.Schema) -> pl.Expr:
     """
     column = cast("str", getattr(inner, "column", None))
     if _reduces_whole_numbers(inner, schema, "mean"):
-        return _total_and_count(column, schema[column])
+        return _total_and_count(column)
     if not _sums_whole_numbers(inner, schema):
         return inner.within_expr()
     return _sum_or_null(column, whole=True)
@@ -578,7 +596,7 @@ def _within_observations(
             .group_by(_GROUP, maintain_order=True)
             .agg(
                 *[pl.first(key) for key in [*keys, "scenario_id"]],
-                _total_and_count(column, cells.schema[column]).alias(column),
+                _total_and_count(column).alias(column),
             )
         )
         return exact_means_of(totals, column), False
