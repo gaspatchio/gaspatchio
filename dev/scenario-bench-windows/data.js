@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796669196327,
+  "lastUpdate": 1796679005176,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -11642,6 +11642,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 3536.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d0811151011668e04235f1530c9a65b985ee3411",
+          "message": "fix(compare): judge a compiled rollforward's line against its operands (#233)\n\n* fix(compare): judge a compiled rollforward's line against its operands\n\nA line read from a compiled rollforward reads only the compilation, which\nholds no values in any results file, so its agreement scale was its own\nvalues. On a balance whose flows cancel to near zero that scale is near zero,\nand every gap between two engines read indeterminate: a few units in the last\nplace of 17,000.1 and a 1e-6 disagreement alike, in either scope.\n\nThe compilation's own reads are the operands the scale rests on, so they now\nstand in for it, one hop and no further. Where they are all in both files the\nline is decided by the full rule; an operand a file lacks is named as the read\nabsent in the compilation's place, and the line stays indeterminate. A\ncompilation that names no reads, or one read by another compilation, stays out\nof reach itself, and a declared product is still not looked through, since its\noperands would hand an occupancy line its payment amounts as a scale.\n\nSection 11.1.12's paragraph stating this as a known limit now states the\nlook-through; its change entry is under 14.1. The compare report's grammar is\nunchanged.\n\nServes Audit by default: a cross-engine check can now say two engines\ndisagree on the balance an actuary cares about most. No verdict moves to agree\nunless the operands it rests on are in both files.\n\nRefs #230\n\n* fix(compare): a compiled line takes only its own state's operands as its scale\n\nThe look-through replaced a compilation with every column the compilation\nreads. One compilation may carry several balances, so a fund of a hundred\nbeside a fund of a billion took the billion as its scale: run on a model of\nexactly that shape, a 1e-6 gap on the small fund, 1e-8 of its own flows, read\nagree where it had read indeterminate.\n\nThe line is a rollforward.state call naming its state, and the compilation's\nrollforward member states that state's opening tree and every increment that\nmoves it. The columns those trees read now stand in for the compilation, and\nno other state's. Where they cannot be pinned down -- a line that is not a\nstate's balance, an increment reading another state, a tree member other than\na column, literal, call, binary operation or condition, or a column the\ncompilation's reads do not name exactly once -- the compilation stays out of\nreach, as it did before this change.\n\nSection 11.1.12 and its 14.1 entry, and the changelog entry, say so.\n\nRefs #230\n\n* fix(compare): a compiled line's operands include the rules that stop it\n\nA compilation's lapse rule and contract boundary stop every state's balance,\nso they are part of what a line's balance is made of. The look-through to the\nline's own state left both out: a small fund whose machine lapses once the big\nfund beside it falls to nought was judged on its own flows alone, and a gap on\nit read disagree with the big fund's flow absent from the file.\n\nThe contract boundary's tree now joins the state's trees, where a read of\nanother state already keeps the compilation out of reach and its columns join\nthe scale; a lapse rule naming any state but the line's own keeps the\ncompilation out of reach.\n\nRefs #230",
+          "timestamp": "2026-12-08T10:03:19+13:00",
+          "tree_id": "4e1980604ff94da3d76b381da8ef044ea773158e",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/d0811151011668e04235f1530c9a65b985ee3411"
+        },
+        "date": 1796678999400,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.736,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 630.1,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2111.3,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 50.958,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2035.8,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 1962.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 662.275,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2105.2,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1509.9,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 28.509,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3343.9,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3507.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 283.028,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 7978.1,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3533.2,
             "unit": "scenario-points/sec"
           },
           {
