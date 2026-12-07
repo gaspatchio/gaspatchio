@@ -46,6 +46,11 @@ with the schema identifier, and the changelog records it.
 from __future__ import annotations
 
 from gaspatchio._identity import SHA256_PREFIX
+from gaspatchio._semantic.attributes import (
+    ATTRIBUTE_KEYS,
+    undefined_attribute_message,
+    undefined_attributes,
+)
 from gaspatchio._semantic.ir import (
     AtEntry,
     BinOp,
@@ -96,6 +101,7 @@ from gaspatchio.frame.lowering.cell_layout import (
 )
 
 __all__ = [
+    "ATTRIBUTE_KEYS",
     "SCHEMA_ID",
     "SHA256_PREFIX",
     "VOCABULARY",
@@ -135,4 +141,6 @@ __all__ = [
     "selection_section",
     "tail_cells",
     "tail_len",
+    "undefined_attribute_message",
+    "undefined_attributes",
 ]

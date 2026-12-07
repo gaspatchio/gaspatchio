@@ -76,6 +76,8 @@ from gaspatchio.frame.lowering.lookup import lookup_node
 from gaspatchio.frame.lowering.polars import lower_arg, lower_polars, register_lowering
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from gaspatchio._semantic.ir import Call
     from gaspatchio._shape import Shape
     from gaspatchio.assumptions._data import TableData
@@ -153,4 +155,32 @@ def _lower_mortality_at(node: Call, ctx: LoweringContext | None) -> pl.Expr:
             keys[name] = _clamped(expr, shape, select_period)
         else:
             keys[name] = expr
-    return lower_polars(lookup_node(basis, keys))
+    return lower_polars(lookup_node(basis, keys, _stated_miss_policy(attrs)))
+
+
+def _stated_miss_policy(attrs: Mapping[str, object]) -> str | float | None:
+    """Return the miss policy the node states, in the form a lookup override takes.
+
+    11.1.10: a node may carry its base's policy under ``on_missing``, read as
+    11.1.24 states it -- ``raise``, ``nan``, or ``fill`` with ``fill_value``
+    -- and a stated policy is the one this read runs under. Where the node
+    states none the registered table's own policy stands, as it always has.
+
+    Raises:
+        TypeError: ``fill`` is stated without a numeric ``fill_value``.
+
+    """
+    stated = attrs.get("on_missing")
+    if stated is None:
+        return None
+    if stated != "fill":
+        return str(stated)
+    fill = attrs.get("fill_value")
+    if isinstance(fill, bool) or not isinstance(fill, (int, float)):
+        msg = (
+            "mortality.at states on_missing='fill' with fill_value="
+            f"{fill!r}, which is not a number; 11.1.24 pairs a fill with the "
+            "number a missing key answers. Write the fill as a number."
+        )
+        raise TypeError(msg)
+    return float(fill)

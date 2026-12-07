@@ -4,6 +4,14 @@
 
 **Fixed**
 
+- A `mortality.at` read that states a miss policy now runs under it on the
+  Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`
+  with `fill_value`, 11.1.10) was read under the registered table's own
+  policy instead, so a file stating `fill` raised on a missing key where it
+  asked for the fill, while the JAX engine answered the fill. A `fill`
+  without a number is refused by name. A node that states no policy still
+  runs under the table's own, as before; gaspatchio does not yet write the
+  policy on the reads it records. (#199)
 - `projection.set()` reads a horizon written through the frame. A column
   passed as `until_value=af.term_months` failed in Polars' words
   (`cannot cast 'Object' type`) while `"term_months"` and
@@ -125,6 +133,18 @@
 
 **Changed**
 
+- An audit file's call carrying an attribute key its operation does not
+  define is refused by name -- the operation, the key and its value -- by
+  `validate_artifact`, by the Polars engine and by the JAX engine. A reader
+  that met such a key used to accept the file and ignore the key: on 1.0.0
+  an added `"floor": 1e9` on `projection.accumulate` validated with no
+  finding, and `gspio audit run --engine jax` ran it to an unfloored balance.
+  The key may be configuration a later version added, so an earlier reader
+  now refuses the file instead of computing a different formula. A file
+  1.1.0 writes carries only keys its operations define; a hand-edited or
+  foreign file that carries others is refused where it used to run.
+  Section 11 states the rule; extension operations define their own keys.
+  (#199)
 - `gspio` no longer reads a `.env` file. Importing the command line called
   `load_dotenv()`, which searched upward from where gaspatchio is installed
   for a `.env` and set every variable it named that the environment did not

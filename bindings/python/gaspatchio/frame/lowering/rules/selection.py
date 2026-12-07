@@ -94,9 +94,10 @@ def _lower_list_reverse(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     match node.args, node.attrs:
         case (values_node,), ():
             values, values_shape = lower_arg(values_node, ctx)
-        case (_,), ((key, _value), *_):
+        case (_,), ((key, value), *_):
             msg = (
-                f"list.reverse does not carry the attribute {key!r}: it turns "
+                f"list.reverse does not carry the attribute {key!r}, which "
+                f"arrived here as {value!r}: it turns "
                 "one list end for end and has nothing to configure. Drop it. "
                 f"{_REVERSAL}"
             )
