@@ -15,7 +15,8 @@
   same compilation is not the line's scale, so a small fund beside a large one
   is judged against its own flows. An operand a results file does not carry
   is named as out of reach in the compilation's place, and the line stays
-  `indeterminate` as before; so does a line whose state reads another state.
+  `indeterminate` as before; so does a line whose state reads another state,
+  through an increment, the contract boundary or a lapse rule.
   A declared product is still not looked through. (#230)
 - A `mortality.at` read that states a miss policy now runs under it on the
   Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`

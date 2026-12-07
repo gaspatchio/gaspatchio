@@ -3570,15 +3570,17 @@ missing, and neither a missing result nor a comparison that compared nothing is 
 **A compiled rollforward is read through, one hop, to the line's own state.** A compiled
 line reads only the compilation, which holds no value a result file carries. The line is a
 `rollforward.state` call naming its state, and the compilation's `rollforward` member states
-that state's opening value and every increment that moves it; the columns those trees read are
-the operands its scale rests on, and they stand in for the compilation. **Only the line's own
+that state's opening value, every increment that moves it and the `contract_boundary` that
+stops it; the columns those trees read are the operands its scale rests on, and they stand in
+for the compilation. **Only the line's own
 state's operands:** one compilation may carry a fund of a billion beside a fund of a hundred,
 and the small fund's gap judged against the large one's flows would read as agreement. A
 balance whose operands cancel to near zero is judged against them, so a gap of a few units in
 their last place *agrees* and a gap they cannot absorb *disagrees*. An operand a file does not
 carry is a read absent, named in the compilation's place, and leaves the line *indeterminate*
 as any absent read does. Where the state's operands cannot be pinned down — a line that is not
-a state's balance, an increment that reads another state, a tree carrying anything but columns,
+a state's balance, an increment or a contract boundary that reads another state, a
+`lapse_when_all_non_positive` naming another state, a tree carrying anything but columns,
 literals, calls, binary operations and conditions, or a column the compilation's `reads` do not
 name exactly once — the compilation is itself the read absent. Only one hop is taken: a column
 that is another compilation is out of reach. A declared product is never looked through,

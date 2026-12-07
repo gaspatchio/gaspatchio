@@ -347,6 +347,88 @@ def test_a_line_whose_state_reads_another_state_keeps_the_compilation_absent() -
     assert small.verdict == "indeterminate"
 
 
+def _two_funds(*, term: bool = True, **stop: object) -> CompareReport:
+    """Compare a small fund compiled beside a big one, with a stop rule set.
+
+    The file carries the small fund's own operands and the big fund's opening,
+    but not ``big_in``, the big fund's flow; the small fund moves by 1e-6. The
+    compilation also reads ``term``, which the file carries where ``term``.
+    """
+    compilation = _compilation(
+        "source",
+        {"big": ("big_open", "big_in"), "small": ("small_open", "small_in")},
+        reads=("term",),
+    )
+    compilation["rollforward"]["lapse_when_all_non_positive"] = []
+    compilation["rollforward"]["contract_boundary"] = None
+    compilation["rollforward"].update(stop)
+    values = {"big_open": [1e9], "small_open": [0.0], "small_in": [100.0]}
+    return _compared(
+        [
+            _node("big_open", kind="input"),
+            _node("big_in", kind="input"),
+            _node("small_open", kind="input"),
+            _node("small_in", kind="input"),
+            _node("term", kind="input"),
+            compilation,
+            _balance("small@1", "source", "small"),
+        ],
+        {**values, **({"term": [12.0]} if term else {}), "small@1": [100.0]},
+        {**values, **({"term": [12.0]} if term else {}), "small@1": [100.0 + 1e-6]},
+    )
+
+
+def test_no_stop_rule_leaves_the_line_judged_on_its_own_operands() -> None:
+    small = _line(_two_funds(), "small@1")
+    assert small.reads_absent == ()
+    assert small.verdict == "disagree"
+
+
+def test_a_lapse_rule_naming_another_state_keeps_the_compilation_absent() -> None:
+    # The machine stops once both funds have fallen to nought, so the small
+    # fund's balance turns on the big fund's, whose flow the file lacks.
+    small = _line(_two_funds(lapse_when_all_non_positive=["big", "small"]), "small@1")
+    assert small.reads_absent == ("source",)
+    assert small.verdict == "indeterminate"
+
+
+def test_a_lapse_rule_on_the_line_s_own_state_alone_is_its_own() -> None:
+    small = _line(_two_funds(lapse_when_all_non_positive=["small"]), "small@1")
+    assert small.reads_absent == ()
+    assert small.verdict == "disagree"
+
+
+def test_a_contract_boundary_s_columns_join_the_line_s_operands() -> None:
+    boundary = {
+        "op": "binop",
+        "operator": "ge",
+        "left": {"op": "col", "name": "term"},
+        "right": {"op": "lit", "value": 12},
+    }
+    carried = _line(_two_funds(contract_boundary=boundary), "small@1")
+    assert carried.reads_absent == ()
+    assert carried.verdict == "disagree"
+
+    # Without the column the boundary reads, the stop is not in reach.
+    lacking = _line(_two_funds(term=False, contract_boundary=boundary), "small@1")
+    assert lacking.reads_absent == ("term",)
+    assert lacking.verdict == "indeterminate"
+
+
+def test_a_contract_boundary_reading_another_state_keeps_the_compilation_absent() -> (
+    None
+):
+    boundary = {
+        "op": "binop",
+        "operator": "le",
+        "left": {"op": "state", "name": "big@eop"},
+        "right": {"op": "lit", "value": 0},
+    }
+    small = _line(_two_funds(contract_boundary=boundary), "small@1")
+    assert small.reads_absent == ("source",)
+    assert small.verdict == "indeterminate"
+
+
 def test_a_line_that_is_not_a_state_s_balance_keeps_the_compilation_absent() -> None:
     report = _compared(
         [

@@ -849,12 +849,13 @@ def _read_floor(
     **A compiled rollforward is read through, one hop, to the line's own
     state.** It holds no values either, but the operands its line's scale
     rests on are in it: the line names its state, and the compilation states
-    that state's opening value and the increments that move it. The columns
-    those read stand in for the compilation, and only those: a second balance
-    in the same compilation is not this line's scale. An operand absent from
-    a file is named as out of reach in its place. Where the state's operands
-    cannot be pinned down -- a line that is not a state's balance, an
-    increment reading another state, a column the compilation does not name
+    that state's opening value, the increments that move it and the rules that
+    stop it. The columns those read stand in for the compilation, and only
+    those: a second balance in the same compilation is not this line's scale.
+    An operand absent from a file is named as out of reach in its place.
+    Where the state's operands cannot be pinned down -- a line that is not a
+    state's balance, an increment or a contract boundary reading another
+    state, a lapse rule naming one, a column the compilation does not name
     once -- the compilation stays out of reach itself. A declared product is
     not looked through: its operands would hand an occupancy line its payment
     amounts as a scale.
@@ -951,7 +952,15 @@ def _state_trees(
     increments = payload.get("increments") or []
     if len(openings) != 1 or not all(isinstance(i, Mapping) for i in increments):
         return None
-    trees: list[object] = list(openings)
+    # A lapse rule stops every state once all it names have fallen to nought,
+    # so one naming another state makes this balance turn on that one's.
+    lapse = payload.get("lapse_when_all_non_positive") or []
+    if any(named != state for named in lapse):
+        return None
+    # The contract boundary stops the machine too, so what it reads is part
+    # of what this balance is made of; a read of another state is refused by
+    # the walk over the trees.
+    trees: list[object] = [*openings, payload.get("contract_boundary")]
     for increment in increments:
         if str(increment.get("target", "")).partition("@")[0] == state:
             trees.extend((increment.get("operands"), increment.get("settings")))
