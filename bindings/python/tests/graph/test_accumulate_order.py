@@ -158,3 +158,18 @@ def test_an_order_that_cannot_run_is_refused_by_name(
     call.update(kwargs)
     with pytest.raises((TypeError, ValueError), match=words):
         af.a.projection.accumulate(**call)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("values", "held"),
+    [([True, False], "Boolean"), (["a", "b"], "String")],
+    ids=["boolean", "text"],
+)
+def test_a_divisor_that_is_not_a_number_is_refused_naming_it(
+    values: list[object], held: str
+) -> None:
+    af = ActuarialFrame({"a": [[1.0], [1.0]], "d": values})
+    with pytest.raises(TypeError, match=rf"divisor.*{held}"):
+        af.s = af.a.projection.accumulate(
+            initial=0.0, addend=af.a, divisor=af.d, order=("add", "divide")
+        )

@@ -742,6 +742,7 @@ _RECURRENCE_ROLES: dict[str, str] = {
     "initial": "the opening balance",
     "multiplier": "the growth factor for each period",
     "addend": "the amount added each period",
+    "divisor": "what the running value is divided by each period",
     "floor": "the least each period's state may be",
     "cap": "the most each period's state may be",
 }
