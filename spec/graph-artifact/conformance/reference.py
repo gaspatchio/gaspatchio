@@ -34,6 +34,7 @@ from reader.elementary import (
     nan_filled,
     projection_values,
     reversed_rows,
+    sliced_rows,
     unpinned_list,
 )
 from reader.finance import curve_value, finance, projection_simple
@@ -77,6 +78,7 @@ _CALL_GROUPS = [
     (nan_filled, "fill_nan"),
     (unpinned_list, "to_list"),
     (reversed_rows, "list.reverse"),
+    (sliced_rows, "list.slice"),
     (fold_call, "sum mean min max list.get cum_sum cum_prod projection.remaining_sum"),
     (
         projection_values,

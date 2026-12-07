@@ -334,6 +334,12 @@
       "clause": "11.1.41"
     },
     {
+      "identifier": "list.slice",
+      "status": "lowered",
+      "condition": "2 or 3 operands; operands carried as a Boolean, a calendar date, a floating-point value, a whole number, text then a whole number then a whole number; operands carrying one value per period then one value per policy then one value per policy; the width of its answer is read from its operands, on the host, before the program that reads it is built; the window is cut to each policy's own length, never the bucket's",
+      "clause": "11.1.42"
+    },
+    {
       "identifier": "log",
       "status": "lowered",
       "condition": "1 operand; operands carried as a Boolean, a floating-point value, a whole number; answering a floating-point value",
@@ -641,7 +647,7 @@
     }
   ],
   "counts": {
-    "lowered": 101,
+    "lowered": 102,
     "refused": 3,
     "lowered-off-trace": 2
   }

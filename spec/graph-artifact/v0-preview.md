@@ -1609,11 +1609,13 @@ The emission rules:
 - an ordinary operand of an arithmetic, comparison or accessor formula → `DIRECT` /
   `TRANSFORMATION`;
 - an operand of an accumulating operation (a cumulative product, a prospective value, a
-  remaining sum, a linear recurrence in either direction), or of `list.reverse`, whose period
-  `t` is the operand's period `T - 1 - t` (11.1.41) → `DIRECT` / `AGGREGATION`;
+  remaining sum, a linear recurrence in either direction), of `list.reverse`, whose period
+  `t` is the operand's period `T - 1 - t` (11.1.41), or the list operand of `list.slice`, whose
+  position `t` is the operand's `p + t` for a start `p` that may turn on the policy's length
+  (11.1.42) → `DIRECT` / `AGGREGATION`;
 - a column read **only** inside a conditional's test → `INDIRECT` / `CONDITIONAL`;
-- the position operand of `list.get`, including every read nested inside that operand →
-  `INDIRECT` / `FILTER`;
+- the position operand of `list.get`, and the offset and length operands of `list.slice`,
+  including every read nested inside them → `INDIRECT` / `FILTER`;
 - the axis operand of `projection.broadcast_to_periods`, including every read nested inside
   it → `INDIRECT` / `WINDOW`: section 11.1.32 takes only that list's length, so its values
   reach no number, and the read is still recorded because the length is the result's;
@@ -1799,6 +1801,7 @@ expression's lowered text. The table is this:
 | `projection.prospective_value` (11.1.21), cashflows, and a list rate under `discount_kind: "rate"` | `{0, last}` |
 | `sum`, `mean`, `min`, `max` (11.1.14–11.1.17), and `excel.irr`'s cashflows (11.1.36) | `{first, last}` |
 | `list.reverse` (11.1.41) | `{first, last}` |
+| `list.slice` (11.1.42), the list | `{first, last}` |
 | `finance.discount_factor` (11.1.30) under `method: "forward"`, the rate | `{first, -1}` |
 | `list.get(x, k)` (11.1.22), `k` a whole-number literal | `position: k` |
 
@@ -1823,7 +1826,8 @@ engine; that is the stated contract, and the conformance kit's perturbation vect
 hold every engine to it. It is not a promise that every period inside it moves the answer. Two
 reads are wider than what they read because the members cannot write it: `list.reverse`'s
 period `t` reads the operand's period `T_i - 1 - t`, which is no fixed distance and no fixed
-end; and a prospective value's beginning-of-period form never discounts by the last period's
+end, and `list.slice`'s position `t` reads the operand's `p_i + t`, where `p_i` may count back
+from the policy's own length; and a prospective value's beginning-of-period form never discounts by the last period's
 rate, which `{0, last}` still includes.
 
 **A name read through two windows in one formula writes one entry per window**, `periods` or
@@ -2161,6 +2165,7 @@ an extension domain or is not an operation.
 | `join` | `core` | no |
 | `list.get` | `core` | no |
 | `list.reverse` | `core` | no |
+| `list.slice` | `core` | no |
 | `log` | `core` | yes |
 | `log10` | `core` | yes |
 | `log1p` | `core` | yes |
@@ -3232,6 +3237,7 @@ from the columns the call names.
 | `join` | **none, always** — the key is stated in `on` rather than taken as an operand, and the node's `reads` bind it (11.1.2) | `on` (text, nullable) always; `how` (text) always; `right_fingerprint` (text, nullable) always; `on_missing` (text) only as `"null"` on a left join that keeps an unmatched policy |
 | `list.get` | **2 — the list value, then the position**. The position is an operand because it may be one signed Int64 value per policy; a whole-number literal is the same operand form broadcast across policies | none |
 | `list.reverse` | 1 — the list value | none |
+| `list.slice` | **2 or 3 — the list value, the offset, then the length when one is stated**. Offset and length are operands because each may be one signed Int64 value per policy; a whole-number literal is the same operand form broadcast across policies. With two operands the window runs to the end (11.1.42) | none |
 | `log` | **1 always** — the value. The base is no part of this identifier: it is the natural logarithm, and a call naming any other base is not this operation (11.1.12) | none |
 | `log10` | 1 — the value | none |
 | `log1p` | 1 — the value | none |
@@ -5106,6 +5112,51 @@ reversals give the same doubles.
 
 The operand is one list per policy, of any element type. A per-policy value has no periods
 to turn and is outside this entry; a consumer may refuse it.
+
+#### 11.1.42 `list.slice`
+
+`list.slice(value, offset)` and `list.slice(value, offset, length)` keep a window of each
+policy's own list: the first periods of a guarantee, a range of cells, or the run-off after a
+boundary that differs by policy. For policy `i`, let its list have length `T_i`, its signed
+Int64 offset be `o_i` and, when one is stated, its signed Int64 length be `n_i`. Define the
+window's start `p_i = o_i` when `o_i >= 0` and `p_i = T_i + o_i` otherwise, and its end
+`q_i = p_i + n_i`, or `q_i = T_i` with no length. The answer is positions `max(p_i, 0)` up to
+but not including `min(q_i, T_i)` of the operand, in order, and is empty where that range is:
+`max(0, min(q_i, T_i) - max(p_i, 0))` values. It has the operand's element type, whatever type
+that is (section 10).
+
+**A window is cut to the list, never moved onto it.** A window that starts before the first
+period keeps only its part inside the list, so `[10.0, 20.0, 30.0]` with offset `-5` and
+length `3` answers `[10.0]`; one that starts at or past the last period answers an empty
+list, not a refusal and not a null. This is Python's `values[p:q]` with both ends held to
+`[0, T_i]`, and it is what makes the last `n` periods `list.slice(value, -n, n)` for every `n`,
+`0` and a count past the policy's length included.
+
+**A missing operand answers a missing window.** A null outer list, a null offset or a null
+length answers null for that policy: a policy with no window rather than a policy whose window
+is empty, the distinction 11.1.9 draws. A null period inside the window moves with its
+position and stays a period carrying no value; nothing is combined.
+
+**A negative length is refused**, whole invocation: a literal one where it is written, and one
+read from a column when it is met, naming the column. Offset and length are each a whole-number
+literal or a scalar `i64` value; a Boolean, decimal, text, date or list-shaped operand is
+refused, including a decimal whose value happens to be integral.
+
+**The length is the policy's own, never a shared one.** On a book whose policies have
+different period counts, a negative offset counts back from policy `i`'s own `T_i`, and the
+answer's length is that policy's own count above. A backend that holds the book in a rectangle
+padded to one width cuts within each policy's own length and never across the padding.
+
+**An edge into `list.slice`'s list operand is `DIRECT` / `AGGREGATION`** (section 9), for the
+reason 11.1.41 gives: position `t` of the answer is the operand's `p_i + t`, and `p_i` may turn
+on the policy's length, so no one distance describes the read. Its offset and length choose
+which periods are kept and reach no value of the answer, so an edge into either is
+`INDIRECT` / `FILTER`, as `list.get`'s position is (11.1.22).
+
+The answer is a list whose positions are the window's, not the projection's periods: position
+`0` is the window's first period. Arithmetic between it and a list of another length is refused
+as any two lists of different lengths are (11.1.18). The operand is one list per policy, of any
+element type; a per-policy value has no periods to keep and is outside this entry.
 
 ### 11.2 Tiers
 
@@ -10021,6 +10072,15 @@ across a change by a shim that was never written.
   own sections already defined: `mortality.at`'s `fill_value` (11.1.10), and
   `projection_set`'s `issue_age_column`, `step_years` and `steps_per_year` (11.1.1), whose
   `n_periods` row also names the fixed-step form beside the synthetic one. GitHub #199.
+- `v0-preview.3` — **`list.slice` joins the vocabulary** (11.1.42), with its signature in
+  11.1.11, its tier in 11.2 and its reads in section 9. A window of a policy's periods had no
+  core spelling: a producer refused `list.slice` and pointed at an engine fragment, which left
+  the model engine-native. The new identifier keeps the part of a window `[p, p + n)` inside
+  each policy's own list, `p` counted back from the policy's length when negative; a null list,
+  offset or length answers null, and a negative length is refused. A reader that predates it
+  meets an identifier it does not know and refuses it by name (section 11). No member, value or
+  encoding of an existing identifier moved, no digest of an existing file moves, and the token
+  and the corpus of section 12.5 are unchanged. GitHub #229.
 
 ### 14.2 The change report
 

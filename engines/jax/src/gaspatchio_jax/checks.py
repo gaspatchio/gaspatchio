@@ -226,6 +226,13 @@ CHECKS: Final[dict[str, Check]] = dict(
             "guard the position against the policy's own period count",
         ),
         _check(
+            "list_slice.length",
+            "11.1.42",
+            "a negative length for a window of a policy's periods",
+            "give a negative offset and a positive length to count back from "
+            "a policy's last period, and check the column the length is read from",
+        ),
+        _check(
             "prospective_value.rate",
             "11.1.21",
             "a discount rate at or below -1, where the factor is not a discount at all",

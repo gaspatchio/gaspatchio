@@ -869,6 +869,34 @@
       ]
     },
     {
+      "clause": "11.1.42",
+      "identifiers": [
+        "list.slice"
+      ],
+      "reviewed_boundaries": "Jagged lists including a one-period and an empty one, the first n periods, a window, a window to the end, the last n periods, a window cut at the start, a length of nought, a per-policy offset and length, a null moving with its position, a null list, offset and length, whole numbers and dates, and refusals of a negative length, a decimal offset and a per-policy operand.",
+      "limits": "A per-policy operand has no periods to keep and is outside the entry. Nothing is folded, so no null propagation is claimed beyond the null moving and a null operand answering null.",
+      "case_ids": [
+        "empty-portfolio-list.slice",
+        "list-slice-cut-at-the-start",
+        "list-slice-date",
+        "list-slice-decimal-offset",
+        "list-slice-head",
+        "list-slice-i64",
+        "list-slice-negative-length",
+        "list-slice-nought",
+        "list-slice-null-operands",
+        "list-slice-null-period",
+        "list-slice-per-policy",
+        "list-slice-per-policy-operand",
+        "list-slice-tail",
+        "list-slice-to-the-end",
+        "list-slice-window"
+      ],
+      "producer_tests": [
+        "tests/graph/test_list_slice.py"
+      ]
+    },
+    {
       "clause": "11.1.24",
       "identifiers": [
         "lookup"

@@ -149,6 +149,10 @@ notes = {
         "Jagged lists including a one-period and an empty one, every list element type the envelope names, a null moving with its position, a null outer list, reversal applied twice, the forward recurrence between two reversals and an empty portfolio.",
         "A per-policy operand has no periods to turn and is outside the entry. Nothing is folded, so no null propagation is claimed or exhibited beyond the null moving.",
     ),
+    "11.1.42": (
+        "Jagged lists including a one-period and an empty one, the first n periods, a window, a window to the end, the last n periods, a window cut at the start, a length of nought, a per-policy offset and length, a null moving with its position, a null list, offset and length, whole numbers and dates, and refusals of a negative length, a decimal offset and a per-policy operand.",
+        "A per-policy operand has no periods to keep and is outside the entry. Nothing is folded, so no null propagation is claimed beyond the null moving and a null operand answering null.",
+    ),
     "11.1.24": (
         "Ordered tuple keys, scalar/list and empty keys/portfolio, safe numeric endpoints/fractions, all miss modes, duplicate/empty table, answer-layout/arity and exact payload identity refusals.",
         "Only present bounded string/numeric keys with finite f64 answers. An answer column of whole numbers or single-precision values read as f64, and one past 2**53 or not a number refused, is held by producer tests, not by a published case. The extreme fractional fixture explicitly uses hash storage; this does not certify auto storage selection.",
@@ -317,6 +321,7 @@ producer = {
         "tests/frame/test_a_null_beside_an_unknown_wins.py",
     ],
     "11.1.41": ["tests/graph/test_backward_recurrence.py"],
+    "11.1.42": ["tests/graph/test_list_slice.py"],
     "16.1": ["tests/graph/test_portable_rollforward_execution.py"],
     "17.1": [
         "tests/graph/test_operation_vectors.py",

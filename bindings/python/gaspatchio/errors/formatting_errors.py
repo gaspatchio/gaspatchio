@@ -572,6 +572,25 @@ def _shift_fill_periods_sentence(column: str | None) -> str:
     )
 
 
+def _slice_negative_length_sentence(column: str | None) -> str:
+    """Return the refusal a window's negative length, read from data, earns.
+
+    A literal negative length is refused where it is written; a column's is
+    only known when the plan runs. Polars itself would read it as "to the
+    end", which is a window nobody asked for, so the run stops instead.
+    """
+    named = f"The length {column!r}" if column else "The length"
+    return (
+        f"{named} given to list.slice() is negative for at least one policy.\n"
+        "\n"
+        "A window of a policy's periods holds a count of them, and no window "
+        "holds fewer than none. To count back from a policy's last period, "
+        "give a negative offset and a positive length -- "
+        ".list.slice(-af.n, af.n) keeps each policy's last n periods -- and "
+        "check the column that feeds the length."
+    )
+
+
 def _decimal_pair_sentence(column: str | None) -> str:
     """Return the refusal a value the pair's decimal type cannot hold earns.
 
@@ -1021,6 +1040,7 @@ def _plan_refusals() -> tuple[tuple[str, Callable[[str | None], str]], ...]:
         RUNNING_SUM_PAST_I64_RULE,
         SHIFT_FILL_PERIODS_RULE,
         SIG_FIGS_PAST_I64_RULE,
+        SLICE_NEGATIVE_LENGTH_RULE,
         STORED_PREDICATE_RULE,
         STREAM_AMOUNT_RULE,
         SUM_PAST_I64_RULE,
@@ -1048,6 +1068,7 @@ def _plan_refusals() -> tuple[tuple[str, Callable[[str | None], str]], ...]:
         (ROUND_PAST_I64_RULE, _round_past_i64_sentence),
         (CLIP_PAST_2_53_RULE, _clip_past_2_53_sentence),
         (SHIFT_FILL_PERIODS_RULE, _shift_fill_periods_sentence),
+        (SLICE_NEGATIVE_LENGTH_RULE, _slice_negative_length_sentence),
         (ABSOLUTE_VALUE_PAST_I64_RULE, _absolute_value_past_i64_sentence),
         (SUM_PAST_I64_RULE, _fold_past_i64_headline("sum", per_period=False)),
         (
