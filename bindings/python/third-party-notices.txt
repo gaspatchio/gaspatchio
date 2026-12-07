@@ -1,7 +1,7 @@
 Third-party software in gaspatchio's compiled extension
 
 gaspatchio._internal, the extension module every gaspatchio wheel carries, is
-compiled from this repository's two Rust crates, from the 287 crates below and
+compiled from this repository's two Rust crates, from the 286 crates below and
 from the Rust standard library. The first are Opio Inc.'s work; this file
 carries the notices of the rest. The crates are every crate Cargo.lock
 resolves as a normal dependency of bindings/python on the platforms the wheels
@@ -41,7 +41,7 @@ and the texts that carry it -- the platforms that use it, where not all do
 adler2 2.0.0 -- 0BSD OR MIT OR Apache-2.0 -- MIT [1]
 ahash 0.8.12 -- MIT OR Apache-2.0 -- MIT [2]
 aho-corasick 1.1.3 -- Unlicense OR MIT -- MIT [3]
-alloc-no-stdlib 2.0.4 -- BSD-3-Clause -- BSD-3-Clause [139]
+alloc-no-stdlib 2.0.4 -- BSD-3-Clause -- BSD-3-Clause [138]
 alloc-stdlib 0.2.2 -- BSD-3-Clause -- BSD-3-Clause [172]
 allocator-api2 0.2.21 -- MIT OR Apache-2.0 -- MIT [1]
 anstream 0.6.19 -- MIT OR Apache-2.0 -- MIT [4]
@@ -60,12 +60,12 @@ atoi_simd 0.17.0 -- MIT OR Apache-2.0 -- MIT [170]
 atomic-waker 1.1.2 -- Apache-2.0 OR MIT -- MIT [1], [10]
 base64 0.22.1 -- MIT OR Apache-2.0 -- MIT [11]
 bincode 2.0.1 -- MIT -- MIT [12]
-bitflags 2.9.1 -- MIT OR Apache-2.0 -- MIT [13]
-blake3 1.8.2 -- CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception -- Apache-2.0 [129]
+bitflags 2.13.2 -- MIT OR Apache-2.0 -- MIT [13]
+blake3 1.8.2 -- CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception -- Apache-2.0 [128]
 block-buffer 0.10.4 -- MIT OR Apache-2.0 -- MIT [14]
 boxcar 0.2.13 -- MIT -- MIT [15]
 brotli 8.0.2 -- BSD-3-Clause AND MIT -- MIT and BSD-3-Clause [16], [172]
-brotli-decompressor 5.0.0 -- BSD-3-Clause OR MIT -- BSD-3-Clause [139]
+brotli-decompressor 5.0.0 -- BSD-3-Clause OR MIT -- BSD-3-Clause [138]
 bytemuck 1.23.1 -- Zlib OR Apache-2.0 OR MIT -- MIT [17]
 byteorder 1.5.0 -- Unlicense OR MIT -- MIT [3]
 bytes 1.11.1 -- MIT -- MIT [18]
@@ -78,7 +78,7 @@ colorchoice 1.0.4 -- MIT OR Apache-2.0 -- MIT [4]
 comfy-table 7.1.4 -- MIT -- MIT [24]
 compact_str 0.9.0 -- MIT -- MIT [25]
 concurrent-queue 2.5.0 -- Apache-2.0 OR MIT -- MIT [1]
-constant_time_eq 0.3.1 -- CC0-1.0 OR MIT-0 OR Apache-2.0 -- Apache-2.0 [130]
+constant_time_eq 0.3.1 -- CC0-1.0 OR MIT-0 OR Apache-2.0 -- Apache-2.0 [129]
 core-foundation 0.10.1 -- MIT OR Apache-2.0 -- MIT [26] -- x86_64-apple-darwin and aarch64-apple-darwin only
 core-foundation-sys 0.8.7 -- MIT OR Apache-2.0 -- MIT [26] -- x86_64-apple-darwin and aarch64-apple-darwin only
 cpufeatures 0.2.17 -- MIT OR Apache-2.0 -- MIT [27]
@@ -109,7 +109,7 @@ flate2 1.1.2 -- MIT OR Apache-2.0 -- MIT [38]
 fnv 1.0.7 -- Apache-2.0  OR  MIT -- MIT [39]
 foldhash 0.1.5 -- Zlib -- Zlib [162]
 foldhash 0.2.0 -- Zlib -- Zlib [162]
-form_urlencoded 1.2.1 -- MIT OR Apache-2.0 -- MIT [40]
+form_urlencoded 1.2.3 -- MIT OR Apache-2.0 -- MIT [40]
 fs4 0.13.1 -- MIT OR Apache-2.0 -- MIT [41]
 futures 0.3.31 -- MIT OR Apache-2.0 -- MIT [42]
 futures-channel 0.3.31 -- MIT OR Apache-2.0 -- MIT and BSD-2-Clause-Views [42], [167]
@@ -145,7 +145,7 @@ icu_normalizer_data 2.0.0 -- Unicode-3.0 -- Unicode-3.0 [165]
 icu_properties 2.0.1 -- Unicode-3.0 -- Unicode-3.0 [165]
 icu_properties_data 2.0.1 -- Unicode-3.0 -- Unicode-3.0 [165]
 icu_provider 2.0.0 -- Unicode-3.0 -- Unicode-3.0 [165]
-idna 1.0.3 -- MIT OR Apache-2.0 -- MIT [58]
+idna 1.1.0 -- MIT OR Apache-2.0 -- MIT [58]
 idna_adapter 1.2.1 -- Apache-2.0 OR MIT -- MIT [59]
 indexmap 2.13.0 -- Apache-2.0 OR MIT -- MIT [60]
 ipnet 2.11.0 -- MIT OR Apache-2.0 -- MIT [61]
@@ -159,7 +159,7 @@ libc 0.2.183 -- MIT OR Apache-2.0 -- MIT [63]
 libm 0.2.15 -- MIT -- MIT [64]
 libz-rs-sys 0.5.1 -- Zlib -- Zlib [163]
 linux-raw-sys 0.4.15 -- Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT -- MIT [1] -- x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu only
-linux-raw-sys 0.9.4 -- Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT -- MIT [1] -- x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu only
+linux-raw-sys 0.12.1 -- Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT -- MIT [1] -- x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu only
 litemap 0.8.0 -- Unicode-3.0 -- Unicode-3.0 [165]
 lock_api 0.4.13 -- MIT OR Apache-2.0 -- MIT [65]
 log 0.4.27 -- MIT OR Apache-2.0 -- MIT [13]
@@ -178,22 +178,22 @@ num-complex 0.4.6 -- MIT OR Apache-2.0 -- MIT [13]
 num-integer 0.1.46 -- MIT OR Apache-2.0 -- MIT [13]
 num-traits 0.2.19 -- MIT OR Apache-2.0 -- MIT [13]
 numpy 0.27.1 -- BSD-2-Clause -- BSD-2-Clause [147]
-object_store 0.13.2 -- MIT OR Apache-2.0 -- Apache-2.0 [131], [169]
+object_store 0.13.2 -- MIT OR Apache-2.0 -- Apache-2.0 [130], [169]
 once_cell 1.21.3 -- MIT OR Apache-2.0 -- MIT [1]
 once_cell_polyfill 1.70.1 -- MIT OR Apache-2.0 -- MIT [4] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
 openssl-probe 0.1.6 -- MIT OR Apache-2.0 -- MIT [20] -- x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu only
 parking 2.2.1 -- Apache-2.0 OR MIT -- MIT [1], [76]
 parking_lot 0.12.4 -- MIT OR Apache-2.0 -- MIT [65]
 parking_lot_core 0.9.11 -- MIT OR Apache-2.0 -- MIT [65]
-percent-encoding 2.3.1 -- MIT OR Apache-2.0 -- MIT [58]
+percent-encoding 2.3.2 -- MIT OR Apache-2.0 -- MIT [58]
 phf 0.11.3 -- MIT -- MIT [77]
 phf_shared 0.11.3 -- MIT -- MIT [77]
 pin-project-lite 0.2.16 -- Apache-2.0 OR MIT -- MIT [1]
 pin-utils 0.1.0 -- MIT OR Apache-2.0 -- MIT [78]
 planus 1.1.1 -- MIT OR Apache-2.0 -- MIT [7]
 polars 0.53.0 -- MIT -- MIT [79]
-polars-arrow 0.53.0 -- MIT AND Apache-2.0 -- MIT and Apache-2.0 [79], [132]
-polars-arrow-format 0.2.0 -- Apache-2.0 -- Apache-2.0 [133]
+polars-arrow 0.53.0 -- MIT AND Apache-2.0 -- MIT and Apache-2.0 [79], [131]
+polars-arrow-format 0.2.0 -- Apache-2.0 -- Apache-2.0 [132]
 polars-buffer 0.53.0 -- MIT -- MIT [79]
 polars-compute 0.53.0 -- MIT -- MIT [79]
 polars-core 0.53.0 -- MIT -- MIT [79]
@@ -205,7 +205,7 @@ polars-io 0.53.0 -- MIT -- MIT [79]
 polars-lazy 0.53.0 -- MIT -- MIT [79]
 polars-mem-engine 0.53.0 -- MIT -- MIT [79]
 polars-ops 0.53.0 -- MIT -- MIT [79]
-polars-parquet 0.53.0 -- MIT AND Apache-2.0 -- MIT and Apache-2.0 [79], [134]
+polars-parquet 0.53.0 -- MIT AND Apache-2.0 -- MIT and Apache-2.0 [79], [133]
 polars-parquet-format 0.1.0 -- MIT AND Apache-2.0 -- MIT and Apache-2.0 [80], [171]
 polars-plan 0.53.0 -- MIT -- MIT [79]
 polars-row 0.53.0 -- MIT -- MIT [79]
@@ -236,17 +236,17 @@ regex 1.11.1 -- MIT OR Apache-2.0 -- MIT [13]
 regex-automata 0.4.9 -- MIT OR Apache-2.0 -- MIT [13]
 regex-syntax 0.8.5 -- MIT OR Apache-2.0 -- MIT and Unicode-DFS-2016 [13], [168]
 reqwest 0.12.22 -- MIT OR Apache-2.0 -- MIT [92]
-ring 0.17.14 -- Apache-2.0 AND ISC -- MIT and Apache-2.0 and ISC [93], [135], [136], [149], [150], [151], [152], [153], [154], [155], [156], [157]
+ring 0.17.14 -- Apache-2.0 AND ISC -- MIT and Apache-2.0 and ISC [93], [134], [135], [149], [150], [151], [152], [153], [154], [155], [156], [157]
 rmp 0.8.14 -- MIT -- MIT [94]
 rmp-serde 1.3.0 -- MIT -- MIT [94]
 rustc-hash 2.1.1 -- Apache-2.0 OR MIT -- MIT [1]
 rustix 0.38.44 -- Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT -- MIT [1] -- x86_64-unknown-linux-gnu and x86_64-apple-darwin and aarch64-apple-darwin and aarch64-unknown-linux-gnu only
-rustix 1.0.8 -- Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT -- MIT [1] -- x86_64-unknown-linux-gnu and x86_64-apple-darwin and aarch64-apple-darwin and aarch64-unknown-linux-gnu only
+rustix 1.1.6 -- Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT -- MIT [1] -- x86_64-unknown-linux-gnu and x86_64-apple-darwin and aarch64-apple-darwin and aarch64-unknown-linux-gnu only
 rustls 0.23.46 -- Apache-2.0 OR ISC OR MIT -- MIT [55]
 rustls-native-certs 0.8.1 -- Apache-2.0 OR ISC OR MIT -- MIT [55]
 rustls-pki-types 1.12.0 -- MIT OR Apache-2.0 -- MIT [95]
 rustls-webpki 0.103.16 -- ISC -- ISC [158], [159], [160]
-ryu 1.0.20 -- Apache-2.0 OR BSL-1.0 -- Apache-2.0 [130]
+ryu 1.0.20 -- Apache-2.0 OR BSL-1.0 -- Apache-2.0 [129]
 same-file 1.0.6 -- Unlicense OR MIT -- MIT [96]
 schannel 0.1.27 -- MIT -- MIT [97] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
 scopeguard 1.2.0 -- MIT OR Apache-2.0 -- MIT [98]
@@ -266,17 +266,16 @@ siphasher 1.0.1 -- MIT OR Apache-2.0 -- MIT [103]
 slab 0.4.9 -- MIT -- MIT [104]
 slotmap 1.0.7 -- Zlib -- Zlib [164]
 smallvec 1.15.1 -- MIT OR Apache-2.0 -- MIT [105]
-snap 1.1.1 -- BSD-3-Clause -- BSD-3-Clause [140]
-socket2 0.5.10 -- MIT OR Apache-2.0 -- MIT [20]
+snap 1.1.1 -- BSD-3-Clause -- BSD-3-Clause [139]
 socket2 0.6.3 -- MIT OR Apache-2.0 -- MIT [20]
 stable_deref_trait 1.2.0 -- MIT OR Apache-2.0 -- MIT [106]
 stacker 0.1.21 -- MIT OR Apache-2.0 -- MIT [20]
 static_assertions 1.1.0 -- MIT OR Apache-2.0 -- MIT [107]
-streaming-decompression 0.1.2 -- Apache-2.0 -- Apache-2.0 [137]
+streaming-decompression 0.1.2 -- Apache-2.0 -- Apache-2.0 [136]
 streaming-iterator 0.1.9 -- MIT OR Apache-2.0 -- MIT [108]
 strength_reduce 0.2.4 -- MIT OR Apache-2.0 -- MIT [109]
-subtle 2.6.1 -- BSD-3-Clause -- BSD-3-Clause [141]
-sync_wrapper 1.0.2 -- Apache-2.0 -- Apache-2.0 [138]
+subtle 2.6.1 -- BSD-3-Clause -- BSD-3-Clause [140]
+sync_wrapper 1.0.2 -- Apache-2.0 -- Apache-2.0 [137]
 thiserror 1.0.69 -- MIT OR Apache-2.0 -- MIT [1]
 thiserror 2.0.12 -- MIT OR Apache-2.0 -- MIT [1]
 tinystr 0.8.1 -- Unicode-3.0 -- Unicode-3.0 [165]
@@ -296,7 +295,7 @@ unicode-width 0.2.0 -- MIT OR Apache-2.0 -- MIT [41]
 unindent 0.2.4 -- MIT OR Apache-2.0 -- MIT [1]
 untrusted 0.9.0 -- ISC -- ISC [161]
 unty 0.0.4 -- MIT OR Apache-2.0 -- MIT [118]
-url 2.5.4 -- MIT OR Apache-2.0 -- MIT [58]
+url 2.5.9 -- MIT OR Apache-2.0 -- MIT [58]
 utf8_iter 1.0.4 -- Apache-2.0 OR MIT -- MIT [119]
 utf8parse 0.2.2 -- Apache-2.0 OR MIT -- MIT [120]
 uuid 1.17.0 -- Apache-2.0 OR MIT -- MIT [121]
@@ -306,7 +305,7 @@ winapi 0.3.9 -- MIT OR Apache-2.0 -- MIT [123] -- x86_64-pc-windows-msvc and aar
 winapi-util 0.1.9 -- Unlicense OR MIT -- MIT [96] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
 windows-link 0.1.1 -- MIT OR Apache-2.0 -- MIT [124] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
 windows-link 0.2.0 -- MIT OR Apache-2.0 -- MIT [124] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
-windows-sys 0.52.0 -- MIT OR Apache-2.0 -- MIT [124] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
+windows-sys 0.52.0 -- MIT OR Apache-2.0 -- MIT [124] -- aarch64-pc-windows-msvc only
 windows-sys 0.59.0 -- MIT OR Apache-2.0 -- MIT [124] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
 windows-sys 0.61.0 -- MIT OR Apache-2.0 -- MIT [124] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
 windows-targets 0.52.6 -- MIT OR Apache-2.0 -- MIT [124] -- x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only
@@ -322,9 +321,9 @@ zerotrie 0.2.2 -- Unicode-3.0 -- Unicode-3.0 [165]
 zerovec 0.11.4 -- Unicode-3.0 -- Unicode-3.0 [165]
 zlib-rs 0.5.1 -- Zlib -- Zlib [163]
 zmij 1.0.21 -- MIT -- MIT [1]
-zstd 0.13.3 -- MIT -- MIT [127]
-zstd-safe 7.2.4 -- MIT OR Apache-2.0 -- MIT [127]
-zstd-sys 2.0.15+zstd.1.5.7 -- MIT OR Apache-2.0 -- MIT and BSD-3-Clause and BSD-2-Clause [127], [128], [142], [143], [148]
+zstd 0.13.6 -- BSD-3-Clause -- BSD-3-Clause [141]
+zstd-safe 7.4.2 -- BSD-3-Clause -- BSD-3-Clause [141]
+zstd-sys 2.2.0+zstd.1.6.0 -- BSD-3-Clause AND BSD-2-Clause -- MIT and BSD-3-Clause and BSD-2-Clause [127], [141], [142], [143], [148]
 
 ==============================================================================
 The Rust standard library
@@ -355,9 +354,9 @@ Used by: adler2 2.0.0, allocator-api2 0.2.21, async-channel 2.5.0,
          atomic-waker 1.1.2, concurrent-queue 2.5.0, dyn-clone 1.0.19,
          event-listener 5.4.2, event-listener-strategy 0.5.4,
          fast-float2 0.2.3, home 0.5.11, iter-read 1.1.0, itoa 1.0.15,
-         linux-raw-sys 0.4.15, linux-raw-sys 0.9.4, once_cell 1.21.3,
+         linux-raw-sys 0.4.15, linux-raw-sys 0.12.1, once_cell 1.21.3,
          parking 2.2.1, pin-project-lite 0.2.16, rustc-hash 2.1.1,
-         rustix 0.38.44, rustix 1.0.8, serde 1.0.228, serde_core 1.0.228,
+         rustix 0.38.44, rustix 1.1.6, serde 1.0.228, serde_core 1.0.228,
          serde_json 1.0.140, serde_stacker 0.1.14, thiserror 1.0.69,
          thiserror 2.0.12, unindent 0.2.4, zmij 1.0.21
 Text: adler2 2.0.0's LICENSE-MIT
@@ -765,11 +764,11 @@ SOFTWARE.
 
 ==============================================================================
 [13] MIT
-Used by: bitflags 2.9.1, glob 0.3.2, log 0.4.27, num-bigint 0.4.6,
+Used by: bitflags 2.13.2, glob 0.3.2, log 0.4.27, num-bigint 0.4.6,
          num-complex 0.4.6, num-integer 0.1.46, num-traits 0.2.19,
          regex 1.11.1, regex-automata 0.4.9, regex-syntax 0.8.5,
          serde-pickle 1.2.0
-Text: bitflags 2.9.1's LICENSE-MIT
+Text: bitflags 2.13.2's LICENSE-MIT
 ------------------------------------------------------------------------------
 
 Copyright (c) 2014 The Rust Project Developers
@@ -960,8 +959,7 @@ SOFTWARE.
 
 ==============================================================================
 [20] MIT
-Used by: cfg-if 1.0.1, openssl-probe 0.1.6, socket2 0.5.10, socket2 0.6.3,
-         stacker 0.1.21
+Used by: cfg-if 1.0.1, openssl-probe 0.1.6, socket2 0.6.3, stacker 0.1.21
 Text: cfg-if 1.0.1's LICENSE-MIT
 ------------------------------------------------------------------------------
 
@@ -2000,8 +1998,8 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 [40] MIT
-Used by: form_urlencoded 1.2.1
-Text: form_urlencoded 1.2.1's LICENSE-MIT
+Used by: form_urlencoded 1.2.3
+Text: form_urlencoded 1.2.3's LICENSE-MIT
 ------------------------------------------------------------------------------
 
 Copyright (c) 2013-2016 The rust-url developers
@@ -2561,11 +2559,11 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 [58] MIT
-Used by: idna 1.0.3, percent-encoding 2.3.1, url 2.5.4
-Text: idna 1.0.3's LICENSE-MIT
+Used by: idna 1.1.0, percent-encoding 2.3.2, url 2.5.9
+Text: idna 1.1.0's LICENSE-MIT
 ------------------------------------------------------------------------------
 
-Copyright (c) 2013-2022 The rust-url developers
+Copyright (c) 2013-2025 The rust-url developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -4803,23 +4801,8 @@ SOFTWARE.
 
 ==============================================================================
 [127] MIT
-Used by: zstd 0.13.3, zstd-safe 7.2.4, zstd-sys 2.0.15+zstd.1.5.7
-Text: zstd 0.13.3's LICENSE
-------------------------------------------------------------------------------
-
-The MIT License (MIT)
-Copyright (c) 2016 Alexandre Bury
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-==============================================================================
-[128] MIT
-Used by: zstd-sys 2.0.15+zstd.1.5.7
-Text: zstd-sys 2.0.15+zstd.1.5.7's zstd/lib/dictBuilder/divsufsort.c, the
+Used by: zstd-sys 2.2.0+zstd.1.6.0
+Text: zstd-sys 2.2.0+zstd.1.6.0's zstd/lib/dictBuilder/divsufsort.c, the
       notice at its head
 ------------------------------------------------------------------------------
 
@@ -4847,7 +4830,7 @@ Copyright (c) 2003-2008 Yuta Mori All Rights Reserved.
  * OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-[129] Apache-2.0
+[128] Apache-2.0
 Used by: blake3 1.8.2
 Text: blake3 1.8.2's LICENSE_A2
 ------------------------------------------------------------------------------
@@ -5056,7 +5039,7 @@ Text: blake3 1.8.2's LICENSE_A2
    limitations under the License.
 
 ==============================================================================
-[130] Apache-2.0
+[129] Apache-2.0
 Used by: constant_time_eq 0.3.1, ryu 1.0.20
 Text: constant_time_eq 0.3.1's LICENSE-APACHE
 ------------------------------------------------------------------------------
@@ -5239,7 +5222,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 END OF TERMS AND CONDITIONS
 
 ==============================================================================
-[131] Apache-2.0
+[130] Apache-2.0
 Used by: object_store 0.13.2
 Text: object_store 0.13.2's LICENSE.txt
 ------------------------------------------------------------------------------
@@ -5448,7 +5431,7 @@ Text: object_store 0.13.2's LICENSE.txt
    limitations under the License.
 
 ==============================================================================
-[132] Apache-2.0
+[131] Apache-2.0
 Used by: polars-arrow 0.53.0
 Text: polars-arrow 0.53.0's LICENSE
 ------------------------------------------------------------------------------
@@ -5651,7 +5634,7 @@ to the MIT license in ../../LICENSE.
    limitations under the License.
 
 ==============================================================================
-[133] Apache-2.0
+[132] Apache-2.0
 Used by: polars-arrow-format 0.2.0
 Text: polars-arrow-format 0.2.0's LICENSE
 ------------------------------------------------------------------------------
@@ -5849,7 +5832,7 @@ Text: polars-arrow-format 0.2.0's LICENSE
    limitations under the License.
 
 ==============================================================================
-[134] Apache-2.0
+[133] Apache-2.0
 Used by: polars-parquet 0.53.0
 Text: polars-parquet 0.53.0's LICENSE
 ------------------------------------------------------------------------------
@@ -6052,7 +6035,7 @@ to the MIT license in ../../LICENSE.
    limitations under the License.
 
 ==============================================================================
-[135] Apache-2.0
+[134] Apache-2.0
 Used by: ring 0.17.14
 Text: ring 0.17.14's LICENSE-BoringSSL
 ------------------------------------------------------------------------------
@@ -6331,7 +6314,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[136] Apache-2.0
+[135] Apache-2.0
 Used by: ring 0.17.14
 Text: ring 0.17.14's third_party/fiat/LICENSE
 ------------------------------------------------------------------------------
@@ -6353,7 +6336,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ==============================================================================
-[137] Apache-2.0
+[136] Apache-2.0
 Used by: streaming-decompression 0.1.2
 Text: streaming-decompression 0.1.2's LICENSE-APACHE
 ------------------------------------------------------------------------------
@@ -6551,7 +6534,7 @@ Text: streaming-decompression 0.1.2's LICENSE-APACHE
    limitations under the License.
 
 ==============================================================================
-[138] Apache-2.0
+[137] Apache-2.0
 Used by: sync_wrapper 1.0.2
 Text: sync_wrapper 1.0.2's LICENSE
 ------------------------------------------------------------------------------
@@ -6735,7 +6718,7 @@ Text: sync_wrapper 1.0.2's LICENSE
    END OF TERMS AND CONDITIONS
 
 ==============================================================================
-[139] BSD-3-Clause
+[138] BSD-3-Clause
 Used by: alloc-no-stdlib 2.0.4, brotli-decompressor 5.0.0
 Text: alloc-no-stdlib 2.0.4's LICENSE
 ------------------------------------------------------------------------------
@@ -6754,7 +6737,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[140] BSD-3-Clause
+[139] BSD-3-Clause
 Used by: snap 1.1.1
 Text: snap 1.1.1's COPYING
 ------------------------------------------------------------------------------
@@ -6788,7 +6771,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-[141] BSD-3-Clause
+[140] BSD-3-Clause
 Used by: subtle 2.6.1
 Text: subtle 2.6.1's LICENSE
 ------------------------------------------------------------------------------
@@ -6824,9 +6807,44 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
+[141] BSD-3-Clause
+Used by: zstd 0.13.6, zstd-safe 7.4.2, zstd-sys 2.2.0+zstd.1.6.0
+Text: zstd 0.13.6's LICENSE
+------------------------------------------------------------------------------
+
+BSD 3-Clause License
+
+Copyright (c) 2026, Alexandre Bury
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
 [142] BSD-3-Clause
-Used by: zstd-sys 2.0.15+zstd.1.5.7
-Text: zstd-sys 2.0.15+zstd.1.5.7's zstd/LICENSE
+Used by: zstd-sys 2.2.0+zstd.1.6.0
+Text: zstd-sys 2.2.0+zstd.1.6.0's zstd/LICENSE
 ------------------------------------------------------------------------------
 
 BSD License
@@ -6862,8 +6880,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
 [143] BSD-3-Clause
-Used by: zstd-sys 2.0.15+zstd.1.5.7
-Text: zstd-sys 2.0.15+zstd.1.5.7's LICENSE.BSD-3-Clause
+Used by: zstd-sys 2.2.0+zstd.1.6.0
+Text: zstd-sys 2.2.0+zstd.1.6.0's LICENSE.BSD-3-Clause
 ------------------------------------------------------------------------------
 
 The auto-generated bindings are under the 3-clause BSD license:
@@ -6872,7 +6890,7 @@ BSD License
 
 For Zstandard software
 
-Copyright (c) 2016-present, Facebook, Inc. All rights reserved.
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification,
 are permitted provided that the following conditions are met:
@@ -6884,9 +6902,9 @@ are permitted provided that the following conditions are met:
    this list of conditions and the following disclaimer in the documentation
    and/or other materials provided with the distribution.
 
- * Neither the name Facebook nor the names of its contributors may be used to
-   endorse or promote products derived from this software without specific
-   prior written permission.
+ * Neither the name Facebook, nor Meta, nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
 ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -7030,37 +7048,39 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
 [148] BSD-2-Clause
-Used by: zstd-sys 2.0.15+zstd.1.5.7
-Text: zstd-sys 2.0.15+zstd.1.5.7's zstd/lib/legacy/zstd_v07.c, the notice at
-      its head
+Used by: zstd-sys 2.2.0+zstd.1.6.0
+Text: zstd-sys 2.2.0+zstd.1.6.0's LICENSE.BSD-2-Clause
 ------------------------------------------------------------------------------
+
+The decoders for legacy formats, in zstd/lib/legacy/, include code under the
+2-clause BSD license:
+
+BSD 2-Clause License
 
 Copyright (C) 2013-2016, Yann Collet.
 
-   BSD 2-Clause License (https://opensource.org/licenses/bsd-license.php)
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
 
-   Redistribution and use in source and binary forms, with or without
-   modification, are permitted provided that the following conditions are
-   met:
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
 
-       * Redistributions of source code must retain the above copyright
-   notice, this list of conditions and the following disclaimer.
-       * Redistributions in binary form must reproduce the above
-   copyright notice, this list of conditions and the following disclaimer
-   in the documentation and/or other materials provided with the
-   distribution.
-
-   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-   "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-   LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-   A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-   OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-   SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-   LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-   DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-   THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
 [149] ISC
