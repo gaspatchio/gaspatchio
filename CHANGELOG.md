@@ -4,6 +4,13 @@
 
 **Fixed**
 
+- The conformance kit's reference reader keeps the sign of a zero result
+  from `floor` and `ceil`. It used Python's `math.floor` and `math.ceil`,
+  which answer an integer, so `ceil(-0.5)` read `0` where IEEE, Polars and
+  the JAX engine give `-0.0`, and `1 / ceil(-0.5)` read `+inf` where they
+  give `-inf`. No engine number changes; a check of an engine against the
+  reader no longer reports a difference there. `reader.pyz` is rebuilt.
+  (#218)
 - `projection.set()` refuses a horizon too large to count, as the refusal of
   a missing term (#189) already said it did. A term in years was turned into
   months in a 64-bit integer that wrapped, so the policy projected silently
