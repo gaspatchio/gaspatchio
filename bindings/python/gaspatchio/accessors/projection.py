@@ -1903,6 +1903,8 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
                 "projection.accumulate", operands, parent_af, (("reverse", reverse),)
             )
         _refuse_a_written_floor_above_its_cap(floor, cap)
+        for name, bound in (("floor", floor), ("cap", cap)):
+            _refuse_a_whole_number_no_double_names(name, bound)
         steps = ["multiply", "add"]
         bounds: list[object] = []
         for name, bound in (("floor", floor), ("cap", cap)):
@@ -1915,6 +1917,34 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             parent_af,
             (("reverse", reverse), ("steps", " ".join(steps))),
         )
+
+
+# The widest whole number every double below it names exactly.
+_DOUBLE_EXACT_LIMIT = 2**53
+
+
+def _refuse_a_whole_number_no_double_names(name: str, value: object) -> None:
+    """Refuse a whole-number literal bound that no double holds exactly.
+
+    The recurrence runs in doubles. A whole number past 2**53 written as a
+    bound would be read as its nearest double -- 2**63 - 1 as 2**63 -- so the
+    line is refused where it is written, as a whole-number column past that
+    range is refused when the plan runs, and as the JAX engine refuses a
+    whole number past 2**53 meeting a double.
+    """
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and not -_DOUBLE_EXACT_LIMIT <= value <= _DOUBLE_EXACT_LIMIT
+    ):
+        msg = (
+            f"accumulate({name}={value}): the recurrence runs in doubles, and "
+            f"{value} is a whole number outside [-2**53, 2**53], where no "
+            "double names every whole number exactly -- it would be read as "
+            f"{float(value)!r}. Write the bound as the decimal you mean, or "
+            "rescale the amounts so it lies inside that range."
+        )
+        raise ValueError(msg)
 
 
 def _refuse_a_written_floor_above_its_cap(floor: object, cap: object) -> None:
