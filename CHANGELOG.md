@@ -4,6 +4,17 @@
 
 **Fixed**
 
+- `gspio audit compare` judges a line read from a compiled rollforward
+  against the rollforward's operands. The line reads only the compilation,
+  which holds no values in any result file, so its scale was its own values;
+  on a balance whose flows cancel to near zero, every gap read
+  `indeterminate`, a real disagreement included. The compilation's own reads
+  (the opening values and the flows) now stand in for it, one hop and no
+  further: a gap of a few units in their last place agrees, and a gap they
+  cannot absorb disagrees. An operand a results file does not carry is named
+  as out of reach in the compilation's place, and the line stays
+  `indeterminate` as before. A declared product is still not looked through.
+  (#230)
 - A `mortality.at` read that states a miss policy now runs under it on the
   Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`
   with `fill_value`, 11.1.10) was read under the registered table's own

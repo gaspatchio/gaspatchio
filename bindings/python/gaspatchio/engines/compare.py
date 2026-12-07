@@ -91,11 +91,15 @@ _EXACT_SCALARS = frozenset({"bool", "i64", "str", "date", "datetime"})
 #
 # Not a compiled rollforward. It holds no values either, but a compiled line
 # reads only the compilation, so the operands its scale rests on are one hop
-# further on and the scale in hand is only a floor. Not a hole either: a file
-# carries no values for one, but it stands for a magnitude nobody can state, a
-# column with no account of itself or a name no frame held. Both stay out of
-# reach, which is why this is not the complement of ``VALUE_BEARING``.
+# further on, in the compilation's own reads: those stand in for it (see
+# ``_scale_reads``). Not a hole either: a file carries no values for one, but it
+# stands for a magnitude nobody can state, a column with no account of itself
+# or a name no frame held. A hole stays out of reach, and so does a compilation
+# with no reads to stand in for it, which is why this is not the complement of
+# ``VALUE_BEARING``.
 _A_DECLARED_PRODUCT = "state_graph"
+# A compiled rollforward: no values in any file, its operands in its reads.
+_A_COMPILATION = "rollforward"
 
 
 @dataclass(frozen=True, slots=True)
@@ -839,17 +843,21 @@ def _read_floor(
     **A declared product is not absent.** The scale is the largest magnitude
     among the values of every node a line reads, and a product has none in any
     file a run can write. Counting it as out of reach would call a real gap
-    indeterminate and ask for a scale no run can supply. A compiled rollforward
-    holds none either and stays out of reach all the same, because the operands
-    its line's scale rests on are read by the compilation and not by the line.
+    indeterminate and ask for a scale no run can supply.
+
+    **A compiled rollforward is read through, one hop.** It holds no values
+    either, but the operands its line's scale rests on are its own reads: the
+    line reads the compilation, and the compilation reads the opening values
+    and the flows. So those reads stand in for it. An operand absent from a
+    file is named as out of reach in its place; a compilation that names no
+    reads, or a compilation read by another, stays out of reach itself. A
+    declared product is not looked through: its operands would hand an
+    occupancy line its payment amounts as a scale.
     """
     left: list[pl.Series] = []
     right: list[pl.Series] = []
     absent: list[str] = []
-    for read in node.get("reads") or []:
-        name = str(read)
-        if nodes.get(name, {}).get("kind") == _A_DECLARED_PRODUCT:
-            continue
+    for name in _scale_reads(node, nodes):
         one = before.magnitude_for(name)
         other = after.magnitude_for(name)
         if one is None or other is None:
@@ -858,6 +866,28 @@ def _read_floor(
         left.append(one)
         right.append(other)
     return read_scale(left, right, rows), tuple(absent)
+
+
+def _scale_reads(
+    node: Mapping[str, Any], nodes: Mapping[str, Mapping[str, Any]]
+) -> list[str]:
+    """Return the reads a line's scale is taken from, compilations read through."""
+    names: list[str] = []
+    for read in node.get("reads") or []:
+        name = str(read)
+        kind = nodes.get(name, {}).get("kind")
+        if kind == _A_DECLARED_PRODUCT:
+            continue
+        operands = nodes.get(name, {}).get("reads") or []
+        if kind != _A_COMPILATION or not operands:
+            names.append(name)
+            continue
+        for operand in operands:
+            inner = str(operand)
+            if nodes.get(inner, {}).get("kind") == _A_DECLARED_PRODUCT:
+                continue
+            names.append(inner)
+    return list(dict.fromkeys(names))
 
 
 def _verdict_of(

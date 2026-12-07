@@ -10,18 +10,21 @@ that holds no values in any file a run can write, so it has nothing to supply: a
 line reading one is decided by the full rule, and a real gap on it is a
 disagreement.
 
-A compiled rollforward holds no values either, and it is the opposite case. A
+A compiled rollforward holds no values either, and it is read through. A
 compiled line reads only the compilation, so the operands its scale rests on are
-one hop further on, and the scale in hand is only a floor. Two correct engines
-closing a balance that cancels part by a few units in the last place of its
-operands, which is a gap the line's own values cannot judge: the line stays
-indeterminate, printed with the scale that would decide it. A hole is the same
-for a different reason: what it stood for is genuinely unknown. So is a column
-the file did not carry.
+one hop further on, in the compilation's own reads, and the scale is taken from
+them. Two correct engines closing a balance that cancels part by a few units in
+the last place of its operands, and against the operands that gap agrees; a
+gap the operands cannot absorb disagrees. Where an operand is not in both files,
+or the compilation names none, the scale in hand is only a floor and the line
+stays indeterminate, printed with the scale that would decide it. A hole is out
+of reach for a different reason: what it stood for is genuinely unknown. So is
+a column the file did not carry.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import json
 from typing import TYPE_CHECKING, Any
@@ -54,6 +57,8 @@ PRODUCT = "state_graph"
 COMPILATION = "rollforward"
 # The exit a comparison ends with when a verdict is left open.
 _INDETERMINATE_EXIT = 4
+# The exit a comparison ends with when a line disagrees.
+_DISAGREE_EXIT = 1
 
 
 @pytest.fixture(autouse=True)
@@ -186,6 +191,100 @@ def test_a_real_gap_on_a_line_reading_a_compilation_stays_out_of_reach() -> None
     # The scale that would pass a 1e-6 gap at 1e-12 of it.
     assert net.lower_bound == pytest.approx(1e-6 / 1e-12, rel=1e-6)
     assert report.verdict == "indeterminate"
+
+
+def test_a_compilation_s_operands_supply_the_scale_of_its_line() -> None:
+    # The line closes at 0; its operands are 17,000. A 7e-10 gap is about
+    # 4.1e-14 of them, inside 1e-12, where the line's own 7e-10 would not be.
+    report = _compared(
+        [
+            _node("a", kind="input"),
+            _node("b", kind="input"),
+            _node("source", kind=COMPILATION, reads=("a", "b")),
+            _node("net@1", reads=("source",)),
+        ],
+        {"a": [17000.0], "b": [-17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "b": [-17000.0], "net@1": [7e-10]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    assert net.scale == pytest.approx(17000.0)
+    assert net.verdict == "agree"
+
+
+def test_a_real_gap_against_a_compilation_s_operands_disagrees() -> None:
+    report = _compared(
+        [
+            _node("a", kind="input"),
+            _node("source", kind=COMPILATION, reads=("a",)),
+            _node("net@1", reads=("source",)),
+        ],
+        {"a": [17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "net@1": [1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    assert net.max_ratio == pytest.approx(1e-6 / 17000.0, rel=1e-6)
+    assert net.verdict == "disagree"
+    assert net.lower_bound is None
+    assert report.verdict == "disagree"
+
+
+def test_an_operand_of_a_compilation_absent_from_a_file_is_named() -> None:
+    report = _compared(
+        [
+            _node("a", kind="input"),
+            _node("b", kind="input"),
+            _node("source", kind=COMPILATION, reads=("a", "b")),
+            _node("net@1", reads=("source",)),
+        ],
+        {"a": [17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "net@1": [1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    # The operand that is missing is named, not the compilation it sits under.
+    assert net.reads_absent == ("b",)
+    assert net.verdict == "indeterminate"
+
+
+def test_a_compilation_is_read_through_one_hop_and_no_further() -> None:
+    # The outer compilation reads another compilation. Its operands are two
+    # hops from the line, so they are not looked at, and the inner one is out
+    # of reach.
+    report = _compared(
+        [
+            _node("a", kind="input"),
+            _node("inner", kind=COMPILATION, reads=("a",)),
+            _node("outer", kind=COMPILATION, reads=("inner",)),
+            _node("net@1", reads=("outer",)),
+        ],
+        {"a": [17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "net@1": [1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("inner",)
+    assert net.verdict == "indeterminate"
+
+
+def test_a_product_read_by_a_compilation_adds_nothing_and_is_not_absent() -> None:
+    report = _compared(
+        [
+            _node("graph", kind=PRODUCT),
+            _node("a", kind="input"),
+            _node("source", kind=COMPILATION, reads=("graph", "a")),
+            _node("net@1", reads=("source",)),
+        ],
+        {"a": [17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "net@1": [1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ()
+    assert net.verdict == "disagree"
 
 
 def test_an_agreeing_line_reading_a_compilation_keeps_its_note() -> None:
@@ -396,7 +495,7 @@ def _moved_last(frame: pl.DataFrame, column: str, by: float) -> pl.DataFrame:
     return frame.with_columns(pl.Series(column, held, dtype=frame.schema[column]))
 
 
-def test_a_compiled_line_stays_out_of_reach_on_a_real_gap() -> None:
+def test_a_compiled_line_reaches_disagree_on_a_real_gap() -> None:
     frame = ActuarialFrame(
         pl.DataFrame({"opening": [100.0], "returns": [[0.1, -0.05]]})
     )
@@ -419,17 +518,17 @@ def test_a_compiled_line_stays_out_of_reach_on_a_real_gap() -> None:
     )
 
     fund = _line(report, "fund@1")
-    assert len(fund.reads_absent) == 1
-    assert fund.reads_absent[0].startswith("rollforward:")
-    assert fund.verdict == "indeterminate"
-    # The scale that would pass a 1e-6 gap at 1e-12 of it.
-    assert fund.lower_bound == pytest.approx(1e-6 / 1e-12, rel=1e-6)
+    # The compilation is read through to its operands, the opening 100 and the
+    # returns, and every one of them is in both files.
+    assert fund.reads_absent == ()
+    assert fund.verdict == "disagree"
+    assert fund.lower_bound is None
     # 1e-6 against the largest balance on the line, 110.
     assert fund.max_ratio == pytest.approx(1e-6 / 110.0, rel=1e-3)
-    assert report.verdict == "indeterminate"
+    assert report.verdict == "disagree"
 
 
-def test_a_compiled_line_agreeing_with_itself_keeps_its_note() -> None:
+def test_a_compiled_line_agreeing_with_itself_names_no_read_out_of_reach() -> None:
     frame = ActuarialFrame(
         pl.DataFrame(
             {
@@ -454,20 +553,12 @@ def test_a_compiled_line_agreeing_with_itself_keeps_its_note() -> None:
 
     fund = _line(report, "fund@1")
     assert fund.verdict == "agree"
-    assert len(fund.reads_absent) == 1
-    assert fund.reads_absent[0].startswith("rollforward:")
+    assert fund.reads_absent == ()
 
 
-def test_a_cancelling_balance_is_indeterminate_through_the_command(
-    tmp_path: Path,
-) -> None:
-    # Every period adds 17000.1 and takes 17000.1 away, so the balance closes
-    # at exactly 0. Against the operands, 7e-10 is 7e-10 / 17000.1, about
-    # 4.1e-14, inside 1e-12: two correct engines may part by that much. The
-    # line's own values, 0 and 7e-10, cannot see it, and the operands are read
-    # by the compilation and not by the line. So the verdict stays open, and
-    # the bound is the gap over the tolerance, 7e-10 / 1e-12 = 700.
-    frame = _compiled(
+def _cancelling() -> ActuarialFrame:
+    """Return a fund that adds 17000.1 and takes 17000.1 away each period."""
+    return _compiled(
         ActuarialFrame(
             pl.DataFrame(
                 {
@@ -479,16 +570,88 @@ def test_a_cancelling_balance_is_indeterminate_through_the_command(
             )
         )
     )
+
+
+@pytest.mark.parametrize("every_node", [True, False])
+def test_a_cancelling_balance_is_judged_against_its_operands(
+    *, every_node: bool
+) -> None:
+    # The balance closes at exactly 0. Against the operands, 7e-10 is
+    # 7e-10 / 17000.1, about 4.1e-14, inside 1e-12: two correct engines may
+    # part by that much. A 1e-6 gap is about 5.9e-11 of them, outside it.
+    frame = _cancelling()
+    reference, manifest = polars_reference(
+        frame, every_node=every_node, row_identity="policy_id"
+    )
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    column = manifest.columns["fund@1"]
+
+    for gap, verdict in ((7e-10, "agree"), (1e-6, "disagree")):
+        moved = _moved_last(reference, column, gap)
+        report = compare_results(
+            artifact,
+            reference,
+            moved,
+            before_manifest=manifest,
+            after_manifest=manifest,
+        )
+        fund = _line(report, "fund@1")
+        assert fund.reads_absent == ()
+        assert fund.scale == pytest.approx(17000.1)
+        assert fund.verdict == verdict, gap
+
+
+def test_a_cancelling_balance_disagrees_through_the_command(
+    tmp_path: Path,
+) -> None:
+    frame = _cancelling()
     reference, manifest = polars_reference(frame, row_identity="policy_id")
     assert manifest.scope == "final-schema"
     artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    moved = _moved_last(reference, manifest.columns["fund@1"], 1e-6)
+
+    document = tmp_path / "artifact.json"
+    document.write_text(json.dumps(artifact), encoding="utf-8")
+    before = tmp_path / "before.parquet"
+    after = tmp_path / "after.parquet"
+    write_with_manifest(reference, manifest, before)
+    write_with_manifest(moved, manifest, after)
+    result = CliRunner().invoke(
+        app, ["audit", "compare", str(document), str(before), str(after)]
+    )
+
+    assert result.exit_code == _DISAGREE_EXIT, result.output
+
+
+def test_a_cancelling_balance_with_its_flows_missing_is_indeterminate(
+    tmp_path: Path,
+) -> None:
+    # The file carries the fund but not the two flows it was closed with, so
+    # the scale in hand is a floor: the opening, 0, and the line's own values.
+    # The bound is the gap over the tolerance, 7e-10 / 1e-12 = 700.
+    frame = _cancelling()
+    reference, manifest = polars_reference(frame, row_identity="policy_id")
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    dropped = {manifest.columns["inflow"], manifest.columns["outflow"]}
+    manifest = dataclasses.replace(
+        manifest,
+        columns={
+            node: name for node, name in manifest.columns.items() if name not in dropped
+        },
+        dtypes={
+            name: dtype
+            for name, dtype in manifest.dtypes.items()
+            if name not in dropped
+        },
+    )
+    reference = reference.drop(dropped)
     moved = _moved_last(reference, manifest.columns["fund@1"], 7e-10)
 
     report = compare_results(
         artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
     )
-
     fund = _line(report, "fund@1")
+    assert fund.reads_absent == ("inflow", "outflow")
     assert fund.verdict == "indeterminate"
     assert fund.lower_bound == pytest.approx(7e-10 / 1e-12, rel=1e-9)
     assert report.verdict == "indeterminate"
@@ -535,8 +698,13 @@ def test_a_compiled_line_over_hole_operands_stays_out_of_reach() -> None:
     )
 
     fund = _line(report, "fund@1")
-    assert len(fund.reads_absent) == 1
-    assert fund.reads_absent[0].startswith("rollforward:")
+    # The compilation is read through, and its two operands are the holes.
+    assert fund.reads_absent == ("inflow", "outflow")
+    assert all(
+        node["kind"] == "hole"
+        for node in artifact["nodes"]
+        if node["id"] in fund.reads_absent
+    )
     assert fund.verdict == "indeterminate"
     # The gap over the tolerance: 1e-11 / 1e-12 = 10.
     assert fund.lower_bound == pytest.approx(1e-11 / 1e-12, rel=1e-9)
