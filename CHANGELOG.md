@@ -12,12 +12,14 @@
   what a calendar can date -- 10**9 months, 10**7 years -- panicked inside
   Polars ("Expected valid datetime"). Both are now counted with the missing
   terms, in the same words, and the message says where the bound lies: a
-  horizon may run to the year 262,141, which from 2024-02-29 is 3,121,414
-  months or 260,117 years. The bound is compared in the term's own unit,
-  before any multiplication, on `term_months`, `term_years`, `maximum_age`
-  and a per-policy `schedule=`. Terms short of it project as before. 1.0.0
-  behaved the same, so a model that ran on it is unaffected unless its book
-  holds such a term. (#212)
+  horizon may run to the end of the year 9999, the last a date in Python or
+  Excel can hold, which from 2024-02-29 is 95,710 months or 7,975 years. A
+  shared grid, built in Python, already stopped there. The bound is compared
+  in the term's own unit, before any multiplication, on `term_months`,
+  `term_years`, `maximum_age` and a per-policy `schedule=`. A per-policy
+  term between that and what Polars could date, such as 1,000,000 months,
+  projected in 1.0.0 with period dates Python could not read back; it is now
+  refused. (#212)
 - A calendar grid under a business-day convention now builds its unadjusted
   boundaries first and rolls each one on its own. It stepped each boundary
   from the previous *rolled* date, so a rolled date dragged every later

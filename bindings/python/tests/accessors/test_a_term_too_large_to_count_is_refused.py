@@ -12,11 +12,11 @@ and the policy projected silently for the wrapped term: 2**62 years laid one
 boundary, as a term of zero would, and 2**62 + 1 years projected twelve
 months.
 
-A horizon is now too large to count when it runs past the year 262,141, the
-last a projection can lay a boundary in at every cadence up to annual. It is
-compared in the horizon's own unit, before any multiplication, and counted
-with the null terms in the #189 words. Large terms short of it still run:
-from 2024-02-29 the bound is 3,121,414 months, or 260,117 years.
+A horizon is now too large to count when it runs past the year 9999, the
+last a date in Python or Excel can hold, so every period date a projection
+lays can be read back. It is compared in the horizon's own unit, before any
+multiplication, and counted with the null terms in the #189 words. From
+2024-02-29 the bound is 95,710 months, or 7,975 years.
 """
 
 from __future__ import annotations
@@ -30,10 +30,10 @@ from gaspatchio import ActuarialFrame
 from gaspatchio.schedule import Schedule
 
 _START = dt.date(2024, 2, 29)
-_MONTHS = 3_121_414  # (262_141 - 2024) * 12 + (12 - 2)
+_MONTHS = 95_710  # (9999 - 2024) * 12 + (12 - 2)
 _YEARS = _MONTHS // 12
 _TOO_LARGE = "with no term, or one too large to count"
-_WHERE = "runs past the year 262,141, the last a projection can date"
+_WHERE = "runs past the year 9999, the last a date in Python or Excel can hold"
 
 
 def _terms(values: list[int | None], *, other: str = "n") -> ActuarialFrame:
@@ -59,8 +59,10 @@ def _set(af: ActuarialFrame, until: str, frequency: str = "annual") -> Actuarial
         ("term_years", 2**62),  # wrapped to 0 months: one boundary, no period
         ("term_years", 2**62 + 1),  # wrapped to 12 months
         ("term_years", 10**7),  # panicked
+        ("term_years", 100_000),  # dated past what Python can read back
         ("term_years", _YEARS + 1),
         ("term_months", 10**9),  # panicked
+        ("term_months", 1_000_000),  # dated past what Python can read back
         ("term_months", 2**62),
         ("term_months", _MONTHS + 1),
     ],
@@ -88,8 +90,6 @@ def test_one_such_policy_in_a_book_is_counted_with_the_null_ones() -> None:
 @pytest.mark.parametrize(
     ("until", "term", "frequency"),
     [
-        ("term_months", 1_000_000, "annual"),
-        ("term_years", 100_000, "annual"),
         ("term_years", _YEARS, "annual"),
         ("term_months", _MONTHS, "annual"),
         ("term_months", _MONTHS, "quarterly"),
@@ -101,10 +101,36 @@ def test_a_term_up_to_the_bound_still_projects(
 ) -> None:
     af = _set(_terms([term]), until, frequency)
     af.d = af.projection.period_dates()
-    out = af.collect().select(pl.col("d").list.len())
+    dates = af.collect()["d"].to_list()[0]  # read back into Python dates
     months = term if until == "term_months" else term * 12
     per = {"annual": 12, "quarterly": 3, "monthly": 1}[frequency]
-    assert out["d"][0] == months // per + 1
+    assert len(dates) == months // per + 1
+    assert dates[-1].year <= 9999
+
+
+def test_the_shared_grid_reads_back_at_the_bound_too() -> None:
+    af = _terms([_YEARS, 1]).projection.set(
+        valuation_date=_START,
+        until="term_years",
+        until_value="n",
+        frequency="annual",
+        per_policy=False,
+    )
+    af.d = af.projection.period_dates()
+    dates = af.collect()["d"].to_list()[0]
+    assert len(dates) == _YEARS + 1
+    assert dates[-1].year == 9999
+
+
+def test_a_float_term_far_past_the_bound_is_refused_not_cast() -> None:
+    af = ActuarialFrame(
+        pl.DataFrame(
+            {"pid": [1, 2, 3], "n": pl.Series([1e300, 2.0**62, 5.0], dtype=pl.Float64)}
+        )
+    )
+    with pytest.raises(ValueError, match=_TOO_LARGE) as refused:
+        _set(af, "term_years")
+    assert "2 of the frame's 3 policies" in str(refused.value)
 
 
 def test_a_whole_number_term_for_every_policy_is_refused_before_the_grid() -> None:

@@ -372,11 +372,12 @@ def _months_to_periods(months: int, sched_freq: str) -> int:
     return months
 
 
-# The last year a projection can lay a boundary in. Polars dates through the
-# year 262,142 (chrono's last), and its date range takes one step past the
-# end before stopping, so the final year is left free for that step at every
-# cadence up to annual (GitHub #212).
-_LAST_DATABLE_YEAR = 262_141
+# The last year a projection lays a boundary in: 9999, the last year a date
+# in Python or in Excel can hold. Polars itself dates far further, but a
+# period date past it cannot be read back into Python, a pandas frame or an
+# audit sheet, and a shared grid, built in Python, already stops there. One
+# ceiling for both grids (GitHub #212).
+_LAST_DATABLE_YEAR = 9999
 
 
 def _horizon_limit(start: dt.date, *, in_years: bool) -> int:
@@ -394,8 +395,8 @@ def _beyond_the_last_datable_year(start: dt.date, limit: int, unit: str) -> str:
     """Say where the countable horizon ends, for a refusal of one past it."""
     return (
         f"A horizon is too large to count when it runs past the year "
-        f"{_LAST_DATABLE_YEAR:,}, the last a projection can date: from "
-        f"{start.isoformat()} that is {limit:,} {unit}."
+        f"{_LAST_DATABLE_YEAR}, the last a date in Python or Excel can hold: "
+        f"from {start.isoformat()} that is {limit:,} {unit}."
     )
 
 
