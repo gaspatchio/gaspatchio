@@ -261,3 +261,20 @@ def test_a_book_with_lists_of_another_length_in_one_policy_is_refused() -> None:
     )
     with pytest.raises(Exception, match=r"floor"):
         af.collect()
+
+
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+@pytest.mark.parametrize(
+    ("values", "held"),
+    [([True, False], "Boolean"), (["a", "b"], "String")],
+    ids=["boolean", "text"],
+)
+def test_a_bound_read_from_a_column_that_is_not_a_number_is_refused_naming_it(
+    bound: str, values: list[object], held: str
+) -> None:
+    """The same refusal the multiplier and addend get, naming the bound."""
+    af = ActuarialFrame({"m": [[1.0], [1.0]], "a": [[1.0], [1.0]], "b": values})
+    with pytest.raises(TypeError, match=rf"{bound}.*{held}|{held}.*{bound}"):
+        af.s = af.a.projection.accumulate(
+            initial=0.0, multiplier=af.m, addend=af.a, **{bound: af.b}
+        )
