@@ -15,17 +15,11 @@ on:
       - 'spec/graph-artifact/**'
       - '.github/workflows/jax.yml'
       - '.github/actions/lfs-pull/**'
+  # Every pull request, with no path filter: `JAX locked (required)` below is
+  # a required check on main, and a required check that never reports blocks
+  # the merge for good. The `changes` job does the filtering instead, on the
+  # pull request's own diff, which has no 3,000-file limit.
   pull_request:
-    paths:
-      - 'engines/jax/**'
-      - 'bindings/python/**'
-      - 'core/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'pyproject.toml'
-      - 'spec/graph-artifact/**'
-      - '.github/workflows/jax.yml'
-      - '.github/actions/lfs-pull/**'
   workflow_dispatch:
 
 permissions:
@@ -53,8 +47,50 @@ env:
 # floats: jax jaxlib -- the 'current' row tests the engine against the newest JAX release; the 'locked' row is the engine's lockfile
 
 jobs:
+  # Did the pull request touch what this workflow tests? The patterns are the
+  # push filter's, and bindings/python/tests/test_required_checks_report.py
+  # holds the two lists to each other. A push was filtered already and a
+  # dispatch is asked for by hand, so both always run.
+  changes:
+    name: JAX paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        if: github.event_name == 'pull_request'
+        with:
+          # The merge commit and its first parent, the base it would land on.
+          fetch-depth: 2
+          lfs: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --quiet HEAD^1 HEAD -- \
+              ':(glob)engines/jax/**' \
+              ':(glob)bindings/python/**' \
+              ':(glob)core/**' \
+              ':(glob)Cargo.toml' \
+              ':(glob)Cargo.lock' \
+              ':(glob)pyproject.toml' \
+              ':(glob)spec/graph-artifact/**' \
+              ':(glob).github/workflows/jax.yml' \
+              ':(glob).github/actions/lfs-pull/**'; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   jax-engine-tests:
     name: JAX Engine Tests (${{ matrix.jax }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -195,3 +231,38 @@ jobs:
         env:
           JAX_ROW: ${{ matrix.jax }}
         run: .venv/bin/python -m pytest -q
+
+  # The one name main's ruleset requires, for the locked row only: the current
+  # row tests against whatever JAX released last and is not required. The
+  # matrix reports one result for both rows, so this reads the locked row's own
+  # job off the run. Green when it passed, or when the pull request touched
+  # nothing the engine tests; red otherwise, including when the paths job
+  # failed, since a skip nobody can account for is not a pass.
+  required:
+    name: JAX locked (required)
+    needs: [changes, jax-engine-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          PATHS: ${{ needs.changes.result }}
+          CHANGED: ${{ needs.changes.outputs.run }}
+          TESTS: ${{ needs.jax-engine-tests.result }}
+        run: |
+          echo "paths job: ${PATHS}; touched: ${CHANGED:-unknown}; matrix: ${TESTS}"
+          if [ "$PATHS" = success ] && [ "$CHANGED" = false ] && [ "$TESTS" = skipped ]; then
+            exit 0
+          fi
+          locked=$(gh api "repos/${REPO}/actions/runs/${RUN}/attempts/${ATTEMPT}/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "JAX Engine Tests (locked)") | .conclusion] | if length == 1 then .[0] else "missing" end')
+          echo "JAX Engine Tests (locked): ${locked}"
+          if [ "$locked" = success ]; then exit 0; fi
+          echo "::error::JAX Engine Tests (locked) did not pass (${locked}) on a pull request that needs it."
+          exit 1
