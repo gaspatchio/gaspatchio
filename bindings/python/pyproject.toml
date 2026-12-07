@@ -113,7 +113,7 @@ dev = [
     # previously-clean examples). The pin states that ruff's version is part of
     # the test contract; uv.lock (tracked, installed with `uv sync --locked`)
     # is what makes every other dev dependency reproducible too — issue #33.
-    "ruff==0.16.3",
+    "ruff==0.17.6",
     "ty>=0.0.2",
     "types-PyYAML>=6.0",
     "xlsxwriter>=3.2.9",
@@ -122,7 +122,7 @@ benchmark = [
     # Pinned: the comparison publishes lifelib's timings, so the series has to
     # say which lifelib it timed. These are the versions of the rc3 baseline
     # (2026-11-15).
-    "lifelib==0.17.2",
+    "lifelib==0.17.5",
     "modelx==0.33.0",
     # lifelib's IntegratedLife model imports pandas at runtime, but neither
     # lifelib nor modelx declares it — so it must be listed here, else the
