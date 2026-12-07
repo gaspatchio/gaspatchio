@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796599501588,
+  "lastUpdate": 1796606057948,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -13141,6 +13141,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.24,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8084081a12605bf25f19b477ca48d031291713d0",
+          "message": "chore(version): 1.1.0 on main (#192)\n\n* chore(version): 1.1.0 on main\n\nMain still reported 1.0.0, so a wheel built from it could not be told\nfrom the released one, and a practice candidate could not be labelled.\nThe version moves to plain 1.1.0 now, ahead of the remaining fixes: with\nno release-candidate tag, the candidate that passes is the commit tagged.\nThe plugin manifests move with the skills at the release.\n\n* chore(version): gaspatchio-jax 0.2.0, pinned to the core's 1.1.0\n\nThe engine pins the core exactly, and the published gaspatchio-jax 0.1.0\npins gaspatchio==1.0.0, so a build pinning 1.1.0 cannot reuse its number.\nThe engine moves to 0.2.0, and the core's jax extra and both lockfiles\nwith it.\n\n* chore(version): restamp the tiers fixture and the engine's coverage manifest\n\nviewer/fixtures/tiers.json carries this tree's version and a seal over\nits own bytes; engines/jax/coverage.json states the engine's version.\nBoth move with 1.1.0 and 0.2.0.\n\n* chore(version): the conformance index carries the engine's 0.2.0\n\nThe index embeds the JAX engine's coverage manifest whole, and\ntest_the_conformance_index_carries_what_this_manifest_says compares\nthem; its engine_version moves with coverage.json.",
+          "timestamp": "2026-12-07T13:58:28+13:00",
+          "tree_id": "8118c46ca815a6f1c6b1a859688dbc2d1e7f22df",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/8084081a12605bf25f19b477ca48d031291713d0"
+        },
+        "date": 1796606054339,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.849,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.518,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.227,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 35.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 161.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.372,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.04,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.513,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1949.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 206.1,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.357,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 424.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.59,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.068,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3259.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 592.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.462,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2241.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.45,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.43,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3517.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4106.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 28.212,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3544.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 0.99,
             "unit": "x"
           }
         ]
