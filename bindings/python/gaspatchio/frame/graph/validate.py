@@ -1338,14 +1338,17 @@ def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
     define is configuration a reader would run the formula without (section
     11): a file a later version wrote, read here, loses part of a formula and
     says nothing. So it is refused by name, the operation, the key and its
-    value, wherever in the document the call sits. An extension domain's call is
+    value, in every formula the document carries. An extension domain's call is
     its registry's to define and is not judged here.
     """
-    # Every call in the document, wherever the format puts one: a node's
-    # ``expr``, a state graph's members, and a rollforward body's increments
-    # and contract boundary alike. A list of places would miss the next one.
+    # Every formula the document carries: a node's ``expr``, a state graph's
+    # members, and a rollforward body, whose increments and contract boundary
+    # hold operand trees of their own. Not the whole document: an optional
+    # facet a reader does not know is ignored (section 6), whatever it holds.
     findings: list[Finding] = []
-    waiting: list[tuple[Any, list[str | int]]] = [(document, [])]
+    waiting: list[tuple[Any, list[str | int]]] = list(
+        reversed([(tree, path) for path, tree in _formula_roots(document)])
+    )
     while waiting:
         node, at = waiting.pop()
         if isinstance(node, list):
@@ -1370,9 +1373,22 @@ def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
         waiting.extend(
             (value, [*at, key])
             for key, value in reversed(node.items())
-            if key != "attrs" and isinstance(value, (dict, list))
+            if key not in {"attrs", "facets"} and isinstance(value, (dict, list))
         )
     return findings
+
+
+def _formula_roots(
+    document: Mapping[str, Any],
+) -> list[tuple[list[str | int], Any]]:
+    """Return the tree roots and each node's rollforward body, with where they sit."""
+    roots: list[tuple[list[str | int], Any]] = list(_tree_roots(document))
+    nodes = document.get("nodes")
+    for index, node in enumerate(nodes if isinstance(nodes, list) else ()):
+        body = node.get("rollforward") if isinstance(node, dict) else None
+        if isinstance(body, dict):
+            roots.append((["nodes", index, "rollforward"], body))
+    return roots
 
 
 def _stray_tree_key(named: str, stray: str, declared: frozenset[str]) -> str:

@@ -134,6 +134,23 @@ def test_a_call_inside_a_rollforward_body_is_judged_too() -> None:
     assert wheres == [f"/nodes/{index}/rollforward/increments/0/operands/0/attrs/scale"]
 
 
+def test_a_call_shaped_object_in_an_optional_facet_is_not_judged() -> None:
+    # Section 6: a reader ignores an optional facet it does not know, so what
+    # a third party keeps there cannot make a valid file invalid.
+    artifact: dict[str, Any] = json.loads(
+        GraphExporter(_accumulating_model()).export(profile="executable", seal=False)
+    )
+    stranger = {"op": "call", "name": "abs", "attrs": {"scale": 2}}
+    artifact.setdefault("facets", {})["acme_notes"] = {"kept": stranger}
+    artifact["nodes"][0].setdefault("facets", {})["acme_notes"] = {"kept": stranger}
+
+    assert not [
+        f
+        for f in validate_artifact(artifact).findings
+        if "does not define" in f.message
+    ]
+
+
 def test_the_file_as_exported_has_no_such_finding() -> None:
     artifact = json.loads(
         GraphExporter(_accumulating_model()).export(profile="executable", seal=False)
