@@ -1771,7 +1771,7 @@ def test_a_raw_chain_on_a_reserve_names_the_curve_it_is_discounted_on() -> None:
     wrote = json.loads(GraphExporter(direct).export(profile="executable"))
 
     af = _projected()
-    af.line = _on_a_curve(af).polars_native().list.head(2)
+    af.line = _on_a_curve(af).polars_native().list.sort()
     artifact = GraphExporter(af).export(profile="executable")
     document = json.loads(artifact)
 
@@ -1791,7 +1791,7 @@ def test_a_raw_chain_on_a_number_or_a_column_rate_names_no_base(
     g = _ip(af)
     rate = af.val_rate if discount == "val_rate" else discount
     af.line = (
-        g.held_reserve(af, state="disabled", discount=rate).polars_native().list.head(2)
+        g.held_reserve(af, state="disabled", discount=rate).polars_native().list.sort()
     )
 
     artifact = GraphExporter(af).export(profile="executable")
@@ -1824,7 +1824,7 @@ def test_a_raw_chain_on_a_reserve_still_reads_its_rate() -> None:
     af = _projected()
     g = _ip(af)
     line = g.held_reserve(af, state="disabled", discount=af.val_rate)
-    af.total = line.polars_native().list.head(2)
+    af.total = line.polars_native().list.sort()
 
     assert "total@1" in af.graph.affected("val_rate")
     assert "val_rate" in af.graph.precedents("total")

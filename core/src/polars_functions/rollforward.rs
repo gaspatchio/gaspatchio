@@ -518,10 +518,8 @@ pub fn rollforward_kernel(inputs: &[Series], kwargs: &RollforwardKwargs) -> Pola
                          `.projection.broadcast_to_periods(like=af.projection.year_fractions())`, \
                          or derive the column from `af.projection.year_fractions()`, \
                          which holds one value per period. To cut a column already \
-                         derived from an axis, \
-                         `.polars_native().list.head({n_periods})` drops its final \
-                         boundary, and records the line as engine_native: it runs \
-                         only on Polars, and so does every calculation that reads it."
+                         derived from an axis, `.list.head({n_periods})` drops its \
+                         final boundary."
                     )
                 } else {
                     format!(
@@ -1863,9 +1861,8 @@ mod tests {
             msg.contains("broadcast_to_periods(like=af.projection.year_fractions())"),
             "{msg}"
         );
-        assert!(msg.contains("`.polars_native().list.head(3)`"), "{msg}");
-        assert!(!msg.contains("e.g. `.list.head("), "{msg}");
-        assert!(msg.contains("engine_native"), "{msg}");
+        assert!(msg.contains("`.list.head(3)`"), "{msg}");
+        assert!(!msg.contains("polars_native"), "{msg}");
         assert!(msg.contains("n_periods = 3"), "{msg}");
         assert!(
             !msg.contains("build the inputs on the schedule's axis"),

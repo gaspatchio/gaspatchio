@@ -124,10 +124,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
         1.0 + af.inv_return_mth
     )
     af.effective_growth_rate = (
-        af.combined_growth_factor.polars_native().list.head(
-            PROJECTION_MONTHS,
-        )
-        - 1.0
+        af.combined_growth_factor.list.head(PROJECTION_MONTHS) - 1.0
     )
 
     # Initial unit-growth seed (1.0 per policy). Materialised as a column
