@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796609957244,
+  "lastUpdate": 1796637649426,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks": [
@@ -10986,6 +10986,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 7451.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0b766d4eca30f6cf4f2a23ec7e7f102e4fdd4725",
+          "message": "fix(projection): refuse a horizon too large to count (#215)\n\n* fix(projection): refuse a horizon too large to count\n\nSince #189 the refusal of a policy with no horizon said it covered a term\n\"too large to count\", but a very large term never reached it. A term in\nyears became months in a 64-bit integer that wrapped, so 2**62 years\nprojected one boundary and 2**62 + 1 years twelve months, silently; a\nterm past what a calendar can date, 10**9 months or 10**7 years, panicked\ninside Polars.\n\nA horizon may now run to the year 262,141: Polars dates through 262,142,\nand its date range steps once past the end, so the last year is left for\nthat step at every cadence up to annual. The bound is compared in the\nhorizon's own unit before anything is multiplied, on term_months,\nterm_years, maximum_age and a per-policy schedule=, and a policy past it\nis counted with the missing terms in the #189 words, with one sentence\nsaying where the bound lies. Terms short of it project as before.\n\nRefs #212.\n\n* fix(projection): bound a horizon at the year 9999\n\nThe first bound was the year 262,141, the last Polars can date. A period\ndate past 9999 cannot be read back into Python, a pandas frame or an audit\nsheet, and a shared grid, built in Python, already stops there, so the\nper-policy horizon now ends where every reader of its dates can follow:\nfrom 2024-02-29 that is 95,710 months or 7,975 years. Tests read the dates\nback at the bound on both grids, and count a float term far past it.",
+          "timestamp": "2026-12-07T22:41:24+13:00",
+          "tree_id": "4b73844d5b82a618ce083506a4fd56877eb8434f",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/0b766d4eca30f6cf4f2a23ec7e7f102e4fdd4725"
+        },
+        "date": 1796637647441,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.02,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 612.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2487.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 35.644,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2301.1,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2805.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 555.809,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2472.8,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1799.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 25.09,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3451.2,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3985.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 242.451,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 9365.5,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 4124.5,
             "unit": "scenario-points/sec"
           },
           {
