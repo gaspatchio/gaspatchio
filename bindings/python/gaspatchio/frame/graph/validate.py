@@ -1381,8 +1381,19 @@ def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
 def _formula_roots(
     document: Mapping[str, Any],
 ) -> list[tuple[list[str | int], Any]]:
-    """Return the tree roots and each node's rollforward body, with where they sit."""
+    """Return every place the schema puts an operation tree, with where it sits.
+
+    The schema references its ``expr`` definition from four holders: a node
+    (its ``expr``), a state graph (``_tree_roots`` reads both of those), a
+    rollforward body, and a selection step. A test holds this list to the
+    schema, so a fifth holder fails it rather than escaping the check.
+    """
     roots: list[tuple[list[str | int], Any]] = list(_tree_roots(document))
+    steps = document.get("selection")
+    for index, step in enumerate(steps if isinstance(steps, list) else ()):
+        tree = step.get("expr") if isinstance(step, dict) else None
+        if isinstance(tree, dict):
+            roots.append((["selection", index, "expr"], tree))
     nodes = document.get("nodes")
     for index, node in enumerate(nodes if isinstance(nodes, list) else ()):
         body = node.get("rollforward") if isinstance(node, dict) else None

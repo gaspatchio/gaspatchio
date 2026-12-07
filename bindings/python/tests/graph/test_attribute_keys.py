@@ -134,6 +134,53 @@ def test_a_call_inside_a_rollforward_body_is_judged_too() -> None:
     assert wheres == [f"/nodes/{index}/rollforward/increments/0/operands/0/attrs/scale"]
 
 
+def test_a_call_in_a_selection_step_is_judged_too() -> None:
+    # A semi or anti join is recorded as a selection step, replayed directly
+    # to choose the policies: configuration on it is configuration run.
+    from tests.graph.test_selection_record import _VARIANTS, _document
+
+    artifact = _document(_VARIANTS["semi join"])
+    (step,) = artifact["selection"]
+    step["expr"]["attrs"]["floor"] = 1
+
+    wheres = [
+        f.where
+        for f in validate_artifact(artifact).findings
+        if "does not define" in f.message
+    ]
+
+    assert wheres == ["/selection/0/expr/attrs/floor"]
+
+
+def test_every_place_the_schema_puts_a_tree_is_judged() -> None:
+    # The schema is where a tree may sit. Each holder of an ``expr`` reference
+    # must be one the attribute check walks, so a new holder fails here first.
+    schema = json.loads(
+        (
+            Path(__file__).parents[2]
+            / "gaspatchio"
+            / "schemas"
+            / "gaspatchio-graph-v0.schema.json"
+        ).read_text()
+    )
+    holders: set[str] = set()
+    waiting: list[tuple[Any, list[str]]] = [(schema, [])]
+    while waiting:
+        node, at = waiting.pop()
+        if isinstance(node, dict):
+            if node.get("$ref") == "#/$defs/expr" and at[:2] != ["$defs", "expr"]:
+                holders.add(at[1] if at[0] == "$defs" else at[0])
+            waiting.extend((value, [*at, key]) for key, value in node.items())
+        elif isinstance(node, list):
+            waiting.extend((value, [*at, str(i)]) for i, value in enumerate(node))
+    assert holders == {
+        "node",
+        "selection_step",
+        "rollforward_body",
+        "state_graph_payload",
+    }
+
+
 def test_a_call_shaped_object_in_an_optional_facet_is_not_judged() -> None:
     # Section 6: a reader ignores an optional facet it does not know, so what
     # a third party keeps there cannot make a valid file invalid.
