@@ -185,6 +185,13 @@ class Schedule(ScheduleData):
         a run is a fact of that run (``run_metadata.n_periods``).
 
         Only ``term_months`` / ``term_years`` ``until_kind`` are supported.
+
+        The boundaries are laid unadjusted, so the grid accepts no business-day
+        calendar and no rolling convention: ``calendar`` may only be
+        ``NullCalendar()``, on which every day is a business day, and
+        ``convention`` only ``UNADJUSTED``. Anything else is refused by name
+        rather than accepted and not applied. A shared grid that rolls its
+        boundaries is :meth:`from_calendar_grid`.
         """
         if frequency not in _SUPPORTED_FREQUENCIES:
             msg = (
@@ -198,6 +205,7 @@ class Schedule(ScheduleData):
                 f"{sorted(_UNTIL_KIND_TO_OFFSET_UNIT)}, got {until_kind!r}"
             )
             raise ValueError(msg)
+        _refuse_business_days_on_a_per_policy_grid(calendar, convention)
 
         cal: Calendar = calendar or NullCalendar()
         conv: BusinessDayConvention = convention or _default_convention(cal)
@@ -541,6 +549,40 @@ class Schedule(ScheduleData):
         return self._emit(
             "schedule.contract_boundary", (("end_date_column", end_date_column),)
         )
+
+
+def _refuse_business_days_on_a_per_policy_grid(
+    calendar: Calendar | None, convention: BusinessDayConvention | None
+) -> None:
+    """Refuse a calendar or convention a per-policy grid would not apply.
+
+    The grid lays each policy's boundaries unadjusted. In 1.0.0 it took a
+    calendar and a convention and dropped both, so a Saturday boundary stayed
+    on the Saturday whatever the schedule said; the refusal names what was
+    given instead.
+
+    Raises:
+        ValueError: If ``calendar`` is a real calendar, or ``convention``
+            rolls a date.
+
+    """
+    given: list[str] = []
+    if calendar is not None and not isinstance(calendar, NullCalendar):
+        given.append(f"calendar={type(calendar).__name__}()")
+    if convention is not None and convention is not BusinessDayConvention.UNADJUSTED:
+        given.append(f"convention={convention.name}")
+    if not given:
+        return
+    msg = (
+        f"Schedule.from_per_policy_grid() was given {' and '.join(given)}, and a "
+        "per-policy grid does not apply business days: each policy's boundaries "
+        "are laid unadjusted, so a weekend or holiday boundary would stay where "
+        "it falls whatever the schedule states. Drop the calendar and convention "
+        "for unadjusted dates, or, for rolled dates on one grid shared by every "
+        "policy, use Schedule.from_calendar_grid(start_date=..., n_periods=..., "
+        "frequency=..., calendar=..., convention=...)."
+    )
+    raise ValueError(msg)
 
 
 def _check_fixed_step(
