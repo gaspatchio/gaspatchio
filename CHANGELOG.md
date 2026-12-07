@@ -4,6 +4,14 @@
 
 **Fixed**
 
+- A `mortality.at` read that states a miss policy now runs under it on the
+  Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`
+  with `fill_value`, 11.1.10) was read under the registered table's own
+  policy instead, so a file stating `fill` raised on a missing key where it
+  asked for the fill, while the JAX engine answered the fill. A `fill`
+  without a number is refused by name. A node that states no policy still
+  runs under the table's own, as before; gaspatchio does not yet write the
+  policy on the reads it records. (#199)
 - `projection.set()` refuses a horizon too large to count, as the refusal of
   a missing term (#189) already said it did. A term in years was turned into
   months in a 64-bit integer that wrapped, so the policy projected silently
