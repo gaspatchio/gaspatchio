@@ -20,8 +20,11 @@ on:
   push:
     branches: [main]
     paths: ['viewer/**', '.github/workflows/viewer.yml']
+  # Every pull request, with no path filter: `Viewer (required)` below is a
+  # required check on main, and a required check that never reports blocks the
+  # merge for good. The `changes` job does the filtering instead, on the pull
+  # request's own diff, which has no 3,000-file limit.
   pull_request:
-    paths: ['viewer/**', '.github/workflows/viewer.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,8 +40,44 @@ concurrency:
 # pins: playwright 1
 
 jobs:
+  # Did the pull request touch what this workflow tests? The patterns are the
+  # push filter's, and bindings/python/tests/test_required_checks_report.py
+  # holds the two lists to each other. A push to main was filtered already and
+  # a dispatch is asked for by hand, so both always run.
+  changes:
+    name: Viewer paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+        if: github.event_name == 'pull_request'
+        with:
+          # The merge commit and its first parent, the base it would land on.
+          fetch-depth: 2
+          lfs: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # paths: viewer/** .github/workflows/viewer.yml
+          if git diff --quiet HEAD^1 HEAD -- \
+              ':(glob)viewer/**' \
+              ':(glob).github/workflows/viewer.yml'; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   viewer-tests:
     name: Viewer (Node)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     # Ten before the engines were added; the download of Chromium and WebKit
     # with their system libraries is the new cost and the rest of the job is
@@ -295,3 +334,30 @@ jobs:
       # step three times on unchanged code. The 33 ms budget is the same.
       - name: Frame times are inside the budget
         run: node perf/measure.mjs && node perf/check.mjs
+
+  # The one name main's ruleset requires. It reports on every pull request:
+  # green when the viewer's tests passed, or when the pull request touched
+  # nothing they test; red otherwise, including when the paths job itself
+  # failed, since a skip nobody can account for is not a pass.
+  #
+  # Only a pull_request run carries the required name, as in jax.yml: the
+  # ruleset matches a check by name alone, so no other run may answer to it.
+  required:
+    name: ${{ github.event_name == 'pull_request' && 'Viewer (required)' || 'Viewer (not a pull request)' }}
+    needs: [changes, viewer-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PATHS: ${{ needs.changes.result }}
+          CHANGED: ${{ needs.changes.outputs.run }}
+          TESTS: ${{ needs.viewer-tests.result }}
+        run: |
+          echo "paths job: ${PATHS}; touched: ${CHANGED:-unknown}; tests: ${TESTS}"
+          if [ "$TESTS" = success ]; then exit 0; fi
+          if [ "$PATHS" = success ] && [ "$CHANGED" = false ] && [ "$TESTS" = skipped ]; then
+            exit 0
+          fi
+          echo "::error::Viewer (Node) did not pass (${TESTS}) on a pull request that needs it."
+          exit 1
