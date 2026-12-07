@@ -8,7 +8,9 @@ Every case is the kernel's own laid-out inputs, committed with the answer the
 kernel gave them. The fold here runs from those inputs under ``jax.jit`` --
 every array an argument, so XLA compiles the arithmetic rather than folding it
 at compile time -- and every output is compared on its float64 bit patterns,
-so a sign of zero is a difference.
+so a sign of zero is a difference. On CI's current-JAX row a finite value may
+stand within ``tests.agreement_band.JAX_BAND`` of the kernel's instead; NaN
+positions, the sign of a zero, shapes and dtypes stay exact there too.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from gaspatchio_jax.state_graph_fold import (
     product_of,
     unguarded,
 )
+from tests.agreement_band import assert_agrees
 from tests.helpers import measured_for_bits
 
 if TYPE_CHECKING:
@@ -272,13 +275,13 @@ def _jitted(
     return FoldOutputs(occupancy, cash, held, value0, flags)
 
 
-def _bits(values: Any) -> np.ndarray:  # noqa: ANN401
-    return np.asarray(values, dtype=np.float64).view(np.int64)
-
-
 def _assert_same_bits(got: Any, want: Any, what: str) -> None:  # noqa: ANN401
-    if not np.array_equal(_bits(got), _bits(want)):
-        pytest.fail(f"{what}: {got!r} is not, to the bit, {want!r}")
+    """Hold ``got`` to the committed answer: to the bit, or in the current-JAX band.
+
+    The answer is read from JSON and carries no dtype, so it is read as float64;
+    what the fold returned keeps its own, which the helper holds exactly.
+    """
+    assert_agrees(np.asarray(got), np.asarray(want, dtype=np.float64), what)
 
 
 def _assert_is_the_kernel_s(

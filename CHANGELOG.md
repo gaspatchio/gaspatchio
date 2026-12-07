@@ -77,6 +77,17 @@
   period, and a frame with no rows still lays no periods. A model whose book
   carries such policies now stops at `projection.set()`: fill each policy's
   term, or filter out the policies that carry none first. (#189)
+- CI: the JAX engine job's **current** row, which tests on the newest JAX
+  release, now compares a finite value within 1e-12 of `max(|want|, 1)`
+  rather than to the bit, and lets an agreement ratio stand above its record
+  by no more than that band. A newer XLA rounds a last place differently: on
+  jax 0.12.1, 38 tests failed by at most 3.3e-16 of scale, four orders inside
+  the band. NaN and null positions, infinities, the sign of a zero, shapes,
+  dtypes, field sets and period counts stay exact. The **locked** row, on the
+  JAX the engine's lockfile pins, stays exact, and the ratios
+  `engines/jax/agreement.json` records are unchanged. The workflow tells the
+  suite its row through `JAX_ROW`; unset, the suite is exact. No engine
+  calculation changes.
 
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
