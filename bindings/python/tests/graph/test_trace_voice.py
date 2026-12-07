@@ -207,6 +207,9 @@ def _a_projection_reading_its_own_periods() -> ActuarialFrame:
     frame.account = frame.growth.projection.accumulate(
         initial=frame.av0, multiplier=frame.growth, addend=frame.rate_mth
     )
+    frame.account_floored = frame.growth.projection.accumulate(
+        initial=frame.av0, multiplier=frame.growth, addend=frame.rate_mth, floor=0.0
+    )
     return frame
 
 
@@ -683,6 +686,9 @@ _EXPECTED: dict[str, str] = {
     "not_": ("the negation of age: true wherever it is false"),
     "projection.accumulate": (
         "the linear recurrence: each state is the state the run just left x growth + rate_mth, run from the start of the projection and opening at av0"  # noqa: E501
+    ),
+    "projection.accumulate_steps": (
+        "a stepped recurrence: each period applies multiply add floor to the state the run just left, run from the start of the projection and opening at av0"  # noqa: E501
     ),
     "projection.at_period": (
         "cumulative_growth read -2 periods away, a negative offset being a prior period and a positive one a later"  # noqa: E501

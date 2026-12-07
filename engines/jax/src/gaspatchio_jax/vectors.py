@@ -198,6 +198,8 @@ _CAUSES: Final[dict[str, tuple[str | tuple[str, ...], ...]]] = {
     "lookup-null-key-list": ("read only as a key",),
     "list-get-bounds": ("list_get.bounds",),
     "list-get-position-type": ("11.1.22",),
+    "accumulate-steps-floor-above-cap": ("accumulate_steps.bounds",),
+    "accumulate-steps-grammar": ("11.1.43",),
     "period-count-mismatch": ("11.1.18",),
     "irr-multiple-sign-changes": ("11.1.36",),
     "yearfrac-basis": ("11.1.34",),

@@ -226,6 +226,13 @@ CHECKS: Final[dict[str, Check]] = dict(
             "guard the position against the policy's own period count",
         ),
         _check(
+            "accumulate_steps.bounds",
+            "11.1.43",
+            "a floor above its cap, where no value lies between them",
+            "check the two columns the bounds are read from, or set only the "
+            "bound that applies",
+        ),
+        _check(
             "prospective_value.rate",
             "11.1.21",
             "a discount rate at or below -1, where the factor is not a discount at all",

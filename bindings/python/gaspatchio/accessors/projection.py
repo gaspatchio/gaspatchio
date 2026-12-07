@@ -1594,13 +1594,15 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             (("timing", timing), ("discount_kind", discount_kind)),
         )
 
-    def accumulate(
+    def accumulate(  # noqa: PLR0913 -- keyword-only, each operand of the recurrence
         self,
         *,
         initial: float | pl.Expr | ExpressionProxy | ColumnProxy,
         multiplier: float | pl.Expr | ExpressionProxy | ColumnProxy,
         addend: float | pl.Expr | ExpressionProxy | ColumnProxy,
         reverse: bool = False,
+        floor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
+        cap: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
     ) -> ExpressionProxy:
         """Accumulate values using a linear recurrence, forward or backward.
 
@@ -1695,20 +1697,12 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
                 discounted value back from the end of each policy's term --
                 a backward recursion, ``V[t] = v[t] * V[t+1] + cf[t]`` --
                 with ``reverse=True``.
-            * **Not a floored rollback:** A backward recursion floored each
-                period -- ``MAX(0, (V[t+1] + cf) / (1 + i))``, a reserve
-                zeroized when it turns negative -- is not this recurrence:
-                the floor is not linear, so ``accumulate`` cannot carry it.
-                The rollforward builder carries a floor, and run over
-                reversed lists it is the backward recursion: reverse the
-                cashflow (``af.cf.list.reverse()``) and the discount less one
-                (``(1 / (1 + af.i) - 1).list.reverse()``), then
-                ``plan["V"].add(cf_back).grow(discount_less_one)``
-                ``.floor(value=0.0)``, compile it, and reverse the balance
-                back with ``.list.reverse()``. The floor is one number for
-                every policy, and ``grow`` multiplies by ``1 + (v - 1)``, so
-                the answer agrees with a sheet's division to about 1e-15
-                rather than bit for bit.
+            * **Floored or capped rollforwards and rollbacks:** A reserve
+                zeroized when it turns negative -- a sheet's
+                ``MAX(0, (V[t+1] + cf) * v)`` -- is ``floor=0.0`` with
+                ``reverse=True``; an account value held below a ceiling is
+                ``cap=``. The bound is applied after each period's step, and
+                the bounded value is what the next period reads.
 
         A null multiplier or a null addend at position ``t`` makes ``s[t]`` and
         every later position null -- under ``reverse=True``, every earlier
@@ -1743,11 +1737,27 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             ``True`` runs it backward from each policy's own last period.
             The value at position ``t`` is still the state at period ``t``
             either way, so the result needs no reversing back.
+        floor : float or pl.Expr or ExpressionProxy or ColumnProxy, optional
+            A lower bound on each period's state: where the step produced a
+            value below ``floor[t]``, the state is ``floor[t]``. A number, a
+            scalar column (one per policy) or a list column (one per
+            period). Compared, never maximised: a NaN step stays NaN, a NaN
+            floor leaves the value alone, and ``-0.0`` against a floor of
+            ``0.0`` keeps its sign. A null floor at ``t`` loses that period
+            and every later one, as a null step does.
+        cap : float or pl.Expr or ExpressionProxy or ColumnProxy, optional
+            An upper bound, applied after the floor, by the same rules. A
+            floor above its cap is refused: at the call when both are
+            numbers, when the plan runs when either is data.
 
         Returns
         -------
         ExpressionProxy
-            List column of accumulated values at each time step.
+            List column of accumulated values at each time step. A call with
+            no ``floor`` and no ``cap`` records ``projection.accumulate``; one
+            with either records ``projection.accumulate_steps`` (spec
+            11.1.43), which a reader that predates the bounds
+            refuses by name rather than reading as the plain recurrence.
 
         Raises
         ------
@@ -1758,7 +1768,8 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             Decimal.
         ValueError
             When the formula is assigned, if ``multiplier`` and ``addend``
-            are both scalar.
+            are both scalar; at the call, if ``floor`` and ``cap`` are both
+            numbers and the floor is above the cap.
 
         Examples
         --------
@@ -1831,6 +1842,27 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         # [[5.23, 4.7, 3.0], [10.0]]
         ```
 
+        **Zeroized Reserve: a Floor Under Each Period**
+
+        A sheet's ``MAX(0, v * V[t+1] + cf[t])``, rolled back from zero.
+        Period 2 gives -4.0 and is floored to 0.0, so period 1 reads 0.0
+        rather than -4.0:
+
+        ```python
+        from gaspatchio import ActuarialFrame
+
+        af = ActuarialFrame({"cf": [[5.0, 1.0, -4.0]], "v": [[0.5, 0.5, 0.5]]})
+        af.reserve = af.cf.projection.accumulate(
+            initial=0.0,
+            multiplier=af.v,
+            addend=af.cf,
+            reverse=True,
+            floor=0.0,
+        )
+        print(af.collect()["reserve"].to_list())
+        # [[5.5, 1.0, 0.0]]
+        ```
+
         """
         from gaspatchio._authoring import emit
 
@@ -1843,6 +1875,9 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             multiplier, parameter="multiplier", value_hint="a number"
         )
         refuse_bare_string_operand(addend, parameter="addend", value_hint="a number")
+        for name, bound in (("floor", floor), ("cap", cap)):
+            if bound is not None:
+                refuse_bare_string_operand(bound, parameter=name, value_hint="a number")
         # The direction is the calculation, so it is never inferred: a 1, a
         # "yes" or a NumPy flag is refused rather than read as one.
         if not isinstance(reverse, bool):
@@ -1855,16 +1890,52 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             raise TypeError(msg)
 
         parent_af = self._get_parent_frame()
-        return emit.call(
-            "projection.accumulate",
-            (
-                _read_as_a_double(initial, parent_af, opening=True),
-                _read_as_a_double(multiplier, parent_af, opening=False),
-                _read_as_a_double(addend, parent_af, opening=False),
-            ),
-            parent_af,
-            (("reverse", reverse),),
+        operands = (
+            _read_as_a_double(initial, parent_af, opening=True),
+            _read_as_a_double(multiplier, parent_af, opening=False),
+            _read_as_a_double(addend, parent_af, opening=False),
         )
+        if floor is None and cap is None:
+            # Unchanged from 1.0.0, byte for byte: a call that sets no bound
+            # is the plain recurrence and records as one (ruled R143).
+            return emit.call(
+                "projection.accumulate", operands, parent_af, (("reverse", reverse),)
+            )
+        _refuse_a_written_floor_above_its_cap(floor, cap)
+        steps = ["multiply", "add"]
+        bounds: list[object] = []
+        for name, bound in (("floor", floor), ("cap", cap)):
+            if bound is not None:
+                steps.append(name)
+                bounds.append(_read_as_a_double(bound, parent_af, opening=False))
+        return emit.call(
+            "projection.accumulate_steps",
+            (*operands, *bounds),
+            parent_af,
+            (("reverse", reverse), ("steps", " ".join(steps))),
+        )
+
+
+def _refuse_a_written_floor_above_its_cap(floor: object, cap: object) -> None:
+    """Refuse two numbers between which no value lies, where they are written.
+
+    A floor or cap read from data is held against the other when the plan
+    runs, naming the columns, the policy and the period.
+    """
+    written = (floor, cap)
+    if not all(
+        isinstance(bound, (int, float)) and not isinstance(bound, bool)
+        for bound in written
+    ):
+        return
+    if float(floor) > float(cap):  # type: ignore[arg-type]
+        msg = (
+            f"accumulate(floor={floor!r}, cap={cap!r}): the floor is above the "
+            "cap, so no value lies between them and every period would have "
+            "to be both. Swap them if they were written the wrong way round, "
+            "or set only the bound that applies."
+        )
+        raise ValueError(msg)
 
 
 def _read_as_a_double(

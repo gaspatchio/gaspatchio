@@ -13,6 +13,7 @@ pub use assumptions::{
     AssumptionTableRegistry,
 };
 pub use polars_functions::vector::FillSeriesKwargs;
+pub use polars_functions::AccumulateStepsKwargs;
 pub use polars_functions::ConditionalKwargs;
 pub use polars_functions::QuotientKwargs;
 pub use polars_functions::RollforwardKwargs;

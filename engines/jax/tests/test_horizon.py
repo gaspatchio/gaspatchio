@@ -269,6 +269,23 @@ WITNESS: dict[str, dict[str, Any]] = {
         "list[f64]",
         extra={"span": dict(_SPAN), "opening": {"dtype": "f64", "values": [1.0]}},
     ),
+    # The same run with a floor beside it: a floor read off a padded cell, or
+    # a bound applied while the carry crossed the padding, would open the
+    # policy's last period on something other than 1.
+    "projection.accumulate_steps": _over_the_axis(
+        _call(
+            "projection.accumulate_steps",
+            [
+                {"op": "col", "name": "opening"},
+                _OVER_THE_SPAN,
+                _CASHFLOW,
+                {"op": "lit", "value": -1000.0},
+            ],
+            {"reverse": True, "steps": "multiply add floor"},
+        ),
+        "list[f64]",
+        extra={"span": dict(_SPAN), "opening": {"dtype": "f64", "values": [1.0]}},
+    ),
     "projection.with_period": _over_the_axis(
         _call("projection.with_period", [_CASHFLOW], {"period": -1, "value": 9.0}),
         "list[f64]",

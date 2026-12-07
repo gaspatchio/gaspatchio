@@ -497,6 +497,7 @@ AGGREGATING_CALLS: Final[frozenset[str]] = frozenset(
         "projection.prospective_value",
         "projection.remaining_sum",
         "projection.accumulate",
+        "projection.accumulate_steps",
         "excel.irr",
         "list.reverse",
     }
@@ -1080,6 +1081,22 @@ def _recurrence_windows(attrs: dict[str, object]) -> tuple[Periods | None, ...]:
     return (None, step, step)
 
 
+def _stepped_windows(attrs: dict[str, object]) -> tuple[Periods | None, ...]:
+    """11.1.43: the recurrence of 11.1.20 with named steps, each read as a step is.
+
+    Every operand after the opening value is read over the window the
+    recurrence's own direction gives, whatever step it feeds -- a floor at
+    period ``t`` bounds the state every later period opens with, as a
+    multiplier does. A ``steps`` that is not text names no operands, and
+    then no window is stated.
+    """
+    step = _by_direction(attrs.get(_REVERSE, False))
+    named = attrs.get("steps")
+    if not isinstance(named, str):
+        return (None,)
+    return (None, *(step for _ in named.split()))
+
+
 def _prospective_windows(attrs: dict[str, object]) -> tuple[Periods | None, ...]:
     """11.1.21: period t sums cashflows t..T-1 and discounts by rates t..T-1.
 
@@ -1129,6 +1146,7 @@ _WINDOWS: Final[
     "excel.irr": _irr_windows,
     "projection.cumulative_survival": _survival_windows,
     "projection.accumulate": _recurrence_windows,
+    "projection.accumulate_steps": _stepped_windows,
     "projection.remaining_sum": _suffix_windows,
     "projection.prospective_value": _prospective_windows,
     "finance.discount_factor": _forward_discount_windows,

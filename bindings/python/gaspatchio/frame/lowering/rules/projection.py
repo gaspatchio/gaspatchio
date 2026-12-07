@@ -20,7 +20,7 @@ either way, but now asked in the one place that is allowed to ask.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import polars as pl
 
@@ -29,6 +29,7 @@ from gaspatchio._shape import frame_has_a_timeline
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering._polars.plugins import accumulate as _accumulate
 from gaspatchio.frame.lowering._polars.plugins import (
+    accumulate_steps,
     ieee_quotient,
     list_null_from_hole_back,
 )
@@ -875,6 +876,36 @@ def _accumulate_operand(
     return lower_arg(operand, ctx)
 
 
+def _stated_direction(node: Call) -> bool:
+    """Return the recurrence's direction, refusing one that is not a flag."""
+    reverse = dict(node.attrs).get("reverse", False)
+    if not isinstance(reverse, bool):
+        msg = (
+            f"accumulate() carries reverse={reverse!r}, and the direction is "
+            "True or False: section 11.1.11 records it as a flag."
+        )
+        raise TypeError(msg)
+    return reverse
+
+
+def _opening_state(node: Call, ctx: LoweringContext | None) -> pl.Expr:
+    """Lower a recurrence's opening value, refusing one given per period."""
+    initial_expr, initial_shape = lower_arg(node.args[0], ctx)
+    if initial_shape == "list":
+        raise kinds.shape_refusal(
+            line="projection.accumulate()",
+            does="starts one recurrence for each policy from one initial value",
+            clause="11.1.20",
+            operand=node.args[0],
+            holds=kinds.PER_PERIOD,
+            move=(
+                "Write the initial value once per policy: the recurrence starts "
+                "from it and runs over the per-period multiplier and addend."
+            ),
+        )
+    return _as_a_number("initial", node.args[0], initial_expr, ctx)
+
+
 @register_lowering("projection.accumulate")
 def _lower_accumulate(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     """Run the linear recurrence ``state[t] = state[t-1] * multiplier[t] + addend[t]``.
@@ -896,29 +927,10 @@ def _lower_accumulate(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     with no ``reverse`` at all was written before the attribute existed,
     when the recurrence had one direction, and runs forward.
     """
-    reverse = dict(node.attrs).get("reverse", False)
-    if not isinstance(reverse, bool):
-        msg = (
-            f"accumulate() carries reverse={reverse!r}, and the direction is "
-            "True or False: section 11.1.11 records it as a flag."
-        )
-        raise TypeError(msg)
-    initial_expr, initial_shape = lower_arg(node.args[0], ctx)
-    if initial_shape == "list":
-        raise kinds.shape_refusal(
-            line="projection.accumulate()",
-            does="starts one recurrence for each policy from one initial value",
-            clause="11.1.20",
-            operand=node.args[0],
-            holds=kinds.PER_PERIOD,
-            move=(
-                "Write the initial value once per policy: the recurrence starts "
-                "from it and runs over the per-period multiplier and addend."
-            ),
-        )
+    reverse = _stated_direction(node)
+    initial_expr = _opening_state(node, ctx)
     multiplier_expr, multiplier_shape = _accumulate_operand(node.args[1], ctx)
     addend_expr, addend_shape = _accumulate_operand(node.args[2], ctx)
-    initial_expr = _as_a_number("initial", node.args[0], initial_expr, ctx)
     multiplier_expr = _as_a_number("multiplier", node.args[1], multiplier_expr, ctx)
     addend_expr = _as_a_number("addend", node.args[2], addend_expr, ctx)
 
@@ -943,3 +955,93 @@ def _lower_accumulate(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     return _accumulate(
         initial_expr, multiplier_expr.list.reverse(), addend_expr.list.reverse()
     ).list.reverse()
+
+
+# 11.1.43: what each named step reads, as the refusals name it.
+_STEP_ROLES: Final[dict[str, str]] = {
+    "multiply": "multiplier",
+    "add": "addend",
+    "floor": "floor",
+    "cap": "cap",
+}
+# The arithmetic a period runs, in the order this edition states it; the
+# bounds follow it, the floor before the cap.
+_ARITHMETIC: Final[tuple[str, ...]] = ("multiply", "add")
+_BOUNDS: Final[tuple[str, ...]] = ("floor", "cap")
+
+
+def _stated_steps(node: Call) -> tuple[str, ...]:
+    """Return the steps a stepped recurrence names, refusing a malformed list.
+
+    11.1.43's grammar: the arithmetic ``multiply add``, then ``floor``,
+    ``cap`` or both in that order, each at most once, one operand per step
+    after the opening value.
+    """
+    stated = dict(node.attrs).get("steps")
+    steps = tuple(stated.split()) if isinstance(stated, str) else ()
+    arithmetic, bounds = steps[: len(_ARITHMETIC)], steps[len(_ARITHMETIC) :]
+    well_formed = (
+        arithmetic == _ARITHMETIC
+        and 0 < len(bounds) <= len(_BOUNDS)
+        and bounds == tuple(name for name in _BOUNDS if name in bounds)
+        and len(node.args) == 1 + len(steps)
+    )
+    if not well_formed:
+        msg = (
+            f"projection.accumulate_steps carries steps={stated!r} over "
+            f"{len(node.args) - 1} operands after its opening value. Section "
+            "11.1.43 states the steps as 'multiply add' followed by 'floor', "
+            "'cap' or both in that order, one operand for each. Export the "
+            "model again from the code that wrote it."
+        )
+        raise TypeError(msg)
+    return steps
+
+
+@register_lowering("projection.accumulate_steps")
+def _lower_accumulate_steps(node: Call, ctx: LoweringContext | None) -> pl.Expr:
+    """Run the recurrence with its period's named steps: the plain one, then bounds.
+
+    ``state[t] = cap(floor(state[t-1] * multiplier[t] + addend[t]))``, each
+    bound a comparison and each arithmetic step one IEEE operation, stepped
+    period by period in the kernel and never through a closed form. A scalar
+    operand borrows a list operand's per-policy lengths, as the plain
+    recurrence's do; under ``reverse`` every operand is reversed within its
+    policy and the answer reversed back. A floor above its cap is refused
+    when the plan runs, naming the columns, the policy and the period.
+    """
+    reverse = _stated_direction(node)
+    steps = _stated_steps(node)
+    initial_expr = _opening_state(node, ctx)
+    operands: list[tuple[pl.Expr, Shape]] = []
+    for step, operand in zip(steps, node.args[1:], strict=True):
+        expr, shape = _accumulate_operand(operand, ctx)
+        operands.append((_as_a_number(_STEP_ROLES[step], operand, expr, ctx), shape))
+    timeline = next((expr for expr, shape in operands if shape == "list"), None)
+    if timeline is None:
+        msg = (
+            "accumulate() needs a per-period axis: every step and bound is "
+            "scalar, so there is no timeline to run along. Pass at least one "
+            "list column (one value per period)."
+        )
+        raise ValueError(msg)
+    lists = [
+        expr
+        if shape == "list"
+        else expr.cast(pl.Float64).repeat_by(timeline.list.len())
+        for expr, shape in operands
+    ]
+    named = {
+        step: repr(operand.name) if isinstance(operand, Col) else None
+        for step, operand in zip(steps, node.args[1:], strict=True)
+    }
+    if reverse:
+        lists = [expr.list.reverse() for expr in lists]
+    answer = accumulate_steps(
+        initial_expr,
+        lists,
+        steps=steps,
+        floor_name=named.get("floor"),
+        cap_name=named.get("cap"),
+    )
+    return answer.list.reverse() if reverse else answer

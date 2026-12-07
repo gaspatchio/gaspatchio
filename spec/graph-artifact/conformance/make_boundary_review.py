@@ -149,6 +149,10 @@ notes = {
         "Jagged lists including a one-period and an empty one, every list element type the envelope names, a null moving with its position, a null outer list, reversal applied twice, the forward recurrence between two reversals and an empty portfolio.",
         "A per-policy operand has no periods to turn and is outside the entry. Nothing is folded, so no null propagation is claimed or exhibited beyond the null moving.",
     ),
+    "11.1.43": (
+        "A floor forward and a zeroized reserve backward, a cap, a floor and a cap together, a floor given per policy, a zero multiplier mid-term, a negative zero against a floor of nought, a null bound, a jagged book under reverse, an empty portfolio, and refusals of a floor above its cap and a list of steps outside the grammar.",
+        "Only the one grammar of this edition, multiply add then the bounds. A NaN step or bound is held by producer and engine tests, not by a published case, since a bundle carries no NaN. Non-finite literals and mismatched lengths are outside the entry, as for 11.1.20.",
+    ),
     "11.1.24": (
         "Ordered tuple keys, scalar/list and empty keys/portfolio, safe numeric endpoints/fractions, all miss modes, duplicate/empty table, answer-layout/arity and exact payload identity refusals.",
         "Only present bounded string/numeric keys with finite f64 answers. An answer column of whole numbers or single-precision values read as f64, and one past 2**53 or not a number refused, is held by producer tests, not by a published case. The extreme fractional fixture explicitly uses hash storage; this does not certify auto storage selection.",
@@ -317,13 +321,17 @@ producer = {
         "tests/frame/test_a_null_beside_an_unknown_wins.py",
     ],
     "11.1.41": ["tests/graph/test_backward_recurrence.py"],
+    "11.1.43": ["tests/graph/test_accumulate_bounds.py"],
     "16.1": ["tests/graph/test_portable_rollforward_execution.py"],
     "17.1": [
         "tests/graph/test_operation_vectors.py",
         "tests/multistate/test_occupancy.py",
         "tests/multistate/test_dlr_occupancy.py",
     ],
-    "17.2": ["tests/graph/test_operation_vectors.py", "tests/multistate/test_reserve.py"],
+    "17.2": [
+        "tests/graph/test_operation_vectors.py",
+        "tests/multistate/test_reserve.py",
+    ],
 }
 # The clauses whose operations section 9 has an edge state a window for: each
 # is held by a perturbation vector in windows.json, which moves one operand

@@ -57,6 +57,8 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         multiplier: float | pl.Expr | ExpressionProxy | ColumnProxy,
         addend: float | pl.Expr | ExpressionProxy | ColumnProxy,
         reverse: bool = False,
+        floor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
+        cap: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
     ) -> ExpressionProxy: ...
 
 # What the API reference documents from this module.

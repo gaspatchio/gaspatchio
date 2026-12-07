@@ -62,7 +62,14 @@ _POSITION_REFUSAL = "get index is out of bounds"
 # beyond every binary operation and conditional: the calls lowered to a list
 # kernel that pairs its operands period by period.
 _PAIRED_CALLS = frozenset(
-    {"clip", "projection.accumulate", "excel.pv", "excel.yearfrac", "lookup"}
+    {
+        "clip",
+        "projection.accumulate",
+        "projection.accumulate_steps",
+        "excel.pv",
+        "excel.yearfrac",
+        "lookup",
+    }
 )
 _ROLLFORWARD_CALLS = frozenset(
     {"rollforward.state", "rollforward.increment", "rollforward.struct"}

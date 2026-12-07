@@ -573,6 +573,17 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "the linear recurrence: each state is the state the run just left x {second} + {third}, run {reverse} and opening at {operand}",  # noqa: E501
         "A null multiplier or a null addend at position `t` makes `s[t]` and every later position null",  # noqa: E501
     ),
+    # The recurrence whose period is a sequence of named steps: the plain
+    # one's multiply and add, then a floor and a cap held by comparison. A
+    # call that sets no bound is recorded as projection.accumulate instead,
+    # byte for byte as before (R143), so this row never speaks for one.
+    Operation(
+        "projection.accumulate_steps",
+        "core",
+        "11.1.43",
+        "a stepped recurrence: each period applies {steps} to the state the run just left, run {reverse} and opening at {operand}",  # noqa: E501
+        "A null operand at position `t` makes `s[t]` and every later position null",
+    ),
     Operation(
         "projection.at_period",
         "core",

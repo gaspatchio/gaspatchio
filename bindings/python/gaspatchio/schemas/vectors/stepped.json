@@ -1,0 +1,843 @@
+{
+  "schema": "gaspatchio-operation-vectors/v0-preview.1",
+  "artifact_schema": "gaspatchio-graph/v0-preview.2",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "family": "A recurrence with named steps and bounds",
+  "cases": [
+    {
+      "id": "stepped-floor-forward",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              -30.0,
+              -5.0,
+              7.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 10.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.0,
+            7.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-floor-backward",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "v": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.5,
+              0.5
+            ]
+          ]
+        },
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              5.0,
+              1.0,
+              -4.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "v"
+          },
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": true,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            5.5,
+            1.0,
+            0.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-cap-forward",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              5.0,
+              5.0,
+              5.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 90.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "lit",
+            "value": 100.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add cap"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            95.0,
+            100.0,
+            100.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-floor-and-cap",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              5.0,
+              -20.0,
+              30.0
+            ]
+          ]
+        },
+        "f": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "col",
+            "name": "f"
+          },
+          {
+            "op": "lit",
+            "value": 10.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor cap"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            5.0,
+            0.0,
+            10.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-floor-per-policy",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              -5.0,
+              -5.0
+            ],
+            [
+              -5.0,
+              -5.0
+            ]
+          ]
+        },
+        "f": {
+          "dtype": "f64",
+          "values": [
+            0.0,
+            -100.0
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "col",
+            "name": "f"
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            -5.0,
+            -10.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-zero-multiplier",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              0.0,
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 10.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            11.0,
+            1.0,
+            2.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-negative-zero-kept",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              -0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": -0.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            -0.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-null-floor",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              1.0,
+              1.0
+            ]
+          ]
+        },
+        "f": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.0,
+              null,
+              0.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 1.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "col",
+            "name": "f"
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            2.0,
+            null,
+            null
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-floor-backward-jagged",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "v": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.5,
+              0.5,
+              0.5
+            ],
+            [
+              0.5
+            ]
+          ]
+        },
+        "cf": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              5.0,
+              1.0,
+              -4.0
+            ],
+            [
+              -3.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "v"
+          },
+          {
+            "op": "col",
+            "name": "cf"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": true,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            5.5,
+            1.0,
+            0.0
+          ],
+          [
+            0.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "empty-portfolio-projection.accumulate_steps",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": []
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": []
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor"
+        }
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": []
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "stepped-floor-above-cap",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0
+            ]
+          ]
+        },
+        "f": {
+          "dtype": "f64",
+          "values": [
+            5.0
+          ]
+        },
+        "c": {
+          "dtype": "f64",
+          "values": [
+            4.0
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "col",
+            "name": "f"
+          },
+          {
+            "op": "col",
+            "name": "c"
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor cap"
+        }
+      },
+      "producer_check": false,
+      "case_kind": "portable-domain-refusal",
+      "refusal": "accumulate-steps-floor-above-cap"
+    },
+    {
+      "id": "stepped-steps-outside-the-grammar",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "lit",
+            "value": 0.0
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "lit",
+            "value": 0.0
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply floor"
+        }
+      },
+      "producer_check": false,
+      "case_kind": "portable-domain-refusal",
+      "refusal": "accumulate-steps-grammar"
+    }
+  ]
+}

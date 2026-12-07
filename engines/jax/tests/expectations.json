@@ -965,6 +965,18 @@
     "prospective-value-literal-rate-end-of-period-hole": "capability-refusal-expected",
     "maximum-age-t-years": "value-pass",
     "maximum-age-period-dates": "value-pass",
-    "maximum-age-anniversary-mask": "value-pass"
+    "maximum-age-anniversary-mask": "value-pass",
+    "stepped-floor-forward": "value-pass",
+    "stepped-floor-backward": "value-pass",
+    "stepped-cap-forward": "value-pass",
+    "stepped-floor-and-cap": "value-pass",
+    "stepped-floor-per-policy": "value-pass",
+    "stepped-zero-multiplier": "value-pass",
+    "stepped-negative-zero-kept": "value-pass",
+    "stepped-null-floor": "capability-refusal-expected",
+    "stepped-floor-backward-jagged": "value-pass",
+    "empty-portfolio-projection.accumulate_steps": "value-pass",
+    "stepped-floor-above-cap": "domain-refusal-matched",
+    "stepped-steps-outside-the-grammar": "domain-refusal-matched"
   }
 }

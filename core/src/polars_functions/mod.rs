@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 pub mod accumulate;
+pub mod accumulate_steps;
 pub mod curve_eval;
 pub mod ieee_quotient;
 pub mod list_clip;
@@ -16,6 +17,7 @@ pub mod slices;
 pub mod vector;
 
 pub use accumulate::accumulate;
+pub use accumulate_steps::{accumulate_steps, AccumulateStepsKwargs};
 pub use curve_eval::{curve_eval, CurveEvalKwargs};
 pub use ieee_quotient::{ieee_quotient, QuotientKwargs};
 pub use list_clip::list_clip;
