@@ -2088,8 +2088,8 @@ The binary-operator vocabulary is closed: `add`, `sub`, `mul`, `div`, `floordiv`
 addition takes a change-log entry (section 14) recording what was added and when.
 
 **A core operation's attribute keys are closed, and a key it does not define is refused.**
-Each core operation takes the configuration its entry in section 11.1 describes and nothing
-else. A consumer that meets a `call` carrying an attribute key its core operation does not
+Each core operation takes the attribute keys its row in the signature schedule (11.1.11)
+lists and nothing else; an operator spelled as a binary operation takes none. A consumer that meets a `call` carrying an attribute key its core operation does not
 define refuses it by name -- the operation, the key and the key's value -- in validation and
 in every engine, rather than running the formula without it. The key may be configuration a
 later version added; an earlier consumer that ran on regardless would compute a different
@@ -3239,7 +3239,7 @@ from the columns the call names.
 | `max` | 1 — the per-period value | none |
 | `mean` | 1 — the per-period value | none |
 | `min` | 1 — the per-period value | none |
-| `mortality.at` | **one per dimension read, in the order the structure takes them**: `aggregate` → age then any further keys; `select_ultimate` → age, duration, then any further keys; `joint` → age_1, age_2, then any further keys | `mortality` (text) always: the wrapper's `source_sha`, over a recipe that carries the base's content hash beside the convention, so it moves when a rate does; `structure` (text) always; `age_basis` (text) always; `dimensions` (text) always, comma-joined **in operand order**, which is what lets this read bind by name where `lookup` above binds only by position; `table` (text) always; `table_fingerprint` (text) always; `select_period` (whole number) **conditional** — present only where the basis has one, absent otherwise (11.1.10); `on_missing` (text) **conditional** — the base's miss policy, in 11.1.24's three values, and **where it is absent a consumer applies `raise`** (11.1.10, which also says a producer carrying a base's non-default policy is what closes the gap) |
+| `mortality.at` | **one per dimension read, in the order the structure takes them**: `aggregate` → age then any further keys; `select_ultimate` → age, duration, then any further keys; `joint` → age_1, age_2, then any further keys | `mortality` (text) always: the wrapper's `source_sha`, over a recipe that carries the base's content hash beside the convention, so it moves when a rate does; `structure` (text) always; `age_basis` (text) always; `dimensions` (text) always, comma-joined **in operand order**, which is what lets this read bind by name where `lookup` above binds only by position; `table` (text) always; `table_fingerprint` (text) always; `select_period` (whole number) **conditional** — present only where the basis has one, absent otherwise (11.1.10); `on_missing` (text) **conditional** — the base's miss policy, in 11.1.24's three values, and **where it is absent a consumer applies `raise`** (11.1.10, which also says a producer carrying a base's non-default policy is what closes the gap); `fill_value` (decimal, nullable) **conditional** — present exactly where `on_missing` is, under 11.1.24's pairing |
 | `norm_cdf` | 1 — the value. Excel's `NORM.S.DIST(z, TRUE)` is the same call, never a second identifier (11.1.12) | none |
 | `not_` | 1 — the predicate | none |
 | `projection.accumulate` | **3 — the initial value, the multiplier, the addend. The receiver is not an operand at all**, and this is the one exception to receiver-first in the vocabulary: the accessor is reached on a column that supplies the axis rather than a value the fold consumes | `reverse` (flag) always: whether the recurrence runs back from each policy's own last period (11.1.20) |
@@ -3255,7 +3255,7 @@ from the columns the call names.
 | `projection_frame.period_dates` | 0 or more, by the same rule | `schedule` (text) always |
 | `projection_frame.t_years` | 0 or more, by the same rule | `schedule` (text) always |
 | `projection_frame.year_fractions` | 0 or more, by the same rule | `schedule` (text) always |
-| `projection_set` | 0 or more, by the same rule — none on a shared grid, the per-policy anchor or horizon columns on a jagged axis | `frequency` (text), `until` (text), `valuation_date` (text, an ISO date) and `until_value` (**whole number or text** — a number, or the name of the column carrying a per-policy horizon) are all always present and all nullable, and 11.1.1 says which form nulls which; `start` (text) **conditional** — the synthetic and schedule forms only; `n_periods` (whole number) **conditional** — synthetic only; `schedule_source_sha` (text) **conditional** — schedule form only. **The key set differs by form**, so a producer must not assume a fixed one |
+| `projection_set` | 0 or more, by the same rule — none on a shared grid, the per-policy anchor or horizon columns on a jagged axis | `frequency` (text), `until` (text), `valuation_date` (text, an ISO date) and `until_value` (**whole number or text** — a number, or the name of the column carrying a per-policy horizon) are all always present and all nullable, and 11.1.1 says which form nulls which; `start` (text) **conditional** — the synthetic and schedule forms only; `n_periods` (whole number) **conditional** — the synthetic and fixed-step forms only; `schedule_source_sha` (text) **conditional** — schedule form only; `issue_age_column` (text) **conditional** — a `maximum_age` declaration only; `step_years` (decimal) **conditional** and `steps_per_year` (whole number) **conditional** — the fixed-step form only, exactly one of the two (11.1.1). **The key set differs by form**, so a producer must not assume a fixed one |
 | `replace` | 3 — the value, the values replaced as a sequence literal, and either their replacements as a sequence literal of the same length or one scalar literal standing for all of them | none |
 | `rollforward` | **none, always** | `fingerprint` (text) always: the compilation's own published identity, the machine alone (§16); `schedule` (text) always: the `source_sha` of the schedule the machine runs on |
 | `rollforward.increment` | the compilation's own operand run — see the note below | `fingerprint` (text) always; `schedule` (text) always; `label` (text) always; `shared` (flag) always |
@@ -10017,7 +10017,10 @@ across a change by a shim that was never written.
   core operation's keys: such a key is refused by name, with its value, in validation and in
   every engine. A file that carries only defined keys is unchanged; no member, value or
   encoding moved, no digest moves, and the token and the corpus of section 12.5 are unchanged.
-  GitHub #199.
+  The signature schedule (11.1.11) is the list of those keys, so its rows now carry four its
+  own sections already defined: `mortality.at`'s `fill_value` (11.1.10), and
+  `projection_set`'s `issue_age_column`, `step_years` and `steps_per_year` (11.1.1), whose
+  `n_periods` row also names the fixed-step form beside the synthetic one. GitHub #199.
 
 ### 14.2 The change report
 

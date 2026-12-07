@@ -3309,8 +3309,21 @@ def _polars_shared_type(
 
 
 # The core calls whose own lowering refuses a key it does not define, in
-# words particular to it.
-_REFUSES_ITS_OWN_ATTRIBUTES: Final = frozenset({"lookup"})
+# words particular to it: lookup names its own keys, and the six that take no
+# attributes refuse any one with the clause that says why. Each is held to
+# that by its own refusal test; validation and the JAX engine still refuse
+# through the table.
+_REFUSES_ITS_OWN_ATTRIBUTES: Final = frozenset(
+    {
+        "list.get",
+        "list.reverse",
+        "lookup",
+        "to_float",
+        "to_integer",
+        "to_list",
+        "to_text",
+    }
+)
 
 
 def _lower_call(node: Call, ctx: LoweringContext | None) -> pl.Expr:
@@ -3324,7 +3337,7 @@ def _lower_call(node: Call, ctx: LoweringContext | None) -> pl.Expr:
         )
         raise LoweringError(node, reason)
     # A key the operation does not define is configuration this engine would
-    # run without (section 11). ``lookup`` refuses its own, in its own words.
+    # run without (section 11). The calls above refuse their own, in their words.
     if node.name not in _REFUSES_ITS_OWN_ATTRIBUTES:
         undefined = undefined_attributes(node.name, node.attrs)
         if undefined:

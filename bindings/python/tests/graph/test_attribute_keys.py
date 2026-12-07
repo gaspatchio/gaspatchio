@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -208,3 +209,58 @@ def test_every_key_the_shipped_kit_carries_is_defined() -> None:
             keys.setdefault(name, set()).update(given)
     assert keys
     assert _outside_the_table(keys) == {}
+
+
+_SPEC = Path(__file__).parents[4] / "spec" / "graph-artifact" / "v0-preview.md"
+_NAME = r"`[a-z_0-9]+`"
+# A row states its keys as a run of backticked names, each with its type in
+# parentheses, ahead of when the key is written: "always", "conditional", or
+# join's "only as". Values a key takes (`half_to_even`) and other operations a
+# row mentions (`state_graph`) never stand there.
+_STATED = re.compile(
+    rf"({_NAME}(?:\s*(?:,|,?\s+and)\s+{_NAME})*)\s+(?:are all\s+)?"
+    r"(?:\*\*conditional\*\*|(?:always|conditional|only)\b)"
+)
+_ROW = re.compile(r"^\| `([^`]+)` \|(.*)\|(.*)\|\s*$")
+
+
+def _schedule() -> dict[str, set[str]]:
+    text = _SPEC.read_text()
+    start = text.index("#### 11.1.11 The signature schedule")
+    end = text.index("\n#### ", start + 1)
+    rows: dict[str, set[str]] = {}
+    for line in text[start:end].splitlines():
+        row = _ROW.match(line)
+        if row is None:
+            continue
+        name, _operands, cell = row.groups()
+        flat = re.sub(r"\([^()]*\)", "", cell)
+        keys = {k for run in _STATED.findall(flat) for k in re.findall(_NAME, run)}
+        rows[name] = {key.strip("`") for key in keys}
+        assert rows[name] or cell.strip() == "none", (
+            f"{name}: no key read from {cell!r}"
+        )
+    return rows
+
+
+def test_the_table_is_the_signature_schedule_in_both_directions() -> None:
+    # 11.1.11 lists each core identifier's keys. A key it lists that the table
+    # lacks would refuse a conforming file; a key the table holds that it does
+    # not list would be accepted by validation and read by one engine only.
+    schedule = _schedule()
+    assert schedule
+    differs = {
+        name: (sorted(ATTRIBUTE_KEYS[name] - keys), sorted(keys - ATTRIBUTE_KEYS[name]))
+        for name, keys in schedule.items()
+        if ATTRIBUTE_KEYS.get(name) != keys
+    }
+    assert differs == {}
+
+
+def test_an_identifier_with_no_schedule_row_takes_no_attribute() -> None:
+    # The binary operators are spelled as BinOp nodes and have no row.
+    unscheduled = set(ATTRIBUTE_KEYS) - set(_schedule())
+    assert unscheduled
+    assert {
+        name: ATTRIBUTE_KEYS[name] for name in unscheduled if ATTRIBUTE_KEYS[name]
+    } == {}

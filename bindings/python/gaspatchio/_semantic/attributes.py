@@ -13,9 +13,9 @@ predates the key refuses the file instead of computing something else.
 
 The table covers the core vocabulary only. An extension domain's operations
 are defined by whoever registers them, so their keys are not checked here.
-``tests/graph/test_attribute_keys.py`` holds the table to the vocabulary;
-every file the package writes passes through validation and both lowerings in
-the rest of the suite, which is what holds it to every key the package emits.
+It is the signature schedule (11.1.11) as code: ``tests/graph/test_attribute_keys.py``
+holds the two equal in both directions, so a key the schedule lists cannot be
+refused and a key it does not list cannot be accepted.
 """
 
 from __future__ import annotations
@@ -72,8 +72,8 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "is_null": frozenset(),
     "join": frozenset({"how", "on", "on_missing", "right_fingerprint"}),
     "le": frozenset(),
-    "list.get": frozenset({"null_on_oob"}),
-    "list.reverse": frozenset({"k"}),
+    "list.get": frozenset(),
+    "list.reverse": frozenset(),
     "log": frozenset(),
     "log10": frozenset(),
     "log1p": frozenset(),
@@ -163,10 +163,10 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "str.to_date": frozenset({"exact", "format", "strict"}),
     "sub": frozenset(),
     "sum": frozenset(),
-    "to_float": frozenset({"saturate"}),
-    "to_integer": frozenset({"truncate"}),
-    "to_list": frozenset({"width"}),
-    "to_text": frozenset({"format"}),
+    "to_float": frozenset(),
+    "to_integer": frozenset(),
+    "to_list": frozenset(),
+    "to_text": frozenset(),
 }
 
 
