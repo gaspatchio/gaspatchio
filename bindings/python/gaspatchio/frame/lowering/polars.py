@@ -86,6 +86,10 @@ from typing import TYPE_CHECKING, Final, Literal, TypeVar, assert_never, cast
 import polars as pl
 
 from gaspatchio._dtypes import I64_MAX, I64_MIN, integers_as_i64, wider_than_i64_at
+from gaspatchio._semantic.attributes import (
+    undefined_attribute_message,
+    undefined_attributes,
+)
 from gaspatchio._semantic.calls import register_engine_calls
 from gaspatchio._semantic.ir import (
     AtEntry,
@@ -3304,6 +3308,11 @@ def _polars_shared_type(
 # --- Call, EngineNative ------------------------------------------------------
 
 
+# The core calls whose own lowering refuses a key it does not define, in
+# words particular to it.
+_REFUSES_ITS_OWN_ATTRIBUTES: Final = frozenset({"lookup"})
+
+
 def _lower_call(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     """Dispatch ``node`` to its registered lowering, by ``node.name``."""
     ensure_rules_loaded()
@@ -3314,6 +3323,13 @@ def _lower_call(node: Call, ctx: LoweringContext | None) -> pl.Expr:
             "function for this call there before this formula can run."
         )
         raise LoweringError(node, reason)
+    # A key the operation does not define is configuration this engine would
+    # run without (section 11). ``lookup`` refuses its own, in its own words.
+    if node.name not in _REFUSES_ITS_OWN_ATTRIBUTES:
+        undefined = undefined_attributes(node.name, node.attrs)
+        if undefined:
+            # A TypeError, as lookup's own refusal of a key it does not carry is.
+            raise TypeError(undefined_attribute_message(node.name, undefined))
     token = _CARRIED_BY.set(node.name in _CARRYING_CALLS)
     try:
         return lowering(node, ctx)

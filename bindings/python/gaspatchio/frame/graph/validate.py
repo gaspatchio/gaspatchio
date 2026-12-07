@@ -114,6 +114,10 @@ import polars as pl
 
 from gaspatchio._canonical import short_fingerprint
 from gaspatchio._identity import SHA256_PREFIX, content_sha_of, source_sha_of
+from gaspatchio._semantic.attributes import (
+    undefined_attribute_message,
+    undefined_attributes,
+)
 from gaspatchio._semantic.ir import Call
 from gaspatchio._semantic.vocabulary import VOCABULARY
 from gaspatchio.schemas import SCHEMA_IDENTIFIERS, load_schema
@@ -1097,6 +1101,7 @@ def _schema_findings(document: dict[str, Any], identifier: str) -> list[Finding]
             for path, said in refused
         ),
         *_stray_tree_key_findings(whole, schema),
+        *_undefined_attribute_findings(whole),
     ]
 
 
@@ -1323,6 +1328,49 @@ def _stray_keys_in(
                     if isinstance(member, dict)
                 )
         waiting.extend(reversed(below))
+    return findings
+
+
+def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every attribute a core call does not define.
+
+    A call's ``attrs`` are its configuration, and a key its operation does not
+    define is configuration a reader would run the formula without (section
+    11): a file a later version wrote, read here, loses part of a formula and
+    says nothing. So it is refused by name, the operation, the key and its
+    value, in every tree the document carries. An extension domain's call is
+    its registry's to define and is not judged here.
+    """
+    findings: list[Finding] = []
+    for path, tree in _tree_roots(document):
+        waiting: list[tuple[Any, list[str | int]]] = [(tree, path)]
+        while waiting:
+            node, at = waiting.pop()
+            if isinstance(node, list):
+                waiting.extend(
+                    (member, [*at, position]) for position, member in enumerate(node)
+                )
+                continue
+            if not isinstance(node, dict):
+                continue
+            named, attrs = node.get("name"), node.get("attrs")
+            if node.get("op") == "call" and isinstance(named, str):
+                given = attrs.items() if isinstance(attrs, dict) else ()
+                undefined = undefined_attributes(named, given)
+                if undefined:
+                    findings.append(
+                        Finding(
+                            section="semantic",
+                            severity="error",
+                            where=_pointer([*at, "attrs", undefined[0][0]]),
+                            message=undefined_attribute_message(named, undefined),
+                        )
+                    )
+            waiting.extend(
+                (value, [*at, key])
+                for key, value in reversed(node.items())
+                if key != "attrs" and isinstance(value, (dict, list))
+            )
     return findings
 
 

@@ -2087,6 +2087,17 @@ The binary-operator vocabulary is closed: `add`, `sub`, `mul`, `div`, `floordiv`
 `pow`, `lt`, `le`, `gt`, `ge`, `eq`, `ne`, `and`, `or`. It grows only additively, and every
 addition takes a change-log entry (section 14) recording what was added and when.
 
+**A core operation's attribute keys are closed, and a key it does not define is refused.**
+Each core operation takes the configuration its entry in section 11.1 describes and nothing
+else. A consumer that meets a `call` carrying an attribute key its core operation does not
+define refuses it by name -- the operation, the key and the key's value -- in validation and
+in every engine, rather than running the formula without it. The key may be configuration a
+later version added; an earlier consumer that ran on regardless would compute a different
+formula from the one the file records and say nothing, which is the one outcome this format
+exists to prevent. So configuration can be added as a key: a consumer that predates it
+refuses the file. An absent `attrs` is still the empty set, a call that carries only keys its
+operation defines is unchanged, and an extension domain's operations define their own keys.
+
 ### 11.1 The core vocabulary
 
 Every identifier this specification owns, with the tier it carries in this preview and whether
@@ -9999,6 +10010,14 @@ across a change by a shim that was never written.
   boundary and no period. `schedule.per_policy_period_count` keeps its stated count for a book
   written elsewhere. No member, value or encoding moved, no digest moves, and the token and the
   corpus of section 12.5 are unchanged. GitHub #189.
+- `v0-preview.3` — **An attribute key a core operation does not define is refused** (section
+  11). A consumer that met a `call` carrying a key its operation does not define accepted it
+  and ran the formula without it, so a file carrying configuration a later version added
+  computed something else on an earlier reader and said nothing. Section 11 now closes each
+  core operation's keys: such a key is refused by name, with its value, in validation and in
+  every engine. A file that carries only defined keys is unchanged; no member, value or
+  encoding moved, no digest moves, and the token and the corpus of section 12.5 are unchanged.
+  GitHub #199.
 
 ### 14.2 The change report
 
