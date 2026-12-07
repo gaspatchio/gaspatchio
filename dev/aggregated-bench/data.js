@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796648972323,
+  "lastUpdate": 1796657557658,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Aggregation Surface Benchmarks": [
@@ -27093,6 +27093,240 @@ window.BENCHMARK_DATA = {
           {
             "name": "L4 Aggregation/100K-spill-peak",
             "value": 551.5,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dfe4cd236aadcda738cf9805537e4f2d8c91e692",
+          "message": "feat(format): refuse an attribute key a core operation does not define (#226)\n\n* feat(format): refuse an attribute key a core operation does not define\n\nA call's attributes are its configuration, and a reader that met a key it\ndid not know accepted the file and ignored the key. On 1.0.0 an added\n\"floor\": 1e9 on projection.accumulate validated with no finding and the\nJAX engine ran it to an unfloored balance: a file a later version wrote\nlost part of its formula on an earlier reader, and nothing said so.\n\nEach core operation's keys are now one table, _semantic/attributes.py,\nbuilt from every key the package emits, every key the lowerings read and\nthe keys of the structural records. A key outside it is refused by name,\nthe operation, the key and its value: by validate_artifact as a finding,\nby the Polars lowering before dispatch, and by the JAX engine's dispatch.\nlookup keeps the refusal it already had, in its own words. An extension\ndomain's operations define their own keys and are not judged. Section 11\nstates the rule and 14.1 records it; no digest moves.\n\nFrom here configuration can be added to an operation as a key: a reader\nthat predates the key refuses the file instead of computing something else.\n\nRefs #199.\n\n* test(format): hold the key table to what 1.0.0 shipped; one finding per key\n\nA file gaspatchio 1.0.0 wrote must still read, so no key it emitted may\nbe refused. attribute_keys_1_0_0.json records every call's keys across\nthe conformance vectors in the published 1.0.0 wheel (26 files, 844\ncalls, 89 operations; the wheel's name and sha256 are in the file), and\na test holds the table to it. A second test does the same over the\nvectors this package ships.\n\nvalidate_artifact now reports each undefined key as its own finding,\npointing at that key, where a call carrying two got one finding that\npointed at the first.\n\nRefs #199.\n\n* fix(format): mortality.at defines on_missing and fill_value\n\nSection 11.1.10 lets a mortality.at node carry its base's miss policy\nunder on_missing, read with 11.1.24's fill_value pairing, and the JAX\nengine's lowering reads both. The key table took mortality.at's keys from\nwhat the Python package emits, which does not yet carry them, so the JAX\nengine refused a node that stated a miss policy before its lowering could\nread it.\n\nBoth keys are in the table, and a JAX test now holds the table to every\nkey each of the engine's 104 lowerings declares, so a key an engine reads\ncannot be missing from it again.\n\nRefs #199.\n\n* fix(format): the key table is the signature schedule, both ways\n\nThe table held six keys no entry in section 11.1 describes: list.get\nnull_on_oob, list.reverse k, to_float saturate, to_integer truncate,\nto_list width and to_text format. Nothing writes or reads them. They were\nrecorded from calls the suite builds to test that those operations refuse\na key, so validation and the JAX engine accepted a key the format does not\ndefine. They are gone, and those six operations take no attributes.\n\nThe signature schedule (11.1.11) also lagged its own sections by four\nkeys, mortality.at fill_value and projection_set issue_age_column,\nstep_years and steps_per_year, and said n_periods was synthetic only where\nthe fixed-step form carries it too. Its rows now list them; no digest\nmoves. Section 11's rule now names the schedule as the list of each\noperation's keys, and a test parses the schedule and holds the table equal\nto it in both directions.\n\nThe six operations' Polars lowerings keep refusing a stray key in their\nown words, as lookup does, beside the generic refusal in validation and\nthe JAX engine.\n\nRefs #199.\n\n* fix(format): judge every call, read a stated miss policy, name the value\n\nThree gaps in the refusal, from review.\n\nValidation judged the calls under a node's expr and a state graph's\nmembers, and not those in a rollforward body: a call among an increment's\noperands, or in the contract boundary, carried an undefined key past it.\nThe check now walks every call in the document, skipping only attrs.\n\nmortality.at now defines on_missing and fill_value (11.1.10), and the JAX\nengine read them, but the Polars lowering ignored them and ran under the\nregistered table's policy: a node stating fill raised on a missing key.\nA stated policy is now passed to the lookup it builds, and fill without a\nnumber is refused by name. Where the node states none, the table's own\npolicy stands, as before.\n\nlist.reverse's own refusal named the key and not the value it arrived\nwith, which section 11 asks for; it now gives both, as the other five\nthat refuse in their own words already did.\n\nRefs #199.\n\n* docs(changelog): mortality.at runs under the miss policy it states\n\nRefs #199.\n\n* fix(format): judge the formulas, not an optional facet\n\nThe undefined-key check walked the whole document to reach a rollforward\nbody, and so walked into facets too. Section 6 has a reader ignore an\noptional facet it does not know, so a third party's call-shaped object\nkept there turned a valid file invalid. The check now walks each node's\nformula roots and its rollforward body, and never a facet; a call in a\nrollforward body is still judged, and a test holds a facet unjudged.\n\nRefs #199.\n\n* fix(format): judge a selection step's call, and hold the walk to the schema\n\nA semi or anti join is recorded as a selection step and replayed\ndirectly to choose the policies, so a key its join call does not define\nwas configuration run without -- and the check did not reach it. The\ncheck's roots now take each selection step's expr beside the node,\nstate graph and rollforward trees.\n\nThat is the fourth holder found one at a time. The schema says where a\ntree may sit, so a test now collects every holder of an expr reference\nin it and holds them to the four the check walks: a fifth fails there\nbefore it can escape the check.\n\nRefs #199.",
+          "timestamp": "2026-12-08T04:28:18+13:00",
+          "tree_id": "6d5ac71d03733e9d0f93047c877a615b080b8958",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/dfe4cd236aadcda738cf9805537e4f2d8c91e692"
+        },
+        "date": 1796657555956,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "L4 Aggregation/1K-baseline-wall",
+            "value": 0.283,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-agg-wall",
+            "value": 0.289,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-wall",
+            "value": 0.349,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-throughput",
+            "value": 3533.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-throughput",
+            "value": 2865.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-peak",
+            "value": 80.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-data-mb",
+            "value": 28.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-peak",
+            "value": 42.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-memory-ratio",
+            "value": 1.91,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-speedup",
+            "value": 0.83,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-wall",
+            "value": 0.437,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-throughput",
+            "value": 2288.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-peak",
+            "value": 33.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-wall",
+            "value": 1.634,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-agg-wall",
+            "value": 1.663,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-wall",
+            "value": 1.815,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-throughput",
+            "value": 6120,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-throughput",
+            "value": 5509.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-peak",
+            "value": 307.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-data-mb",
+            "value": 295,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-peak",
+            "value": 404.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-memory-ratio",
+            "value": 0.76,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-speedup",
+            "value": 0.92,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-wall",
+            "value": 2.302,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-throughput",
+            "value": 4344,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-peak",
+            "value": 122,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-wall",
+            "value": 15.199,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-agg-wall",
+            "value": 15.355,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-wall",
+            "value": 16.873,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-throughput",
+            "value": 6579.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-throughput",
+            "value": 5926.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-peak",
+            "value": 3033.3,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-data-mb",
+            "value": 2916.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-peak",
+            "value": 3692.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-memory-ratio",
+            "value": 0.82,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-speedup",
+            "value": 0.91,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-wall",
+            "value": 24.056,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-throughput",
+            "value": 4157,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-peak",
+            "value": 675.4,
             "unit": "MB"
           }
         ]
