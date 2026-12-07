@@ -4,6 +4,12 @@
 
 **Fixed**
 
+- `gspio grade` no longer writes the calculation-graph export's two INFO
+  lines ("Building calculation graph", "Graph built") to stderr. The grade
+  exports the model's graph to take its identities, and that export did not
+  carry the log context the command line uses to keep an export's progress
+  off the terminal while reading a run's results, as `gspio run -o` does.
+  Stderr only: answers, findings and exit statuses are unchanged. (#220)
 - The conformance kit's reference reader keeps the sign of a zero result
   from `floor` and `ceil`. It used Python's `math.floor` and `math.ceil`,
   which answer an integer, so `ceil(-0.5)` read `0` where IEEE, Polars and
