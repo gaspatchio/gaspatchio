@@ -193,6 +193,48 @@ def test_a_real_gap_on_a_line_reading_a_compilation_stays_out_of_reach() -> None
     assert report.verdict == "indeterminate"
 
 
+def _compilation(
+    node_id: str, states: dict[str, tuple[str, ...]], *, reads: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    """Return a compilation whose states open on their first column.
+
+    Each state's later columns are added to it each period. The node reads
+    every column any state names, as a compiled rollforward's node does, and
+    ``reads`` beside them.
+    """
+    named = tuple(column for columns in states.values() for column in columns)
+    node = _node(node_id, kind=COMPILATION, reads=(*named, *reads))
+    node["rollforward"] = {
+        "states": [
+            {"name": state, "init": {"op": "col", "name": columns[0]}}
+            for state, columns in states.items()
+        ],
+        "increments": [
+            {
+                "operation": "Add",
+                "target": f"{state}@eop",
+                "operands": [{"op": "col", "name": column}],
+                "settings": {},
+            }
+            for state, columns in states.items()
+            for column in columns[1:]
+        ],
+    }
+    return node
+
+
+def _balance(node_id: str, compilation: str, state: str) -> dict[str, Any]:
+    """Return a line extracting one state's balance from a compilation."""
+    node = _node(node_id, reads=(compilation,))
+    node["expr"] = {
+        "op": "call",
+        "name": "rollforward.state",
+        "args": [],
+        "attrs": {"state": state, "point": "eop"},
+    }
+    return node
+
+
 def test_a_compilation_s_operands_supply_the_scale_of_its_line() -> None:
     # The line closes at 0; its operands are 17,000. A 7e-10 gap is about
     # 4.1e-14 of them, inside 1e-12, where the line's own 7e-10 would not be.
@@ -200,8 +242,8 @@ def test_a_compilation_s_operands_supply_the_scale_of_its_line() -> None:
         [
             _node("a", kind="input"),
             _node("b", kind="input"),
-            _node("source", kind=COMPILATION, reads=("a", "b")),
-            _node("net@1", reads=("source",)),
+            _compilation("source", {"fund": ("a", "b")}),
+            _balance("net@1", "source", "fund"),
         ],
         {"a": [17000.0], "b": [-17000.0], "net@1": [0.0]},
         {"a": [17000.0], "b": [-17000.0], "net@1": [7e-10]},
@@ -217,8 +259,8 @@ def test_a_real_gap_against_a_compilation_s_operands_disagrees() -> None:
     report = _compared(
         [
             _node("a", kind="input"),
-            _node("source", kind=COMPILATION, reads=("a",)),
-            _node("net@1", reads=("source",)),
+            _compilation("source", {"fund": ("a",)}),
+            _balance("net@1", "source", "fund"),
         ],
         {"a": [17000.0], "net@1": [0.0]},
         {"a": [17000.0], "net@1": [1e-6]},
@@ -232,13 +274,102 @@ def test_a_real_gap_against_a_compilation_s_operands_disagrees() -> None:
     assert report.verdict == "disagree"
 
 
+def test_a_line_takes_only_its_own_state_s_operands() -> None:
+    # One compilation carries a fund of a billion beside a fund of a hundred.
+    # A 1e-6 gap on the small one is 1e-8 of its own operands, a disagreement;
+    # against the large fund's billion it would have read as agreement.
+    report = _compared(
+        [
+            _node("big_open", kind="input"),
+            _node("big_in", kind="input"),
+            _node("small_open", kind="input"),
+            _node("small_in", kind="input"),
+            _compilation(
+                "source",
+                {"big": ("big_open", "big_in"), "small": ("small_open", "small_in")},
+            ),
+            _balance("big@1", "source", "big"),
+            _balance("small@1", "source", "small"),
+        ],
+        {
+            "big_open": [1e9],
+            "big_in": [1e9],
+            "small_open": [0.0],
+            "small_in": [100.0],
+            "big@1": [2e9],
+            "small@1": [100.0],
+        },
+        {
+            "big_open": [1e9],
+            "big_in": [1e9],
+            "small_open": [0.0],
+            "small_in": [100.0],
+            "big@1": [2e9],
+            "small@1": [100.0 + 1e-6],
+        },
+    )
+
+    small = _line(report, "small@1")
+    assert small.reads_absent == ()
+    assert small.scale == pytest.approx(100.0 + 1e-6)
+    assert small.verdict == "disagree"
+    assert _line(report, "big@1").verdict == "agree"
+
+
+def test_a_line_whose_state_reads_another_state_keeps_the_compilation_absent() -> None:
+    # The small fund's increment reads the big fund's balance, so the big
+    # fund's magnitude is part of the small one's scale and no column the
+    # file carries states it. The compilation stays out of reach.
+    compilation = _compilation(
+        "source", {"big": ("big_open",), "small": ("small_open",)}
+    )
+    compilation["rollforward"]["increments"].append(
+        {
+            "operation": "Add",
+            "target": "small@eop",
+            "operands": [{"op": "state", "name": "big@bop"}],
+            "settings": {},
+        }
+    )
+    report = _compared(
+        [
+            _node("big_open", kind="input"),
+            _node("small_open", kind="input"),
+            compilation,
+            _balance("small@1", "source", "small"),
+        ],
+        {"big_open": [1e9], "small_open": [0.0], "small@1": [100.0]},
+        {"big_open": [1e9], "small_open": [0.0], "small@1": [100.0 + 1e-6]},
+    )
+
+    small = _line(report, "small@1")
+    assert small.reads_absent == ("source",)
+    assert small.verdict == "indeterminate"
+
+
+def test_a_line_that_is_not_a_state_s_balance_keeps_the_compilation_absent() -> None:
+    report = _compared(
+        [
+            _node("a", kind="input"),
+            _compilation("source", {"fund": ("a",)}),
+            _node("net@1", reads=("source",)),
+        ],
+        {"a": [17000.0], "net@1": [0.0]},
+        {"a": [17000.0], "net@1": [1e-6]},
+    )
+
+    net = _line(report, "net@1")
+    assert net.reads_absent == ("source",)
+    assert net.verdict == "indeterminate"
+
+
 def test_an_operand_of_a_compilation_absent_from_a_file_is_named() -> None:
     report = _compared(
         [
             _node("a", kind="input"),
             _node("b", kind="input"),
-            _node("source", kind=COMPILATION, reads=("a", "b")),
-            _node("net@1", reads=("source",)),
+            _compilation("source", {"fund": ("a", "b")}),
+            _balance("net@1", "source", "fund"),
         ],
         {"a": [17000.0], "net@1": [0.0]},
         {"a": [17000.0], "net@1": [1e-6]},
@@ -251,15 +382,15 @@ def test_an_operand_of_a_compilation_absent_from_a_file_is_named() -> None:
 
 
 def test_a_compilation_is_read_through_one_hop_and_no_further() -> None:
-    # The outer compilation reads another compilation. Its operands are two
-    # hops from the line, so they are not looked at, and the inner one is out
-    # of reach.
+    # The outer compilation's state opens on a node that is itself a
+    # compilation. Its operands are two hops from the line, so they are not
+    # looked at, and the inner one is out of reach.
     report = _compared(
         [
             _node("a", kind="input"),
-            _node("inner", kind=COMPILATION, reads=("a",)),
-            _node("outer", kind=COMPILATION, reads=("inner",)),
-            _node("net@1", reads=("outer",)),
+            _compilation("inner", {"fund": ("a",)}),
+            _compilation("outer", {"fund": ("inner",)}),
+            _balance("net@1", "outer", "fund"),
         ],
         {"a": [17000.0], "net@1": [0.0]},
         {"a": [17000.0], "net@1": [1e-6]},
@@ -275,8 +406,8 @@ def test_a_product_read_by_a_compilation_adds_nothing_and_is_not_absent() -> Non
         [
             _node("graph", kind=PRODUCT),
             _node("a", kind="input"),
-            _node("source", kind=COMPILATION, reads=("graph", "a")),
-            _node("net@1", reads=("source",)),
+            _compilation("source", {"fund": ("a", "graph")}),
+            _balance("net@1", "source", "fund"),
         ],
         {"a": [17000.0], "net@1": [0.0]},
         {"a": [17000.0], "net@1": [1e-6]},
@@ -599,6 +730,53 @@ def test_a_cancelling_balance_is_judged_against_its_operands(
         assert fund.reads_absent == ()
         assert fund.scale == pytest.approx(17000.1)
         assert fund.verdict == verdict, gap
+
+
+@pytest.mark.parametrize("every_node", [True, False])
+def test_two_balances_in_one_compilation_each_take_their_own_scale(
+    *, every_node: bool
+) -> None:
+    # A fund of a billion beside a fund of a hundred whose flows cancel, in
+    # one compilation. A 1e-6 gap on the small fund is 1e-8 of its own flows:
+    # a disagreement. Judged against the big fund's billion it would agree.
+    frame = ActuarialFrame(
+        pl.DataFrame(
+            {
+                "policy_id": [1, 2],
+                "big_open": [1e9, 1e9],
+                "big_in": [1e9, 1e9],
+                "small_open": [0.0, 0.0],
+                "small_in": [100.1, 100.1],
+                "small_out": [100.1, 100.1],
+            }
+        )
+    )
+    frame = frame.projection.set(
+        start_date=datetime.date(2024, 1, 31), n_periods=2, frequency="monthly"
+    )
+    builder = frame.projection.rollforward(
+        states={"big": frame.big_open, "small": frame.small_open}
+    )
+    builder["big"].add(frame.big_in)
+    builder["small"].add(frame.small_in).subtract(frame.small_out)
+    compiled = compile_rollforward(builder)
+    frame.big = compiled.expr_for("big")
+    frame.small = compiled.expr_for("small")
+    reference, manifest = polars_reference(
+        frame, every_node=every_node, row_identity="policy_id"
+    )
+    artifact = json.loads(GraphExporter(frame).export(profile="executable"))
+    moved = _moved_last(reference, manifest.columns["small@1"], 1e-6)
+
+    report = compare_results(
+        artifact, reference, moved, before_manifest=manifest, after_manifest=manifest
+    )
+
+    small = _line(report, "small@1")
+    assert small.reads_absent == ()
+    assert small.scale == pytest.approx(100.1)
+    assert small.verdict == "disagree"
+    assert _line(report, "big@1").verdict == "agree"
 
 
 def test_a_cancelling_balance_disagrees_through_the_command(
