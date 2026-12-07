@@ -4,6 +4,22 @@
 
 **Fixed**
 
+- `projection.set()` refuses a horizon too large to count, as the refusal of
+  a missing term (#189) already said it did. A term in years was turned into
+  months in a 64-bit integer that wrapped, so the policy projected silently
+  for the wrapped term: 2**62 years laid one boundary and no period, as a
+  term of zero would, and 2**62 + 1 years projected twelve months. A term past
+  what a calendar can date -- 10**9 months, 10**7 years -- panicked inside
+  Polars ("Expected valid datetime"). Both are now counted with the missing
+  terms, in the same words, and the message says where the bound lies: a
+  horizon may run to the end of the year 9999, the last a date in Python or
+  Excel can hold, which from 2024-02-29 is 95,710 months or 7,975 years. A
+  shared grid, built in Python, already stopped there. The bound is compared
+  in the term's own unit, before any multiplication, on `term_months`,
+  `term_years`, `maximum_age` and a per-policy `schedule=`. A per-policy
+  term between that and what Polars could date, such as 1,000,000 months,
+  projected in 1.0.0 with period dates Python could not read back; it is now
+  refused. (#212)
 - A calendar grid under a business-day convention now builds its unadjusted
   boundaries first and rolls each one on its own. It stepped each boundary
   from the previous *rolled* date, so a rolled date dragged every later
@@ -80,6 +96,18 @@
 
 **Changed**
 
+- `gspio` no longer reads a `.env` file. Importing the command line called
+  `load_dotenv()`, which searched upward from where gaspatchio is installed
+  for a `.env` and set every variable it named that the environment did not
+  already hold, so a `.env` in any directory above the install, or the
+  current project's, reached every `gspio` command. `GASPATCHIO_API_URL` and
+  the other variables gaspatchio reads (`GASPATCHIO_MODE`,
+  `GASPATCHIO_VERBOSE`, `GASPATCHIO_THREADS`, `AF_ERROR_MODE`,
+  `LOGURU_LEVEL`) are now taken from the environment only: export them in
+  the shell, or pass them on the command line, as `GASPATCHIO_API_URL=...
+  gspio docs ...`. Nothing in gaspatchio reads a `.env` file any more.
+  `python-dotenv` is no longer a direct dependency; another package may
+  still install it.
 - gaspatchio no longer installs `logfire` or `platformdirs`, and the
   `recipes` extra (`marimo`) is removed. Nothing in the package imported
   either library, yet every install carried them and what they depend on,

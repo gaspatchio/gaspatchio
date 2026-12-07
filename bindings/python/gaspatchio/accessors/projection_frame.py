@@ -372,6 +372,34 @@ def _months_to_periods(months: int, sched_freq: str) -> int:
     return months
 
 
+# The last year a projection lays a boundary in: 9999, the last year a date
+# in Python or in Excel can hold. Polars itself dates far further, but a
+# period date past it cannot be read back into Python, a pandas frame or an
+# audit sheet, and a shared grid, built in Python, already stops there. One
+# ceiling for both grids (GitHub #212).
+_LAST_DATABLE_YEAR = 9999
+
+
+def _horizon_limit(start: dt.date, *, in_years: bool) -> int:
+    """Return the largest horizon a projection from ``start`` can date.
+
+    In months, or whole years when ``in_years``: the months from ``start`` to
+    its month in ``_LAST_DATABLE_YEAR``. A horizon past it is refused before
+    any date is built or any term in years is turned into months.
+    """
+    months = (_LAST_DATABLE_YEAR - start.year) * 12 + (12 - start.month)
+    return months // 12 if in_years else months
+
+
+def _beyond_the_last_datable_year(start: dt.date, limit: int, unit: str) -> str:
+    """Say where the countable horizon ends, for a refusal of one past it."""
+    return (
+        f"A horizon is too large to count when it runs past the year "
+        f"{_LAST_DATABLE_YEAR}, the last a date in Python or Excel can hold: "
+        f"from {start.isoformat()} that is {limit:,} {unit}."
+    )
+
+
 def _refuse_a_year_horizon_below_a_month(until: str, sched_freq: str) -> None:
     """Refuse a horizon in months or years at a weekly or daily cadence.
 
@@ -771,6 +799,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             until=until,
             until_value=until_value,
             issue_age_column=issue_age_column,
+            valuation_date=valuation_date,
         )
 
         # Captured before the possible rebuild below: `None` unless the
@@ -933,6 +962,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         until: str | None,
         until_value: object,
         issue_age_column: str,
+        valuation_date: dt.date | None,
     ) -> None:
         """Refuse a policy with no horizon, from a schedule or the keywords (#189)."""
         if schedule is not None:
@@ -940,11 +970,19 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             return
         if until is not None:
             self._refuse_a_policy_with_no_horizon(
-                until=until, until_value=until_value, issue_age_column=issue_age_column
+                until=until,
+                until_value=until_value,
+                issue_age_column=issue_age_column,
+                valuation_date=valuation_date,
             )
 
     def _refuse_a_policy_with_no_horizon(
-        self, *, until: str, until_value: object, issue_age_column: str
+        self,
+        *,
+        until: str,
+        until_value: object,
+        issue_age_column: str,
+        valuation_date: dt.date | None,
     ) -> None:
         """Refuse a policy whose term is null or negative (GitHub #189).
 
@@ -955,10 +993,15 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         the whole grid, a horizon nobody stated. Both are refused here, naming
         the column and how many policies, whichever grid follows. A term of
         zero still projects no periods, and a frame with no rows lays none.
+        So is a horizon too large to count (GitHub #212): one running past
+        the last year a projection can date from ``valuation_date``, which
+        panicked inside Polars, or a term in years whose months wrapped a
+        64-bit integer and projected silently for the wrapped term.
 
         Raises:
             ValueError: A policy's term, issue age or target age is null, or
-                its term is negative, or its issue age is past its target age.
+                its term is negative or too large to count, or its issue age
+                is past its target age.
 
         """
         if until not in {"term_months", "term_years", "maximum_age"}:
@@ -967,7 +1010,23 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             str(until_value) if isinstance(until_value, pl.Expr) else repr(until_value)
         )
         said = f"projection.set(until={until!r}, until_value={written})"
+        unit = "months" if until == "term_months" else "years"
+        bound = (
+            None
+            if valuation_date is None
+            else (
+                valuation_date,
+                _horizon_limit(valuation_date, in_years=unit == "years"),
+                unit,
+            )
+        )
         if isinstance(until_value, int) and until != "maximum_age":
+            if bound is not None and until_value > bound[1]:
+                msg = (
+                    f"{said} gives every policy a term of {until_value} {unit}, "
+                    f"too large to count. {_beyond_the_last_datable_year(*bound)}"
+                )
+                raise ValueError(msg)
             if until_value >= 0:
                 return
             msg = (
@@ -1019,6 +1078,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             none_said=none_said,
             below_said=below_said,
             fix=fix,
+            bound=bound,
         )
 
     def _refuse_rows_with_no_horizon(  # noqa: PLR0913 -- the horizon and its words
@@ -1030,23 +1090,36 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         none_said: str,
         below_said: str,
         fix: str,
+        bound: tuple[dt.date, int, str] | None,
     ) -> None:
-        """Count the policies whose ``horizon`` is null or negative, and refuse any."""
-        missing, below, rows, first = (
+        """Count the policies whose ``horizon`` is null, too large or negative.
+
+        ``bound`` is the start, the largest horizon a projection from it can
+        date, and the horizon's unit. A horizon past it counts with the null
+        ones -- "too large to count" -- and the message says where the bound
+        lies. It is compared in the horizon's own unit, so a term in years is
+        never multiplied by twelve before it is checked, and cannot wrap.
+        """
+        too_large = pl.lit(value=False) if bound is None else horizon > bound[1]
+        uncounted = horizon.is_null() | too_large
+        missing, large, below, rows, first = (
             self._plan()
             .select(
-                horizon.is_null().sum().alias("missing"),
+                uncounted.sum().alias("missing"),
+                too_large.sum().alias("large"),
                 (horizon < 0).sum().alias("below"),
                 pl.len().alias("rows"),
                 # The first offending row's position, read without adding a
                 # column a book of the model's own could already carry.
-                (horizon.is_null() | (horizon < 0)).arg_true().first().alias("first"),
+                (uncounted | (horizon < 0)).arg_true().first().alias("first"),
             )
             .collect()
             .row(0)
         )
         if not (missing or below):
             return
+        if large and bound is not None:
+            fix = f"{fix} {_beyond_the_last_datable_year(*bound)}"
         counted = [
             f"{count} {said_as}"
             for count, said_as in ((missing, none_said), (below, below_said))
@@ -1103,6 +1176,19 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
                 "none before projection.set(). A horizon of zero is accepted and "
                 "projects no periods."
             ),
+            bound=self._schedule_horizon_bound(schedule),
+        )
+
+    @staticmethod
+    def _schedule_horizon_bound(schedule: Schedule) -> tuple[dt.date, int, str] | None:
+        """Return the largest horizon a per-policy schedule can date, in its unit."""
+        if schedule.start_date is None:  # pragma: no cover - a per-policy grid has one
+            return None
+        in_years = schedule.until_kind != "term_months"
+        return (
+            schedule.start_date,
+            _horizon_limit(schedule.start_date, in_years=in_years),
+            "years" if in_years else "months",
         )
 
     def _refuse_a_horizon_that_is_not_whole(

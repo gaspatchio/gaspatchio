@@ -1512,4 +1512,5 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false

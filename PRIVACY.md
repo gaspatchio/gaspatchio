@@ -12,7 +12,8 @@ installed gaspatchio Python package (`gspio`) — notably **`gspio docs`** and
 **`gspio knowledge`**. When those commands run, they send **your search query**
 to a gaspatchio-operated documentation and knowledge API (default
 `https://gaspatchio-mix.fly.dev`, overridable via the `GASPATCHIO_API_URL`
-environment variable) and return the results.
+environment variable, which `gspio` reads from the environment only, never
+from a `.env` file) and return the results.
 
 - **What is transmitted:** the text of the query you or the agent searches for
   (an API symbol, an actuarial concept, etc.).
