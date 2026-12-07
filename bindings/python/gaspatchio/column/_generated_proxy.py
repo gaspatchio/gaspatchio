@@ -59,7 +59,8 @@ class StringNamespace:
         """
         msg = (
             f"str.{name} is not a declared gaspatchio operation. "
-            "The declared str operations are to_date. "
+            "The declared str operations are "
+            "to_date. "
             f"For the Polars form use .polars_native().str.{name}(...). "
             "Where those strings sit inside each policy's own "
             "list, write .polars_native().list.eval("
@@ -152,7 +153,8 @@ class ListNamespace:
         msg = (
             f"list.{name} is not a declared gaspatchio operation. "
             f"{_DECLARED_LIST_SPELLING.get(name, '')}"
-            "The declared list operations are get, max, mean, min, reverse, sum. "
+            "The declared list operations are "
+            "get, head, max, mean, min, reverse, slice, sum, tail. "
             f"For the Polars form use .polars_native().list.{name}(...), "
             "which stays inside each policy's own periods. The "
             "same name without the list namespace, "
@@ -369,6 +371,146 @@ class ListNamespace:
         ```
         """
         return _call_declared_method("list.reverse", self._parent_proxy)
+
+    @_refuse_unsupported_form("list.slice")
+    def slice(self, offset: object, length: object = None) -> ExpressionProxy:
+        """Keep a window of each policy's own periods: the first N, a range, the tail.
+
+        !!! note "When to use"
+            Read a range of cells from a timeline: a guarantee window, a premium
+            holiday, a rate lock, or the run-off after each policy's own term.
+            The result is a shorter list per policy, which totals, averages and
+            reads with ``.list.sum()``, ``.list.mean()`` and ``.list.get()``.
+
+        For a list of ``n`` periods, the window starts at ``offset`` when it is
+        zero or more and at ``n + offset`` when it is negative, so ``-1`` is the
+        last period. It holds ``length`` periods, or every period to the end when
+        ``length`` is omitted. The result is the part of that window that falls
+        inside the list: a window that starts before the first period keeps only
+        the part inside it, and one that starts past the last period is an empty
+        list -- not an error and not a null. This is Python's
+        ``values[start:start + length]``.
+
+        ``offset`` and ``length`` are whole numbers: one Python integer for every
+        policy, or a column of integers giving each policy its own. A float or a
+        Boolean is refused, and so is a negative length. A null list, offset or
+        length answers null for that policy.
+
+        To keep the timeline at full length and zero the periods outside a
+        window instead, write the condition on the month:
+        ``when((af.month >= start) & (af.month < end)).then(af.x).otherwise(0.0)``.
+
+        Parameters
+        ----------
+        offset : int | ExpressionProxy
+            Where the window starts: zero is the first period, negative counts
+            back from each policy's own last period.
+        length : int | ExpressionProxy | None
+            How many periods it holds; omitted, it runs to the end.
+
+        Returns
+        -------
+        ExpressionProxy
+            One list per policy, with the receiver's element type.
+
+        Examples
+        --------
+        ```python
+        from gaspatchio import ActuarialFrame
+
+        af = ActuarialFrame(
+            {"cashflow": [[10.0, 20.0, 30.0, 40.0], [5.0, 6.0]], "term": [3, 1]}
+        )
+        af.window = af.cashflow.list.slice(1, 2)
+        af.run_off = af.cashflow.list.slice(af.term)
+        result = af.collect()
+        print(result["window"].to_list())
+        print(result["run_off"].to_list())
+        ```
+
+        ```text
+        [[20.0, 30.0], [6.0]]
+        [[40.0], [6.0]]
+        ```
+        """
+        return _call_declared_method("list.slice", self._parent_proxy, offset, length)
+
+    @_refuse_unsupported_form("list.head")
+    def head(self, n: object) -> ExpressionProxy:
+        """Keep each policy's first ``n`` periods.
+
+        !!! note "When to use"
+            Read the opening stretch of a timeline -- a guarantee period, the
+            first policy year -- as its own list, to total or average it.
+
+        Recorded as ``list.slice(0, n)``. A policy with fewer than ``n`` periods
+        keeps all of them. ``n`` is a whole number, one integer or a column of
+        integers; a float, a Boolean or a negative count is refused.
+
+        Parameters
+        ----------
+        n : int | ExpressionProxy
+            How many periods to keep from the start.
+
+        Returns
+        -------
+        ExpressionProxy
+            One list per policy, with the receiver's element type.
+
+        Examples
+        --------
+        ```python
+        from gaspatchio import ActuarialFrame
+
+        af = ActuarialFrame({"cashflow": [[10.0, 20.0, 30.0], [5.0]]})
+        af.first_two = af.cashflow.list.head(2)
+        print(af.collect()["first_two"].to_list())
+        ```
+
+        ```text
+        [[10.0, 20.0], [5.0]]
+        ```
+        """
+        return _call_declared_method("list.head", self._parent_proxy, n)
+
+    @_refuse_unsupported_form("list.tail")
+    def tail(self, n: int) -> ExpressionProxy:
+        """Keep each policy's last ``n`` periods.
+
+        !!! note "When to use"
+            Read the closing stretch of a timeline -- the final policy year, the
+            periods before maturity -- as its own list.
+
+        Recorded as ``list.slice(-n, n)``, so ``tail(0)`` is an empty list and a
+        policy with fewer than ``n`` periods keeps all of them. ``n`` is one
+        whole number for every policy; for a count that differs by policy, write
+        ``.list.slice(-af.n, af.n)``.
+
+        Parameters
+        ----------
+        n : int
+            How many periods to keep from the end.
+
+        Returns
+        -------
+        ExpressionProxy
+            One list per policy, with the receiver's element type.
+
+        Examples
+        --------
+        ```python
+        from gaspatchio import ActuarialFrame
+
+        af = ActuarialFrame({"cashflow": [[10.0, 20.0, 30.0], [5.0]]})
+        af.last_two = af.cashflow.list.tail(2)
+        print(af.collect()["last_two"].to_list())
+        ```
+
+        ```text
+        [[20.0, 30.0], [5.0]]
+        ```
+        """
+        return _call_declared_method("list.tail", self._parent_proxy, n)
 
 
 class _GeneratedProxySurface:  # noqa: PLW1641 - comparisons build predicates

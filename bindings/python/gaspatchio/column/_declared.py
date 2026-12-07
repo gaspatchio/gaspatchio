@@ -180,20 +180,10 @@ _DECLARED_SPELLING: Final[dict[str, str]] = {
 }
 
 
-# The same, for the list namespace: an end of a policy's run is a position,
-# and a window of its periods is a condition on the month (ruled 2026-11-30).
-_WINDOW_SPELLING: Final[str] = (
-    "A window of a policy's periods is a condition on the month, which is "
-    "declared: when((af.month >= start) & (af.month < end))"
-    ".then(af.<column>).otherwise(0.0) keeps the timeline and zeroes the "
-    "periods outside the window, and .list.sum() of it totals the window. "
-)
+# The same, for the list namespace: an end of a policy's run is a position.
 _DECLARED_LIST_SPELLING: Final[dict[str, str]] = {
     "first": "A policy's first period is declared: .list.get(0). ",
     "last": "A policy's last period is declared: .list.get(-1). ",
-    "slice": _WINDOW_SPELLING,
-    "head": _WINDOW_SPELLING,
-    "tail": _WINDOW_SPELLING,
 }
 
 
@@ -490,7 +480,7 @@ def _unsupported_method_form(
         operation = next(
             item
             for item in PROXY_NAMESPACE_OPERATIONS[namespace]
-            if item.identifier.rsplit(".", 1)[-1] == method
+            if item.method == method
         )
         accepted = operation.surface_signature()
     else:

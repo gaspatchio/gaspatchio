@@ -334,7 +334,8 @@ def test_an_undeclared_list_operation_is_answered_about_lists(
     message = str(refusal.value)
     assert "sort" in message
     assert (
-        "The declared list operations are get, max, mean, min, reverse, sum." in message
+        "The declared list operations are get, head, max, mean, min, reverse, "
+        "slice, sum, tail." in message
     )
     assert ".polars_native().list.sort(...)" in message
     assert "runs down the model points" in message

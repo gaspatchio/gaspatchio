@@ -55,6 +55,9 @@ class ProxyOperation:
 
     identifier: str
     binder: Callable[..., _BoundOperation | None]
+    # The method name the proxy answers to, where it is not the identifier's
+    # last segment: ``list.head`` is written and ``list.slice`` is recorded.
+    spelling: str | None = None
     signature: inspect.Signature = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -91,6 +94,13 @@ class ProxyOperation:
             ),
             attrs=payload.attrs,
         )
+
+    @property
+    def method(self) -> str:
+        """Return the name the written form uses, inside its namespace."""
+        if self.spelling is not None:
+            return self.spelling
+        return self.identifier.rsplit(".", 1)[-1]
 
     def surface_signature(self) -> inspect.Signature:
         """Return the public signature, with the internal receiver removed."""
@@ -3461,6 +3471,207 @@ def _list_reverse(receiver: "OpNode") -> _BoundOperation:
     return _BoundOperation(args=(receiver,))
 
 
+_SLICE_SPEC: Final[str] = "Section 11.1.42 of the graph-artifact specification"
+
+
+def _whole_number(method: str, name: str, value: object) -> object:
+    """Return a slice operand unchanged, or refuse a literal that is not whole.
+
+    A column or expression passes: its type is judged where the frame knows
+    it. A literal is judged here, at the line the actuary wrote, because a
+    float position would otherwise be truncated somewhere downstream and a
+    Boolean would be read as 0 or 1.
+    """
+    if isinstance(value, bool) or (
+        isinstance(value, numbers.Real) and not isinstance(value, numbers.Integral)
+    ):
+        msg = (
+            f"list.{method} takes {name} as a whole number of periods, and "
+            f"{value!r} is not one: a position is counted, never rounded. "
+            f"Write an integer, or a column of integers -- convert a "
+            f"calculated count with .to_integer() first. {_SLICE_SPEC} states "
+            "the signature."
+        )
+        raise TypeError(msg)
+    if isinstance(value, numbers.Integral) and not (-(1 << 63) <= int(value) < 1 << 63):
+        msg = (
+            f"list.{method} takes {name} as a 64-bit whole number, and "
+            f"{value!r} is outside that range. {_SLICE_SPEC} states the "
+            "signature."
+        )
+        raise TypeError(msg)
+    return value
+
+
+def _length(method: str, name: str, value: object) -> object:
+    """Return a slice length, refusing a negative literal by name."""
+    checked = _whole_number(method, name, value)
+    if isinstance(checked, numbers.Integral) and int(checked) < 0:
+        msg = (
+            f"list.{method} takes {name} as a count of periods, and {checked!r} "
+            "is negative: no window holds fewer than none. To count back from "
+            "a policy's last period, give a negative offset and a positive "
+            f"length, or use .list.tail(n). {_SLICE_SPEC} states the signature."
+        )
+        raise TypeError(msg)
+    return checked
+
+
+def _list_slice(  # noqa: D417 - receiver is internal
+    receiver: "OpNode",
+    offset: object,
+    length: object = None,
+) -> _BoundOperation:
+    """Keep a window of each policy's own periods: the first N, a range, the tail.
+
+    !!! note "When to use"
+        Read a range of cells from a timeline: a guarantee window, a premium
+        holiday, a rate lock, or the run-off after each policy's own term.
+        The result is a shorter list per policy, which totals, averages and
+        reads with ``.list.sum()``, ``.list.mean()`` and ``.list.get()``.
+
+    For a list of ``n`` periods, the window starts at ``offset`` when it is
+    zero or more and at ``n + offset`` when it is negative, so ``-1`` is the
+    last period. It holds ``length`` periods, or every period to the end when
+    ``length`` is omitted. The result is the part of that window that falls
+    inside the list: a window that starts before the first period keeps only
+    the part inside it, and one that starts past the last period is an empty
+    list -- not an error and not a null. This is Python's
+    ``values[start:start + length]``.
+
+    ``offset`` and ``length`` are whole numbers: one Python integer for every
+    policy, or a column of integers giving each policy its own. A float or a
+    Boolean is refused, and so is a negative length. A null list, offset or
+    length answers null for that policy.
+
+    To keep the timeline at full length and zero the periods outside a
+    window instead, write the condition on the month:
+    ``when((af.month >= start) & (af.month < end)).then(af.x).otherwise(0.0)``.
+
+    Parameters
+    ----------
+    offset : int | ExpressionProxy
+        Where the window starts: zero is the first period, negative counts
+        back from each policy's own last period.
+    length : int | ExpressionProxy | None
+        How many periods it holds; omitted, it runs to the end.
+
+    Returns
+    -------
+    ExpressionProxy
+        One list per policy, with the receiver's element type.
+
+    Examples
+    --------
+    ```python
+    from gaspatchio import ActuarialFrame
+
+    af = ActuarialFrame(
+        {"cashflow": [[10.0, 20.0, 30.0, 40.0], [5.0, 6.0]], "term": [3, 1]}
+    )
+    af.window = af.cashflow.list.slice(1, 2)
+    af.run_off = af.cashflow.list.slice(af.term)
+    result = af.collect()
+    print(result["window"].to_list())
+    print(result["run_off"].to_list())
+    ```
+
+    ```text
+    [[20.0, 30.0], [6.0]]
+    [[40.0], [6.0]]
+    ```
+    """
+    operands: tuple[object, ...] = (_whole_number("slice", "offset", offset),)
+    if length is not None:
+        operands = (*operands, _length("slice", "length", length))
+    return _BoundOperation(args=(receiver,), operands=operands)
+
+
+def _list_head(receiver: "OpNode", n: object) -> _BoundOperation:  # noqa: D417
+    """Keep each policy's first ``n`` periods.
+
+    !!! note "When to use"
+        Read the opening stretch of a timeline -- a guarantee period, the
+        first policy year -- as its own list, to total or average it.
+
+    Recorded as ``list.slice(0, n)``. A policy with fewer than ``n`` periods
+    keeps all of them. ``n`` is a whole number, one integer or a column of
+    integers; a float, a Boolean or a negative count is refused.
+
+    Parameters
+    ----------
+    n : int | ExpressionProxy
+        How many periods to keep from the start.
+
+    Returns
+    -------
+    ExpressionProxy
+        One list per policy, with the receiver's element type.
+
+    Examples
+    --------
+    ```python
+    from gaspatchio import ActuarialFrame
+
+    af = ActuarialFrame({"cashflow": [[10.0, 20.0, 30.0], [5.0]]})
+    af.first_two = af.cashflow.list.head(2)
+    print(af.collect()["first_two"].to_list())
+    ```
+
+    ```text
+    [[10.0, 20.0], [5.0]]
+    ```
+    """
+    return _BoundOperation(args=(receiver,), operands=(0, _length("head", "n", n)))
+
+
+def _list_tail(receiver: "OpNode", n: int) -> _BoundOperation:  # noqa: D417
+    """Keep each policy's last ``n`` periods.
+
+    !!! note "When to use"
+        Read the closing stretch of a timeline -- the final policy year, the
+        periods before maturity -- as its own list.
+
+    Recorded as ``list.slice(-n, n)``, so ``tail(0)`` is an empty list and a
+    policy with fewer than ``n`` periods keeps all of them. ``n`` is one
+    whole number for every policy; for a count that differs by policy, write
+    ``.list.slice(-af.n, af.n)``.
+
+    Parameters
+    ----------
+    n : int
+        How many periods to keep from the end.
+
+    Returns
+    -------
+    ExpressionProxy
+        One list per policy, with the receiver's element type.
+
+    Examples
+    --------
+    ```python
+    from gaspatchio import ActuarialFrame
+
+    af = ActuarialFrame({"cashflow": [[10.0, 20.0, 30.0], [5.0]]})
+    af.last_two = af.cashflow.list.tail(2)
+    print(af.collect()["last_two"].to_list())
+    ```
+
+    ```text
+    [[20.0, 30.0], [5.0]]
+    ```
+    """
+    count = _length("tail", "n", n)
+    if not isinstance(count, numbers.Integral):
+        msg = (
+            f"list.tail takes n as one whole number for every policy, and got "
+            f"{type(n).__name__}. For a count that differs by policy, write "
+            f".list.slice(-af.n, af.n). {_SLICE_SPEC} states the signature."
+        )
+        raise TypeError(msg)
+    return _BoundOperation(args=(receiver,), operands=(-int(count), int(count)))
+
+
 STRING_OPERATIONS: Final[tuple[ProxyOperation, ...]] = (
     ProxyOperation("str.to_date", _to_date),
 )
@@ -3471,6 +3682,9 @@ LIST_OPERATIONS: Final[tuple[ProxyOperation, ...]] = (
     ProxyOperation("sum", _list_sum),
     ProxyOperation("list.get", _list_get),
     ProxyOperation("list.reverse", _list_reverse),
+    ProxyOperation("list.slice", _list_slice),
+    ProxyOperation("list.slice", _list_head, spelling="head"),
+    ProxyOperation("list.slice", _list_tail, spelling="tail"),
 )
 PROXY_NAMESPACE_OPERATIONS: Final[dict[str, tuple[ProxyOperation, ...]]] = {
     "str": STRING_OPERATIONS,

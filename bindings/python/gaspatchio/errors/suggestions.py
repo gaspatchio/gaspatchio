@@ -938,11 +938,9 @@ class ErrorSuggestionEngine:
             ),
             (
                 "Trim the fixed-width list to each policy's own horizon before the "
-                "arithmetic, e.g. `curve.polars_native().list.head("
-                "af.month.polars_native().list.len())`. Written through "
-                "`.polars_native()`, the line records as engine_native: it runs "
-                "only on Polars, and so does every calculation that reads it "
-                "(`af.graph.tiers()` names them)."
+                "arithmetic, e.g. `curve.list.head(af.n_periods)`, where "
+                "`n_periods` is a column holding each policy's own number of "
+                "periods (`list.slice`, section 11.1.42)."
             ),
             (
                 "Or build a rectangular grid: pass `per_policy=False` to "

@@ -1250,7 +1250,7 @@ class _DocumentedPolarsNativeMethods:
         }
         af = ActuarialFrame(data)
 
-        af.first_payments = af.monthly_payments.polars_native().list.head(3)
+        af.first_payments = af.monthly_payments.list.head(3)
 
         print(af.collect())
         ```
@@ -1347,7 +1347,7 @@ class _DocumentedPolarsNativeMethods:
         }
         af = ActuarialFrame(data)
 
-        af.last_payments = af.monthly_payments.polars_native().list.tail(3)
+        af.last_payments = af.monthly_payments.list.tail(3)
 
         print(af.collect())
         ```

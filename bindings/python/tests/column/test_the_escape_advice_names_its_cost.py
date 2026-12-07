@@ -45,7 +45,7 @@ def _timeline() -> ActuarialFrame:
 @pytest.mark.parametrize(
     "write",
     [
-        lambda af: af.q.list.head(2),
+        lambda af: af.q.list.sort(),
         lambda af: af.s.str.to_uppercase(),
         lambda af: af.d.dt.year(),
         lambda af: af.q.is_between(0.0, 1.0),

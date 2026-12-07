@@ -780,6 +780,7 @@ EXPR_RETURNING_DEF_ALLOWLIST: Final[dict[str, frozenset[str]]] = {
             "ge",
             "get",
             "gt",
+            "head",
             "is_finite",
             "is_in",
             "is_infinite",
@@ -806,9 +807,11 @@ EXPR_RETURNING_DEF_ALLOWLIST: Final[dict[str, frozenset[str]]] = {
             "round",
             "round_sig_figs",
             "sign",
+            "slice",
             "sqrt",
             "sub",
             "sum",
+            "tail",
             "to_date",
             "to_float",
             "to_integer",
@@ -994,6 +997,16 @@ EXPR_RETURNING_DEF_ALLOWLIST: Final[dict[str, frozenset[str]]] = {
 # refused -- and it builds its expression through the declared-call door
 # like every other generated method, so 112 -> 113 here and in RATCHETS.md
 # together; no raw site or accessor name changes.
+#
+# The declared window adds three reviewed generated names on 2026-12-07:
+# ListNamespace.slice, head and tail, the proxy methods generated from the
+# operation declaration ``list.slice`` (section 11.1.42), two of them under
+# their own spelling and all three recording that one identifier. It is
+# capability growth -- a range of a policy's periods could only be reached
+# through polars_native(), which cost the model its core-only standing -- and
+# each builds its expression through the declared-call door like every other
+# generated method, so 119 -> 122 here and in RATCHETS.md together; no raw
+# site or accessor name changes.
 ALLOWLIST_CEILINGS: Final[dict[str, int]] = {
     # 34: scenarios/_aggregators.py under raw_pl_when -- the within-scenario
     # sum that answers null for a scenario with no values, where Polars' own
@@ -1030,7 +1043,7 @@ ALLOWLIST_CEILINGS: Final[dict[str, int]] = {
     # proxy whose tree multiplies each stream's state_graph.cashflow,
     # state_graph.held or state_graph.value0 call by the stream's amount. None
     # lowers anything itself: each call's own lowering reads the fold.
-    "EXPR_RETURNING_DEF_ALLOWLIST": 119,
+    "EXPR_RETURNING_DEF_ALLOWLIST": 122,
 }
 
 

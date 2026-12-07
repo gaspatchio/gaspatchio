@@ -163,7 +163,7 @@ def test_audit_profile_does_not_claim_payload_closure() -> None:
 def test_native_branch_is_refused_only_when_reachable() -> None:
     frame = ActuarialFrame({"amount": [[1.0, 2.0]]})
     frame.total = frame.amount * 2.0
-    frame.first = frame.amount.polars_native().list.head(1)
+    frame.first = frame.amount.polars_native().list.sort()
     artifact = _export(frame)
     assert inspect_execution(artifact).checks["portable_structure"] == "failed"
     assert (

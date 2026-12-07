@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+**Added**
+
+- `col.list.slice(offset, length=None)`, with `col.list.head(n)` and
+  `col.list.tail(n)`, keeps a window of each policy's own periods: the first
+  n, a range, or the run-off after a boundary that differs by policy
+  (`af.cf.list.slice(af.term_months)`). It is one declared core operation,
+  `list.slice` (spec 11.1.42), that runs on Polars and JAX and that the
+  reference reader carries; `head(n)` records as `slice(0, n)` and `tail(n)`
+  as `slice(-n, n)`. The window is the part of `[p, p + length)` inside the
+  list, `p` counted back from the policy's own length when negative, as in
+  Python and Polars. A null list, offset or length answers null; a float, a
+  Boolean or a negative length is refused by name, a negative length read
+  from a column when the plan runs. It was refused before, with the refusal
+  pointing at `polars_native()`, which left the model engine-native. A
+  condition on the month remains the way to keep the timeline at full length
+  and zero the periods outside a window. (#229)
+
 **Fixed**
 
 - `gspio audit compare` judges a line read from a compiled rollforward
