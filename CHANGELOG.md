@@ -18,7 +18,9 @@
   3 Jul, 5 Aug, 5 Sep; it now returns to 1 Jul, 1 Aug, 2 Sep. The period dates
   move, and so do the year fractions and `t_years` a date-based day count
   reads from them. `UNADJUSTED` grids, and `month_end` grids under
-  `MODIFIED_FOLLOWING` and `PRECEDING`, are unchanged. (#196)
+  `MODIFIED_FOLLOWING` and `PRECEDING`, are unchanged. A 1.0.0 audit or
+  results file made on an affected grid will not replay to the same dates or
+  values. (#196)
 - `for_each_scenario` no longer raises `OutOfBoundsError: gather indices are
   out of bounds` for a per-period aggregator partitioned with `.over(...)`,
   such as `PeriodSum("cf").over("scenario_id")`, when a batch has no period
