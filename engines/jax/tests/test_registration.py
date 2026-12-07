@@ -77,7 +77,7 @@ def test_every_axis_sizing_registration_has_a_sizing_and_the_other_way() -> None
     assert declared == set(SIZINGS), declared ^ set(SIZINGS)
     # And the set is not empty, which a symmetric emptiness would satisfy.
     assert {"projection_set", "date.date_ranges"} <= declared
-    assert len(declared) == 13
+    assert len(declared) == 14
 
 
 def test_a_registration_that_sizes_its_own_axis_says_so_in_its_coverage_row() -> None:

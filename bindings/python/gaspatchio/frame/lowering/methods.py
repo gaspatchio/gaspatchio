@@ -296,13 +296,8 @@ FOLDS_WITH_A_PERIOD_FORM: Final[frozenset[str]] = frozenset(
     {"sum", "mean", "min", "max"}
 )
 
-_STRING_METHODS = {
-    operation.identifier.rsplit(".", 1)[-1]: operation
-    for operation in STRING_OPERATIONS
-}
-_LIST_METHODS = {
-    operation.identifier.rsplit(".", 1)[-1]: operation for operation in LIST_OPERATIONS
-}
+_STRING_METHODS = {operation.method: operation for operation in STRING_OPERATIONS}
+_LIST_METHODS = {operation.method: operation for operation in LIST_OPERATIONS}
 
 
 def core_call(

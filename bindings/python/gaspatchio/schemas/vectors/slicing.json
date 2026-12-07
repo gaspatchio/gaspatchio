@@ -1,0 +1,915 @@
+{
+  "schema": "gaspatchio-operation-vectors/v0-preview.1",
+  "artifact_schema": "gaspatchio-graph/v0-preview.2",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "family": "A window of each policy's own list",
+  "cases": [
+    {
+      "id": "list-slice-head",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 0
+          },
+          {
+            "op": "lit",
+            "value": 3
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            10.0,
+            20.0,
+            30.0
+          ],
+          [
+            5.0,
+            6.0
+          ],
+          [
+            7.0
+          ],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-window",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          },
+          {
+            "op": "lit",
+            "value": 2
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            20.0,
+            30.0
+          ],
+          [
+            6.0
+          ],
+          [],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-to-the-end",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 2
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            30.0,
+            40.0
+          ],
+          [],
+          [],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-tail",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": -2
+          },
+          {
+            "op": "lit",
+            "value": 2
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            30.0,
+            40.0
+          ],
+          [
+            5.0,
+            6.0
+          ],
+          [
+            7.0
+          ],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-cut-at-the-start",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": -6
+          },
+          {
+            "op": "lit",
+            "value": 3
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            10.0
+          ],
+          [],
+          [],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-nought",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          },
+          {
+            "op": "lit",
+            "value": 0
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-per-policy",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              10.0,
+              20.0,
+              30.0,
+              40.0
+            ],
+            [
+              5.0,
+              6.0
+            ],
+            [
+              7.0
+            ],
+            []
+          ]
+        },
+        "o": {
+          "dtype": "i64",
+          "values": [
+            3,
+            -1,
+            0,
+            0
+          ]
+        },
+        "n": {
+          "dtype": "i64",
+          "values": [
+            1,
+            5,
+            1,
+            2
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "o"
+          },
+          {
+            "op": "col",
+            "name": "n"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            40.0
+          ],
+          [
+            6.0
+          ],
+          [
+            7.0
+          ],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "empty-portfolio-list.slice",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": []
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": []
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-length-at-the-64-bit-edge",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0,
+              3.0
+            ],
+            [
+              4.0,
+              5.0
+            ]
+          ]
+        },
+        "n": {
+          "dtype": "i64",
+          "values": [
+            9223372036854775807,
+            9223372036854775807
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          },
+          {
+            "op": "col",
+            "name": "n"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            2.0,
+            3.0
+          ],
+          [
+            5.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-null-period",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              null,
+              3.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            null,
+            3.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-null-operands",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            null,
+            [
+              1.0,
+              2.0
+            ],
+            [
+              1.0,
+              2.0
+            ]
+          ]
+        },
+        "o": {
+          "dtype": "i64",
+          "values": [
+            0,
+            null,
+            0
+          ]
+        },
+        "n": {
+          "dtype": "i64",
+          "values": [
+            1,
+            1,
+            null
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "col",
+            "name": "o"
+          },
+          {
+            "op": "col",
+            "name": "n"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          null,
+          null,
+          null
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-i64",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[i64]",
+          "values": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1
+          },
+          {
+            "op": "lit",
+            "value": 2
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[i64]",
+        "values": [
+          [
+            2,
+            3
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-date",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[date]",
+          "values": [
+            [
+              "2025-01-31",
+              "2025-02-28"
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": -1
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": true,
+      "expected": {
+        "dtype": "list[date]",
+        "values": [
+          [
+            "2025-02-28"
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "case_kind": "value"
+    },
+    {
+      "id": "list-slice-negative-length",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0
+            ]
+          ]
+        },
+        "n": {
+          "dtype": "i64",
+          "values": [
+            -1
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 0
+          },
+          {
+            "op": "col",
+            "name": "n"
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": false,
+      "case_kind": "portable-domain-refusal",
+      "refusal": "list-slice-negative-length"
+    },
+    {
+      "id": "list-slice-decimal-offset",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0,
+              2.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 1.0
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": false,
+      "case_kind": "portable-domain-refusal",
+      "refusal": "list-slice-count-type"
+    },
+    {
+      "id": "list-slice-per-policy-operand",
+      "covers": [
+        "list.slice"
+      ],
+      "inputs": {
+        "x": {
+          "dtype": "f64",
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "list.slice",
+        "args": [
+          {
+            "op": "col",
+            "name": "x"
+          },
+          {
+            "op": "lit",
+            "value": 0
+          }
+        ],
+        "attrs": {}
+      },
+      "producer_check": false,
+      "case_kind": "portable-domain-refusal",
+      "refusal": "list-slice-shape"
+    }
+  ]
+}

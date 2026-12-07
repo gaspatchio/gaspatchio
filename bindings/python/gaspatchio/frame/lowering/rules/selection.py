@@ -10,11 +10,17 @@ from typing import TYPE_CHECKING, Final
 
 import polars as pl
 
+from gaspatchio._semantic.ir import Col, Lit
+from gaspatchio.frame.lowering._polars.validation import (
+    SLICE_NEGATIVE_LENGTH_RULE,
+    require_valid_rows,
+    tagged_refusal,
+)
 from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
 from gaspatchio.frame.lowering.rules import _SPEC_PATH, _counted
 
 if TYPE_CHECKING:
-    from gaspatchio._semantic.ir import Call
+    from gaspatchio._semantic.ir import Call, OpNode
     from gaspatchio.frame.lowering.context import LoweringContext
 
 
@@ -112,3 +118,71 @@ def _lower_list_reverse(node: Call, ctx: LoweringContext | None) -> pl.Expr:
         msg = "list.reverse needs a list receiver"
         raise TypeError(msg)
     return values.list.reverse()
+
+
+_WINDOW: Final = f"§11.1.42 of {_SPEC_PATH} states the signature."
+
+
+def _whole_number_operand(
+    name: str, operand: OpNode, ctx: LoweringContext | None
+) -> pl.Expr:
+    """Lower a slice's offset or length, refusing anything but a whole number."""
+    lowered, shape = lower_arg(operand, ctx)
+    dtype = None if ctx is None else ctx.dtype_of_expr(lowered)
+    if shape != "scalar" or dtype not in _SIGNED_INDEX_DTYPES:
+        msg = (
+            f"list.slice takes its {name} as a whole number of periods: one "
+            "integer, or a column holding one signed integer per policy. A "
+            "decimal, a Boolean, text or a list is not a count; convert a "
+            f"calculated count with .to_integer() first. {_WINDOW}"
+        )
+        raise TypeError(msg)
+    return lowered.cast(pl.Int64, strict=True)
+
+
+@register_lowering("list.slice")
+def _lower_list_slice(node: Call, ctx: LoweringContext | None) -> pl.Expr:
+    """Keep the part of a window of each policy's own list that lies inside it.
+
+    The window starts at the offset, counted from the end when negative, and
+    holds the length's count of periods, or runs to the end without one. A
+    null list, offset or length answers null for that policy, as Polars'
+    own ``list.slice`` does. A negative length read from a column is refused
+    when the plan runs: Polars would read it as "to the end".
+    """
+    match node.args, node.attrs:
+        case (values_node, offset_node, *rest), () if len(rest) <= 1:
+            values, values_shape = lower_arg(values_node, ctx)
+        case _:
+            msg = (
+                f"list.slice carries {_counted(len(node.args), 'operand')} "
+                "and takes two or three -- the list value, the offset, and "
+                f"optionally the length. {_WINDOW}"
+            )
+            raise TypeError(msg)
+    if values_shape != "list":  # pragma: no cover - namespace door checks this
+        msg = "list.slice needs a list receiver"
+        raise TypeError(msg)
+    offset = _whole_number_operand("offset", offset_node, ctx)
+    # Polars cannot slice at a null offset, and reads a null length beside a
+    # negative offset as "to the end"; the specification answers null for
+    # either, so the absence is stated here and the slice never sees a null.
+    if not rest:
+        return pl.when(offset.is_not_null()).then(
+            values.list.slice(offset.fill_null(0), None)
+        )
+    (length_node,) = rest
+    length = _whole_number_operand("length", length_node, ctx)
+    sliced = pl.when(offset.is_not_null() & length.is_not_null()).then(
+        values.list.slice(offset.fill_null(0), length.fill_null(0))
+    )
+    # A literal length was judged where it was written; only data can be
+    # negative here.
+    if isinstance(length_node, Lit):
+        return sliced
+    column = length_node.name if isinstance(length_node, Col) else None
+    refused = require_valid_rows(
+        length.is_null() | (length >= 0),
+        message=tagged_refusal(SLICE_NEGATIVE_LENGTH_RULE, column),
+    )
+    return pl.when(refused == 0).then(sliced)

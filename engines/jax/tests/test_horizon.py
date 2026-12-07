@@ -257,6 +257,16 @@ WITNESS: dict[str, dict[str, Any]] = {
         "list[f64]",
         extra={"span": dict(_SPAN)},
     ),
+    # The last period of a window counted back from the bucket's end rather
+    # than the policy's own would be a padded 0.05, not the policy's 2.05.
+    "list.slice": _over_the_axis(
+        _call(
+            "list.slice",
+            [_OVER_THE_SPAN, {"op": "lit", "value": -1}, {"op": "lit", "value": 1}],
+        ),
+        "list[f64]",
+        extra={"span": dict(_SPAN)},
+    ),
     # Run back from the bucket's last cell without the mask, the carry would
     # step through two padded cells -- growth 0.05, addend 100 -- before it
     # reached the policy's last period, and open there on 100.05 rather than 1.

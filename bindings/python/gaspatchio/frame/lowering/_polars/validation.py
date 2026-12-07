@@ -75,6 +75,10 @@ SHIFT_FILL_PERIODS_RULE = (
     "per-period fill of another number of periods than the run it fills"
 )
 
+# A window of a policy's own periods is a count of them, and a count held in
+# a column can be negative where a literal one is refused at the call.
+SLICE_NEGATIVE_LENGTH_RULE = "negative length for a window of a policy's periods"
+
 # A payment stream's amount is multiplied by the stream's read on the line
 # valuing it, so the fold, which holds the stream's own values, never sees it.
 STREAM_AMOUNT_RULE = "amount of a payment stream that is not a finite number"

@@ -711,6 +711,31 @@ def reversed_rows(name: str, operands: list[Column], attrs: dict) -> Column:
     )
 
 
+def sliced_rows(name: str, operands: list[Column], attrs: dict) -> Column:
+    """11.1.42: the part of each policy's window that lies inside its own list."""
+    source = operands[0]
+    if not source.listed:
+        raise DomainRefusal("list-slice-shape")
+    counts = operands[1:]
+    if any(count.listed or count.dtype != "i64" for count in counts):
+        raise DomainRefusal("list-slice-count-type")
+    rows = []
+    for at, row in enumerate(source.values):
+        offset = counts[0].values[at]
+        length = counts[1].values[at] if len(counts) == 2 else 0
+        if len(counts) == 2 and length is not None and length < 0:
+            raise DomainRefusal("list-slice-negative-length")
+        if row is None or offset is None or length is None:
+            rows.append(None)
+            continue
+        size = len(row)
+        start = offset if offset >= 0 else size + offset
+        end = start + length if len(counts) == 2 else size
+        first, last = min(max(start, 0), size), min(max(end, 0), size)
+        rows.append(row[first:last] if last > first else [])
+    return Column(source.dtype, rows)
+
+
 def prospective_row(row: list | None, rates: list, *, timing: str) -> list | None:
     # 11.1.21: this fold also starts at the last period, so a cashflow period
     # carrying no value makes that position and every earlier one null. The

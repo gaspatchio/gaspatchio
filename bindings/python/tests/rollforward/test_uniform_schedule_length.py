@@ -103,8 +103,8 @@ def test_off_by_one_advice_names_the_point_indexed_trap() -> None:
 
     Every projection axis carries one value per period boundary, so a column
     built from one arrives one element long. The error must state the point-
-    vs period-indexed rule and name the moves that work, the escape
-    ``.polars_native().list.head(n)`` among them with its cost — the earlier
+    vs period-indexed rule and name the moves that work, the declared
+    ``.list.head(n)`` among them — the earlier
     advice ("build the inputs on the schedule's axis") described exactly what
     fails.
     """
@@ -119,23 +119,22 @@ def test_off_by_one_advice_names_the_point_indexed_trap() -> None:
 
 
 def test_off_by_one_advice_names_only_moves_that_work() -> None:
-    """Every move the advice names runs, and the escape is named with its cost.
+    """Every move the advice names runs, and none of them is an engine escape.
 
-    It advised "e.g. `.list.head(1)`", which is not a declared operation: the
-    line is refused, naming ``.polars_native().list.head(...)``, which records
-    it as engine_native. No declared operation drops a column's final
-    boundary, so the advice leads with the period-indexed builds and names
-    the escape with what it costs.
+    The advice leads with the period-indexed builds. To cut a column already
+    derived from an axis it names ``.list.head(n)``, the declared window
+    (section 11.1.42), which keeps the line core; it once named
+    ``.polars_native().list.head(n)``, which recorded the line as
+    engine_native, because no declared operation dropped a final boundary.
     """
     compiled = _uniform_av(n_periods=3)
     df = pl.DataFrame({"init": [100.0], "premium": [[10.0, 10.0, 10.0, 10.0]]})
     with pytest.raises(pl.exceptions.ComputeError) as exc_info:
         df.with_columns(av=_standalone_state_expr(compiled, "av"))
     msg = str(exc_info.value)
-    assert "e.g. `.list.head(" not in msg
     assert "broadcast_to_periods(like=af.projection.year_fractions())" in msg
-    assert "`.polars_native().list.head(3)`" in msg
-    assert "engine_native: it runs only on Polars" in msg
+    assert "`.list.head(3)`" in msg
+    assert "polars_native" not in msg
 
 
 def _a_rollforward_reading(rate: Callable[[ActuarialFrame], object]) -> list[float]:
@@ -158,9 +157,9 @@ def _a_rollforward_reading(rate: Callable[[ActuarialFrame], object]) -> list[flo
         lambda af: af.r.projection.broadcast_to_periods(
             like=af.projection.year_fractions()
         ),
-        lambda af: (af.r + af.month * 0.0).polars_native().list.head(2),
+        lambda af: (af.r + af.month * 0.0).list.head(2),
     ],
-    ids=["per-policy-value", "broadcast-like-year-fractions", "the-escape"],
+    ids=["per-policy-value", "broadcast-like-year-fractions", "the-declared-head"],
 )
 def test_every_move_the_off_by_one_advice_names_runs(
     rate: Callable[[ActuarialFrame], object],

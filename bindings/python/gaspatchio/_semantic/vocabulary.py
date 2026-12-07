@@ -471,6 +471,16 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "{operand} turned end for end within each policy's own periods, its last period first",  # noqa: E501
         None,
     ),
+    # A window of one policy's own list. Nothing is combined: a period
+    # carrying no value inside the window stays one, and one outside it is
+    # simply not kept, so the row quotes no null rule.
+    Operation(
+        "list.slice",
+        "core",
+        "11.1.42",
+        "the periods of {operand} from position {second}, a window of each policy's own list",  # noqa: E501
+        None,
+    ),
     # The natural logarithm, and only that: an engine's method taking a
     # base is not this operation, because recording the default base as a
     # truncated double would put the constant where the operation is.
