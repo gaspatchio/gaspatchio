@@ -89,8 +89,9 @@
   `GASPATCHIO_VERBOSE`, `GASPATCHIO_THREADS`, `AF_ERROR_MODE`,
   `LOGURU_LEVEL`) are now taken from the environment only: export them in
   the shell, or pass them on the command line, as `GASPATCHIO_API_URL=...
-  gspio docs ...`. `python-dotenv` is no longer a direct dependency; another
-  package may still install it.
+  gspio docs ...`. Nothing in gaspatchio reads a `.env` file any more.
+  `python-dotenv` is no longer a direct dependency; another package may
+  still install it.
 - `projection.set()` refuses a policy whose horizon is null or negative: a
   null or negative `term_years` / `term_months`, a null issue age or target
   age under `until="maximum_age"`, or an issue age past the target age. The

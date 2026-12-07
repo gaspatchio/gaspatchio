@@ -35,7 +35,11 @@ print(json.dumps({k: after[k] for k in after if before.get(k) != after[k]}))
 
 def test_cli_import_leaves_environment_unchanged(tmp_path: Path) -> None:
     name = f"GASPATCHIO_DOTENV_PROBE_{uuid.uuid4().hex.upper()}"
-    lines = f"{name}=read\nGASPATCHIO_API_URL=https://example.invalid\n"
+    # The URL goes only in the test's own directory. Above the package, which
+    # other checkouts share, only the probe's unique name is planted, so a run
+    # killed before its cleanup leaves nothing an older gspio would act on.
+    here = f"{name}=read\nGASPATCHIO_API_URL=https://example.invalid\n"
+    shared = f"{name}=read\n"
 
     # The working directory, and the directory above the installed package:
     # load_dotenv() with no arguments walks up from the package's own files.
@@ -43,7 +47,7 @@ def test_cli_import_leaves_environment_unchanged(tmp_path: Path) -> None:
     planted = [tmp_path / ".env", package_parent / ".env"]
     if planted[1].exists():  # never overwrite a .env someone keeps there
         planted.pop()
-    for path in planted:
+    for path, lines in zip(planted, (here, shared), strict=False):
         path.write_text(lines)
     try:
         # The probe imports the gaspatchio under test, whatever else the
