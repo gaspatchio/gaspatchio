@@ -106,8 +106,7 @@ here because missing one produces a wrong change, not a slow one:
 3. **Performance warnings are deliberate** — the codebase warns on suboptimal patterns such
    as iterating over policies. Vectorize rather than silence.
 4. **Error formatting is a contract**, not decoration: `errors/formatter.py` gives a message
-   its context, so preserve the pattern when you add a refusal. (Telemetry, by contrast, is
-   optional — Logfire stays dormant until `LOGFIRE_TOKEN` is set.)
+   its context, so preserve the pattern when you add a refusal.
 
 ## Related repositories
 
