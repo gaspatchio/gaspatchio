@@ -26,7 +26,7 @@
  */
 
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { chromium } from "@playwright/test";
 
@@ -72,7 +72,9 @@ for (const { href, name } of names) {
   } catch {
     reached = false;
   }
-  const file = join(out, `${name}.png`);
+  // The name came off a page: only its last segment names the picture, so a
+  // link that decodes to a path cannot write outside --out.
+  const file = join(out, `${basename(name)}.png`);
   await page.screenshot({ path: file });
   console.log(
     `${name.padEnd(14)} ${String(Date.now() - started).padStart(6)} ms  ${file}` +

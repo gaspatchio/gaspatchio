@@ -340,7 +340,15 @@ createServer((request, response) => {
     return;
   }
 
-  const name = decodeURIComponent(path.slice(1)).replace(/\.html$/, "");
+  let name;
+  try {
+    name = decodeURIComponent(path.slice(1)).replace(/\.html$/, "");
+  } catch {
+    // A hand-typed path with a malformed escape names no artifact.
+    response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+    response.end(`not a path this server reads: ${path}\n`);
+    return;
+  }
   const file = artifacts().find((one) => one.name === name);
   if (file === undefined) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
