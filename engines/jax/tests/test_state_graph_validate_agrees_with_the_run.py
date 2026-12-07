@@ -30,6 +30,7 @@ from gaspatchio.engines.report import EngineRefusal
 from gaspatchio.frame.graph import GraphExporter
 from gaspatchio.multistate import StateGraph
 from gaspatchio_jax.plan import ExecutionPlan
+from tests.agreement_band import assert_agrees
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -213,7 +214,7 @@ def test_a_linear_curve_keeps_reading_lowered_and_runs(label: str) -> None:
     answered = (
         engine_named("jax").run(document, BOOK, FrameSink()).columns.sort("policy_id")
     )["z"].to_list()
-    assert answered == polars
+    assert_agrees(answered, polars, f"{label}: z against Polars")
 
 
 @pytest.mark.parametrize(
@@ -242,7 +243,7 @@ def test_a_discount_the_run_answers_is_not_refused(written: str) -> None:
     answered = (
         engine_named("jax").run(document, BOOK, FrameSink()).columns.sort("policy_id")
     )["z"].to_list()
-    assert answered == polars
+    assert_agrees(answered, polars, f"{written}: z against Polars")
 
 
 def _claim_book_valuation(
@@ -340,7 +341,7 @@ def test_a_curve_a_fold_never_reads_keeps_answering(
     answered = (
         engine_named("jax").run(document, BOOK, FrameSink()).columns.sort("policy_id")
     )["z"].to_list()
-    assert answered == polars
+    assert_agrees(answered, polars, "a claims book: z against Polars")
 
 
 def _claim_exit(curve: Curve, site: str) -> Callable[[Any], Any]:

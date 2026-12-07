@@ -37,6 +37,7 @@ import polars as pl
 import pytest
 
 from gaspatchio_jax.vectors import Invocation, normalise
+from tests.agreement_band import JAX_BAND, banded
 
 # The project root -- ``engines/jax`` -- found from this file rather than from
 # the working directory, so the suite says the same thing wherever it is run
@@ -167,6 +168,12 @@ def stamp() -> dict[str, str]:
         "extension": str(extension),
         "extension_sha256": (
             f"sha256:{hashlib.sha256(extension.read_bytes()).hexdigest()}"
+        ),
+        # Which CI row this is, and so how values are compared (agreement_band.py).
+        "agreement": (
+            f"current row: finite values within {JAX_BAND} of max(|want|, 1)"
+            if banded()
+            else "locked row: exact"
         ),
     }
     for name, value in read.items():

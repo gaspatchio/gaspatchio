@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from gaspatchio_jax.vectors import run_vectors
+from tests.agreement_band import ratio_holds
 from tests.conftest import PROJECT, vectors_directory
 
 AGREEMENT = PROJECT / "agreement.json"
@@ -33,11 +34,17 @@ def _recorded() -> dict[str, float]:
 
 
 def test_no_identifier_agrees_worse_than_the_ratchet_records(measured) -> None:
+    """Never above the record on the locked row; within the JAX band on the current.
+
+    The recorded ratios are the locked JAX's and stay as they are. A newer JAX
+    may round a last place differently, so the current row reads each ratio
+    against its record within ``tests.agreement_band.JAX_BAND`` instead.
+    """
     recorded = _recorded()
     worsened = {
         identifier: (recorded.get(identifier), ratio)
         for identifier, ratio in measured.items()
-        if ratio > recorded.get(identifier, 0.0)
+        if not ratio_holds(ratio, recorded.get(identifier, 0.0))
     }
     assert not worsened, worsened
 

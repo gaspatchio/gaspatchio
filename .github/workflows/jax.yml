@@ -189,5 +189,9 @@ jobs:
         run: |
           .venv/bin/mypy src
           .venv/bin/pyright src
+      # The row tells the suite how to compare: the locked row exactly, the
+      # current row within 1e-12 of scale on finite values (tests/agreement_band.py).
       - name: Run the engine suite and agreement checks
+        env:
+          JAX_ROW: ${{ matrix.jax }}
         run: .venv/bin/python -m pytest -q
