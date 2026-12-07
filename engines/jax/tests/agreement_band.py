@@ -15,6 +15,15 @@ JAX release. A newer XLA may round a last place differently, so the ruling is:
   NaN and null positions, infinities, the sign of a zero, shapes, dtypes,
   types, field sets and lengths.
 
+The scale is per value and floors at one, so below one the band is absolute:
+a value under 1 may move by up to ``JAX_BAND`` itself. A sign flip, or a
+nonzero against a zero, smaller than ``JAX_BAND`` passes, and a rate of 1e-4
+may move by 1e-8 of itself. Above one it is relative.
+
+A test whose point is an exact boundary -- a floor, a cap, a comparison --
+passes ``band=False`` and is held to the bit on both rows: the band would hide
+a value that landed on the wrong side.
+
 The row is told, never guessed: CI exports ``JAX_ROW`` (``locked`` or
 ``current``) to the suite. Unset, the suite is exact -- locked is the default,
 so a laptop run is held to the bit unless it asks otherwise.
@@ -138,10 +147,15 @@ def _float(got: float, want: float, *, at: str) -> str | None:
 
 def _values(got: Any, want: Any, *, at: str) -> str | None:  # noqa: ANN401
     """Walk Python values: structure exact, finite floats within the band."""
+    numbers = all(
+        isinstance(one, int | float) and not isinstance(one, bool)
+        for one in (got, want)
+    )
+    if numbers and (isinstance(got, float) or isinstance(want, float)):
+        # As the exact walk's ``==`` does, a whole number stands for its float.
+        return _float(float(got), float(want), at=at)
     if type(got) is not type(want):
         return f"{at}: {type(got).__name__} is not {type(want).__name__}"
-    if isinstance(want, float):
-        return _float(got, want, at=at)
     if isinstance(want, dict):
         if set(got) != set(want):
             return f"{at}: fields {sorted(got)} are not {sorted(want)}"
@@ -213,7 +227,8 @@ def ratio_holds(measured: float, recorded: float, *, band: bool | None = None) -
     """
     band = banded() if band is None else band
     if not band:
-        return not measured > recorded
+        # A NaN ratio holds to nothing: ``not nan > r`` alone would pass it.
+        return math.isfinite(measured) and not measured > recorded
     return math.isfinite(measured) and (
         measured <= recorded or _within(measured, recorded)
     )

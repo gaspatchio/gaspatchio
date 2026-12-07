@@ -137,7 +137,7 @@ def test_the_current_row_keeps_everything_but_finite_values_exact(
         ([float("nan")], [1.0]),  # a NaN where a value stood
         ([1.0], [float("nan")]),  # a value where a NaN stood
         ([[1.0, 2.0]], [[1.0]]),  # a period count
-        ([1], [1.0]),  # a type
+        (["1"], [1.0]),  # a type
         ([-0.0], [0.0]),  # the sign of a zero
         ({"a": 1.0}, {"a": 1.0, "b": 2.0}),  # a field set
     ],
@@ -173,3 +173,16 @@ def test_the_ratchet_takes_the_band_on_the_current_row() -> None:
     assert ratio_holds(1e-13, 2.8e-17, band=True)
     assert not ratio_holds(2e-12, 0.0, band=True)
     assert not ratio_holds(float("nan"), 0.0, band=True)
+
+
+def test_a_nan_ratio_never_holds_on_either_row() -> None:
+    assert not ratio_holds(float("nan"), 1e-16, band=False)
+    assert not ratio_holds(float("nan"), 1e-16, band=True)
+
+
+def test_a_whole_number_stands_for_its_float_on_either_row() -> None:
+    assert disagreement(1, 1.0, band=False) is None
+    assert disagreement(1, 1.0, band=True) is None
+    assert disagreement([1, 2], [1.0, 2.0], band=True) is None
+    flag = True
+    assert disagreement(flag, 1.0, band=True) is not None
