@@ -1885,6 +1885,14 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
                 refuse_bare_string_operand(
                     operand, parameter=name, value_hint="a number"
                 )
+        for name, operand in (
+            ("multiplier", multiplier),
+            ("addend", addend),
+            ("divisor", divisor),
+            ("floor", floor),
+            ("cap", cap),
+        ):
+            _refuse_a_flag_as_an_amount(name, operand)
         steps = _ordered_steps(order, multiplier, addend, divisor)
         # The direction is the calculation, so it is never inferred: a 1, a
         # "yes" or a NumPy flag is refused rather than read as one.
@@ -1939,6 +1947,23 @@ _OPERAND_OF: dict[str, str] = {
     "add": "addend",
     "divide": "divisor",
 }
+
+
+def _refuse_a_flag_as_an_amount(name: str, value: object) -> None:
+    """Refuse True or False written where the recurrence needs an amount.
+
+    A Python ``bool`` is an ``int``, so ``divisor=False`` would be read as a
+    divisor of nought and ``floor=True`` as a floor of one. A flag column is
+    refused when the formula is assigned; a flag written as a literal is
+    refused here, where it was written.
+    """
+    if isinstance(value, bool):
+        msg = (
+            f"accumulate({name}={value!r}): a Boolean is a selection, not an "
+            f"amount, and the {name} is an amount. Write the number it stands "
+            "for -- 1.0 or 0.0 -- or leave the operand out."
+        )
+        raise TypeError(msg)
 
 
 def _ordered_steps(

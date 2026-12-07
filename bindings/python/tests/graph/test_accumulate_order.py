@@ -257,3 +257,36 @@ def test_a_whole_number_divisor_column_past_2_53_is_refused_when_the_plan_runs(
     )
     with pytest.raises(Exception, match=r"outside \[-2\*\*53, 2\*\*53\]"):
         af.collect()
+
+
+@pytest.mark.parametrize("operand", ["multiplier", "addend", "divisor", "floor", "cap"])
+@pytest.mark.parametrize("flag", [True, False])
+def test_a_flag_written_as_an_operand_is_refused_not_read_as_a_number(
+    operand: str, *, flag: bool
+) -> None:
+    """``divisor=False`` was read as a divisor of nought; every operand refuses it."""
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]]})
+    call: dict[str, object] = {
+        "initial": 1.0,
+        "multiplier": af.m,
+        "addend": af.a,
+        "divisor": af.d,
+        "order": ("multiply", "add", "divide"),
+    }
+    call[operand] = flag
+    with pytest.raises(TypeError, match=rf"accumulate\({operand}={flag}\): a Boolean"):
+        af.a.projection.accumulate(**call)  # type: ignore[arg-type]
+
+
+def test_an_order_with_no_bound_records_its_steps_alone() -> None:
+    """The grammar takes arithmetic with no bound: ``add divide multiply``."""
+    af = ActuarialFrame({"m": [[1.1]], "a": [[1.0]], "d": [[1.04]]})
+    af.s = af.a.projection.accumulate(
+        initial=1.0,
+        addend=af.a,
+        divisor=af.d,
+        multiplier=af.m,
+        order=("add", "divide", "multiply"),
+    )
+    tree = fold(af).op_trees["s@1"]
+    assert dict(tree.attrs)["steps"] == "add divide multiply"

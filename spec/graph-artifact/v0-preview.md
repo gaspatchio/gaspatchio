@@ -5115,8 +5115,9 @@ to turn and is outside this entry; a consumer may refuse it.
 `projection.accumulate_steps(initial, o_1, ..., o_n)` is the recurrence of 11.1.20 with its
 period written as a sequence of named steps. The attribute `steps` names them, one word per
 operand after `initial`, in the order they apply. The grammar: one or more of `multiply`,
-`add` and `divide`, each at most once and in any order, followed by `floor`, `cap`, or
-`floor cap`. Every other list of steps is outside this entry.
+`add` and `divide`, each at most once and in any order, then optionally `floor`, `cap`, or
+`floor cap`, so `add divide multiply` with no bound is in it. Every other list of steps is
+outside this entry.
 Each operand is a finite Float64 literal, a scalar column (one value per policy, repeated
 along that policy's periods by 11.1.18) or a list of the policy's period count; at least one
 is a list and supplies the count.
