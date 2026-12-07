@@ -34,3 +34,20 @@ export function indexRow(file) {
     `<span>${(file.bytes / 1_000_000).toFixed(2)} MB</span></li>`
   );
 }
+
+/**
+ * The artifact a request path names, or `undefined`.
+ *
+ * The path is decoded first, so a link from `artifactHref` finds its name. A
+ * name is looked up as it stands before a trailing `.html` is read as the
+ * page suffix someone typed: an artifact whose own name ends in `.html` is
+ * still opened by its link. A malformed escape throws, for the caller to
+ * answer.
+ */
+export function artifactAt(path, files) {
+  const decoded = decodeURIComponent(path.slice(1));
+  return (
+    files.find((one) => one.name === decoded) ??
+    files.find((one) => one.name === decoded.replace(/\.html$/, ""))
+  );
+}

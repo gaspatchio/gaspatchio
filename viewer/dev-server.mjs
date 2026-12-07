@@ -53,7 +53,7 @@ import { basename, extname, join } from "node:path";
 
 import { context } from "esbuild";
 
-import { indexRow } from "./dev-index.mjs";
+import { artifactAt, indexRow } from "./dev-index.mjs";
 
 const assets = "python/gaspatchio_viewer/assets";
 
@@ -340,23 +340,22 @@ createServer((request, response) => {
     return;
   }
 
-  let name;
+  let file;
   try {
-    name = decodeURIComponent(path.slice(1)).replace(/\.html$/, "");
+    file = artifactAt(path, artifacts());
   } catch {
     // A hand-typed path with a malformed escape names no artifact.
     response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
     response.end(`not a path this server reads: ${path}\n`);
     return;
   }
-  const file = artifacts().find((one) => one.name === name);
   if (file === undefined) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    response.end(`no artifact called ${name} in ${artifactsDir}\n`);
+    response.end(`no artifact at ${path} in ${artifactsDir}\n`);
     return;
   }
 
-  const page = render(readFileSync(file.path, "utf8"), name, state);
+  const page = render(readFileSync(file.path, "utf8"), file.name, state);
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   // The one line that is not in the shipped page, appended after the document
   // rather than inside it, so a diff against a rendered page is one hunk.
