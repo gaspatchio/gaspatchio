@@ -10,8 +10,11 @@
   `pl.col("term_months")` ran. It now reads as the column's name, each policy
   running to its own horizon, and `af.term_years * 12` reads as the
   expression it builds; both meet the null, negative and whole-number
-  refusals the other spellings do. A value `until_value` cannot read at all
-  is refused by name, saying the forms it takes. (#200)
+  refusals the other spellings do. An expression, as with `pl.col(...) * 12`,
+  lays one shared grid run to the longest policy; to keep each policy's own
+  horizon, assign the months to a column (`af.term_months = af.term_years *
+  12`) and pass that column. A value `until_value` cannot read at all is
+  refused by name, saying the forms it takes. (#200)
 - The conformance kit's reference reader keeps the sign of a zero result
   from `floor` and `ceil`. It used Python's `math.floor` and `math.ceil`,
   which answer an integer, so `ceil(-0.5)` read `0` where IEEE, Polars and

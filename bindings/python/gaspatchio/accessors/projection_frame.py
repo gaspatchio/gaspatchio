@@ -648,7 +648,12 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         the unified projection API. A column is written as in any formula --
         ``until_value=af.term_months`` reads as ``"term_months"`` -- and an
         expression through the frame, ``af.term_years * 12``, reads as the
-        ``pl.Expr`` it builds.
+        ``pl.Expr`` it builds. An expression on a ``term_*`` horizon lays one
+        shared grid run to the longest policy: a one-year policy beside a
+        two-year one gets 25 monthly boundaries, not 13. To keep each
+        policy's own horizon, assign the months to a column first
+        (``af.term_months = af.term_years * 12``) and pass
+        ``until_value=af.term_months``.
 
         ``until="maximum_age"`` runs each policy to its own horizon:
         ``until_value`` less its issue age (``issue_age_column``), in whole

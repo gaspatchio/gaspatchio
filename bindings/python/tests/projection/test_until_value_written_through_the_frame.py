@@ -81,3 +81,18 @@ def test_a_kind_set_does_not_read_is_refused_by_name() -> None:
     with pytest.raises(TypeError, match=r"until_value=\[3, 4\], a list") as refused:
         _periods("term_months", lambda _: [3, 4])
     assert "af.term_months" in str(refused.value)
+
+
+def test_assigning_the_months_to_a_column_keeps_each_policy_s_horizon() -> None:
+    # The route the docstring gives: an expression lays one shared grid run to
+    # the longest policy, so name the months as a column to keep each policy's.
+    af = _frame()
+    af.months_from_years = af.term_years * 12
+    out = af.projection.set(
+        valuation_date=_VALUATION,
+        until="term_months",
+        until_value=af.months_from_years,
+        frequency="monthly",
+    )
+    assert [len(m) for m in out.collect()["month"].to_list()] == [13, 25]
+    assert _periods("term_months", lambda af: af.term_years * 12) == [25, 25]
