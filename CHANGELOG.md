@@ -4,6 +4,15 @@
 
 **Fixed**
 
+- The audit export no longer refuses a column with no type name, such as a
+  raw Struct, once the model has dropped it or assigned over it. The refusal
+  says to read a Struct's fields into typed columns and keep the raw Struct
+  off the exported frame, yet a Struct made through `with_columns` was still
+  refused after exactly that, because its type was judged as each line was
+  read, before the export knew which columns reach the frame the model
+  hands back. A column on that frame is still refused by name, with the
+  same way out; a dropped or overwritten one is recorded with its type as
+  `unknown`, as one made by assignment already was. (#232)
 - A `mortality.at` read that states a miss policy now runs under it on the
   Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`
   with `fill_value`, 11.1.10) was read under the registered table's own
