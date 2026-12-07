@@ -498,10 +498,6 @@ dates_expr = sched.per_policy_period_dates_expr()   # pl.Expr → List<Date>
 count_expr = sched.per_policy_period_count_expr()   # pl.Expr → Int64 (per-policy length)
 ```
 
-The boundaries are unadjusted. The grid refuses a business-day `calendar=`
-or a rolling `convention=` rather than accept one it would not apply; for
-rolled dates on one grid shared by every policy, use `from_calendar_grid`.
-
 The grid takes no `n_periods`: each policy's length is its own column, so no
 other policy's horizon is part of the schedule's identity, and a model's
 `graph_fingerprint` stays put when another policy's term changes or the book
