@@ -73,10 +73,22 @@ def test_the_changes_job_tests_what_a_push_tests(name: str) -> None:
 
 @pytest.mark.parametrize(("name", "gate"), sorted(GATES.items()))
 def test_the_gate_always_reports_under_its_required_name(name: str, gate: str) -> None:
-    """The gate has the ruleset's name, runs whatever came before, and is unique."""
+    """The gate has the ruleset's name, runs whatever came before, and is unique.
+
+    Only a pull_request run may carry that name: the ruleset matches a check
+    by name alone, and a push to the pull request's branch runs on the branch
+    head, not the merge, so its result must not answer for the pull request.
+    """
     text = (WORKFLOWS / name).read_text()
-    assert text.count(f"name: {gate}\n") == 1, f"{name}: no single job named {gate!r}"
-    job = text.split(f"name: {gate}\n", 1)[1]
+    spelled = (
+        f"name: ${{{{ github.event_name == 'pull_request' && '{gate}' || "
+        f"'{gate.removesuffix(' (required)')} (not a pull request)' }}}}\n"
+    )
+    assert text.count(f"'{gate}'") == 1, f"{name}: {gate!r} appears more than once"
+    assert text.count(spelled) == 1, (
+        f"{name}: the gate must be named {gate!r} on a pull_request run only"
+    )
+    job = text.split(spelled, 1)[1]
     assert re.match(r"\s*needs: \[changes, [a-z-]+\]\n\s*if: always\(\)\n", job), (
         f"{name}: {gate!r} must need the paths job and the tests, and run always()"
     )

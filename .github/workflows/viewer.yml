@@ -339,8 +339,11 @@ jobs:
   # green when the viewer's tests passed, or when the pull request touched
   # nothing they test; red otherwise, including when the paths job itself
   # failed, since a skip nobody can account for is not a pass.
+  #
+  # Only a pull_request run carries the required name, as in jax.yml: the
+  # ruleset matches a check by name alone, so no other run may answer to it.
   required:
-    name: Viewer (required)
+    name: ${{ github.event_name == 'pull_request' && 'Viewer (required)' || 'Viewer (not a pull request)' }}
     needs: [changes, viewer-tests]
     if: always()
     runs-on: ubuntu-latest

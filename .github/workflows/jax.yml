@@ -238,8 +238,13 @@ jobs:
   # job off the run. Green when it passed, or when the pull request touched
   # nothing the engine tests; red otherwise, including when the paths job
   # failed, since a skip nobody can account for is not a pass.
+  #
+  # Only a pull_request run carries the required name. A push to a pull
+  # request's own branch also runs this workflow, on the branch head rather
+  # than the merge, and the ruleset matches a check by name alone: under one
+  # name, a push run's result could stand in for the pull request's.
   required:
-    name: JAX locked (required)
+    name: ${{ github.event_name == 'pull_request' && 'JAX locked (required)' || 'JAX locked (not a pull request)' }}
     needs: [changes, jax-engine-tests]
     if: always()
     runs-on: ubuntu-latest
@@ -251,7 +256,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN: ${{ github.run_id }}
-          ATTEMPT: ${{ github.run_attempt }}
           PATHS: ${{ needs.changes.result }}
           CHANGED: ${{ needs.changes.outputs.run }}
           TESTS: ${{ needs.jax-engine-tests.result }}
@@ -260,8 +264,11 @@ jobs:
           if [ "$PATHS" = success ] && [ "$CHANGED" = false ] && [ "$TESTS" = skipped ]; then
             exit 0
           fi
-          locked=$(gh api "repos/${REPO}/actions/runs/${RUN}/attempts/${ATTEMPT}/jobs?per_page=100" \
-            --jq '[.jobs[] | select(.name == "JAX Engine Tests (locked)") | .conclusion] | if length == 1 then .[0] else "missing" end')
+          # Every attempt's jobs, latest attempt last: after "re-run failed
+          # jobs" the locked row that passed on an earlier attempt still counts,
+          # and a locked row re-run on this attempt is the one read.
+          locked=$(gh api "repos/${REPO}/actions/runs/${RUN}/jobs?filter=all&per_page=100" \
+            --jq '[.jobs[] | select(.name == "JAX Engine Tests (locked)")] | sort_by(.run_attempt) | if length == 0 then "missing" else last.conclusion end')
           echo "JAX Engine Tests (locked): ${locked}"
           if [ "$locked" = success ]; then exit 0; fi
           echo "::error::JAX Engine Tests (locked) did not pass (${locked}) on a pull request that needs it."
