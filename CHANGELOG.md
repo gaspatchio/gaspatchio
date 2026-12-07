@@ -84,6 +84,11 @@
 
 **Documentation**
 
+- The install sections of `README.md` and `bindings/python/README.md` say
+  to compile bytecode when installing with `uv` into an environment nothing
+  writes to afterwards (`UV_COMPILE_BYTECODE=1 uv sync`, or
+  `uv pip install --compile-bytecode`). Without it every `gspio` command
+  there compiles gaspatchio again and starts about a second slower. (#222)
 - The specification (section 17), `g.intensity()`'s docstring and the
   disability-income tutorial now state the rule a `StateGraph` force follows:
   each force is held constant through the period, a life makes at most one
