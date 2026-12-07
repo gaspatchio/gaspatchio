@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING, Annotated, Any, Final, Literal, NoReturn, cast
 
 import polars as pl
 import typer
-from dotenv import load_dotenv
 from loguru import logger
 from rich.markup import escape
 from rich.padding import Padding
@@ -282,9 +281,6 @@ class ConformanceProfile(StrEnum):
 # what one over 83 does. What it protects is whoever opens the file: a page
 # that will not open is not made smaller by being on disk.
 MAX_DOCUMENT_BYTES: Final[int] = 25 * 1024 * 1024
-
-# Load .env file if present (before any env var reads)
-load_dotenv()
 
 # What a log message carries while a results manifest is being read. The export
 # the manifest takes reports its progress as every export does, and a command

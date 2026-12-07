@@ -71,7 +71,6 @@ dependencies = [
     "docstring-parser>=0.16",
     "fastexcel>=0.14.0",
     "httpx>=0.28.0",
-    "python-dotenv>=1.1.0",
     "vl-convert-python>=1.9.0.post1",
     "altair>=6.1.0",
     "ddsketch>=3.0.1",
