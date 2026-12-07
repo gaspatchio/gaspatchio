@@ -4,6 +4,14 @@
 
 **Fixed**
 
+- `projection.set()` reads a horizon written through the frame. A column
+  passed as `until_value=af.term_months` failed in Polars' words
+  (`cannot cast 'Object' type`) while `"term_months"` and
+  `pl.col("term_months")` ran. It now reads as the column's name, each policy
+  running to its own horizon, and `af.term_years * 12` reads as the
+  expression it builds; both meet the null, negative and whole-number
+  refusals the other spellings do. A value `until_value` cannot read at all
+  is refused by name, saying the forms it takes. (#200)
 - The conformance kit's reference reader keeps the sign of a zero result
   from `floor` and `ceil`. It used Python's `math.floor` and `math.ceil`,
   which answer an integer, so `ceil(-0.5)` read `0` where IEEE, Polars and

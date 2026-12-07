@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import decimal
+import numbers
 import weakref
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -19,6 +20,8 @@ import polars as pl
 from gaspatchio._authoring import emit
 from gaspatchio._semantic.ir import Call
 from gaspatchio.accessors.base import BaseFrameAccessor
+from gaspatchio.column.column_proxy import ColumnProxy
+from gaspatchio.column.expression_proxy import ExpressionProxy
 from gaspatchio.column.proxy_aware_expr import ProxyAwareExpr
 from gaspatchio.frame._across_rows import refuse_a_grid_sized_from_the_rows
 from gaspatchio.frame.calculations import CalculationRecord, with_columns_operation
@@ -363,6 +366,39 @@ def _normalise_frequency(freq: str) -> str:
     raise ValueError(msg)
 
 
+def _horizon_as_written(until_value: Any) -> Any:  # noqa: ANN401 -- mirrors set()'s own parameter
+    """Return ``until_value`` as set() reads it, written through the frame.
+
+    A column is written through the frame everywhere else, so it is read here
+    the way its other spellings are: ``af.term_months`` names a column, as
+    ``"term_months"`` does, and each policy runs to its own horizon;
+    ``af.term_years * 12`` is an expression, as ``pl.col("term_years") * 12``
+    is. Both meet the same whole-number, null and negative refusals. Anything
+    set() cannot read as a horizon is refused by name, saying the forms it
+    takes, rather than failing later in Polars' words (GitHub #200).
+
+    Raises:
+        TypeError: ``until_value`` is of a kind set() does not read.
+
+    """
+    if isinstance(until_value, ColumnProxy):
+        return until_value.name
+    if isinstance(until_value, ExpressionProxy):
+        return until_value._to_expr()  # noqa: SLF001 -- the proxy's own expression
+    if until_value is None or isinstance(
+        until_value, (numbers.Real, decimal.Decimal, dt.date, str, pl.Expr)
+    ):
+        return until_value
+    msg = (
+        f"projection.set() was given until_value={until_value!r}, a "
+        f"{type(until_value).__name__}, which it does not read as a horizon. "
+        "It takes a whole number, a date (for until='fixed_date'), a column "
+        "name, or a column or expression written through the frame "
+        "(af.term_months, af.term_years * 12, or pl.col('term_months'))."
+    )
+    raise TypeError(msg)
+
+
 def _months_to_periods(months: int, sched_freq: str) -> int:
     """Convert a month count into the number of Schedule periods."""
     if sched_freq in _MONTHS_PER_PERIOD:
@@ -561,7 +597,13 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             "fixed_date",
         ]
         | None = None,
-        until_value: int | dt.date | str | pl.Expr | None = None,
+        until_value: int
+        | dt.date
+        | str
+        | pl.Expr
+        | ColumnProxy
+        | ExpressionProxy
+        | None = None,
         issue_age_column: str = "issue_age",
         # Kwargs path — synthetic
         start_date: dt.date | None = None,
@@ -603,7 +645,10 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         far as its own horizon — producing variable-length (jagged) list
         columns instead of one uniform grid sized to the longest-lived policy.
         This recovers the compute/memory of per-policy timelines while keeping
-        the unified projection API.
+        the unified projection API. A column is written as in any formula --
+        ``until_value=af.term_months`` reads as ``"term_months"`` -- and an
+        expression through the frame, ``af.term_years * 12``, reads as the
+        ``pl.Expr`` it builds.
 
         ``until="maximum_age"`` runs each policy to its own horizon:
         ``until_value`` less its issue age (``issue_age_column``), in whole
@@ -702,6 +747,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         self._frame._refuse_a_door_past_a_break("projection.set")  # noqa: SLF001
         if until == "next_anniversary":
             raise ValueError(_NEXT_ANNIVERSARY_REMOVED)
+        until_value = _horizon_as_written(until_value)
         n_periods = _whole_count("n_periods", n_periods)
         steps_per_year = _whole_count("steps_per_year", steps_per_year)
         if step_years is not None or steps_per_year is not None:
