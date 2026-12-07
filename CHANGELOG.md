@@ -94,6 +94,21 @@
   period, and a frame with no rows still lays no periods. A model whose book
   carries such policies now stops at `projection.set()`: fill each policy's
   term, or filter out the policies that carry none first. (#189)
+- `Schedule.from_per_policy_grid()` refuses a business-day calendar or a
+  rolling convention. It lays each policy's boundaries unadjusted, and in
+  1.0.0 it accepted `calendar=` and `convention=` and dropped both: monthly
+  from Saturday 31 May 2025 on `UnitedKingdom()` under `FOLLOWING` it gave
+  05-31, 06-30, 07-31, 08-31, where a calendar grid rolls the first and last
+  to 06-02 and 09-01, so year fractions and dated cash flows fell on dates
+  the schedule said it would not use. The refusal names what was given:
+  "Schedule.from_per_policy_grid() was given calendar=UnitedKingdom(), and a
+  per-policy grid does not apply business days: ...". No calendar,
+  `NullCalendar()` and `UNADJUSTED` are still accepted, since they are what
+  the grid does. A model that passed a calendar to a per-policy grid now
+  stops at the constructor: drop the calendar and convention, whose dates it
+  already had, or use `Schedule.from_calendar_grid()` for rolled dates on one
+  shared grid. Applying a calendar to each policy's own boundaries is later
+  work. (#206)
 - CI: the JAX engine job's **current** row, which tests on the newest JAX
   release, now compares a finite value within 1e-12 of `max(|want|, 1)`
   rather than to the bit, and lets an agreement ratio stand above its record
