@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796641334780,
+  "lastUpdate": 1796644617990,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -14801,6 +14801,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.92,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dc3c3fb91fe1ac1646c750925a7969a7faccec40",
+          "message": "fix(viewer): open every artifact from the dev server's index (#225)\n\n* fix(viewer): open every artifact from the dev server's index\n\nThe dev server's index wrote each artifact's file name into its link's\nhref as it stood. The text was escaped, the href was not, so a name with\n? or # or % reached the server as a different path, and a name with a\ndouble quote ended the attribute and broke the page. The row now builds\nits href from encodeURIComponent; the server already decodes the path\nbefore it looks the name up. The row moves into dev-index.mjs, beside\nthe server, so it can be tested without starting it, and its escaping\nalso covers the double quote.\n\nshots.mjs reads the pages back off the index: it now keeps each href\nencoded for the URL and decodes it for --only and the PNG's file name.\n\nRefs #224.\n\n* fix(viewer): keep shots inside --out, and answer a malformed path with 400\n\nshots.mjs now decodes each link for the picture's file name, so a link\nthat decoded to a path with a separator could name a file outside --out:\nit takes the last segment only. And a hand-typed path with a malformed\npercent escape made the dev server's request handler throw; it is now\nanswered 400, and the server goes on serving.\n\n* fix(viewer): open an artifact whose own name ends in .html\n\nThe server read a trailing .html off every request path as the page\nsuffix, so an artifact named audit#2026.html was looked up as audit#2026:\nits link 404ed, or opened that other artifact. The lookup now tries the\ndecoded name as it stands first, and reads .html as a suffix only when no\nartifact carries it. It moves into dev-index.mjs as artifactAt, which the\nserver calls and the test exercises, so the two cannot drift: x, x.html\nand x.html.html served together each open by their own link.",
+          "timestamp": "2026-12-08T00:51:03+13:00",
+          "tree_id": "979c2a6f6f2affa168281120de1ec082c8a8088a",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/dc3c3fb91fe1ac1646c750925a7969a7faccec40"
+        },
+        "date": 1796644616817,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.478,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.266,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.135,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 59.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 242.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.864,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 9.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 201.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.4,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.288,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 3472.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 285.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.472,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 679.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 268.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 5.11,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.781,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 5614.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 676.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.873,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3480.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 886.4,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.61,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 16.666,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 6000.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4259.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 19.053,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5248.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8573.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.14,
             "unit": "x"
           }
         ]
