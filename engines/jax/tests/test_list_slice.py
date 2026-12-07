@@ -135,3 +135,17 @@ def test_a_window_at_the_64_bit_edges_is_polars_own_answer(
 
     assert build().collect()["kept"].to_list() == expected
     assert build().collect(engine="jax")["kept"].to_list() == expected
+
+
+def test_a_filter_on_a_window_keeps_the_same_rows_on_both_engines() -> None:
+    """The recorded condition is replayed against the book's own columns."""
+    book = pl.DataFrame({"policy_id": [1, 2, 3], "x": [[1.0, 2.0], [0.0, 0.0], [3.0]]})
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af = af.filter(af.x.list.head(2).list.sum() > 0)
+        af.total = af.x.list.sum()
+        return af
+
+    assert build().collect()["policy_id"].to_list() == [1, 3]
+    assert build().collect(engine="jax")["policy_id"].to_list() == [1, 3]

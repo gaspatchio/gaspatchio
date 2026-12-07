@@ -270,3 +270,29 @@ def test_a_window_totals_and_reads_as_any_list_does() -> None:
     result = af.collect()
     assert result["run_off"].to_list() == [40.0, 6.0]
     assert result["first_year"].to_list() == [30.0, 11.0]
+
+
+@pytest.mark.parametrize(
+    ("line", "form"),
+    [
+        (lambda af: af.x.list.head(), r"list\.head\(n: object\)"),
+        (lambda af: af.x.list.head(1, 2), r"list\.head\(n: object\)"),
+        (lambda af: af.x.list.tail(), r"list\.tail\(n: int\)"),
+        (lambda af: af.x.list.tail(1, 2), r"list\.tail\(n: int\)"),
+        (lambda af: af.x.list.slice(), r"list\.slice\(offset: object"),
+    ],
+    ids=["head-none", "head-two", "tail-none", "tail-two", "slice-none"],
+)
+def test_a_window_called_with_the_wrong_arguments_names_its_form(
+    line: Callable[[ActuarialFrame], object], form: str
+) -> None:
+    """head and tail record as list.slice, and each still names its own form."""
+    af = ActuarialFrame({"x": [[1.0, 2.0]]})
+    with pytest.raises(TypeError, match=form):
+        line(af)
+
+
+def test_a_filter_on_a_window_keeps_the_rows_it_names() -> None:
+    af = ActuarialFrame({"policy_id": [1, 2, 3], "x": [[1.0, 2.0], [0.0, 0.0], [3.0]]})
+    af = af.filter(af.x.list.head(2).list.sum() > 0)
+    assert af.collect()["policy_id"].to_list() == [1, 3]

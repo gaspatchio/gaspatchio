@@ -480,7 +480,7 @@ def _unsupported_method_form(
         operation = next(
             item
             for item in PROXY_NAMESPACE_OPERATIONS[namespace]
-            if item.identifier.rsplit(".", 1)[-1] == method
+            if item.method == method
         )
         accepted = operation.surface_signature()
     else:
