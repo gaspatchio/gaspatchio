@@ -114,6 +114,10 @@ import polars as pl
 
 from gaspatchio._canonical import short_fingerprint
 from gaspatchio._identity import SHA256_PREFIX, content_sha_of, source_sha_of
+from gaspatchio._semantic.attributes import (
+    undefined_attribute_message,
+    undefined_attributes,
+)
 from gaspatchio._semantic.ir import Call
 from gaspatchio._semantic.vocabulary import VOCABULARY
 from gaspatchio.schemas import SCHEMA_IDENTIFIERS, load_schema
@@ -1097,6 +1101,7 @@ def _schema_findings(document: dict[str, Any], identifier: str) -> list[Finding]
             for path, said in refused
         ),
         *_stray_tree_key_findings(whole, schema),
+        *_undefined_attribute_findings(whole),
     ]
 
 
@@ -1324,6 +1329,77 @@ def _stray_keys_in(
                 )
         waiting.extend(reversed(below))
     return findings
+
+
+def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
+    """Return one finding for each attribute a core call does not define.
+
+    A call's ``attrs`` are its configuration, and a key its operation does not
+    define is configuration a reader would run the formula without (section
+    11): a file a later version wrote, read here, loses part of a formula and
+    says nothing. So it is refused by name, the operation, the key and its
+    value, in every formula the document carries. An extension domain's call is
+    its registry's to define and is not judged here.
+    """
+    # Every formula the document carries: a node's ``expr``, a state graph's
+    # members, and a rollforward body, whose increments and contract boundary
+    # hold operand trees of their own. Not the whole document: an optional
+    # facet a reader does not know is ignored (section 6), whatever it holds.
+    findings: list[Finding] = []
+    waiting: list[tuple[Any, list[str | int]]] = list(
+        reversed([(tree, path) for path, tree in _formula_roots(document)])
+    )
+    while waiting:
+        node, at = waiting.pop()
+        if isinstance(node, list):
+            waiting.extend(
+                (member, [*at, position]) for position, member in enumerate(node)
+            )
+            continue
+        if not isinstance(node, dict):
+            continue
+        named, attrs = node.get("name"), node.get("attrs")
+        if node.get("op") == "call" and isinstance(named, str):
+            given = attrs.items() if isinstance(attrs, dict) else ()
+            findings.extend(
+                Finding(
+                    section="semantic",
+                    severity="error",
+                    where=_pointer([*at, "attrs", key]),
+                    message=undefined_attribute_message(named, [(key, value)]),
+                )
+                for key, value in undefined_attributes(named, given)
+            )
+        waiting.extend(
+            (value, [*at, key])
+            for key, value in reversed(node.items())
+            if key not in {"attrs", "facets"} and isinstance(value, (dict, list))
+        )
+    return findings
+
+
+def _formula_roots(
+    document: Mapping[str, Any],
+) -> list[tuple[list[str | int], Any]]:
+    """Return every place the schema puts an operation tree, with where it sits.
+
+    The schema references its ``expr`` definition from four holders: a node
+    (its ``expr``), a state graph (``_tree_roots`` reads both of those), a
+    rollforward body, and a selection step. A test holds this list to the
+    schema, so a fifth holder fails it rather than escaping the check.
+    """
+    roots: list[tuple[list[str | int], Any]] = list(_tree_roots(document))
+    steps = document.get("selection")
+    for index, step in enumerate(steps if isinstance(steps, list) else ()):
+        tree = step.get("expr") if isinstance(step, dict) else None
+        if isinstance(tree, dict):
+            roots.append((["selection", index, "expr"], tree))
+    nodes = document.get("nodes")
+    for index, node in enumerate(nodes if isinstance(nodes, list) else ()):
+        body = node.get("rollforward") if isinstance(node, dict) else None
+        if isinstance(body, dict):
+            roots.append((["nodes", index, "rollforward"], body))
+    return roots
 
 
 def _stray_tree_key(named: str, stray: str, declared: frozenset[str]) -> str:

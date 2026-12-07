@@ -4,6 +4,38 @@
 
 **Fixed**
 
+- A `mortality.at` read that states a miss policy now runs under it on the
+  Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`
+  with `fill_value`, 11.1.10) was read under the registered table's own
+  policy instead, so a file stating `fill` raised on a missing key where it
+  asked for the fill, while the JAX engine answered the fill. A `fill`
+  without a number is refused by name. A node that states no policy still
+  runs under the table's own, as before; gaspatchio does not yet write the
+  policy on the reads it records. (#199)
+- `projection.set()` reads a horizon written through the frame. A column
+  passed as `until_value=af.term_months` failed in Polars' words
+  (`cannot cast 'Object' type`) while `"term_months"` and
+  `pl.col("term_months")` ran. It now reads as the column's name, each policy
+  running to its own horizon, and `af.term_years * 12` reads as the
+  expression it builds; both meet the null, negative and whole-number
+  refusals the other spellings do. An expression, as with `pl.col(...) * 12`,
+  lays one shared grid run to the longest policy; to keep each policy's own
+  horizon, assign the months to a column (`af.term_months = af.term_years *
+  12`) and pass that column. A value `until_value` cannot read at all is
+  refused by name, saying the forms it takes. (#200)
+- `gspio grade` no longer writes the calculation-graph export's two INFO
+  lines ("Building calculation graph", "Graph built") to stderr. The grade
+  exports the model's graph to take its identities, and that export did not
+  carry the log context the command line uses to keep an export's progress
+  off the terminal while reading a run's results, as `gspio run -o` does.
+  Stderr only: answers, findings and exit statuses are unchanged. (#220)
+- The conformance kit's reference reader keeps the sign of a zero result
+  from `floor` and `ceil`. It used Python's `math.floor` and `math.ceil`,
+  which answer an integer, so `ceil(-0.5)` read `0` where IEEE, Polars and
+  the JAX engine give `-0.0`, and `1 / ceil(-0.5)` read `+inf` where they
+  give `-inf`. No engine number changes; a check of an engine against the
+  reader no longer reports a difference there. `reader.pyz` is rebuilt.
+  (#218)
 - `projection.set()` refuses a horizon too large to count, as the refusal of
   a missing term (#189) already said it did. A term in years was turned into
   months in a 64-bit integer that wrapped, so the policy projected silently
@@ -84,6 +116,11 @@
 
 **Documentation**
 
+- The install sections of `README.md` and `bindings/python/README.md` say
+  to compile bytecode when installing with `uv` into an environment nothing
+  writes to afterwards (`UV_COMPILE_BYTECODE=1 uv sync`, or
+  `uv pip install --compile-bytecode`). Without it every `gspio` command
+  there compiles gaspatchio again and starts about a second slower. (#222)
 - The specification (section 17), `g.intensity()`'s docstring and the
   disability-income tutorial now state the rule a `StateGraph` force follows:
   each force is held constant through the period, a life makes at most one
@@ -96,6 +133,18 @@
 
 **Changed**
 
+- An audit file's call carrying an attribute key its operation does not
+  define is refused by name -- the operation, the key and its value -- by
+  `validate_artifact`, by the Polars engine and by the JAX engine. A reader
+  that met such a key used to accept the file and ignore the key: on 1.0.0
+  an added `"floor": 1e9` on `projection.accumulate` validated with no
+  finding, and `gspio audit run --engine jax` ran it to an unfloored balance.
+  The key may be configuration a later version added, so an earlier reader
+  now refuses the file instead of computing a different formula. A file
+  1.1.0 writes carries only keys its operations define; a hand-edited or
+  foreign file that carries others is refused where it used to run.
+  Section 11 states the rule; extension operations define their own keys.
+  (#199)
 - `gspio` no longer reads a `.env` file. Importing the command line called
   `load_dotenv()`, which searched upward from where gaspatchio is installed
   for a `.env` and set every variable it named that the environment did not

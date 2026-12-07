@@ -98,6 +98,8 @@ from gaspatchio.engines.format import (
     join_key_sides,
     op_node_from_json,
     payload_tree_from_json,
+    undefined_attribute_message,
+    undefined_attributes,
 )
 from gaspatchio.engines.protocol import (
     VALUE_BEARING,
@@ -2967,6 +2969,18 @@ def _dispatch(call: Call, context: LoweringContext) -> Value:
                 else "run this model on Polars until the identifier lands here"
             ),
             clause=stated[1] if stated is not None else "11.1",
+        )
+    # A key the operation does not define is configuration this engine would
+    # run without (section 11): refused by name, the key and its value.
+    undefined = undefined_attributes(call.name, call.attrs)
+    if undefined:
+        raise DomainRefused(
+            what=undefined_attribute_message(call.name, undefined),
+            move=(
+                "read the file with the gaspatchio version that wrote it, or "
+                "re-export the model with this one"
+            ),
+            clause="11",
         )
     return found[0](call, context)
 

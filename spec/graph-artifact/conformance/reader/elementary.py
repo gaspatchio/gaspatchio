@@ -31,8 +31,17 @@ def _at_the_pole(function, pole: float):
 
 
 def _its_own_if_not_finite(function):
-    """Return a whole-number step that leaves an infinity or a NaN as it is."""
-    return lambda value: value if not math.isfinite(value) else function(value)
+    """Return a whole-number step that leaves an infinity or a NaN as it is.
+
+    The step answers a double, as IEEE's floor and ceil do. ``math.floor`` and
+    ``math.ceil`` answer a Python integer, which has no negative zero, so a
+    nought result takes the operand's sign back: ``ceil(-0.5)`` is -0.0, and
+    ``1 / ceil(-0.5)`` is -inf, as on both engines. A result that is not
+    nought already has the operand's sign, so copying it changes nothing.
+    """
+    return lambda value: (
+        value if not math.isfinite(value) else math.copysign(float(function(value)), value)
+    )
 
 
 UNARY_MATH = {

@@ -1,0 +1,248 @@
+{
+ "source": "the conformance vectors in the published gaspatchio 1.0.0 wheel (gaspatchio/schemas/vectors in gaspatchio-1.0.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl from PyPI, sha256 9f342180a9bc8aad661203cb665f403c5a34cab4e84be06216b15800501d9fea)",
+ "files": 26,
+ "calls": 844,
+ "keys": {
+  "abs": [],
+  "cbrt": [],
+  "ceil": [],
+  "clip": [
+   "bounds"
+  ],
+  "cum_prod": [
+   "reverse"
+  ],
+  "cum_sum": [
+   "reverse"
+  ],
+  "curve.discount_factor": [
+   "curve"
+  ],
+  "curve.spot_rate": [
+   "curve"
+  ],
+  "cut": [
+   "include_breaks",
+   "left_closed"
+  ],
+  "date.date_ranges": [
+   "closed",
+   "interval"
+  ],
+  "date.months_between": [],
+  "date.offset_by": [
+   "duration"
+  ],
+  "date.to_period": [
+   "freq"
+  ],
+  "excel.days": [],
+  "excel.edate": [],
+  "excel.eomonth": [],
+  "excel.from_excel_serial": [
+   "epoch"
+  ],
+  "excel.irr": [
+   "default_guess"
+  ],
+  "excel.pv": [
+   "fv",
+   "typ"
+  ],
+  "excel.round": [
+   "num_digits"
+  ],
+  "excel.yearfrac": [
+   "basis"
+  ],
+  "exp": [],
+  "fill_nan": [],
+  "fill_null": [],
+  "finance.compound": [
+   "periods_per_year",
+   "rate"
+  ],
+  "finance.discount": [],
+  "finance.discount_factor": [
+   "method"
+  ],
+  "finance.present_value": [],
+  "finance.to_monthly": [
+   "method"
+  ],
+  "floor": [],
+  "is_finite": [],
+  "is_in": [
+   "nulls_equal"
+  ],
+  "is_infinite": [],
+  "is_nan": [],
+  "is_not_nan": [],
+  "is_not_null": [],
+  "is_null": [],
+  "join": [
+   "how",
+   "on",
+   "on_missing",
+   "right_fingerprint"
+  ],
+  "list.get": [],
+  "list.reverse": [],
+  "log": [],
+  "log10": [],
+  "log1p": [],
+  "lookup": [
+   "fill_value",
+   "on_missing",
+   "table",
+   "table_fingerprint"
+  ],
+  "max": [],
+  "mean": [],
+  "min": [],
+  "mortality.at": [
+   "age_basis",
+   "dimensions",
+   "mortality",
+   "select_period",
+   "structure",
+   "table",
+   "table_fingerprint"
+  ],
+  "norm_cdf": [],
+  "not_": [],
+  "projection.accumulate": [
+   "reverse"
+  ],
+  "projection.at_period": [
+   "relative_period"
+  ],
+  "projection.broadcast_to_periods": [],
+  "projection.cumulative_survival": [
+   "from_survival",
+   "start_at"
+  ],
+  "projection.next_period": [],
+  "projection.previous_period": [],
+  "projection.prospective_value": [
+   "discount_kind",
+   "timing"
+  ],
+  "projection.remaining_sum": [],
+  "projection.with_period": [
+   "period",
+   "value"
+  ],
+  "projection_frame.anniversary_mask": [
+   "schedule"
+  ],
+  "projection_frame.period_dates": [
+   "schedule"
+  ],
+  "projection_frame.t_years": [
+   "schedule"
+  ],
+  "projection_frame.year_fractions": [
+   "schedule"
+  ],
+  "projection_set": [
+   "frequency",
+   "n_periods",
+   "start",
+   "step_years",
+   "steps_per_year",
+   "until",
+   "until_value",
+   "valuation_date"
+  ],
+  "replace": [],
+  "rollforward.increment": [
+   "fingerprint",
+   "label",
+   "schedule",
+   "shared"
+  ],
+  "rollforward.state": [
+   "fingerprint",
+   "point",
+   "schedule",
+   "shared",
+   "state"
+  ],
+  "rollforward.struct": [
+   "fingerprint",
+   "schedule"
+  ],
+  "round": [
+   "decimals",
+   "mode"
+  ],
+  "round_sig_figs": [
+   "digits"
+  ],
+  "schedule.anniversary_mask": [
+   "schedule"
+  ],
+  "schedule.contract_boundary": [
+   "end_date_column",
+   "schedule"
+  ],
+  "schedule.is_in_force": [
+   "end_date_column",
+   "schedule"
+  ],
+  "schedule.per_policy_period_count": [
+   "schedule"
+  ],
+  "schedule.per_policy_period_dates": [
+   "schedule"
+  ],
+  "schedule.period_dates": [
+   "schedule"
+  ],
+  "schedule.year_fractions": [
+   "schedule"
+  ],
+  "sign": [],
+  "sqrt": [],
+  "state_graph.cashflow": [
+   "bases",
+   "fingerprint",
+   "given",
+   "payment",
+   "schedule"
+  ],
+  "state_graph.held": [
+   "bases",
+   "fingerprint",
+   "given",
+   "payment",
+   "schedule",
+   "state"
+  ],
+  "state_graph.occupancy": [
+   "bases",
+   "fingerprint",
+   "given",
+   "schedule",
+   "state"
+  ],
+  "state_graph.value0": [
+   "bases",
+   "fingerprint",
+   "given",
+   "payment",
+   "schedule"
+  ],
+  "str.to_date": [
+   "exact",
+   "format",
+   "strict"
+  ],
+  "sum": [],
+  "to_float": [],
+  "to_integer": [],
+  "to_list": [],
+  "to_text": []
+ }
+}
