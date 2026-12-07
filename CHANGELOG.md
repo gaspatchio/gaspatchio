@@ -80,6 +80,14 @@
 
 **Changed**
 
+- gaspatchio no longer installs `logfire` or `platformdirs`, and the
+  `recipes` extra (`marimo`) is removed. Nothing in the package imported
+  either library, yet every install carried them and what they depend on,
+  among them OpenTelemetry, `requests` and `urllib3`. A model that imports
+  one of them itself now needs it installed beside gaspatchio. The `jax`
+  extra still installs `platformdirs`, which the JAX engine uses. `altair`,
+  `vl-convert-python`, `fastexcel` and `pyarrow` stay: the shipped skills
+  chart with Altair, and the Excel and Arrow readers use the other two.
 - `projection.set()` refuses a policy whose horizon is null or negative: a
   null or negative `term_years` / `term_months`, a null issue age or target
   age under `until="maximum_age"`, or an issue age past the target age. The
