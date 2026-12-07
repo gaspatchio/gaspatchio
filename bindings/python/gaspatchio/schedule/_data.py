@@ -470,14 +470,16 @@ class ScheduleData:
         if self.start_date is None:
             msg = "from_calendar_grid Schedule has no start_date"
             raise RuntimeError(msg)  # unreachable given _kind invariant
-        start = self.convention.adjust(self.start_date, self.calendar)
-        out: list[date] = [start]
-        d = start
+        # Build the whole unadjusted grid first -- each boundary stepped from
+        # the previous *unadjusted* boundary, with the anchor applied there --
+        # and only then roll each date on its own. Stepping from a rolled
+        # date drifts: under FOLLOWING a month end rolled into the next month
+        # (30 Nov -> 1 Dec) re-anchors to that month's end and skips one
+        # (GitHub #196).
+        unadjusted: list[date] = [self.start_date]
         for _ in range(self._shared_period_count()):
-            d = _step_date(d, self._cadence(), self.anchor)
-            d = self.convention.adjust(d, self.calendar)
-            out.append(d)
-        return out
+            unadjusted.append(_step_date(unadjusted[-1], self._cadence(), self.anchor))
+        return [self.convention.adjust(d, self.calendar) for d in unadjusted]
 
     def year_fractions(self) -> list[float]:
         """Return the per-period year-fraction series under this Schedule's day-count.

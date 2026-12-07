@@ -4,6 +4,23 @@
 
 **Fixed**
 
+- A calendar grid under a business-day convention now builds its unadjusted
+  boundaries first and rolls each one on its own. It stepped each boundary
+  from the previous *rolled* date, so a rolled date dragged every later
+  boundary with it. Under `BusinessDayConvention.FOLLOWING` a month-end grid
+  from 30 April 2025 on the UK calendar gave 30 Apr, 2 Jun, 31 Jul, 1 Sep,
+  31 Oct, 1 Dec, 2 Feb 2026, 31 Mar, 30 Apr in 1.0.0 -- skipping 30 June,
+  30 September and 31 December, and ending four months late -- and now gives
+  30 Apr, 2 Jun, 30 Jun, 31 Jul, 1 Sep, 30 Sep, 31 Oct, 1 Dec, 31 Dec 2025.
+  The same drift moved `month_start`, `exact_date` and `year_end` grids under
+  `FOLLOWING`, `MODIFIED_FOLLOWING` and `PRECEDING`: a monthly `month_start`
+  grid from 1 January 2024 rolled 1 June (a Saturday) to the 3rd and then ran
+  3 Jul, 5 Aug, 5 Sep; it now returns to 1 Jul, 1 Aug, 2 Sep. The period dates
+  move, and so do the year fractions and `t_years` a date-based day count
+  reads from them. `UNADJUSTED` grids, and `month_end` grids under
+  `MODIFIED_FOLLOWING` and `PRECEDING`, are unchanged. A 1.0.0 audit or
+  results file made on an affected grid will not replay to the same dates or
+  values. (#196)
 - `for_each_scenario` no longer raises `OutOfBoundsError: gather indices are
   out of bounds` for a per-period aggregator partitioned with `.over(...)`,
   such as `PeriodSum("cf").over("scenario_id")`, when a batch has no period
