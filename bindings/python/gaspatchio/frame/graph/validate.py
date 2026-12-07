@@ -1332,7 +1332,7 @@ def _stray_keys_in(
 
 
 def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
-    """Return a finding for every attribute a core call does not define.
+    """Return one finding for each attribute a core call does not define.
 
     A call's ``attrs`` are its configuration, and a key its operation does not
     define is configuration a reader would run the formula without (section
@@ -1356,16 +1356,15 @@ def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
             named, attrs = node.get("name"), node.get("attrs")
             if node.get("op") == "call" and isinstance(named, str):
                 given = attrs.items() if isinstance(attrs, dict) else ()
-                undefined = undefined_attributes(named, given)
-                if undefined:
-                    findings.append(
-                        Finding(
-                            section="semantic",
-                            severity="error",
-                            where=_pointer([*at, "attrs", undefined[0][0]]),
-                            message=undefined_attribute_message(named, undefined),
-                        )
+                findings.extend(
+                    Finding(
+                        section="semantic",
+                        severity="error",
+                        where=_pointer([*at, "attrs", key]),
+                        message=undefined_attribute_message(named, [(key, value)]),
                     )
+                    for key, value in undefined_attributes(named, given)
+                )
             waiting.extend(
                 (value, [*at, key])
                 for key, value in reversed(node.items())

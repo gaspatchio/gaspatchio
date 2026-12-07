@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from pathlib import Path
 from typing import Any
 
 import polars as pl
@@ -90,6 +91,22 @@ def test_a_floor_added_to_accumulate_is_a_finding() -> None:
     assert finding.where.endswith("/attrs/floor")
 
 
+def test_each_undefined_key_is_its_own_finding() -> None:
+    artifact: dict[str, Any] = json.loads(
+        GraphExporter(_accumulating_model()).export(profile="executable", seal=False)
+    )
+    (call,) = _calls(artifact["nodes"], "projection.accumulate")
+    call.setdefault("attrs", {}).update({"floor": 1e9, "cap": 2e9})
+
+    wheres = sorted(
+        f.where
+        for f in validate_artifact(artifact).findings
+        if "does not define" in f.message
+    )
+
+    assert [where.rsplit("/", 1)[1] for where in wheres] == ["cap", "floor"]
+
+
 def test_the_file_as_exported_has_no_such_finding() -> None:
     artifact = json.loads(
         GraphExporter(_accumulating_model()).export(profile="executable", seal=False)
@@ -143,3 +160,51 @@ def test_lookup_keeps_its_own_refusal() -> None:
         TypeError, match="lookup does not carry the attribute 'ignored'"
     ):
         lower_polars(call)
+
+
+_SHIPPED_1_0_0 = Path(__file__).with_name("attribute_keys_1_0_0.json")
+_VECTORS = Path(__file__).parents[2] / "gaspatchio" / "schemas" / "vectors"
+
+
+def _keys_by_call(tree: Any) -> dict[str, set[str]]:  # noqa: ANN401 -- a parsed tree
+    found: dict[str, set[str]] = {}
+    waiting = [tree]
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, list):
+            waiting.extend(node)
+        elif isinstance(node, dict):
+            if node.get("op") == "call" and isinstance(node.get("name"), str):
+                attrs = node.get("attrs")
+                found.setdefault(node["name"], set()).update(
+                    attrs if isinstance(attrs, dict) else ()
+                )
+            waiting.extend(node.values())
+    return found
+
+
+def _outside_the_table(keys: dict[str, set[str]]) -> dict[str, set[str]]:
+    return {
+        name: given - ATTRIBUTE_KEYS[name]
+        for name, given in keys.items()
+        if name in ATTRIBUTE_KEYS and given - ATTRIBUTE_KEYS[name]
+    }
+
+
+def test_every_key_gaspatchio_1_0_0_shipped_is_defined() -> None:
+    # A fixed record of the last release: every call's keys across the
+    # conformance vectors 1.0.0 shipped. A file 1.0.0 wrote is read here, so
+    # no key it emitted may be refused.
+    shipped = json.loads(_SHIPPED_1_0_0.read_text())
+    keys = {name: set(given) for name, given in shipped["keys"].items()}
+    assert keys
+    assert _outside_the_table(keys) == {}
+
+
+def test_every_key_the_shipped_kit_carries_is_defined() -> None:
+    keys: dict[str, set[str]] = {}
+    for bundle in sorted(_VECTORS.glob("*.json")):
+        for name, given in _keys_by_call(json.loads(bundle.read_text())).items():
+            keys.setdefault(name, set()).update(given)
+    assert keys
+    assert _outside_the_table(keys) == {}
