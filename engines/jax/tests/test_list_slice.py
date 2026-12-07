@@ -13,12 +13,15 @@ bucket's, and the answer is laid on a new axis of each policy's own count.
 from __future__ import annotations
 
 import random
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def _bits(rows: list[Any]) -> list[Any]:
@@ -118,7 +121,7 @@ _BIG = 2**63 - 1
     ids=["literal", "per-policy", "far-before", "far-after", "least", "head", "tail"],
 )
 def test_a_window_at_the_64_bit_edges_is_polars_own_answer(
-    line: Any, expected: list[list[float]]
+    line: Callable[[ActuarialFrame], object], expected: list[list[float]]
 ) -> None:
     """An end past 2**63 - 1 is cut to the list, never wrapped to an empty window."""
     book = pl.DataFrame(
