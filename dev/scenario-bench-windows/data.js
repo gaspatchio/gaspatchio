@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796647421728,
+  "lastUpdate": 1796650637278,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -11270,6 +11270,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 3605.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4dca59ec4c20b619897e21febe4af3cbd13981ea",
+          "message": "fix(projection): read a horizon written through the frame (#227)\n\n* fix(projection): read a horizon written through the frame\n\nprojection.set(until=\"term_months\", until_value=af.term_months) failed in\nPolars' words (cannot cast 'Object' type), while \"term_months\" and\npl.col(\"term_months\") ran. A column is written af.<name> in every other\nformula, so the one place that refused it was the horizon.\n\nA frame column now reads as its name, as set()'s docstring already says\n\"a column until_value\" does: each policy runs to its own horizon. An\nexpression written through the frame, af.term_years * 12, reads as the\npl.Expr it builds, onto the same shared grid as pl.col(\"term_years\") * 12.\nBoth meet the null, negative and whole-number refusals the other\nspellings meet. A value until_value cannot read at all, such as a list,\nis refused by name, saying the forms it takes, rather than failing later\ninside the query plan. The annotation and the stub take ColumnProxy and\nExpressionProxy, so a type checker accepts the spelling the docs teach.\n\nRefs #200.\n\n* docs(projection): say an expression horizon lays one shared grid\n\nAn expression on a term_* horizon, through the frame or as pl.col(...)\n* 12, lays one grid run to the longest policy: a one-year policy beside a\ntwo-year one gets 25 monthly boundaries, not 13. The docstring and the\nchangelog now say so where the frame spelling is introduced, with the way\nto keep each policy's own horizon -- assign the months to a column and\npass that -- and a test holds both.\n\nRefs #200.",
+          "timestamp": "2026-12-08T02:05:45+13:00",
+          "tree_id": "a53bed91eae6337d034f8e9ce7b47fee78d99d73",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/4dca59ec4c20b619897e21febe4af3cbd13981ea"
+        },
+        "date": 1796650632872,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 3.673,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 622.8,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2722.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 31.877,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2039.6,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 3137.1,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 1166.452,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2085.6,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 857.3,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 22.218,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3351.5,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 4500.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 217.311,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8205.3,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 4601.7,
             "unit": "scenario-points/sec"
           },
           {
