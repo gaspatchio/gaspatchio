@@ -147,7 +147,7 @@ def test_another_order_records_its_steps_with_one_operand_each() -> None:
         ({"order": ("add", "add")}, r"named at most once"),
         ({"order": ("add", "subtract")}, r"one of 'multiply', 'add' and 'divide'"),
         ({"order": ()}, r"at least one is named"),
-        ({"order": "add"}, r"takes a tuple of operation names"),
+        ({"order": "add"}, r"takes a tuple or list of operation names"),
     ],
 )
 def test_an_order_that_cannot_run_is_refused_by_name(
@@ -173,3 +173,58 @@ def test_a_divisor_that_is_not_a_number_is_refused_naming_it(
         af.s = af.a.projection.accumulate(
             initial=0.0, addend=af.a, divisor=af.d, order=("add", "divide")
         )
+
+
+def test_a_list_of_names_is_read_as_the_same_order_as_a_tuple() -> None:
+    """``order`` takes any tuple or list of names; the record is the same."""
+    frame = {"m": [[1.1, 0.9]], "a": [[1.0, 2.0]], "d": [[1.04, 1.02]]}
+    trees = []
+    for order in (("add", "divide", "multiply"), ["add", "divide", "multiply"]):
+        af = ActuarialFrame(frame)
+        af.s = af.a.projection.accumulate(
+            initial=1.0, addend=af.a, divisor=af.d, multiplier=af.m, order=order
+        )
+        trees.append(fold(af).op_trees["s@1"])
+    assert trees[0] == trees[1]
+
+
+@pytest.mark.parametrize(
+    ("order", "operands", "formula"),
+    [
+        (
+            ("add", "divide", "multiply"),
+            {"addend": "a", "divisor": "flag", "multiplier": "m"},
+            "state[t] = (state[t-1] + addend[t]) / divisor[t] * multiplier[t]",
+        ),
+        (
+            ("multiply", "add", "divide"),
+            {"multiplier": "m", "addend": "flag", "divisor": "d"},
+            "state[t] = (state[t-1] * multiplier[t] + addend[t]) / divisor[t]",
+        ),
+        (
+            ("add", "multiply"),
+            {"addend": "a", "multiplier": "flag"},
+            (
+                "state[t] = (state[t-1] + addend[t]) * multiplier[t], then held "
+                "at or above floor[t]"
+            ),
+        ),
+    ],
+)
+def test_the_type_refusal_states_the_order_the_call_gave(
+    order: tuple[str, ...], operands: dict[str, str], formula: str
+) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]], "flag": [[True]]})
+    written = {name: af[column] for name, column in operands.items()}
+    bound = {"floor": 0.0} if order == ("add", "multiply") else {}
+    with pytest.raises(TypeError) as refused:
+        af.s = af.a.projection.accumulate(initial=0.0, order=order, **bound, **written)
+    assert f"accumulate() runs {formula} over numbers" in str(refused.value)
+
+
+def test_the_plain_recurrence_s_refusal_keeps_its_formula() -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[True]]})
+    with pytest.raises(
+        TypeError, match=r"state\[t-1\] \* multiplier\[t\] \+ addend\[t\]"
+    ):
+        af.s = af.a.projection.accumulate(initial=0.0, multiplier=af.m, addend=af.a)

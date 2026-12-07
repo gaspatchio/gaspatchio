@@ -22,6 +22,8 @@ from gaspatchio.accessors.base import (
 from gaspatchio.frame.registry import register_accessor
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from polars.datatypes import DataTypeClass
 
     from gaspatchio._semantic.ir import OpNode
@@ -1604,7 +1606,7 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         floor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
         cap: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
         divisor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
-        order: tuple[str, ...] = ("multiply", "add"),
+        order: Sequence[str] = ("multiply", "add"),
     ) -> ExpressionProxy:
         """Accumulate values using a linear recurrence, forward or backward.
 
@@ -1736,11 +1738,12 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             ``"divide"``: a number, a scalar column or a list column. A divide
             is one IEEE division, never a multiplication by a reciprocal, and
             a zero divisor gives IEEE's infinity or NaN.
-        order : tuple of str, default ("multiply", "add")
+        order : sequence of str, default ("multiply", "add")
             The operations applied to the running value each period, in
-            sequence, each of ``"multiply"``, ``"add"`` and ``"divide"`` at
-            most once. An operation named here needs its operand
-            (``multiplier``, ``addend``, ``divisor``), and an operand given
+            sequence -- a tuple or a list of names, read the same way --
+            each of ``"multiply"``, ``"add"`` and ``"divide"`` at most once.
+            An operation named here needs its operand (``multiplier``,
+            ``addend``, ``divisor``), and an operand given
             needs its operation named here; ``multiplier`` and ``addend`` are
             optional when ``order`` leaves them out. Any ``floor`` and ``cap``
             apply after the last operation of the period.
@@ -1948,7 +1951,8 @@ def _ordered_steps(
     """
     if isinstance(order, str) or not isinstance(order, (tuple, list)):
         msg = (
-            f"accumulate(order=...) takes a tuple of operation names, and got "
+            f"accumulate(order=...) takes a tuple or list of operation names, "
+            f"and got "
             f"{order!r}. Write the sheet row's steps in its own order, such as "
             'order=("add", "divide", "multiply") for (V + CF) / (1 + i) * p.'
         )

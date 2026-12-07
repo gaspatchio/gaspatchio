@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+from collections.abc import Sequence
 from typing import Literal
 
 import polars as pl
@@ -60,7 +61,7 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         floor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
         cap: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
         divisor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
-        order: tuple[str, ...] = ("multiply", "add"),
+        order: Sequence[str] = ("multiply", "add"),
     ) -> ExpressionProxy: ...
 
 # What the API reference documents from this module.
