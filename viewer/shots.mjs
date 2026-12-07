@@ -26,7 +26,7 @@
  */
 
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { chromium } from "@playwright/test";
 
@@ -46,8 +46,11 @@ const only = option("only", undefined);
 async function pages() {
   const response = await fetch(`${at}/`);
   const html = await response.text();
-  const names = [...html.matchAll(/href="\/([^"]+)"/g)].map((match) => match[1]);
-  return only === undefined ? names : names.filter((name) => only.split(",").includes(name));
+  // Each href is the name encoded as one path segment: kept encoded for the
+  // URL, decoded for --only and for the PNG's file name.
+  const hrefs = [...html.matchAll(/href="\/([^"]+)"/g)].map((match) => match[1]);
+  const pages = hrefs.map((href) => ({ href, name: decodeURIComponent(href) }));
+  return only === undefined ? pages : pages.filter(({ name }) => only.split(",").includes(name));
 }
 
 mkdirSync(out, { recursive: true });
@@ -55,10 +58,10 @@ const names = await pages();
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width, height } });
 
-for (const name of names) {
+for (const { href, name } of names) {
   const started = Date.now();
   let reached = true;
-  await page.goto(`${at}/${name}`, { waitUntil: "load" });
+  await page.goto(`${at}/${href}`, { waitUntil: "load" });
   try {
     await page.waitForSelector('[data-testid="grid"], [data-testid="rail-grid"]', {
       timeout: 20_000,
@@ -69,7 +72,9 @@ for (const name of names) {
   } catch {
     reached = false;
   }
-  const file = join(out, `${name}.png`);
+  // The name came off a page: only its last segment names the picture, so a
+  // link that decodes to a path cannot write outside --out.
+  const file = join(out, `${basename(name)}.png`);
   await page.screenshot({ path: file });
   console.log(
     `${name.padEnd(14)} ${String(Date.now() - started).padStart(6)} ms  ${file}` +
