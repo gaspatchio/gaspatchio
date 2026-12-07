@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796637130509,
+  "lastUpdate": 1796641701290,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -14185,6 +14185,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.03,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8725a4595201485769fdcb3f6dc34231c88f60e4",
+          "message": "fix(conformance): keep the sign of a zero from floor and ceil (#219)\n\nThe reference reader computed floor and ceil with math.floor and\nmath.ceil, which answer a Python integer, and an integer has no negative\nzero. So ceil(-0.5) read 0 where IEEE, Polars and the JAX engine give\n-0.0, and 1 / ceil(-0.5) read +inf where they give -inf. The step now\nanswers a double and copies the operand's sign onto it; a result that is\nnot nought already has that sign, so nothing else moves. reader.pyz is\nrebuilt from the source with build_kit.py; index.json is unchanged.\n\nRefs #218.",
+          "timestamp": "2026-12-07T23:51:55+13:00",
+          "tree_id": "eb969bb62655e812870ebbdc8b916f70fe7b04c8",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/8725a4595201485769fdcb3f6dc34231c88f60e4"
+        },
+        "date": 1796641696891,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.934,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.562,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.242,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 33.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 160,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.635,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 4.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.76,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.525,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1904.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 206.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.369,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 422.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 205,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.51,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.095,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3231,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 584.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.815,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2076.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 818,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.56,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.683,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3486.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4119.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 30.996,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3226.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.08,
             "unit": "x"
           }
         ]
