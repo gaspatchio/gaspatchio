@@ -576,7 +576,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
     # The recurrence whose period is a sequence of named steps: the plain
     # one's multiply and add, then a floor and a cap held by comparison. A
     # call that sets no bound is recorded as projection.accumulate instead,
-    # byte for byte as before (R143), so this row never speaks for one.
+    # byte for byte as 1.0.0 wrote it, so this row never speaks for one.
     Operation(
         "projection.accumulate_steps",
         "core",

@@ -467,7 +467,16 @@ _ATTRIBUTES_NOBODY_CAN_INVENT = frozenset(
 # and neither of the two per-policy. A shape domain states one set per
 # position and cannot say "one of these two"; both admitted forms and the
 # refused pair are pinned by hand in tests/test_lowerings_projection.py.
-_A_DISJUNCTION = frozenset({"finance.discount_factor", "projection.accumulate"})
+# 11.1.20's recurrence and 11.1.43's stepped one are the same disjunction over
+# their step operands -- at least one of them per period -- and the stepped
+# form's all-per-policy refusal is pinned in tests/test_accumulate_bounds.py.
+_A_DISJUNCTION = frozenset(
+    {
+        "finance.discount_factor",
+        "projection.accumulate",
+        "projection.accumulate_steps",
+    }
+)
 
 # And the one whose arguments are not its operands at all. Section 12.1 says
 # outright that a rollforward door carries the *compilation's* own operand run

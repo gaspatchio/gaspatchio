@@ -1903,7 +1903,7 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         if steps == _PLAIN_ORDER and floor is None and cap is None:
             # Unchanged from 1.0.0, byte for byte: a call in the plain order
             # with no divisor and no bound is the plain recurrence and
-            # records as one (ruled R143).
+            # records as one, so a 1.0.0 model's record does not move.
             return emit.call(
                 "projection.accumulate",
                 (

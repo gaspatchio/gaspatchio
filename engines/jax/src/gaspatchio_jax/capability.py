@@ -266,6 +266,10 @@ class Capability:
             of them, which is a table claiming a form its engine will not
             run.
         arity: The operand counts admitted, or None where any count is.
+        arity_from_words: An attribute whose words each name one operand
+            after the first, so the operand count admitted is one more than
+            the number of words it holds -- ``projection.accumulate_steps``'s
+            ``steps``. None where the count is fixed by ``arity`` alone.
         literal_operands: Operand positions that must be a sequence literal
             written into the formula, as 11.1.5 and 11.1.6 require.
         carriers: One admitted carrier set per operand position, the last
@@ -351,6 +355,7 @@ class Capability:
     attrs_numeric: tuple[str, ...] = ()
     attrs_required_when: dict[str, tuple[str, tuple[str, ...]]] | None = None
     arity: tuple[int, ...] | None = None
+    arity_from_words: str | None = None
     literal_operands: tuple[int, ...] = ()
     carriers: tuple[frozenset[Carrier], ...] | None = None
     alone_per_policy: Carrier | None = None
@@ -492,6 +497,8 @@ class Capability:
         if self.arity is not None:
             counts = " or ".join(str(count) for count in sorted(self.arity))
             parts.append(f"{counts} operand" + ("" if self.arity == (1,) else "s"))
+        if self.arity_from_words is not None:
+            parts.append(f"one operand more than the words of {self.arity_from_words}")
         if self.carriers is not None:
             # The two spelling tables are keyed by their own ``Literal``
             # types; the helper reads both and neither key set is narrower
@@ -571,15 +578,23 @@ class Capability:
 
     def _arity_outside(self, node: Mapping[str, object]) -> str | None:
         """Return the sentence for an operand count this lowering does not take."""
-        if self.arity is None:
-            return None
         written = len(_arguments(node))
-        if written in self.arity:
+        if self.arity is not None and written not in self.arity:
+            counts = " or ".join(str(count) for count in sorted(self.arity))
+            return (
+                f"{self.identifier} is written with {written} operands, and this "
+                f"engine answers it for {counts}"
+            )
+        if self.arity_from_words is None:
             return None
-        counts = " or ".join(str(count) for count in sorted(self.arity))
+        named = _attribute(node, self.arity_from_words)
+        words = len(named.split()) if isinstance(named, str) else 0
+        if written == 1 + words:
+            return None
         return (
-            f"{self.identifier} is written with {written} operands, and this "
-            f"engine answers it for {counts}"
+            f"{self.identifier} is written with {written} operands, and its "
+            f"{self.arity_from_words} names {words}, one for each operand after "
+            "the first"
         )
 
     def _attribute_outside(self, node: Mapping[str, object]) -> tuple[str, str] | None:
