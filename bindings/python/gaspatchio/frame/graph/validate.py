@@ -1338,38 +1338,40 @@ def _undefined_attribute_findings(document: dict[str, Any]) -> list[Finding]:
     define is configuration a reader would run the formula without (section
     11): a file a later version wrote, read here, loses part of a formula and
     says nothing. So it is refused by name, the operation, the key and its
-    value, in every tree the document carries. An extension domain's call is
+    value, wherever in the document the call sits. An extension domain's call is
     its registry's to define and is not judged here.
     """
+    # Every call in the document, wherever the format puts one: a node's
+    # ``expr``, a state graph's members, and a rollforward body's increments
+    # and contract boundary alike. A list of places would miss the next one.
     findings: list[Finding] = []
-    for path, tree in _tree_roots(document):
-        waiting: list[tuple[Any, list[str | int]]] = [(tree, path)]
-        while waiting:
-            node, at = waiting.pop()
-            if isinstance(node, list):
-                waiting.extend(
-                    (member, [*at, position]) for position, member in enumerate(node)
-                )
-                continue
-            if not isinstance(node, dict):
-                continue
-            named, attrs = node.get("name"), node.get("attrs")
-            if node.get("op") == "call" and isinstance(named, str):
-                given = attrs.items() if isinstance(attrs, dict) else ()
-                findings.extend(
-                    Finding(
-                        section="semantic",
-                        severity="error",
-                        where=_pointer([*at, "attrs", key]),
-                        message=undefined_attribute_message(named, [(key, value)]),
-                    )
-                    for key, value in undefined_attributes(named, given)
-                )
+    waiting: list[tuple[Any, list[str | int]]] = [(document, [])]
+    while waiting:
+        node, at = waiting.pop()
+        if isinstance(node, list):
             waiting.extend(
-                (value, [*at, key])
-                for key, value in reversed(node.items())
-                if key != "attrs" and isinstance(value, (dict, list))
+                (member, [*at, position]) for position, member in enumerate(node)
             )
+            continue
+        if not isinstance(node, dict):
+            continue
+        named, attrs = node.get("name"), node.get("attrs")
+        if node.get("op") == "call" and isinstance(named, str):
+            given = attrs.items() if isinstance(attrs, dict) else ()
+            findings.extend(
+                Finding(
+                    section="semantic",
+                    severity="error",
+                    where=_pointer([*at, "attrs", key]),
+                    message=undefined_attribute_message(named, [(key, value)]),
+                )
+                for key, value in undefined_attributes(named, given)
+            )
+        waiting.extend(
+            (value, [*at, key])
+            for key, value in reversed(node.items())
+            if key != "attrs" and isinstance(value, (dict, list))
+        )
     return findings
 
 

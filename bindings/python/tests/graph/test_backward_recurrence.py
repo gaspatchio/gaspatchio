@@ -343,8 +343,10 @@ def test_the_walk_through_names_the_reversal() -> None:
 
 def test_a_reversal_carrying_an_attribute_is_refused() -> None:
     frame = pl.DataFrame({"x": [[1.0, 2.0]]})
-    with pytest.raises(TypeError, match="has nothing to configure"):
+    with pytest.raises(TypeError, match="has nothing to configure") as refused:
         frame.select(lower(Call("list.reverse", (Col("x"),), (("k", 1),))))
+    # Section 11: the operation, the key and the value it arrived with.
+    assert "'k', which arrived here as 1" in str(refused.value)
 
 
 # --- A2 equals A1, to the bit -----------------------------------------------

@@ -108,6 +108,32 @@ def test_each_undefined_key_is_its_own_finding() -> None:
     assert [where.rsplit("/", 1)[1] for where in wheres] == ["cap", "floor"]
 
 
+def test_a_call_inside_a_rollforward_body_is_judged_too() -> None:
+    # A rollforward body holds operand trees of its own, outside any node's
+    # expr: a call there is configuration an engine runs like any other.
+    from tests.graph.test_validate import (
+        _artifact_for_a_model_that_escalated_to_a_rollforward,
+    )
+
+    artifact = _artifact_for_a_model_that_escalated_to_a_rollforward()
+    (index,) = [i for i, n in enumerate(artifact["nodes"]) if "rollforward" in n]
+    increment = artifact["nodes"][index]["rollforward"]["increments"][0]
+    increment["operands"][0] = {
+        "op": "call",
+        "name": "abs",
+        "args": [increment["operands"][0]],
+        "attrs": {"scale": 2},
+    }
+
+    wheres = [
+        f.where
+        for f in validate_artifact(artifact).findings
+        if "does not define" in f.message
+    ]
+
+    assert wheres == [f"/nodes/{index}/rollforward/increments/0/operands/0/attrs/scale"]
+
+
 def test_the_file_as_exported_has_no_such_finding() -> None:
     artifact = json.loads(
         GraphExporter(_accumulating_model()).export(profile="executable", seal=False)
