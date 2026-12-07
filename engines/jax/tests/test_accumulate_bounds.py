@@ -215,3 +215,76 @@ def test_a_sheet_row_in_its_own_order_is_polars_own_answer_to_the_bit(
     on_polars = build().collect()["s"].to_list()
     on_jax = build().collect(engine="jax")["s"].to_list()
     assert _bits(on_jax) == _bits(on_polars)
+
+
+@pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+def test_a_whole_number_column_bound_at_a_64_bit_edge_is_refused_as_polars_refuses(
+    bound: str, edge: int
+) -> None:
+    """Both engines refuse it: no double names it, so neither answers a rounding."""
+    book = pl.DataFrame(
+        {"m": [[1.0]], "a": [[1.0]], "e": [edge]},
+        schema={"m": pl.List(pl.Float64), "a": pl.List(pl.Float64), "e": pl.Int64},
+    )
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af.s = af.a.projection.accumulate(
+            initial=0.0, multiplier=af.m, addend=af.a, **{bound: af.e}
+        )
+        return af
+
+    with pytest.raises(Exception, match=r"2\*\*53"):
+        build().collect()
+    with pytest.raises(Exception, match=r"2\^53|2\*\*53"):
+        build().collect(engine="jax")
+
+
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+def test_a_whole_number_bound_at_2_53_is_polars_own_answer(bound: str) -> None:
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(pl.DataFrame({"m": [[1.0, 1.0]], "a": [[1.0, -2.0]]}))
+        af.s = af.a.projection.accumulate(
+            initial=1.0, multiplier=af.m, addend=af.a, **{bound: 2**53}
+        )
+        return af
+
+    assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
+        build().collect()["s"].to_list()
+    )
+
+
+@pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
+def test_a_whole_number_divisor_column_at_a_64_bit_edge_is_refused_on_both(
+    edge: int,
+) -> None:
+    book = pl.DataFrame(
+        {"a": [[1.0]], "e": [edge]},
+        schema={"a": pl.List(pl.Float64), "e": pl.Int64},
+    )
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af.s = af.a.projection.accumulate(
+            initial=0.0, addend=af.a, divisor=af.e, order=("add", "divide")
+        )
+        return af
+
+    with pytest.raises(Exception, match=r"2\*\*53"):
+        build().collect()
+    with pytest.raises(Exception, match=r"2\^53|2\*\*53"):
+        build().collect(engine="jax")
+
+
+def test_a_whole_number_divisor_at_2_53_is_polars_own_answer() -> None:
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(pl.DataFrame({"a": [[1.0, -2.0]]}))
+        af.s = af.a.projection.accumulate(
+            initial=1.0, addend=af.a, divisor=2**53, order=("add", "divide")
+        )
+        return af
+
+    assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
+        build().collect()["s"].to_list()
+    )

@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 import random
 
+import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame
@@ -228,3 +229,31 @@ def test_the_plain_recurrence_s_refusal_keeps_its_formula() -> None:
         TypeError, match=r"state\[t-1\] \* multiplier\[t\] \+ addend\[t\]"
     ):
         af.s = af.a.projection.accumulate(initial=0.0, multiplier=af.m, addend=af.a)
+
+
+@pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
+def test_a_whole_number_divisor_no_double_names_is_refused_where_it_is_written(
+    edge: int,
+) -> None:
+    af = ActuarialFrame({"a": [[1.0]]})
+    with pytest.raises(ValueError, match=r"divisor=.*outside \[-2\*\*53, 2\*\*53\]"):
+        af.a.projection.accumulate(
+            initial=0.0, addend=af.a, divisor=edge, order=("add", "divide")
+        )
+
+
+@pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
+def test_a_whole_number_divisor_column_past_2_53_is_refused_when_the_plan_runs(
+    edge: int,
+) -> None:
+    af = ActuarialFrame(
+        pl.DataFrame(
+            {"a": [[1.0]], "e": [edge]},
+            schema={"a": pl.List(pl.Float64), "e": pl.Int64},
+        )
+    )
+    af.s = af.a.projection.accumulate(
+        initial=0.0, addend=af.a, divisor=af.e, order=("add", "divide")
+    )
+    with pytest.raises(Exception, match=r"outside \[-2\*\*53, 2\*\*53\]"):
+        af.collect()

@@ -278,3 +278,46 @@ def test_a_bound_read_from_a_column_that_is_not_a_number_is_refused_naming_it(
         af.s = af.a.projection.accumulate(
             initial=0.0, multiplier=af.m, addend=af.a, **{bound: af.b}
         )
+
+
+_EDGES = [2**63 - 1, -(2**63)]
+
+
+@pytest.mark.parametrize("edge", _EDGES, ids=["i64-max", "i64-min"])
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+def test_a_whole_number_bound_no_double_names_is_refused_where_it_is_written(
+    bound: str, edge: int
+) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]]})
+    with pytest.raises(ValueError, match=r"outside \[-2\*\*53, 2\*\*53\]"):
+        af.a.projection.accumulate(
+            initial=0.0, multiplier=af.m, addend=af.a, **{bound: edge}
+        )
+
+
+@pytest.mark.parametrize("edge", _EDGES, ids=["i64-max", "i64-min"])
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+def test_a_whole_number_column_bound_past_2_53_is_refused_when_the_plan_runs(
+    bound: str, edge: int
+) -> None:
+    af = ActuarialFrame(
+        pl.DataFrame(
+            {"m": [[1.0]], "a": [[1.0]], "e": [edge]},
+            schema={"m": pl.List(pl.Float64), "a": pl.List(pl.Float64), "e": pl.Int64},
+        )
+    )
+    af.s = af.a.projection.accumulate(
+        initial=0.0, multiplier=af.m, addend=af.a, **{bound: af.e}
+    )
+    with pytest.raises(Exception, match=r"outside \[-2\*\*53, 2\*\*53\]"):
+        af.collect()
+
+
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+def test_a_whole_number_bound_at_2_53_is_read_as_the_double_it_is(bound: str) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]]})
+    af.s = af.a.projection.accumulate(
+        initial=0.0, multiplier=af.m, addend=af.a, **{bound: 2**53}
+    )
+    expected = 2.0**53 if bound == "floor" else 1.0
+    assert af.collect()["s"].to_list() == [[expected]]
