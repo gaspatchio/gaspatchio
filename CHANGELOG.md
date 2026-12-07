@@ -80,6 +80,18 @@
 
 **Changed**
 
+- `gspio` no longer reads a `.env` file. Importing the command line called
+  `load_dotenv()`, which searched upward from where gaspatchio is installed
+  for a `.env` and set every variable it named that the environment did not
+  already hold, so a `.env` in any directory above the install, or the
+  current project's, reached every `gspio` command. `GASPATCHIO_API_URL` and
+  the other variables gaspatchio reads (`GASPATCHIO_MODE`,
+  `GASPATCHIO_VERBOSE`, `GASPATCHIO_THREADS`, `AF_ERROR_MODE`,
+  `LOGURU_LEVEL`) are now taken from the environment only: export them in
+  the shell, or pass them on the command line, as `GASPATCHIO_API_URL=...
+  gspio docs ...`. Nothing in gaspatchio reads a `.env` file any more.
+  `python-dotenv` is no longer a direct dependency; another package may
+  still install it.
 - `projection.set()` refuses a policy whose horizon is null or negative: a
   null or negative `term_years` / `term_months`, a null issue age or target
   age under `until="maximum_age"`, or an issue age past the target age. The
