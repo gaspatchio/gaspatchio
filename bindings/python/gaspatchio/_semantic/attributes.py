@@ -87,7 +87,9 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
         {
             "age_basis",
             "dimensions",
+            "fill_value",
             "mortality",
+            "on_missing",
             "select_period",
             "structure",
             "table",

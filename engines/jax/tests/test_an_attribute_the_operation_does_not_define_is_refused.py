@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import pytest
 
+from gaspatchio.engines.format import ATTRIBUTE_KEYS
+from gaspatchio_jax.lowerings import LOWERINGS
 from tests.test_lowerings_projection import _call, _column, answered, refused
 
 _OPERANDS = {
@@ -52,3 +54,25 @@ def test_an_operation_with_no_keys_refuses_any() -> None:
     )
     assert "'abs'" in report
     assert "'scale' = 2" in report
+
+
+def test_every_key_this_engine_reads_is_one_the_table_defines() -> None:
+    # A key a lowering here declares, but the table does not, would be refused
+    # before the lowering could read it: mortality.at's on_missing and
+    # fill_value (11.1.10) were, until this test.
+    missing = {}
+    for name, (_, capability) in LOWERINGS.items():
+        if name not in ATTRIBUTE_KEYS:
+            continue
+        keys = (
+            set(capability.attrs or {})
+            | set(capability.attr_bounds or {})
+            | set(capability.attrs_required)
+            | set(capability.attrs_numeric)
+            | set(capability.attrs_folded)
+        )
+        for stated, (deciding, _) in (capability.attrs_required_when or {}).items():
+            keys |= {stated, deciding}
+        if keys - ATTRIBUTE_KEYS[name]:
+            missing[name] = sorted(keys - ATTRIBUTE_KEYS[name])
+    assert missing == {}
