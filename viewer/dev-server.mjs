@@ -53,6 +53,8 @@ import { basename, extname, join } from "node:path";
 
 import { context } from "esbuild";
 
+import { indexRow } from "./dev-index.mjs";
+
 const assets = "python/gaspatchio_viewer/assets";
 
 /** One committed asset's text. The fonts, the favicon and the notices, not the bundle. */
@@ -295,11 +297,7 @@ watch(artifactsDir, { persistent: false }, () => {
 /** The launcher. Deliberately plain: it is a list of doors, not a page to review. */
 function index() {
   const rows = artifacts()
-    .map(
-      (file) =>
-        `<li><a href="/${file.name}">${escaped(file.name)}</a>` +
-        `<span>${(file.bytes / 1_000_000).toFixed(2)} MB</span></li>`,
-    )
+    .map((file) => indexRow(file))
     .join("\n");
   return (
     "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
