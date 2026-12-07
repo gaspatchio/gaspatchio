@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796609004380,
+  "lastUpdate": 1796610022641,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -13663,6 +13663,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "34a28c2a79051322b8454da570936c1a6dd143f4",
+          "message": "ci(jax): compare the current-JAX row within a 1e-12 band; locked stays exact (#209)\n\n* ci(jax): compare the current-JAX row within a 1e-12 band; locked stays exact\n\nThe current row tests the engine on the newest JAX release, and a newer\nXLA rounds a last place differently: on jax 0.12.1, 38 tests failed by at\nmost 3.3e-16 of scale. The ruling: the band is 1e-12 scaled by\nmax(|want|, 1), on the current row only, for finite values only. NaN and\nnull positions, infinities, the sign of a zero, shapes, dtypes, field sets\nand period counts stay exact on both rows, and the locked row stays exact.\n\n- tests/agreement_band.py holds the one house constant (JAX_BAND) and the\n  helper (assert_agrees / disagreement / ratio_holds). The row is read from\n  JAX_ROW, which jax.yml now exports to the test step; unset is locked.\n- The state-graph fold, validate-agrees-with-the-run and every-node tests\n  compare through it; the agreement ratchet reads a ratio against its record\n  within the band on the current row and exactly on the locked row.\n  agreement.json is unchanged.\n- tests/test_agreement_band.py holds the helper to its contract.\n\n* ci(jax): state the band's scale, hold boundary tests exact, refuse a NaN ratio\n\nThe docstring now says the band scales by max(|want|, 1) per value, so below\none it is absolute, and that floor, cap and comparison tests pass band=False.\nA NaN ratio no longer holds on the locked row ('not nan > r' passed it). The\nbanded walk takes a whole number for its float, as the exact walk's == does.",
+          "timestamp": "2026-12-07T15:07:30+13:00",
+          "tree_id": "222964eef76c3f215e804b0fb772737e453235ec",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/34a28c2a79051322b8454da570936c1a6dd143f4"
+        },
+        "date": 1796610018579,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.899,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.535,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.229,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 34.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 161.5,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.395,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.09,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.543,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1841.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 207,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.4,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 416.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 205,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.42,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 4.461,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 2241.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 581.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 5.093,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 1963.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.14,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.518,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3506.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4263.5,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 29.415,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3399.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.03,
             "unit": "x"
           }
         ]
