@@ -35,6 +35,9 @@ _MODEL = "def main(af):\n    af.doubled = af.sum_assured * 2.0\n    return af\n"
 def _gspio(tmp_path: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     environment = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     environment["PYTHONPATH"] = str(Path(gaspatchio.__file__).resolve().parent.parent)
+    # INFO, whatever the caller's own level: at WARNING the graph's progress
+    # would be dropped with or without the fix, and the test would prove nothing.
+    environment["LOGURU_LEVEL"] = "INFO"
     return subprocess.run(  # noqa: S603 -- this interpreter, the package's own CLI
         [sys.executable, "-c", "from gaspatchio.cli import app; app()", *arguments],
         cwd=tmp_path,
