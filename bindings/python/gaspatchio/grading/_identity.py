@@ -16,7 +16,9 @@ for the two files to disagree about one model.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
+
+from loguru import logger
 
 from gaspatchio._dtypes import with_integers_as_i64
 from gaspatchio.engines.protocol import digest_of_inputs
@@ -25,6 +27,13 @@ from gaspatchio.frame.graph import GraphExporter
 from gaspatchio.frame.graph._model_files import file_sha
 
 from ._report import ModelIdentities
+
+# The key the command line's log filter reads (``cli._READING_A_MANIFEST``):
+# an export taken while reading a run's results reports no progress to the
+# terminal, so the grade's identity export prints what ``gspio run -o``
+# prints and no more. Spelled here, not imported, so grading does not import
+# the command line; a test holds the two spellings together.
+READING_A_RESULTS_MANIFEST: Final = "reading_a_results_manifest"
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -84,7 +93,8 @@ def of_the_run(
             source_sha=sha, not_recorded="the run kept no frame to read them off"
         )
     try:
-        document = _exported(GraphExporter(frame, data_columns=book.columns))
+        with logger.contextualize(**{READING_A_RESULTS_MANIFEST: True}):
+            document = _exported(GraphExporter(frame, data_columns=book.columns))
     except Exception as raised:  # noqa: BLE001 -- an identity not taken is said, never raised
         return ModelIdentities(
             source_sha=sha,

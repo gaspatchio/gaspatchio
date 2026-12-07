@@ -4,6 +4,12 @@
 
 **Fixed**
 
+- `gspio grade` no longer writes the calculation-graph export's two INFO
+  lines ("Building calculation graph", "Graph built") to stderr. The grade
+  exports the model's graph to take its identities, and that export did not
+  carry the log context the command line uses to keep an export's progress
+  off the terminal while reading a run's results, as `gspio run -o` does.
+  Stderr only: answers, findings and exit statuses are unchanged. (#220)
 - `projection.set()` refuses a horizon too large to count, as the refusal of
   a missing term (#189) already said it did. A term in years was turned into
   months in a 64-bit integer that wrapped, so the policy projected silently
