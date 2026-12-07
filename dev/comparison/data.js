@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796609641845,
+  "lastUpdate": 1796635294630,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -14105,6 +14105,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.89,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "504827894810cd9b62240e4565f1b436beee2cbc",
+          "message": "fix(schedule): a per-policy grid refuses a calendar it would not apply (#213)\n\n* fix(schedule): a per-policy grid refuses a calendar it would not apply\n\nSchedule.from_per_policy_grid() lays each policy's boundaries unadjusted,\nbut accepted calendar= and convention= and dropped both. On\nUnitedKingdom() under FOLLOWING, monthly from Saturday 31 May 2025, it\nkept 05-31 and 08-31 where a calendar grid rolls them to 06-02 and 09-01,\nso year fractions and dated cash flows fell on dates the schedule said it\nwould not use, with nothing refused or warned.\n\nIt now refuses a real calendar or a rolling convention by name, and points\nat from_calendar_grid for rolled dates on a shared grid. No calendar,\nNullCalendar() and UNADJUSTED stay accepted: they describe what the grid\ndoes. Applying a calendar to each policy's own boundaries is later work.\n\nRefs #206.\n\n* docs(skills): hold the per-policy grid sentence for the release\n\nThe skill reference describes 1.1.0's refusal, and a skills edit that\nneeds 1.1.0 behaviour lands with the release, beside the plugin version\nbump. The sentence comes back in that pull request.",
+          "timestamp": "2026-12-07T22:15:52+13:00",
+          "tree_id": "ee937fb931ddfc7cec49191522e43af13f203c5c",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/504827894810cd9b62240e4565f1b436beee2cbc"
+        },
+        "date": 1796635293024,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.415,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.227,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.109,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 73.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 240.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.717,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 198.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.58,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.236,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 4237.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 282.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.195,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 836.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 264.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 5.06,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.497,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 6680,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 673.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.326,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 4299.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 883.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.55,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 13.383,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 7472.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4259.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 15.311,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 6531.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8570,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.14,
             "unit": "x"
           }
         ]
