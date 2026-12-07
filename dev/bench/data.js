@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796442220632,
+  "lastUpdate": 1796636389929,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Rust Benchmarks": [
@@ -16301,6 +16301,222 @@ window.BENCHMARK_DATA = {
             "name": "realistic_vector/combined_model/hash_10000/10000",
             "value": 231240556,
             "range": "± 2957025",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "06cc00cd33ff0e51a2b678fc50a6a06cc6603aeb",
+          "message": "ci: make the viewer and locked-JAX checks report on every pull request (#211)\n\n* ci: make the viewer and locked-JAX checks report on every pull request\n\nBoth are to be required on main. A required check whose workflow is\npath-filtered never reports on a pull request outside its paths, and the\nmerge then waits for good. So pull_request loses its path filter in both\nworkflows; a small paths job diffs the pull request against its base and\nthe real tests still run only when their files changed.\n\nEach workflow gains one fixed-name gate that always runs: \"Viewer\n(required)\" and \"JAX locked (required)\". It passes when the tests passed,\nor when the pull request touched none of their paths, and fails otherwise,\nincluding when the paths job itself failed. The JAX gate reads the locked\nrow's own job from the run, because the matrix reports one result for both\nrows and the current-JAX row is not required.\n\nA test holds each paths job's patterns to the push filter, so a pull\nrequest cannot test less than a push to main does.\n\n* ci: give the required name to the pull_request run alone\n\njax.yml's push trigger has no branch filter, so a push to a pull\nrequest's own branch runs the workflow a second time on the same head,\ntesting the branch rather than the merge. Both runs reported \"JAX locked\n(required)\", and the ruleset matches a required check by name alone, so\nthe push run's result could stand in for the pull request's. Each gate\nnow carries its required name only on a pull_request run and reports as\n\"... (not a pull request)\" otherwise. viewer.yml filters push to main, so\nit could not collide today, but it takes the same form so a later trigger\nchange cannot reintroduce the clash.\n\nThe JAX gate also reads the locked row across every attempt of the run,\nlatest last, instead of from the current attempt alone, so after \"re-run\nfailed jobs\" a locked row that passed on an earlier attempt still counts.\n\nThe test now checks the gate's name is conditional on the event.",
+          "timestamp": "2026-12-07T22:22:12+13:00",
+          "tree_id": "06cf369a41e8b4b419a6db98e04de88747a7907d",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/06cc00cd33ff0e51a2b678fc50a6a06cc6603aeb"
+        },
+        "date": 1796636388148,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "assumption_table_lookup_1k/mortality_assumption_table_lookup_1k",
+            "value": 31190179,
+            "range": "± 326838",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "assumption_table_vector_lookup_1k/mortality_assumption_table_vector_lookup_1k",
+            "value": 31059568,
+            "range": "± 99955",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/hash_lookup_1k",
+            "value": 31188904,
+            "range": "± 271645",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/array_lookup_1k",
+            "value": 3512406,
+            "range": "± 32786",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/hash_vector_lookup_1k",
+            "value": 31172617,
+            "range": "± 608514",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/array_vector_lookup_1k",
+            "value": 3508974,
+            "range": "± 18127",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/hash/1000",
+            "value": 31193697,
+            "range": "± 151707",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/array/1000",
+            "value": 3513748,
+            "range": "± 115654",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_1000/1000",
+            "value": 426629,
+            "range": "± 3005",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_1000/1000",
+            "value": 9442826,
+            "range": "± 17963",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_10000/10000",
+            "value": 14333450,
+            "range": "± 223194",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_10000/10000",
+            "value": 95253091,
+            "range": "± 1902743",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_1000/1000",
+            "value": 297061,
+            "range": "± 1353",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_1000/1000",
+            "value": 5305271,
+            "range": "± 9073",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_10000/10000",
+            "value": 3201039,
+            "range": "± 34503",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_10000/10000",
+            "value": 55581283,
+            "range": "± 841880",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_1000/1000",
+            "value": 631240,
+            "range": "± 14966",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_1000/1000",
+            "value": 5012971,
+            "range": "± 19518",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_10000/10000",
+            "value": 6780527,
+            "range": "± 579802",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_10000/10000",
+            "value": 50552405,
+            "range": "± 201748",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_1000/1000",
+            "value": 297787,
+            "range": "± 794",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_1000/1000",
+            "value": 5315742,
+            "range": "± 16490",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_10000/10000",
+            "value": 3209836,
+            "range": "± 19240",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_10000/10000",
+            "value": 55604491,
+            "range": "± 710135",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_1000/1000",
+            "value": 390975,
+            "range": "± 20413",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_1000/1000",
+            "value": 5905394,
+            "range": "± 7479",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_10000/10000",
+            "value": 4197183,
+            "range": "± 16355",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_10000/10000",
+            "value": 62895009,
+            "range": "± 1189792",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_1000/1000",
+            "value": 1427535,
+            "range": "± 40661",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_1000/1000",
+            "value": 26013531,
+            "range": "± 88167",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_10000/10000",
+            "value": 35202638,
+            "range": "± 207907",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_10000/10000",
+            "value": 283099632,
+            "range": "± 619233",
             "unit": "ns/iter"
           }
         ]
