@@ -135,9 +135,7 @@ def test_the_optimised_program_selects_the_bound_and_takes_no_maximum() -> None:
         x = jnp.where(x < f, f, x)
         return x, x
 
-    def run(
-        initial: jax.Array, m: jax.Array, a: jax.Array, f: jax.Array
-    ) -> jax.Array:
+    def run(initial: jax.Array, m: jax.Array, a: jax.Array, f: jax.Array) -> jax.Array:
         return lax.scan(floored, initial, (m, a, f))[1]
 
     shape = jnp.zeros((8, 4))
@@ -146,3 +144,44 @@ def test_the_optimised_program_selects_the_bound_and_takes_no_maximum() -> None:
     # the program's metadata -- this test's own, for one -- is not one.
     assert re.search(r"\bselect\(", text)
     assert not re.search(r"\bmaximum\(", text)
+
+
+_SHEET_ROWS = {
+    "add-multiply": ("add", "multiply"),
+    "add-divide-multiply": ("add", "divide", "multiply"),
+    "multiply-add-divide": ("multiply", "add", "divide"),
+    "divide-add": ("divide", "add"),
+}
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["forward", "backward"])
+@pytest.mark.parametrize("row", list(_SHEET_ROWS))
+def test_a_sheet_row_in_its_own_order_is_polars_own_answer_to_the_bit(
+    row: str, *, reverse: bool
+) -> None:
+    """Each step one IEEE operation in the named order, on both engines."""
+    order = _SHEET_ROWS[row]
+    rng = random.Random(20261208)  # noqa: S311 -- a reproducible book, not a secret
+    lengths = [rng.randint(1, 60) for _ in range(120)]
+    book = pl.DataFrame(
+        {
+            "m": [[rng.uniform(0.9, 1.1) for _ in range(n)] for n in lengths],
+            "a": [[rng.uniform(-50.0, 50.0) for _ in range(n)] for n in lengths],
+            "d": [[1.0 + rng.uniform(0.0, 0.08) for _ in range(n)] for n in lengths],
+            "i": [100.0] * len(lengths),
+        }
+    )
+    operands = {"multiply": "multiplier", "add": "addend", "divide": "divisor"}
+    columns = {"multiply": "m", "add": "a", "divide": "d"}
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        written = {operands[step]: af[columns[step]] for step in order}
+        af.s = af.a.projection.accumulate(
+            initial=af.i, order=order, reverse=reverse, floor=-1.0e9, **written
+        )
+        return af
+
+    on_polars = build().collect()["s"].to_list()
+    on_jax = build().collect(engine="jax")["s"].to_list()
+    assert _bits(on_jax) == _bits(on_polars)

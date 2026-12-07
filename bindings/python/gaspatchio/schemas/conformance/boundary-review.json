@@ -873,10 +873,13 @@
       "identifiers": [
         "projection.accumulate_steps"
       ],
-      "reviewed_boundaries": "A floor forward and a zeroized reserve backward, a cap, a floor and a cap together, a floor given per policy, a zero multiplier mid-term, a negative zero against a floor of nought, a null bound, a jagged book under reverse, an empty portfolio, and refusals of a floor above its cap and a list of steps outside the grammar.",
-      "limits": "Only the one grammar of this edition, multiply add then the bounds. A NaN step or bound is held by producer and engine tests, not by a published case, since a bundle carries no NaN. Non-finite literals and mismatched lengths are outside the entry, as for 11.1.20.",
+      "reviewed_boundaries": "Four sheet rows in their own order (add then multiply, add divide multiply, multiply add divide, and the profit test's floored divide), a floor forward and a zeroized reserve backward, a cap, a floor and a cap together, a floor given per policy, a zero multiplier mid-term, a negative zero against a floor of nought, a null bound, a jagged book under reverse, an empty portfolio, and refusals of a floor above its cap, a step named twice and a bound before the arithmetic.",
+      "limits": "A divide by nought is held by producer tests, not by a published case, since a bundle carries no infinity. A NaN step or bound is held by producer and engine tests, not by a published case, since a bundle carries no NaN. Non-finite literals and mismatched lengths are outside the entry, as for 11.1.20.",
       "case_ids": [
         "empty-portfolio-projection.accumulate_steps",
+        "stepped-a-step-named-twice",
+        "stepped-add-divide-multiply",
+        "stepped-add-then-multiply",
         "stepped-cap-forward",
         "stepped-floor-above-cap",
         "stepped-floor-and-cap",
@@ -884,8 +887,10 @@
         "stepped-floor-backward-jagged",
         "stepped-floor-forward",
         "stepped-floor-per-policy",
+        "stepped-multiply-add-divide",
         "stepped-negative-zero-kept",
         "stepped-null-floor",
+        "stepped-order-then-floor",
         "stepped-steps-outside-the-grammar",
         "stepped-zero-multiplier"
       ],

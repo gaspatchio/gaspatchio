@@ -17,6 +17,18 @@
   which a reader that predates it refuses by name; a call with neither
   records `projection.accumulate` exactly as before, so no existing model's
   record moves. Polars and JAX run it stepped and agree to the bit. (#236)
+- `projection.accumulate(..., order=, divisor=)` applies a sheet row's steps
+  in the sheet's own order: `(V + CF) / (1 + i) * p` is `addend=af.cf,
+  divisor=1 + af.i, multiplier=af.p, order=("add", "divide", "multiply")`.
+  Each of multiply, add and divide is one IEEE operation in the order named
+  -- no fused multiply-add, no reciprocal -- so the row matches the sheet bit
+  for bit, where refactoring it into one multiplier and one addend rounded
+  differently by about a dozen ulp after 60 steps. An operation named needs
+  its operand and an operand given needs its operation, or the call is
+  refused by name; `multiplier` and `addend` are optional when `order`
+  leaves them out. Any floor or cap applies after the last operation. A call
+  in the default order with no divisor and no bound records
+  `projection.accumulate` exactly as before. (#238)
 
 **Fixed**
 

@@ -961,28 +961,31 @@ def _lower_accumulate(node: Call, ctx: LoweringContext | None) -> pl.Expr:
 _STEP_ROLES: Final[dict[str, str]] = {
     "multiply": "multiplier",
     "add": "addend",
+    "divide": "divisor",
     "floor": "floor",
     "cap": "cap",
 }
-# The arithmetic a period runs, in the order this edition states it; the
-# bounds follow it, the floor before the cap.
-_ARITHMETIC: Final[tuple[str, ...]] = ("multiply", "add")
+# The arithmetic a period may run, each at most once in any order; the bounds
+# follow the last of it, the floor before the cap.
+_ARITHMETIC: Final[frozenset[str]] = frozenset({"multiply", "add", "divide"})
 _BOUNDS: Final[tuple[str, ...]] = ("floor", "cap")
 
 
 def _stated_steps(node: Call) -> tuple[str, ...]:
     """Return the steps a stepped recurrence names, refusing a malformed list.
 
-    11.1.43's grammar: the arithmetic ``multiply add``, then ``floor``,
-    ``cap`` or both in that order, each at most once, one operand per step
-    after the opening value.
+    11.1.43's grammar: one or more of ``multiply``, ``add`` and ``divide``,
+    each at most once and in any order, then ``floor``, ``cap`` or both in
+    that order, one operand per step after the opening value.
     """
     stated = dict(node.attrs).get("steps")
     steps = tuple(stated.split()) if isinstance(stated, str) else ()
-    arithmetic, bounds = steps[: len(_ARITHMETIC)], steps[len(_ARITHMETIC) :]
+    cut = next((at for at, step in enumerate(steps) if step in _BOUNDS), len(steps))
+    arithmetic, bounds = steps[:cut], steps[cut:]
     well_formed = (
-        arithmetic == _ARITHMETIC
-        and 0 < len(bounds) <= len(_BOUNDS)
+        len(arithmetic) > 0
+        and set(arithmetic) <= _ARITHMETIC
+        and len(set(arithmetic)) == len(arithmetic)
         and bounds == tuple(name for name in _BOUNDS if name in bounds)
         and len(node.args) == 1 + len(steps)
     )
@@ -990,9 +993,10 @@ def _stated_steps(node: Call) -> tuple[str, ...]:
         msg = (
             f"projection.accumulate_steps carries steps={stated!r} over "
             f"{len(node.args) - 1} operands after its opening value. Section "
-            "11.1.43 states the steps as 'multiply add' followed by 'floor', "
-            "'cap' or both in that order, one operand for each. Export the "
-            "model again from the code that wrote it."
+            "11.1.43 states the steps as one or more of 'multiply', 'add' and "
+            "'divide', each at most once, followed by 'floor', 'cap' or both "
+            "in that order, one operand for each. Export the model again from "
+            "the code that wrote it."
         )
         raise TypeError(msg)
     return steps
@@ -1000,10 +1004,13 @@ def _stated_steps(node: Call) -> tuple[str, ...]:
 
 @register_lowering("projection.accumulate_steps")
 def _lower_accumulate_steps(node: Call, ctx: LoweringContext | None) -> pl.Expr:
-    """Run the recurrence with its period's named steps: the plain one, then bounds.
+    """Run the recurrence with its period's named steps in order, then its bounds.
 
-    ``state[t] = cap(floor(state[t-1] * multiplier[t] + addend[t]))``, each
-    bound a comparison and each arithmetic step one IEEE operation, stepped
+    Each period takes the state the run just left through the arithmetic
+    steps in the order named -- ``(s + a) / d * m`` for ``add divide
+    multiply`` -- then the floor and the cap: each bound a comparison and
+    each arithmetic step one IEEE operation, a divide never a reciprocal,
+    stepped
     period by period in the kernel and never through a closed form. A scalar
     operand borrows a list operand's per-policy lengths, as the plain
     recurrence's do; under ``reverse`` every operand is reversed within its

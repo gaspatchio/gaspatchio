@@ -150,8 +150,8 @@ notes = {
         "A per-policy operand has no periods to turn and is outside the entry. Nothing is folded, so no null propagation is claimed or exhibited beyond the null moving.",
     ),
     "11.1.43": (
-        "A floor forward and a zeroized reserve backward, a cap, a floor and a cap together, a floor given per policy, a zero multiplier mid-term, a negative zero against a floor of nought, a null bound, a jagged book under reverse, an empty portfolio, and refusals of a floor above its cap and a list of steps outside the grammar.",
-        "Only the one grammar of this edition, multiply add then the bounds. A NaN step or bound is held by producer and engine tests, not by a published case, since a bundle carries no NaN. Non-finite literals and mismatched lengths are outside the entry, as for 11.1.20.",
+        "Four sheet rows in their own order (add then multiply, add divide multiply, multiply add divide, and the profit test's floored divide), a floor forward and a zeroized reserve backward, a cap, a floor and a cap together, a floor given per policy, a zero multiplier mid-term, a negative zero against a floor of nought, a null bound, a jagged book under reverse, an empty portfolio, and refusals of a floor above its cap, a step named twice and a bound before the arithmetic.",
+        "A divide by nought is held by producer tests, not by a published case, since a bundle carries no infinity. A NaN step or bound is held by producer and engine tests, not by a published case, since a bundle carries no NaN. Non-finite literals and mismatched lengths are outside the entry, as for 11.1.20.",
     ),
     "11.1.24": (
         "Ordered tuple keys, scalar/list and empty keys/portfolio, safe numeric endpoints/fractions, all miss modes, duplicate/empty table, answer-layout/arity and exact payload identity refusals.",

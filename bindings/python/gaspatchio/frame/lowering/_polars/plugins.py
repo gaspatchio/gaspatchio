@@ -126,8 +126,8 @@ def accumulate_steps(
     """Run a recurrence whose period applies named steps to the state in order.
 
     Each period's state is the previous state with each of ``steps`` applied
-    in turn: ``"multiply"`` and ``"add"`` are one IEEE operation each, never
-    fused, and ``"floor"`` and ``"cap"`` replace the state by their bound only
+    in turn: ``"multiply"``, ``"add"`` and ``"divide"`` are one IEEE operation
+    each, never fused and a divide never a reciprocal, and ``"floor"`` and ``"cap"`` replace the state by their bound only
     where it is below the floor or above the cap. ``operands`` are list
     columns, one per step, of each policy's own length.
 

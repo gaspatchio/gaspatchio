@@ -245,8 +245,8 @@ def test_a_stepped_node_with_steps_outside_the_grammar_is_refused_by_name() -> N
 
     tree = Call(
         "projection.accumulate_steps",
-        (Lit(0.0), Col("m"), Lit(0.0)),
-        (("reverse", False), ("steps", "multiply floor")),
+        (Lit(0.0), Lit(0.0), Col("m")),
+        (("reverse", False), ("steps", "floor multiply")),
     )
     with pytest.raises(TypeError, match=r"11\.1\.43 states the steps"):
         lower_polars(tree, None)

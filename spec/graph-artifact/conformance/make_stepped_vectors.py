@@ -4,9 +4,9 @@
 
 """Write the cases for a recurrence whose period is named steps, with bounds.
 
-Section 11.1.43 states ``projection.accumulate_steps``: 11.1.20's multiply and
-add, then a floor, a cap or both, each bound a comparison, and the bounded
-value is what the next period opens with. A null operand loses the state from
+Section 11.1.43 states ``projection.accumulate_steps``: multiply, add and divide
+in the sheet's own order, then a floor, a cap or both, each bound a
+comparison, and the bounded value is what the next period opens with. A null operand loses the state from
 that period on; a floor above its cap is refused.
 
 Every expected answer is worked from that clause by hand, and **none was read
@@ -175,6 +175,48 @@ add(
     },
     [[5.5, 1.0, 0.0], [0.0]],
 )
+# The sheet's own order, each row as the table in 11.1.43 writes it.
+# (10 + 1) * 2 = 22; (22 + 2) * 3 = 72.
+add(
+    "stepped-add-then-multiply",
+    stepped("add multiply", lit(10.0), col("a"), col("m")),
+    {"a": ("list[f64]", [[1.0, 2.0]]), "m": ("list[f64]", [[2.0, 3.0]])},
+    [[22.0, 72.0]],
+)
+# (100 + 4) / 2 * 0.5 = 26; (26 - 24) / 4 * 2 = 1.
+add(
+    "stepped-add-divide-multiply",
+    stepped("add divide multiply", lit(100.0), col("a"), col("d"), col("m")),
+    {
+        "a": ("list[f64]", [[4.0, -24.0]]),
+        "d": ("list[f64]", [[2.0, 4.0]]),
+        "m": ("list[f64]", [[0.5, 2.0]]),
+    },
+    [[26.0, 1.0]],
+)
+# (8 * 0.5 + 4) / 2 = 4; (4 * 2 + 0) / 4 = 2.
+add(
+    "stepped-multiply-add-divide",
+    stepped("multiply add divide", lit(8.0), col("m"), col("a"), col("d")),
+    {
+        "m": ("list[f64]", [[0.5, 2.0]]),
+        "a": ("list[f64]", [[4.0, 0.0]]),
+        "d": ("list[f64]", [[2.0, 4.0]]),
+    },
+    [[4.0, 2.0]],
+)
+# The profit test's row, MAX(0, (prev * m + a) / d): (3 - 9) / 2 = -3 floored
+# to 0; (0 + 1) / 2 = 0.5.
+add(
+    "stepped-order-then-floor",
+    stepped("multiply add divide floor", lit(3.0), col("m"), col("a"), col("d"), lit(0.0)),
+    {
+        "m": ("list[f64]", [[1.0, 1.0]]),
+        "a": ("list[f64]", [[-9.0, 1.0]]),
+        "d": ("list[f64]", [[2.0, 2.0]]),
+    },
+    [[0.0, 0.5]],
+)
 add(
     "empty-portfolio-projection.accumulate_steps",
     stepped("multiply add floor", lit(0.0), col("m"), col("a"), lit(0.0)),
@@ -194,8 +236,14 @@ refuse(
     "accumulate-steps-floor-above-cap",
 )
 refuse(
+    "stepped-a-step-named-twice",
+    stepped("add add", lit(0.0), col("a"), col("a")),
+    {"a": ("list[f64]", [[1.0]])},
+    "accumulate-steps-grammar",
+)
+refuse(
     "stepped-steps-outside-the-grammar",
-    stepped("multiply floor", lit(0.0), col("m"), lit(0.0)),
+    stepped("floor multiply", lit(0.0), lit(0.0), col("m")),
     {"m": ("list[f64]", [[1.0]])},
     "accumulate-steps-grammar",
 )

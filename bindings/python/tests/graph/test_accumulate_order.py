@@ -1,0 +1,160 @@
+# SPDX-FileCopyrightText: 2026 Opio Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""A sheet row's steps in the sheet's own order, with a divide, bit for bit.
+
+Section 11.1.43: ``accumulate(..., order=, divisor=)`` applies multiply, add
+and divide to the running value in the order named, each one IEEE operation
+-- no fused multiply-add, no reciprocal -- then any floor and cap. The plain
+order with no divisor and no bound records ``projection.accumulate`` as
+before; any other records ``projection.accumulate_steps``.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+
+import pytest
+
+from gaspatchio import ActuarialFrame
+from gaspatchio._semantic.ir import Call, Col, Lit
+from gaspatchio.frame.graph.graph_builder import fold
+
+_OPERAND = {"multiply": "multiplier", "add": "addend", "divide": "divisor"}
+_COLUMN = {"multiply": "m", "add": "a", "divide": "d"}
+
+
+def _loop(
+    initial: float,
+    columns: dict[str, list[float]],
+    order: tuple[str, ...],
+    *,
+    reverse: bool,
+    floor: float | None = None,
+) -> list[float]:
+    """Return the sheet's row, period by period, in the sheet's own order."""
+    count = len(next(iter(columns.values())))
+    periods = range(count - 1, -1, -1) if reverse else range(count)
+    state, out = initial, [0.0] * count
+    for t in periods:
+        for step in order:
+            value = columns[_COLUMN[step]][t]
+            if step == "multiply":
+                state = state * value
+            elif step == "add":
+                state = state + value
+            else:
+                state = state / value
+        if floor is not None and state < floor:
+            state = floor
+        out[t] = state
+    return out
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["forward", "backward"])
+@pytest.mark.parametrize(
+    "order",
+    [
+        ("add", "multiply"),
+        ("add", "divide", "multiply"),
+        ("multiply", "add", "divide"),
+        ("divide", "multiply", "add"),
+        ("divide",),
+    ],
+    ids="-".join,
+)
+def test_each_sheet_row_matches_the_sheet_s_loop_to_the_bit(
+    order: tuple[str, ...], *, reverse: bool
+) -> None:
+    rng = random.Random(20261208)  # noqa: S311 -- a reproducible book, not a secret
+    lengths = [rng.randint(1, 60) for _ in range(150)]
+    columns = {
+        "m": [[rng.uniform(0.9, 1.1) for _ in range(n)] for n in lengths],
+        "a": [[rng.uniform(-50.0, 50.0) for _ in range(n)] for n in lengths],
+        "d": [[1.0 + rng.uniform(0.0, 0.08) for _ in range(n)] for n in lengths],
+    }
+    af = ActuarialFrame({**columns, "i": [100.0] * len(lengths)})
+    written = {_OPERAND[step]: af[_COLUMN[step]] for step in order}
+    af.s = af.a.projection.accumulate(
+        initial=af.i, order=order, reverse=reverse, **written
+    )
+    got = af.collect()["s"].to_list()
+    for k, row in enumerate(got):
+        policy = {name: values[k] for name, values in columns.items()}
+        want = _loop(100.0, policy, order, reverse=reverse)
+        assert [x.hex() for x in row] == [x.hex() for x in want], k
+
+
+def test_the_profit_test_row_is_one_line() -> None:
+    """MAX(0, (prev * m + a) / d): (3 - 9) / 2 = -3 floored to 0; then 0.5."""
+    af = ActuarialFrame({"m": [[1.0, 1.0]], "a": [[-9.0, 1.0]], "d": [[2.0, 2.0]]})
+    af.s = af.a.projection.accumulate(
+        initial=3.0,
+        multiplier=af.m,
+        addend=af.a,
+        divisor=af.d,
+        order=("multiply", "add", "divide"),
+        floor=0.0,
+    )
+    assert af.collect()["s"].to_list() == [[0.0, 0.5]]
+
+
+def test_a_divide_is_a_division_and_nought_answers_as_ieee_does() -> None:
+    af = ActuarialFrame({"a": [[1.0], [-1.0], [0.0]], "d": [[0.0], [0.0], [0.0]]})
+    af.s = af.a.projection.accumulate(
+        initial=0.0, addend=af.a, divisor=af.d, order=("add", "divide")
+    )
+    first, second, third = (row[0] for row in af.collect()["s"].to_list())
+    assert first == float("inf")
+    assert second == float("-inf")
+    assert math.isnan(third)  # nought over nought
+
+
+def test_the_plain_order_still_records_the_plain_recurrence() -> None:
+    af = ActuarialFrame({"m": [[1.1]], "a": [[1.0]]})
+    af.s = af.a.projection.accumulate(
+        initial=1.0, multiplier=af.m, addend=af.a, order=("multiply", "add")
+    )
+    assert fold(af).op_trees["s@1"] == Call(
+        "projection.accumulate", (Lit(1.0), Col("m"), Col("a")), (("reverse", False),)
+    )
+
+
+def test_another_order_records_its_steps_with_one_operand_each() -> None:
+    af = ActuarialFrame({"m": [[1.1]], "a": [[1.0]], "d": [[1.04]]})
+    af.s = af.a.projection.accumulate(
+        initial=1.0,
+        addend=af.a,
+        divisor=af.d,
+        multiplier=af.m,
+        order=("add", "divide", "multiply"),
+        floor=0.0,
+    )
+    assert fold(af).op_trees["s@1"] == Call(
+        "projection.accumulate_steps",
+        (Lit(1.0), Col("a"), Col("d"), Col("m"), Lit(0.0)),
+        (("reverse", False), ("steps", "add divide multiply floor")),
+    )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "words"),
+    [
+        ({"order": ("add", "multiply"), "addend": None}, r"names 'add' but no addend"),
+        ({"divisor": 2.0}, r"divisor=\.\.\. but order=.* does not name 'divide'"),
+        ({"order": ("add", "add")}, r"named at most once"),
+        ({"order": ("add", "subtract")}, r"one of 'multiply', 'add' and 'divide'"),
+        ({"order": ()}, r"at least one is named"),
+        ({"order": "add"}, r"takes a tuple of operation names"),
+    ],
+)
+def test_an_order_that_cannot_run_is_refused_by_name(
+    kwargs: dict[str, object], words: str
+) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]]})
+    call: dict[str, object] = {"initial": 0.0, "multiplier": af.m, "addend": af.a}
+    call.update(kwargs)
+    with pytest.raises((TypeError, ValueError), match=words):
+        af.a.projection.accumulate(**call)  # type: ignore[arg-type]

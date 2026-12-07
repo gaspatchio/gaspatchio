@@ -5114,8 +5114,9 @@ to turn and is outside this entry; a consumer may refuse it.
 
 `projection.accumulate_steps(initial, o_1, ..., o_n)` is the recurrence of 11.1.20 with its
 period written as a sequence of named steps. The attribute `steps` names them, one word per
-operand after `initial`, in the order they apply. This edition states one grammar: `multiply
-add`, then `floor`, `cap`, or `floor cap`. Every other list of steps is outside this entry.
+operand after `initial`, in the order they apply. The grammar: one or more of `multiply`,
+`add` and `divide`, each at most once and in any order, followed by `floor`, `cap`, or
+`floor cap`. Every other list of steps is outside this entry.
 Each operand is a finite Float64 literal, a scalar column (one value per policy, repeated
 along that policy's periods by 11.1.18) or a list of the policy's period count; at least one
 is a list and supplies the count.
@@ -5127,15 +5128,24 @@ step in turn:
 x = s[t - 1]
 multiply:  x = x * multiplier[t]
 add:       x = x + addend[t]
+divide:    x = x / divisor[t]
 floor:     if x < floor[t]  then x = floor[t]
 cap:       if x > cap[t]    then x = cap[t]
 s[t] = x
 ```
 
+with the arithmetic lines taken in the order `steps` names them. **The order is the sheet's
+row**: `(V + CF) / (1 + i) * p` is `add divide multiply`, and `(V * m + a) / d` is `multiply
+add divide`. Written in its own order a row matches the sheet bit for bit; refactored into one
+multiplier and one addend it rounds differently, by about a dozen units in the last place
+after 60 steps, and where a multiplier exceeds 1 in size the difference grows without bound.
+
 **Each arithmetic step is one IEEE operation**, rounded before the next step reads it: a
-product and a sum are not one fused multiply-add. `multiply add` is therefore 11.1.20's
-recurrence to the bit, and a producer that sets no bound records 11.1.20's identifier
-instead, so a document a producer wrote before this identifier existed is unchanged.
+product and a sum are not one fused multiply-add, and a divide is a division, never a
+multiplication by a reciprocal. A divisor of zero answers what IEEE division answers: a
+signed infinity, or NaN for nought over nought. `multiply add` is therefore 11.1.20's
+recurrence to the bit, and a producer that writes `multiply add` with no bound records
+11.1.20's identifier instead, so a document a producer wrote before this identifier existed is unchanged.
 
 **A bound is a comparison, not a maximum.** A NaN state is not below a floor or above a cap,
 so it stays NaN; a NaN floor or cap is not above or below anything, so it leaves the value as
@@ -10083,11 +10093,11 @@ across a change by a shim that was never written.
 - `v0-preview.3` — **`projection.accumulate_steps` joins the vocabulary** (11.1.43), with its
   signature in 11.1.11, its tier in 11.2 and its windows in section 9. A recurrence bounded
   each period -- a zeroized reserve, a capped account value -- had no core spelling. The new
-  identifier writes the period as named steps: 11.1.20's multiply and add, then a floor, a
-  cap or both, each bound a comparison. A producer that sets no bound records
-  `projection.accumulate` as before, so no existing document, digest or fingerprint moves. A
+  identifier writes the period as named steps: multiply, add and divide in the sheet's own
+  order, then a floor, a cap or both, each bound a comparison. A producer that writes the
+  plain order with no divisor and no bound records `projection.accumulate` as before, so no existing document, digest or fingerprint moves. A
   reader that predates the identifier meets one it does not know and refuses it by name
-  (section 11). The token and the corpus of section 12.5 are unchanged. GitHub #236.
+  (section 11). The token and the corpus of section 12.5 are unchanged. GitHub #236, #238.
 
 ### 14.2 The change report
 

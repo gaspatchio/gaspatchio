@@ -977,6 +977,11 @@
     "stepped-floor-backward-jagged": "value-pass",
     "empty-portfolio-projection.accumulate_steps": "value-pass",
     "stepped-floor-above-cap": "domain-refusal-matched",
-    "stepped-steps-outside-the-grammar": "domain-refusal-matched"
+    "stepped-steps-outside-the-grammar": "domain-refusal-matched",
+    "stepped-add-then-multiply": "value-pass",
+    "stepped-add-divide-multiply": "value-pass",
+    "stepped-multiply-add-divide": "value-pass",
+    "stepped-order-then-floor": "value-pass",
+    "stepped-a-step-named-twice": "domain-refusal-matched"
   }
 }
