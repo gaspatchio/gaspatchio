@@ -8,7 +8,7 @@ Section 11.1.43: ``accumulate(..., floor=, cap=)`` runs 11.1.20's recurrence and
 then bounds each period's state by comparison -- a NaN step stays NaN, a NaN
 bound leaves the value alone, ``-0.0`` against a floor of ``0.0`` keeps its
 sign -- and the bounded value is what the next period opens with. A call that
-sets neither records ``projection.accumulate`` byte for byte as before (R143);
+sets neither records ``projection.accumulate`` byte for byte as 1.0.0 wrote it;
 one that sets either records ``projection.accumulate_steps``.
 """
 
@@ -115,7 +115,7 @@ def test_a_random_book_matches_the_sheet_s_loop_to_the_bit(*, reverse: bool) -> 
 
 
 def test_no_bound_is_the_plain_recurrence_byte_for_byte() -> None:
-    """R143: a call that sets neither keeps 1.0.0's record and its digest."""
+    """A call that sets neither keeps 1.0.0's record and its digest."""
     af = ActuarialFrame({"m": [[1.1, 1.1]], "a": [[1.0, 1.0]]})
     af.s = af.a.projection.accumulate(initial=1.0, multiplier=af.m, addend=af.a)
     tree = fold(af).op_trees["s@1"]

@@ -119,6 +119,36 @@ def test_a_floor_above_its_cap_is_refused_by_its_check() -> None:
         af.collect(engine="jax")
 
 
+def test_a_stepped_recurrence_with_no_per_period_operand_is_refused() -> None:
+    """The disjunction a shape list cannot state: one operand per period at least."""
+    from gaspatchio.engines.protocol import FrameSink
+    from gaspatchio.engines.report import EngineRefusal
+    from gaspatchio_jax.engine import JaxEngine
+    from tests.conftest import invocation
+
+    tree = {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+            {"op": "lit", "value": 0.0},
+            {"op": "col", "name": "m"},
+            {"op": "col", "name": "a"},
+            {"op": "lit", "value": 0.0},
+        ],
+        "attrs": {"reverse": False, "steps": "multiply add floor"},
+    }
+    one = invocation(
+        tree,
+        {
+            "m": {"dtype": "f64", "values": [1.0]},
+            "a": {"dtype": "f64", "values": [1.0]},
+        },
+        "list[f64]",
+    )
+    with pytest.raises(EngineRefusal, match=r"no per-period operand"):
+        JaxEngine().run(one.document, one.inputs, FrameSink())
+
+
 def test_the_optimised_program_selects_the_bound_and_takes_no_maximum() -> None:
     """The bound is a compare and a select; a maximum would decide -0.0 and NaN."""
     import jax
@@ -135,9 +165,7 @@ def test_the_optimised_program_selects_the_bound_and_takes_no_maximum() -> None:
         x = jnp.where(x < f, f, x)
         return x, x
 
-    def run(
-        initial: jax.Array, m: jax.Array, a: jax.Array, f: jax.Array
-    ) -> jax.Array:
+    def run(initial: jax.Array, m: jax.Array, a: jax.Array, f: jax.Array) -> jax.Array:
         return lax.scan(floored, initial, (m, a, f))[1]
 
     shape = jnp.zeros((8, 4))

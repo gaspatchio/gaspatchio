@@ -1897,7 +1897,8 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         )
         if floor is None and cap is None:
             # Unchanged from 1.0.0, byte for byte: a call that sets no bound
-            # is the plain recurrence and records as one (ruled R143).
+            # is the plain recurrence and records as one, so a 1.0.0 model's
+            # record does not move.
             return emit.call(
                 "projection.accumulate", operands, parent_af, (("reverse", reverse),)
             )

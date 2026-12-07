@@ -402,7 +402,7 @@
     {
       "identifier": "projection.accumulate_steps",
       "status": "lowered",
-      "condition": "4 or 5 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy; reverse=True or False; steps=multiply add floor or multiply add cap or multiply add floor cap; stepped period by period like the plain recurrence, each bound a compare and a select rather than a maximum, held inside the padded-cell guard so a reverse run opens at each policy's own last period",
+      "condition": "4 or 5 operands; one operand more than the words of steps; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy; reverse=True or False; steps=multiply add floor or multiply add cap or multiply add floor cap; stepped period by period like the plain recurrence, each bound a compare and a select rather than a maximum, held inside the padded-cell guard so a reverse run opens at each policy's own last period",
       "clause": "11.1.43"
     },
     {

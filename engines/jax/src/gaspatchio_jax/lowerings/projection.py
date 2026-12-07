@@ -431,6 +431,7 @@ def _named_steps(call: Call) -> tuple[str, ...]:
         shapes=(PER_POLICY, EITHER_SHAPE, EITHER_SHAPE, EITHER_SHAPE, EITHER_SHAPE),
         refused_alike={"shape@0": _ONE_INITIAL},
         attrs={"reverse": ("True", "False"), "steps": _STEP_LISTS},
+        arity_from_words="steps",
         checks=("accumulate_steps.bounds",),
         horizon="reverse-fold",
         clause=_STEPPED,
