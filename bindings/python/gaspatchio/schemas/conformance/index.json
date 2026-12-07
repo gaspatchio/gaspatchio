@@ -7,15 +7,15 @@
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
     "integrity-mutation": 14,
-    "portable-domain-refusal": 145,
+    "portable-domain-refusal": 149,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 792
+    "value": 805
   },
-  "producer_checks": 908,
+  "producer_checks": 921,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "4612df165cb73d279d4927aa0096b3092f5d4e3c4a01e0e99e2b06521776aa38"
+    "sha256": "d7865186dbdbfbca8c1f60e794ecfdeb85fb2bb903fad23d9eef04d2e3b316c4"
   },
   "bundles": [
     {
@@ -134,14 +134,19 @@
       "cases": 13
     },
     {
+      "path": "../vectors/slicing.json",
+      "sha256": "bef8938a4d5b96d0ef0d70fee40cbc6d3a6bb5bd3dc7a89fad7a294dd9b61c4c",
+      "cases": 16
+    },
+    {
       "path": "../vectors/state-graph.json",
       "sha256": "c7d92fc9d26c74134261ec0f0ab8f1817b5f90847912a4351fb0d7034655b3b1",
       "cases": 28
     },
     {
       "path": "../vectors/stepped.json",
-      "sha256": "d4d0966cf4e699b4eca2e4f14e9f487abd3d4801ea69d8305b1d82f0c952effe",
-      "cases": 17
+      "sha256": "dd63ed771c8f4b13c0867fd5d746a4ea7de8354c8267e74717367ba6adc80b5f",
+      "cases": 18
     },
     {
       "path": "../vectors/text-order.json",
@@ -501,6 +506,12 @@
           "clause": "11.1.41"
         },
         {
+          "identifier": "list.slice",
+          "status": "lowered",
+          "condition": "2 or 3 operands; operands carried as a Boolean, a calendar date, a floating-point value, a whole number, text then a whole number then a whole number; operands carrying one value per period then one value per policy then one value per policy; the width of its answer is read from its operands, on the host, before the program that reads it is built; the window is cut to each policy's own length, never the bucket's",
+          "clause": "11.1.42"
+        },
+        {
           "identifier": "log",
           "status": "lowered",
           "condition": "1 operand; operands carried as a Boolean, a floating-point value, a whole number; answering a floating-point value",
@@ -814,7 +825,7 @@
         }
       ],
       "counts": {
-        "lowered": 102,
+        "lowered": 103,
         "refused": 3,
         "lowered-off-trace": 2
       }
@@ -3481,6 +3492,94 @@
       "structural_examples": []
     },
     {
+      "identifier": "list.slice",
+      "clause": "11.1.42",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-head",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-window",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-to-the-end",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-tail",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-cut-at-the-start",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-nought",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-per-policy",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "empty-portfolio-list.slice",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-length-at-the-64-bit-edge",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-null-period",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-null-operands",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-i64",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-date",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-negative-length",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-decimal-offset",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-per-policy-operand",
+          "kind": "portable-domain-refusal"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
       "identifier": "log",
       "clause": "11.1.12",
       "status": "bounded-value",
@@ -4854,6 +4953,11 @@
         {
           "bundle": "stepped.json",
           "id": "stepped-floor-above-cap",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-above-cap-under-a-null-opening",
           "kind": "portable-domain-refusal"
         },
         {

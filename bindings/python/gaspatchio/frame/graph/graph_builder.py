@@ -2268,8 +2268,16 @@ class CalcGraph:
         graph's questions therefore lets a type with no name through: the
         node says ``unknown`` and the refusal is kept in
         :attr:`unnamed_types`, for the export to meet again when it folds
-        with ``refuse_unnamed`` on. A fold for the export refuses here, as
-        it always has.
+        with ``refuse_unnamed`` on.
+
+        A fold for the export does not refuse here either: whether a
+        definition is on the frame the model hands back is not known until
+        the walk is over, and the refusal's own way out is to keep the
+        column off that frame. :meth:`_refuse_unnamed_on_the_frame` meets
+        the refusal at the end of the walk, for a definition that survived
+        to the frame; one that was dropped or superseded is history, and
+        says ``unknown`` as a calculation whose type was never resolved
+        does.
 
         Only a definition: a leaf is identified by its name *and* its type,
         so a leaf whose type has no name has no identity to answer with.
@@ -2277,8 +2285,6 @@ class CalcGraph:
         try:
             return neutral_dtype(dtype, column=column, values=values)
         except UnmappedDtypeError as refusal:
-            if self._refuse_unnamed:
-                raise
             self.unnamed_types[node_id] = refusal
             logger.debug(
                 f"{node_id!r} has a type the calculation graph has no name "
@@ -2417,6 +2423,22 @@ class CalcGraph:
             if column in schema:
                 self.nodes[node_id].data.in_final_schema = True
 
+    def _refuse_unnamed_on_the_frame(self) -> None:
+        """Refuse the first calculation on the final frame whose type has no name.
+
+        Run once the final schema is marked, and only by a fold that refuses
+        (the export's). A definition the model dropped or superseded before
+        it finished is not refused: it is what the refusal's own advice --
+        keep the column off the exported frame -- produces, and its node
+        says ``unknown``. The first in log order is raised, as the fold
+        raised it before it knew which definitions survived.
+        """
+        if not self._refuse_unnamed:
+            return
+        for node_id, refusal in self.unnamed_types.items():
+            if self.nodes[node_id].data.in_final_schema:
+                raise refusal
+
 
 def _with_wide_arrivals_read(
     af: GraphSource, values: ValuesInReach | None
@@ -2489,8 +2511,10 @@ def fold(
             no name for stops the fold. On, the default, for the fold an
             export writes from: the document states every type it names,
             so it refuses the one it cannot name, by column and with the
-            cast that carries it. Off for a fold that only answers the
-            graph's questions -- what is a hole, what reads what, which
+            cast that carries it -- for a calculation on the frame the
+            model hands back; one dropped or superseded before the model
+            finished says ``unknown``, as it does with this off. Off for a
+            fold that only answers the graph's questions -- what is a hole, what reads what, which
             tier, what fingerprint -- none of which a calculation's type
             answers: its node says ``unknown`` and the refusal waits in
             :attr:`CalcGraph.unnamed_types`. A leaf is refused either way,
@@ -2547,6 +2571,7 @@ def fold(
     for position in sorted(selections):
         graph._fold_selections(selections[position], live)  # noqa: SLF001
     graph._mark_final_schema(live, schema)  # noqa: SLF001
+    graph._refuse_unnamed_on_the_frame()  # noqa: SLF001 -- construction
     _stamp_the_holes_it_arrived_holding(graph, af, told)
     # Every node is minted, so nothing is left to measure. Dropped here
     # rather than kept as a field of the finished graph: a caller holding

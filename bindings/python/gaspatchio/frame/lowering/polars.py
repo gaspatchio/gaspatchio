@@ -503,6 +503,7 @@ _CARRYING_CALLS: frozenset[str] = frozenset(
         "floor",
         "list.get",
         "list.reverse",
+        "list.slice",
         "max",
         "min",
         "projection.at_period",

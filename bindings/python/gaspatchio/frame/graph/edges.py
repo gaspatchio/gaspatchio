@@ -993,6 +993,9 @@ def _classify_call(
             _classify(values, context, found, period, _selected(index))
             _classify(index, _narrowed(context, FILTER), found, period, reach)
             return
+        case Call(name="list.slice", args=(values, *bounds)):
+            _classify_window(values, tuple(bounds), context, found, period, reach)
+            return
         case Call(name=name, args=(value, axis)) if name == _BROADCAST:
             _classify(value, context, found, period, reach)
             _classify(axis, _narrowed(context, WINDOW), found, period, reach)
@@ -1129,6 +1132,33 @@ def _forward_discount_windows(_attrs: dict[str, object]) -> tuple[Periods | None
     the period operand supplies nothing under it.
     """
     return (_BEFORE_NOW, None)
+
+
+def _classify_window(  # noqa: PLR0913, PLR0917 -- the walk's own five, and the window's two
+    values: OpNode,
+    bounds: tuple[OpNode, ...],
+    context: EdgeClass,
+    found: dict[Reference, _Reading],
+    period: int,
+    reach: _Reach,
+) -> None:
+    """Classify a ``list.slice``: its list over the whole run, its counts as filters.
+
+    Position t of a window reads the operand's p + t, where p turns on the
+    policy's own length when the offset is negative: no fixed distance
+    writes it, so the list is read over the whole run, as a reversal's is
+    (11.1.42). The offset and the length choose which periods are kept, as
+    a position does.
+    """
+    _classify(
+        values,
+        _narrowed(context, AGGREGATION),
+        found,
+        period,
+        _through(reach, _WHOLE_RUN),
+    )
+    for bound in bounds:
+        _classify(bound, _narrowed(context, FILTER), found, period, reach)
 
 
 # Section 9's table: each accumulating identifier, and the rule that quotes

@@ -699,7 +699,17 @@ def quotient(numerator: float, divisor: float) -> float:
 def stepped_row(
     initial: float | None, steps: list, runs: list, count: int, *, reverse: bool
 ) -> list:
-    """One policy's run: each period through each step in order, then bounded."""
+    """One policy's run: each period through each step in order, then bounded.
+
+    11.1.43 refuses a floor above its cap at the first period where both are
+    present, the whole invocation, so the bounds are read before anything is
+    answered -- a null opening included, which would otherwise answer nulls.
+    """
+    for t in range(count):
+        bounds = dict(zip(steps, (run[t] for run in runs)))
+        floor, cap = bounds.get("floor"), bounds.get("cap")
+        if floor is not None and cap is not None and floor > cap:
+            raise DomainRefusal("accumulate-steps-floor-above-cap")
     if initial is None:
         return [None] * count
     order = range(count - 1, -1, -1) if reverse else range(count)
@@ -737,6 +747,31 @@ def reversed_rows(name: str, operands: list[Column], attrs: dict) -> Column:
         source.dtype,
         [None if row is None else row[::-1] for row in source.values],
     )
+
+
+def sliced_rows(name: str, operands: list[Column], attrs: dict) -> Column:
+    """11.1.42: the part of each policy's window that lies inside its own list."""
+    source = operands[0]
+    if not source.listed:
+        raise DomainRefusal("list-slice-shape")
+    counts = operands[1:]
+    if any(count.listed or count.dtype != "i64" for count in counts):
+        raise DomainRefusal("list-slice-count-type")
+    rows = []
+    for at, row in enumerate(source.values):
+        offset = counts[0].values[at]
+        length = counts[1].values[at] if len(counts) == 2 else 0
+        if len(counts) == 2 and length is not None and length < 0:
+            raise DomainRefusal("list-slice-negative-length")
+        if row is None or offset is None or length is None:
+            rows.append(None)
+            continue
+        size = len(row)
+        start = offset if offset >= 0 else size + offset
+        end = start + length if len(counts) == 2 else size
+        first, last = min(max(start, 0), size), min(max(end, 0), size)
+        rows.append(row[first:last] if last > first else [])
+    return Column(source.dtype, rows)
 
 
 def prospective_row(row: list | None, rates: list, *, timing: str) -> list | None:

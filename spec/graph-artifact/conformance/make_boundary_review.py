@@ -149,6 +149,10 @@ notes = {
         "Jagged lists including a one-period and an empty one, every list element type the envelope names, a null moving with its position, a null outer list, reversal applied twice, the forward recurrence between two reversals and an empty portfolio.",
         "A per-policy operand has no periods to turn and is outside the entry. Nothing is folded, so no null propagation is claimed or exhibited beyond the null moving.",
     ),
+    "11.1.42": (
+        "Jagged lists including a one-period and an empty one, the first n periods, a window, a window to the end, the last n periods, a window cut at the start, a length of nought, a per-policy offset and length, a null moving with its position, a null list, offset and length, whole numbers and dates, and refusals of a negative length, a decimal offset and a per-policy operand.",
+        "A per-policy operand has no periods to keep and is outside the entry. Nothing is folded, so no null propagation is claimed beyond the null moving and a null operand answering null.",
+    ),
     "11.1.43": (
         "Four sheet rows in their own order (add then multiply, add divide multiply, multiply add divide, and the profit test's floored divide), a floor forward and a zeroized reserve backward, a cap, a floor and a cap together, a floor given per policy, a zero multiplier mid-term, a negative zero against a floor of nought, a null bound, a jagged book under reverse, an empty portfolio, and refusals of a floor above its cap, a step named twice and a bound before the arithmetic.",
         "A divide by nought is held by producer tests, not by a published case, since a bundle carries no infinity. A NaN step or bound is held by producer and engine tests, not by a published case, since a bundle carries no NaN. Non-finite literals and mismatched lengths are outside the entry, as for 11.1.20.",
@@ -321,6 +325,7 @@ producer = {
         "tests/frame/test_a_null_beside_an_unknown_wins.py",
     ],
     "11.1.41": ["tests/graph/test_backward_recurrence.py"],
+    "11.1.42": ["tests/graph/test_list_slice.py"],
     "11.1.43": ["tests/graph/test_accumulate_bounds.py"],
     "16.1": ["tests/graph/test_portable_rollforward_execution.py"],
     "17.1": [

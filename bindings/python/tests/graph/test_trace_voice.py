@@ -198,6 +198,7 @@ def _a_projection_reading_its_own_periods() -> ActuarialFrame:
     frame.highest_rate = frame.rate_mth.list.max()
     frame.opening_rate = frame.rate_mth.list.get(0)
     frame.rate_last_first = frame.rate_mth.list.reverse()
+    frame.rate_after_first = frame.rate_mth.list.slice(1)
     frame.growth_prev = frame.cumulative_growth.projection.previous_period()
     frame.growth_next = frame.cumulative_growth.projection.next_period()
     frame.growth_two_back = frame.cumulative_growth.projection.at_period(-2)
@@ -599,6 +600,9 @@ _EXPECTED: dict[str, str] = {
     "list.reverse": (
         "rate_mth turned end for end within each policy's own periods, "
         "its last period first"
+    ),
+    "list.slice": (
+        "the periods of rate_mth from position 1, a window of each policy's own list"
     ),
     "to_integer": "age checked to be whole and in signed 64-bit range",
     "to_float": (

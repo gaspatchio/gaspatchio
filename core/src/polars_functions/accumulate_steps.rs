@@ -25,6 +25,11 @@ pub struct AccumulateStepsKwargs {
     /// The column a cap was read from, where it was one, for a refusal.
     #[serde(default)]
     pub cap_name: Option<String>,
+    /// Whether the operands arrive reversed within each policy, as a run
+    /// back from the last period hands them over; a refusal then counts
+    /// the period in the policy's own order.
+    #[serde(default)]
+    pub reverse: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -234,7 +239,7 @@ pub fn accumulate_steps(inputs: &[Series], kwargs: &AccumulateStepsKwargs) -> Po
         let mut state = opening.unwrap_or(f64::NAN);
         let mut lost = opening.is_none() || spans.iter().any(Option::is_none);
         for t in 0..length {
-            refuse_a_floor_above_its_cap(&read, &spans, t, row, kwargs)?;
+            refuse_a_floor_above_its_cap(&read, &spans, t, length, kwargs)?;
             if !lost {
                 for (op, span) in read.iter().zip(&spans) {
                     let at = span.map(|(start, _)| start + t);
@@ -270,11 +275,16 @@ pub fn accumulate_steps(inputs: &[Series], kwargs: &AccumulateStepsKwargs) -> Po
 }
 
 /// Refuse a period whose floor stands above its cap: no value satisfies both.
+///
+/// The kernel is handed one batch of rows and no offset, so the row it could
+/// count is the batch's; it names no row, and the error report names the
+/// policy from the frame. The period is the policy's own: under `reverse`
+/// position `t` of the reversed operands is period `length - 1 - t`.
 fn refuse_a_floor_above_its_cap(
     read: &[Operand],
     spans: &[Option<(usize, usize)>],
     t: usize,
-    row: usize,
+    length: usize,
     kwargs: &AccumulateStepsKwargs,
 ) -> PolarsResult<()> {
     let bound = |wanted: Step| {
@@ -287,12 +297,13 @@ fn refuse_a_floor_above_its_cap(
         if floor > cap {
             let floor_name = kwargs.floor_name.as_deref().unwrap_or("the floor");
             let cap_name = kwargs.cap_name.as_deref().unwrap_or("the cap");
+            let period = if kwargs.reverse { length - 1 - t } else { t };
             return Err(PolarsError::ComputeError(
                 format!(
-                    "accumulate(): floor above its cap -- {floor_name} is {floor} and \
-                     {cap_name} is {cap} at period {t} of the policy at row {row}, so \
-                     no value lies between them. Check the two columns, or set only \
-                     the bound that applies."
+                    "accumulate(): floor above its cap in one policy -- {floor_name} \
+                     is {floor} and {cap_name} is {cap} at period {period} of that \
+                     policy, so no value lies between them. Check the two columns, \
+                     or set only the bound that applies."
                 )
                 .into(),
             ));
@@ -324,6 +335,7 @@ mod tests {
             steps: steps.iter().map(|s| (*s).to_string()).collect(),
             floor_name: None,
             cap_name: None,
+            reverse: false,
         };
         let out = accumulate_steps(&inputs, &kwargs).unwrap();
         out.list()
@@ -430,12 +442,38 @@ mod tests {
                 .to_vec(),
             floor_name: Some("'cv_floor'".into()),
             cap_name: Some("'cv_cap'".into()),
+            reverse: false,
         };
         let err = accumulate_steps(&inputs, &kwargs).unwrap_err().to_string();
         assert!(
             err.contains("'cv_floor' is 5 and 'cv_cap' is 4 at period 1"),
             "{err}"
         );
+        assert!(err.contains("in one policy"), "{err}");
+        assert!(!err.contains("row"), "{err}");
+    }
+
+    #[test]
+    fn under_reverse_the_period_is_the_policy_s_own_not_the_reversed_index() {
+        // Three periods handed over reversed: the bad bound sits at reversed
+        // position 0, which is the policy's own period 2.
+        let inputs = vec![
+            Series::new("".into(), vec![1.0_f64]),
+            lists(vec![vec![Some(1.0); 3]]),
+            lists(vec![vec![Some(0.0); 3]]),
+            lists(vec![vec![Some(5.0), Some(0.0), Some(0.0)]]),
+            lists(vec![vec![Some(4.0), Some(9.0), Some(9.0)]]),
+        ];
+        let kwargs = AccumulateStepsKwargs {
+            steps: ["multiply", "add", "floor", "cap"]
+                .map(String::from)
+                .to_vec(),
+            floor_name: None,
+            cap_name: None,
+            reverse: true,
+        };
+        let err = accumulate_steps(&inputs, &kwargs).unwrap_err().to_string();
+        assert!(err.contains("at period 2 of that policy"), "{err}");
     }
 
     #[test]
@@ -449,6 +487,7 @@ mod tests {
             steps: ["multiply", "add"].map(String::from).to_vec(),
             floor_name: None,
             cap_name: None,
+            reverse: false,
         };
         assert!(accumulate_steps(&inputs, &kwargs).is_err());
     }

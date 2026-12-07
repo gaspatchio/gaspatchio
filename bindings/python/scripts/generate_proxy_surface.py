@@ -132,7 +132,7 @@ def _method(operation: ProxyOperation, namespace: str | None = None) -> str:
         ):
             rendered_parameters.append("/")
 
-    name = operation.identifier.rsplit(".", 1)[-1]
+    name = operation.method
     qualified = name if namespace is None else f"{namespace}.{name}"
     rendered_parameters = [
         re.sub(r"\bstr\b", "builtins.str", item) for item in rendered_parameters
@@ -232,7 +232,8 @@ def _namespace_refusal(name: str, declared: str) -> str:
             if name == "list"
             else ""
         )
-        + f'            "The declared {name} operations are {declared}. "\n'
+        + f'            "The declared {name} operations are "\n'
+        + f'            "{declared}. "\n'
         f'            f"For the Polars form use .polars_native().{name}.{{name}}(...)'
     )
     opening += '. "' if name == "str" else ', "'
@@ -251,9 +252,7 @@ def _namespace(name: str, operations: tuple[ProxyOperation, ...]) -> str:
     """Render an explicit namespace containing only declared operations."""
     class_name = "StringNamespace" if name == "str" else "ListNamespace"
     methods = "\n".join(_method(operation, name) for operation in operations)
-    declared = ", ".join(
-        sorted(operation.identifier.rsplit(".", 1)[-1] for operation in operations)
-    )
+    declared = ", ".join(sorted(operation.method for operation in operations))
     refusal = _namespace_refusal(name, declared)
     return f'''class {class_name}:
     """Declared operations on the {name} namespace of a column or expression.

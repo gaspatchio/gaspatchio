@@ -51,6 +51,7 @@ from __future__ import annotations
 import calendar
 import datetime
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
@@ -62,7 +63,7 @@ from ._agreement import TOLERANCE, policy_magnitude, read_line, read_scale
 from .protocol import VALUE_BEARING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Sequence
 
     from ._agreement import LineReading
     from .protocol import ResultManifest, Scope
@@ -91,11 +92,15 @@ _EXACT_SCALARS = frozenset({"bool", "i64", "str", "date", "datetime"})
 #
 # Not a compiled rollforward. It holds no values either, but a compiled line
 # reads only the compilation, so the operands its scale rests on are one hop
-# further on and the scale in hand is only a floor. Not a hole either: a file
-# carries no values for one, but it stands for a magnitude nobody can state, a
-# column with no account of itself or a name no frame held. Both stay out of
-# reach, which is why this is not the complement of ``VALUE_BEARING``.
+# further on, in the compilation's own reads: those stand in for it (see
+# ``_scale_reads``). Not a hole either: a file carries no values for one, but it
+# stands for a magnitude nobody can state, a column with no account of itself
+# or a name no frame held. A hole stays out of reach, and so does a compilation
+# with no reads to stand in for it, which is why this is not the complement of
+# ``VALUE_BEARING``.
 _A_DECLARED_PRODUCT = "state_graph"
+# A compiled rollforward: no values in any file, its operands in its reads.
+_A_COMPILATION = "rollforward"
 
 
 @dataclass(frozen=True, slots=True)
@@ -839,17 +844,26 @@ def _read_floor(
     **A declared product is not absent.** The scale is the largest magnitude
     among the values of every node a line reads, and a product has none in any
     file a run can write. Counting it as out of reach would call a real gap
-    indeterminate and ask for a scale no run can supply. A compiled rollforward
-    holds none either and stays out of reach all the same, because the operands
-    its line's scale rests on are read by the compilation and not by the line.
+    indeterminate and ask for a scale no run can supply.
+
+    **A compiled rollforward is read through, one hop, to the line's own
+    state.** It holds no values either, but the operands its line's scale
+    rests on are in it: the line names its state, and the compilation states
+    that state's opening value, the increments that move it and the rules that
+    stop it. The columns those read stand in for the compilation, and only
+    those: a second balance in the same compilation is not this line's scale.
+    An operand absent from a file is named as out of reach in its place.
+    Where the state's operands cannot be pinned down -- a line that is not a
+    state's balance, an increment or a contract boundary reading another
+    state, a lapse rule naming one, a column the compilation does not name
+    once -- the compilation stays out of reach itself. A declared product is
+    not looked through: its operands would hand an occupancy line its payment
+    amounts as a scale.
     """
     left: list[pl.Series] = []
     right: list[pl.Series] = []
     absent: list[str] = []
-    for read in node.get("reads") or []:
-        name = str(read)
-        if nodes.get(name, {}).get("kind") == _A_DECLARED_PRODUCT:
-            continue
+    for name in _scale_reads(node, nodes):
         one = before.magnitude_for(name)
         other = after.magnitude_for(name)
         if one is None or other is None:
@@ -858,6 +872,126 @@ def _read_floor(
         left.append(one)
         right.append(other)
     return read_scale(left, right, rows), tuple(absent)
+
+
+def _scale_reads(
+    node: Mapping[str, Any], nodes: Mapping[str, Mapping[str, Any]]
+) -> list[str]:
+    """Return the reads a line's scale is taken from, a compilation read through.
+
+    A compilation is replaced by the operands of the line's own state, never by
+    every operand the compilation reads: one compilation may carry a fund of a
+    billion beside one of a hundred, and the small fund's gap judged against
+    the large one's flows would read as agreement.
+    """
+    names: list[str] = []
+    for read in node.get("reads") or []:
+        name = str(read)
+        held = nodes.get(name, {})
+        kind = held.get("kind")
+        if kind == _A_DECLARED_PRODUCT:
+            continue
+        operands = _own_operands(node, held, nodes) if kind == _A_COMPILATION else None
+        if operands is None:
+            names.append(name)
+            continue
+        names.extend(operands)
+    return list(dict.fromkeys(names))
+
+
+def _own_operands(
+    line: Mapping[str, Any],
+    compilation: Mapping[str, Any],
+    nodes: Mapping[str, Mapping[str, Any]],
+) -> list[str] | None:
+    """Return the reads behind the one state a compiled line extracts, or None.
+
+    The line is a ``rollforward.state`` call naming its state; that state's
+    opening tree and the trees of every increment targeting it are what its
+    balance is made of. None, keeping the compilation out of reach, where any
+    of that cannot be pinned down: another kind of line, a tree reading
+    another state or something with no column, or a column the compilation's
+    reads do not name exactly once.
+    """
+    trees = _state_trees(line, compilation)
+    columns: list[str] = []
+    if trees is None or not _columns_read(trees[1], trees[0], columns):
+        return None
+    reads = [str(read) for read in compilation.get("reads") or []]
+    found: list[str] = []
+    for column in dict.fromkeys(columns):
+        named = [
+            read
+            for read in reads
+            if read == column or nodes.get(read, {}).get("column") == column
+        ]
+        if len(named) != 1:
+            return None
+        if nodes.get(named[0], {}).get("kind") != _A_DECLARED_PRODUCT:
+            found.append(named[0])
+    return found
+
+
+def _state_trees(
+    line: Mapping[str, Any], compilation: Mapping[str, Any]
+) -> tuple[str, list[object]] | None:
+    """Return the line's state and the trees its balance is built from, or None."""
+    expr = line.get("expr")
+    payload = compilation.get("rollforward")
+    if not isinstance(expr, Mapping) or not isinstance(payload, Mapping):
+        return None
+    attrs = expr.get("attrs")
+    state = attrs.get("state") if isinstance(attrs, Mapping) else None
+    if expr.get("name") != "rollforward.state" or not isinstance(state, str):
+        return None
+    openings = [
+        held.get("init")
+        for held in payload.get("states") or []
+        if isinstance(held, Mapping) and held.get("name") == state
+    ]
+    increments = payload.get("increments") or []
+    if len(openings) != 1 or not all(isinstance(i, Mapping) for i in increments):
+        return None
+    # A lapse rule stops every state once all it names have fallen to nought,
+    # so one naming another state makes this balance turn on that one's.
+    lapse = payload.get("lapse_when_all_non_positive") or []
+    if any(named != state for named in lapse):
+        return None
+    # The contract boundary stops the machine too, so what it reads is part
+    # of what this balance is made of; a read of another state is refused by
+    # the walk over the trees.
+    trees: list[object] = [*openings, payload.get("contract_boundary")]
+    for increment in increments:
+        if str(increment.get("target", "")).partition("@")[0] == state:
+            trees.extend((increment.get("operands"), increment.get("settings")))
+    return state, trees
+
+
+# The tree members that are values a state's balance is built from, or
+# structure around them. Anything else -- an engine fragment, a value of a
+# state graph's grid -- leaves the state's operands unstated.
+_STRUCTURE = frozenset({"lit", "binop", "call", "when_then"})
+
+
+def _columns_read(tree: object, state: str, into: list[str]) -> bool:
+    """Collect the columns a tree reads; False where it reads past its state."""
+    if isinstance(tree, list):
+        return all(_columns_read(item, state, into) for item in tree)
+    if not isinstance(tree, Mapping):
+        return True
+    op = tree.get("op")
+    if op == "col":
+        into.append(str(tree.get("name")))
+        return True
+    if op == "state":
+        return str(tree.get("name", "")).partition("@")[0] == state
+    if op is not None and op not in _STRUCTURE:
+        return False
+    return all(
+        _columns_read(value, state, into)
+        for key, value in tree.items()
+        if key not in {"op", "attrs"}
+    )
 
 
 def _verdict_of(

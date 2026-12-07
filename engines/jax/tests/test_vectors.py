@@ -24,7 +24,7 @@ EXPECTATIONS = Path(__file__).with_name("expectations.json")
 
 # The kit's published case count at this edition. Stated rather than read off
 # the bundles, so a bundle that lost a case fails here.
-PUBLISHED_CASES = 982
+PUBLISHED_CASES = 999
 
 
 @pytest.fixture(scope="module")

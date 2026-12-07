@@ -25,6 +25,8 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from gaspatchio._semantic.join_keys import join_key_sides
+from gaspatchio.frame.lowering.cell_domain import CellFrame
+from gaspatchio.frame.lowering.context import LoweringContext
 from gaspatchio.frame.lowering.polars import lower_polars
 
 from .op_json import op_node_from_json
@@ -115,7 +117,11 @@ def _filtered(
     view = pl.DataFrame(
         [book.get_column(arrived).alias(name) for name, arrived in reads.items()]
     )
-    keeps = view.select(lower_polars(tree)).to_series()
+    # Lowered against the book's own columns, so an operation that needs to
+    # know its operand holds one value per period -- a window, a position --
+    # finds that out from the book rather than refusing it unseen.
+    typed = LoweringContext(frame=CellFrame.of(view.schema))
+    keeps = view.select(lower_polars(tree, typed)).to_series()
     if keeps.dtype != pl.Boolean:
         msg = (
             f"{step.get('id')}'s condition answers {keeps.dtype} rather than true "

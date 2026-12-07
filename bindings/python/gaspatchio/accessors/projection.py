@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import numbers
 from typing import TYPE_CHECKING, Literal
 
 import polars as pl
@@ -1687,7 +1688,7 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
                 with ``reverse=True``.
             * **Floored or capped rollforwards and rollbacks:** A reserve
                 zeroized when it turns negative -- a sheet's
-                ``MAX(0, (V[t+1] + cf) * v)`` -- is ``floor=0.0`` with
+                ``MAX(0, v * V[t+1] + cf)`` -- is ``floor=0.0`` with
                 ``reverse=True``; an account value held below a ceiling is
                 ``cap=``. The bound is applied after each period's step, and
                 the bounded value is what the next period reads.
@@ -2026,11 +2027,11 @@ def _refuse_a_whole_number_no_double_names(name: str, value: object) -> None:
     range is refused when the plan runs, and as the JAX engine refuses a
     whole number past 2**53 meeting a double.
     """
-    if (
-        isinstance(value, int)
-        and not isinstance(value, bool)
-        and not -_DOUBLE_EXACT_LIMIT <= value <= _DOUBLE_EXACT_LIMIT
-    ):
+    # A whole number by its value, not by Python's type: a NumPy integer --
+    # np.int64, np.uint64 -- is one too, and is read as a double the same way.
+    if not isinstance(value, numbers.Integral) or isinstance(value, bool):
+        return
+    if not -_DOUBLE_EXACT_LIMIT <= int(value) <= _DOUBLE_EXACT_LIMIT:
         msg = (
             f"accumulate({name}={value}): the recurrence runs in doubles, and "
             f"{value} is a whole number outside [-2**53, 2**53], where no "
@@ -2049,7 +2050,7 @@ def _refuse_a_written_floor_above_its_cap(floor: object, cap: object) -> None:
     """
     written = (floor, cap)
     if not all(
-        isinstance(bound, (int, float)) and not isinstance(bound, bool)
+        isinstance(bound, numbers.Real) and not isinstance(bound, bool)
         for bound in written
     ):
         return

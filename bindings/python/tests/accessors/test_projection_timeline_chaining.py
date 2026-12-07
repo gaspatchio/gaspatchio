@@ -157,28 +157,26 @@ def test_an_operator_over_a_literal_keeps_the_timeline() -> None:
     ]
 
 
-def test_list_head_is_refused_on_a_timeline_as_on_a_column() -> None:
+def test_list_head_answers_on_a_timeline_as_on_a_column() -> None:
     """ul-r7: the declared-operation rule answers both the same way."""
     af = _shared_grid()
     af.t = af.projection.t_years()
-    with pytest.raises(AttributeError) as on_column:
-        af.t.list.head(5)
-    with pytest.raises(AttributeError) as on_timeline:
-        af.projection.t_years().list.head(5)
-    assert str(on_timeline.value) == str(on_column.value)
-    assert "list.head is not a declared gaspatchio operation" in str(on_timeline.value)
+    af.on_column = af.t.list.head(5)
+    af.on_timeline = af.projection.t_years().list.head(5)
+    out = af.collect()
+    assert out["on_column"].to_list() == out["on_timeline"].to_list()
+    assert out["on_column"][0].to_list() == [0.0, 1.0, 2.0, 3.0, 4.0]
 
 
-def test_the_named_escape_reaches_list_head_on_a_timeline() -> None:
-    """The door the refusal names works on the timeline, once it is a column.
-
-    The schedule read is stored first: inside the escape it would be
-    recorded by Polars' text, which does not name the schedule.
-    """
+def test_an_undeclared_list_name_is_refused_on_a_timeline_as_on_a_column() -> None:
     af = _shared_grid()
     af.t = af.projection.t_years()
-    af.first_five = af.t.polars_native().list.head(5)
-    assert af.collect()["first_five"][0].to_list() == [0.0, 1.0, 2.0, 3.0, 4.0]
+    with pytest.raises(AttributeError) as on_column:
+        af.t.list.sort()
+    with pytest.raises(AttributeError) as on_timeline:
+        af.projection.t_years().list.sort()
+    assert str(on_timeline.value) == str(on_column.value)
+    assert "list.sort is not a declared gaspatchio operation" in str(on_timeline.value)
 
 
 def test_an_undeclared_polars_name_keeps_its_polars_meaning() -> None:

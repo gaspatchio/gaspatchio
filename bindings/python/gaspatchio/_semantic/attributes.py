@@ -74,6 +74,7 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "le": frozenset(),
     "list.get": frozenset(),
     "list.reverse": frozenset(),
+    "list.slice": frozenset(),
     "log": frozenset(),
     "log10": frozenset(),
     "log1p": frozenset(),
