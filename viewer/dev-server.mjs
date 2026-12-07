@@ -53,6 +53,8 @@ import { basename, extname, join } from "node:path";
 
 import { context } from "esbuild";
 
+import { artifactAt, indexRow } from "./dev-index.mjs";
+
 const assets = "python/gaspatchio_viewer/assets";
 
 /** One committed asset's text. The fonts, the favicon and the notices, not the bundle. */
@@ -295,11 +297,7 @@ watch(artifactsDir, { persistent: false }, () => {
 /** The launcher. Deliberately plain: it is a list of doors, not a page to review. */
 function index() {
   const rows = artifacts()
-    .map(
-      (file) =>
-        `<li><a href="/${file.name}">${escaped(file.name)}</a>` +
-        `<span>${(file.bytes / 1_000_000).toFixed(2)} MB</span></li>`,
-    )
+    .map((file) => indexRow(file))
     .join("\n");
   return (
     "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
@@ -342,15 +340,22 @@ createServer((request, response) => {
     return;
   }
 
-  const name = decodeURIComponent(path.slice(1)).replace(/\.html$/, "");
-  const file = artifacts().find((one) => one.name === name);
+  let file;
+  try {
+    file = artifactAt(path, artifacts());
+  } catch {
+    // A hand-typed path with a malformed escape names no artifact.
+    response.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+    response.end(`not a path this server reads: ${path}\n`);
+    return;
+  }
   if (file === undefined) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    response.end(`no artifact called ${name} in ${artifactsDir}\n`);
+    response.end(`no artifact at ${path} in ${artifactsDir}\n`);
     return;
   }
 
-  const page = render(readFileSync(file.path, "utf8"), name, state);
+  const page = render(readFileSync(file.path, "utf8"), file.name, state);
   response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   // The one line that is not in the shipped page, appended after the document
   // rather than inside it, so a diff against a rendered page is one hunk.

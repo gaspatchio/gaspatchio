@@ -24,6 +24,12 @@ The engine and the viewer are distributions of their own, `gaspatchio-jax` and
 `gaspatchio-viewer`, each pinned exactly by its extra; the core installs neither jax nor any
 JavaScript.
 
+Installing with `uv` into an environment nothing writes to afterwards (a Docker image, a
+shared or read-only `site-packages`, a sandbox), compile the bytecode at install time:
+`UV_COMPILE_BYTECODE=1 uv sync`, or `uv pip install --compile-bytecode gaspatchio`. `pip`
+does this by default; `uv` leaves it to the first import, and where that import cannot write
+the `.pyc` files every `gspio` command compiles again and starts about a second slower.
+
 ---
 
 ## Links
