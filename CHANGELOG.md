@@ -21,6 +21,29 @@
 
 **Fixed**
 
+- `gspio audit compare` judges a line read from a compiled rollforward
+  against the rollforward's operands. The line reads only the compilation,
+  which holds no values in any result file, so its scale was its own values;
+  on a balance whose flows cancel to near zero, every gap read
+  `indeterminate`, a real disagreement included. The operands of the line's
+  own state (its opening value and the flows that move it) now stand in for
+  the compilation, one hop and no further: a gap of a few units in their last
+  place agrees, and a gap they cannot absorb disagrees. Another state in the
+  same compilation is not the line's scale, so a small fund beside a large one
+  is judged against its own flows. An operand a results file does not carry
+  is named as out of reach in the compilation's place, and the line stays
+  `indeterminate` as before; so does a line whose state reads another state,
+  through an increment, the contract boundary or a lapse rule.
+  A declared product is still not looked through. (#230)
+- The audit export no longer refuses a column with no type name, such as a
+  raw Struct, once the model has dropped it or assigned over it. The refusal
+  says to read a Struct's fields into typed columns and keep the raw Struct
+  off the exported frame, yet a Struct made through `with_columns` was still
+  refused after exactly that, because its type was judged as each line was
+  read, before the export knew which columns reach the frame the model
+  hands back. A column on that frame is still refused by name, with the
+  same way out; a dropped or overwritten one is recorded with its type as
+  `unknown`, as one made by assignment already was. (#232)
 - A `mortality.at` read that states a miss policy now runs under it on the
   Polars engine. A node carrying `on_missing` (`raise`, `nan`, or `fill`
   with `fill_value`, 11.1.10) was read under the registered table's own

@@ -3573,13 +3573,24 @@ scale those reads would have to supply, and never a disagreement; *disagree* is 
 for the full rule. A result the scope requires and a file does not carry is recorded as
 missing, and neither a missing result nor a comparison that compared nothing is agreement.
 
-**A line that cancels to near nothing is a known limit of this rule.** A compiled rollforward's
-line reads only the compilation, which holds no value a result file carries, so its scale is
-its own values, and a balance whose operands cancel to near zero carries a scale near zero: any
-gap between two engines on it larger than 1e-12 of that near-zero scale — a few units in the
-last place of operands many decades larger included — reads *indeterminate* rather than
-*agrees*. That
-verdict is a limit of the comparison, not a disagreement of the engines.
+**A compiled rollforward is read through, one hop, to the line's own state.** A compiled
+line reads only the compilation, which holds no value a result file carries. The line is a
+`rollforward.state` call naming its state, and the compilation's `rollforward` member states
+that state's opening value, every increment that moves it and the `contract_boundary` that
+stops it; the columns those trees read are the operands its scale rests on, and they stand in
+for the compilation. **Only the line's own
+state's operands:** one compilation may carry a fund of a billion beside a fund of a hundred,
+and the small fund's gap judged against the large one's flows would read as agreement. A
+balance whose operands cancel to near zero is judged against them, so a gap of a few units in
+their last place *agrees* and a gap they cannot absorb *disagrees*. An operand a file does not
+carry is a read absent, named in the compilation's place, and leaves the line *indeterminate*
+as any absent read does. Where the state's operands cannot be pinned down — a line that is not
+a state's balance, an increment or a contract boundary that reads another state, a
+`lapse_when_all_non_positive` naming another state, a tree carrying anything but columns,
+literals, calls, binary operations and conditions, or a column the compilation's `reads` do not
+name exactly once — the compilation is itself the read absent. Only one hop is taken: a column
+that is another compilation is out of reach. A declared product is never looked through,
+because its operands would hand an occupancy line its payment amounts as a scale.
 
 **Between two versions of a model the rule is a label.** Two runs of two artifacts do
 not agree or disagree: one model was edited, and a reader asks what moved. Section
@@ -10072,6 +10083,15 @@ across a change by a shim that was never written.
   own sections already defined: `mortality.at`'s `fill_value` (11.1.10), and
   `projection_set`'s `issue_age_column`, `step_years` and `steps_per_year` (11.1.1), whose
   `n_periods` row also names the fixed-step form beside the synthetic one. GitHub #199.
+- `v0-preview.3` — **A compiled rollforward's line is judged against its operands** (section
+  11.1.12). Comparing two runs, a line reading a compilation took its scale from its own values,
+  because the compilation holds none, so a real gap on a balance whose operands cancel read
+  *indeterminate*. Section 11.1.12 now reads a compilation through one hop to the line's own
+  state: the columns that state's opening value and increments read supply the scale, and no
+  other state's; an operand a file lacks is the read absent, and a declared product is still
+  not looked through. No member, value or encoding moved, no digest moves, and the token and
+  the corpus of section 12.5 are unchanged; the compare report's grammar is unchanged. GitHub
+  #230.
 - `v0-preview.3` — **`list.slice` joins the vocabulary** (11.1.42), with its signature in
   11.1.11, its tier in 11.2 and its reads in section 9. A window of a policy's periods had no
   core spelling: a producer refused `list.slice` and pointed at an engine fragment, which left
