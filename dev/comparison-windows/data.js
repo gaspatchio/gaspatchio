@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796610022641,
+  "lastUpdate": 1796636384117,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -13837,6 +13837,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.03,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "06cc00cd33ff0e51a2b678fc50a6a06cc6603aeb",
+          "message": "ci: make the viewer and locked-JAX checks report on every pull request (#211)\n\n* ci: make the viewer and locked-JAX checks report on every pull request\n\nBoth are to be required on main. A required check whose workflow is\npath-filtered never reports on a pull request outside its paths, and the\nmerge then waits for good. So pull_request loses its path filter in both\nworkflows; a small paths job diffs the pull request against its base and\nthe real tests still run only when their files changed.\n\nEach workflow gains one fixed-name gate that always runs: \"Viewer\n(required)\" and \"JAX locked (required)\". It passes when the tests passed,\nor when the pull request touched none of their paths, and fails otherwise,\nincluding when the paths job itself failed. The JAX gate reads the locked\nrow's own job from the run, because the matrix reports one result for both\nrows and the current-JAX row is not required.\n\nA test holds each paths job's patterns to the push filter, so a pull\nrequest cannot test less than a push to main does.\n\n* ci: give the required name to the pull_request run alone\n\njax.yml's push trigger has no branch filter, so a push to a pull\nrequest's own branch runs the workflow a second time on the same head,\ntesting the branch rather than the merge. Both runs reported \"JAX locked\n(required)\", and the ruleset matches a required check by name alone, so\nthe push run's result could stand in for the pull request's. Each gate\nnow carries its required name only on a pull_request run and reports as\n\"... (not a pull request)\" otherwise. viewer.yml filters push to main, so\nit could not collide today, but it takes the same form so a later trigger\nchange cannot reintroduce the clash.\n\nThe JAX gate also reads the locked row across every attempt of the run,\nlatest last, instead of from the current attempt alone, so after \"re-run\nfailed jobs\" a locked row that passed on an earlier attempt still counts.\n\nThe test now checks the gate's name is conditional on the event.",
+          "timestamp": "2026-12-07T22:22:12+13:00",
+          "tree_id": "06cf369a41e8b4b419a6db98e04de88747a7907d",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/06cc00cd33ff0e51a2b678fc50a6a06cc6603aeb"
+        },
+        "date": 1796636378704,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.877,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.547,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.227,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 35.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 160.5,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.373,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.05,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.51,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1960.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 207,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.298,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 435.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.51,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.084,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3242.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 585,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.449,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2247.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.5,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.44,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.503,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3508.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4184.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 30.1,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3322.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.06,
             "unit": "x"
           }
         ]
