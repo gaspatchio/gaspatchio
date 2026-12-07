@@ -32,7 +32,13 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             "fixed_date",
         ]
         | None = ...,
-        until_value: int | dt.date | str | pl.Expr | None = ...,
+        until_value: int
+        | dt.date
+        | str
+        | pl.Expr
+        | ColumnProxy
+        | ExpressionProxy
+        | None = ...,
         issue_age_column: str = ...,
         start_date: dt.date | None = ...,
         n_periods: int | None = ...,

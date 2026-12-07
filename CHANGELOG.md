@@ -4,6 +4,17 @@
 
 **Fixed**
 
+- `projection.set()` reads a horizon written through the frame. A column
+  passed as `until_value=af.term_months` failed in Polars' words
+  (`cannot cast 'Object' type`) while `"term_months"` and
+  `pl.col("term_months")` ran. It now reads as the column's name, each policy
+  running to its own horizon, and `af.term_years * 12` reads as the
+  expression it builds; both meet the null, negative and whole-number
+  refusals the other spellings do. An expression, as with `pl.col(...) * 12`,
+  lays one shared grid run to the longest policy; to keep each policy's own
+  horizon, assign the months to a column (`af.term_months = af.term_years *
+  12`) and pass that column. A value `until_value` cannot read at all is
+  refused by name, saying the forms it takes. (#200)
 - `gspio grade` no longer writes the calculation-graph export's two INFO
   lines ("Building calculation graph", "Graph built") to stderr. The grade
   exports the model's graph to take its identities, and that export did not
