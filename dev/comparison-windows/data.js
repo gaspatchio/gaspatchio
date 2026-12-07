@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796658069208,
+  "lastUpdate": 1796668271817,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -15227,6 +15227,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.01,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a147f8f08f3b540fe3479895594925c108e23876",
+          "message": "chore(deps): remove unused dependencies and the recipes extra (#217)\n\nlogfire and platformdirs were runtime dependencies that nothing in the\npackage imported, so every install carried them and what they depend on,\nOpenTelemetry, requests and urllib3 among them. Both leave the core's\ndependencies, and the recipes extra (marimo) is removed. The jax extra\nstill installs platformdirs, which the engine uses. altair and\nvl-convert-python stay because the shipped skills chart with them;\nfastexcel and pyarrow stay.\n\nBoth lockfiles are rebuilt by uv 0.12.22, the version CI pins.\npymdown-extensions, reachable only through marimo, has left them, so its\ntwo advisory entries in osv-scanner.toml go too, with the comment that\nintroduced them. The AGENTS.md sentence about Logfire goes with the\npackage.\n\nA test imports gaspatchio in a fresh interpreter and checks that logfire,\nopentelemetry, requests and urllib3 stay out of sys.modules.",
+          "timestamp": "2026-12-08T07:21:01+13:00",
+          "tree_id": "922ae7a4f4ec1dbff4629e5e33eb07466567a0f0",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/a147f8f08f3b540fe3479895594925c108e23876"
+        },
+        "date": 1796668268182,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.529,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.441,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.177,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 45.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 146.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.061,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 7.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.99,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.393,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2544.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 190.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.784,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 560.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.54,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.402,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 4163.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 578,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 3.612,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2768.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.5,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 22.528,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 4438.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4173.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 24.454,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 4089.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.09,
             "unit": "x"
           }
         ]
