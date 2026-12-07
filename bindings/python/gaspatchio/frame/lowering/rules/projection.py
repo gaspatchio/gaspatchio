@@ -1045,5 +1045,6 @@ def _lower_accumulate_steps(node: Call, ctx: LoweringContext | None) -> pl.Expr:
         steps=steps,
         floor_name=named.get("floor"),
         cap_name=named.get("cap"),
+        reverse=reverse,
     )
     return answer.list.reverse() if reverse else answer

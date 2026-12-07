@@ -673,7 +673,17 @@ def stepped_values(operands: list[Column], attrs: dict) -> Column:
 def stepped_row(
     initial: float | None, steps: list, runs: list, count: int, *, reverse: bool
 ) -> list:
-    """One policy's run: each period through each step in order, then bounded."""
+    """One policy's run: each period through each step in order, then bounded.
+
+    11.1.43 refuses a floor above its cap at the first period where both are
+    present, the whole invocation, so the bounds are read before anything is
+    answered -- a null opening included, which would otherwise answer nulls.
+    """
+    for t in range(count):
+        bounds = dict(zip(steps, (run[t] for run in runs)))
+        floor, cap = bounds.get("floor"), bounds.get("cap")
+        if floor is not None and cap is not None and floor > cap:
+            raise DomainRefusal("accumulate-steps-floor-above-cap")
     if initial is None:
         return [None] * count
     order = range(count - 1, -1, -1) if reverse else range(count)

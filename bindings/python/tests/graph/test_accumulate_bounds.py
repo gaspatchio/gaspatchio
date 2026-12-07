@@ -19,6 +19,7 @@ import math
 import random
 from typing import Any
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -321,3 +322,73 @@ def test_a_whole_number_bound_at_2_53_is_read_as_the_double_it_is(bound: str) ->
     )
     expected = 2.0**53 if bound == "floor" else 1.0
     assert af.collect()["s"].to_list() == [[expected]]
+
+
+@pytest.mark.parametrize("engine", ["streaming", "in-memory"])
+def test_under_reverse_a_floor_above_its_cap_names_the_policy_s_own_period_and_book_row(
+    engine: str,
+) -> None:
+    """Period 2 of the policy at book row 4,001, not the reversed index or a batch row.
+
+    The book is split into batches of 1,000 rows, so a row counted inside the
+    kernel would be the batch's; the error report names the policy from the
+    frame instead, and the kernel names the period in the policy's own order.
+    """
+    rows = 6_000
+    bad = 4_001
+    floors = [[0.0, 0.0, 0.0] for _ in range(rows)]
+    floors[bad] = [0.0, 0.0, 5.0]
+    book = pl.DataFrame(
+        {
+            "policy_id": [f"P{k:05d}" for k in range(rows)],
+            "m": [[1.0, 1.0, 1.0]] * rows,
+            "a": [[0.0, 0.0, 0.0]] * rows,
+            "f": floors,
+            "c": [4.0] * rows,
+        }
+    )
+    with pl.Config(streaming_chunk_size=1_000):
+        af = ActuarialFrame(book)
+        af.s = af.a.projection.accumulate(
+            initial=0.0,
+            multiplier=af.m,
+            addend=af.a,
+            reverse=True,
+            floor=af.f,
+            cap=af.c,
+        )
+        with pytest.raises(pl.exceptions.ComputeError) as refused:
+            af.collect(engine=engine)
+    message = str(refused.value)
+    assert "'f' is 5 and 'c' is 4 at period 2 of that policy" in message, message
+    assert f"policy_id=P0{bad} (row {bad})" in message, message
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        np.int64(2**53 + 1),
+        np.int64(-(2**53) - 1),
+        np.uint64(2**63),
+        np.int64(2**63 - 1),
+    ],
+    ids=["int64-past", "int64-below", "uint64", "int64-max"],
+)
+@pytest.mark.parametrize("bound", ["floor", "cap"])
+def test_a_numpy_whole_number_bound_no_double_names_is_refused(
+    bound: str, value: np.integer
+) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]]})
+    with pytest.raises(ValueError, match=r"outside \[-2\*\*53, 2\*\*53\]"):
+        af.a.projection.accumulate(
+            initial=0.0, multiplier=af.m, addend=af.a, **{bound: value}
+        )
+
+
+def test_the_zeroized_reserve_note_states_what_the_call_computes() -> None:
+    """``multiplier=v, addend=cf`` is v * V[t+1] + cf, so the note says that."""
+    from gaspatchio.accessors.projection import ProjectionColumnAccessor
+
+    doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
+    assert "MAX(0, v * V[t+1] + cf)" in doc
+    assert "MAX(0, (V[t+1] + cf) * v)" not in doc

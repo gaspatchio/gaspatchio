@@ -7,7 +7,7 @@
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
     "integrity-mutation": 14,
-    "portable-domain-refusal": 147,
+    "portable-domain-refusal": 148,
     "recording-door-value": 7,
     "selection-value": 8,
     "value": 801
@@ -15,7 +15,7 @@
   "producer_checks": 917,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "0de1c5834db84909c887029953d4af44777116ba1a17872c0d32516a2a6e2533"
+    "sha256": "2eb0ad44d63bdec4d088678062d8ae20f9b83ba18d9a8252fc76d83e7c0464fa"
   },
   "bundles": [
     {
@@ -145,8 +145,8 @@
     },
     {
       "path": "../vectors/stepped.json",
-      "sha256": "e1452bfdda155e698c309073684145daa662cf85fe08ee66aec718852109a6c9",
-      "cases": 12
+      "sha256": "9e21dea4e84f650fba963406ea13095113e1569c9eb9caae9c25b5d2966272d8",
+      "cases": 13
     },
     {
       "path": "../vectors/text-order.json",
@@ -4933,6 +4933,11 @@
         {
           "bundle": "stepped.json",
           "id": "stepped-floor-above-cap",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-above-cap-under-a-null-opening",
           "kind": "portable-domain-refusal"
         },
         {

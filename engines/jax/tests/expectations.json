@@ -993,6 +993,7 @@
     "stepped-floor-backward-jagged": "value-pass",
     "empty-portfolio-projection.accumulate_steps": "value-pass",
     "stepped-floor-above-cap": "domain-refusal-matched",
+    "stepped-floor-above-cap-under-a-null-opening": "domain-refusal-mismatched",
     "stepped-steps-outside-the-grammar": "domain-refusal-matched"
   }
 }

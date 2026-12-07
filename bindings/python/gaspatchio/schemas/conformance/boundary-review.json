@@ -908,6 +908,7 @@
         "empty-portfolio-projection.accumulate_steps",
         "stepped-cap-forward",
         "stepped-floor-above-cap",
+        "stepped-floor-above-cap-under-a-null-opening",
         "stepped-floor-and-cap",
         "stepped-floor-backward",
         "stepped-floor-backward-jagged",

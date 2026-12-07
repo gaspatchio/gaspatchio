@@ -193,6 +193,20 @@ refuse(
     },
     "accumulate-steps-floor-above-cap",
 )
+# The refusal is the whole invocation's, whatever the opening: a null
+# initial answers nulls only where every period's bounds can be met.
+refuse(
+    "stepped-floor-above-cap-under-a-null-opening",
+    stepped("multiply add floor cap", col("i"), col("m"), col("a"), col("f"), col("c")),
+    {
+        "i": ("f64", [None]),
+        "m": ("list[f64]", [[1.0]]),
+        "a": ("list[f64]", [[0.0]]),
+        "f": ("list[f64]", [[5.0]]),
+        "c": ("list[f64]", [[4.0]]),
+    },
+    "accumulate-steps-floor-above-cap",
+)
 refuse(
     "stepped-steps-outside-the-grammar",
     stepped("multiply floor", lit(0.0), col("m"), lit(0.0)),

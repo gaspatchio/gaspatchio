@@ -799,6 +799,85 @@
       "refusal": "accumulate-steps-floor-above-cap"
     },
     {
+      "id": "stepped-floor-above-cap-under-a-null-opening",
+      "covers": [
+        "projection.accumulate_steps"
+      ],
+      "inputs": {
+        "i": {
+          "dtype": "f64",
+          "values": [
+            null
+          ]
+        },
+        "m": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              1.0
+            ]
+          ]
+        },
+        "a": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.0
+            ]
+          ]
+        },
+        "f": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              5.0
+            ]
+          ]
+        },
+        "c": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              4.0
+            ]
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "projection.accumulate_steps",
+        "args": [
+          {
+            "op": "col",
+            "name": "i"
+          },
+          {
+            "op": "col",
+            "name": "m"
+          },
+          {
+            "op": "col",
+            "name": "a"
+          },
+          {
+            "op": "col",
+            "name": "f"
+          },
+          {
+            "op": "col",
+            "name": "c"
+          }
+        ],
+        "attrs": {
+          "reverse": false,
+          "steps": "multiply add floor cap"
+        }
+      },
+      "producer_check": false,
+      "case_kind": "portable-domain-refusal",
+      "refusal": "accumulate-steps-floor-above-cap"
+    },
+    {
       "id": "stepped-steps-outside-the-grammar",
       "covers": [
         "projection.accumulate_steps"

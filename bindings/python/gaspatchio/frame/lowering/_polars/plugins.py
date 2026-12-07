@@ -122,6 +122,7 @@ def accumulate_steps(
     steps: Sequence[str],
     floor_name: str | None = None,
     cap_name: str | None = None,
+    reverse: bool = False,
 ) -> pl.Expr:
     """Run a recurrence whose period applies named steps to the state in order.
 
@@ -133,7 +134,8 @@ def accumulate_steps(
 
     A null operand at position ``t`` makes ``s[t]`` and every later
     position null. A floor above its cap at any period refuses the run,
-    naming ``floor_name`` and ``cap_name`` where they are given.
+    naming ``floor_name`` and ``cap_name`` where they are given and the period
+    in the policy's own order: ``reverse`` says the operands arrive reversed.
 
     Examples
     --------
@@ -166,6 +168,7 @@ def accumulate_steps(
             "steps": list(steps),
             "floor_name": floor_name,
             "cap_name": cap_name,
+            "reverse": reverse,
         },
         is_elementwise=True,
     )
