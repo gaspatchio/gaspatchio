@@ -27,6 +27,30 @@ reason = "quick-xml is transitive via object_store <- polars 0.53; the fix (0.41
 id = "RUSTSEC-2026-0195"
 reason = "quick-xml, same root cause and remediation path as RUSTSEC-2026-0194 (transitive via object_store <- polars 0.53, fix in 0.41.0 blocked by the pyo3-polars version-lock; remote-cloud XML parsing path is unused). Revisit when polars/pyo3-polars advance."
 
+# "Unmaintained crate" notices: informational advisories with no fixed release
+# to move to, so a lockfile bump cannot clear them. Each is transitive, and
+# leaves the lockfile only when the crate that brings it in drops it.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono 0.4.41 is an 'unmaintained crate' advisory (informational, all versions, no fixed release). It is a direct dependency of core/ and transitive via polars 0.53 and object_store, which use it for dates and times throughout; the advisory's suggested replacements (jiff, time) are not drop-in. Revisit when polars moves off chrono (then follow it and drop this entry)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0555"
+reason = "chrono-tz 0.10.3 is an 'unmaintained crate' advisory (informational, all versions, no fixed release); transitive via polars 0.53, which uses it for time zones. Same remediation path as RUSTSEC-2026-0543."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0559"
+reason = "chrono-tz-build 0.4.1 is an 'unmaintained crate' advisory (informational, all versions, no fixed release); it is the build-time dependency of chrono-tz and leaves with it. Same remediation path as RUSTSEC-2026-0555."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0542"
+reason = "humantime 2.2.0 is an 'unmaintained crate' advisory (informational, all versions, no fixed release); transitive via object_store 0.13.2 <- polars 0.53. Revisit when object_store drops or replaces it."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0441"
+reason = "pin-utils 0.1.0 is an 'unmaintained crate' advisory (informational; the upstream repository is archived and no fixed release exists); transitive via futures-util 0.3.31. Revisit when futures-util drops it."
+
 # Python advisories became visible for the first time when bindings/python/uv.lock
 # started being tracked (issue #33). Before that the PR scanner had no Python
 # lockfile to read and reported nothing — the risk was not new, only unmeasured.
