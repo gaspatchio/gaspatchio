@@ -10,12 +10,12 @@
     "portable-domain-refusal": 145,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 790
+    "value": 791
   },
-  "producer_checks": 906,
+  "producer_checks": 907,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "47368a311188d15fd717efa3324010c31ae348360fe120b2fb3cd51ec043c108"
+    "sha256": "4b25c6075f6be60f358b712eb49265eee708b846d6be692e140a841633bd4654"
   },
   "bundles": [
     {
@@ -135,8 +135,8 @@
     },
     {
       "path": "../vectors/slicing.json",
-      "sha256": "dc9eb2c7196ae234c33774ae37bbeb467c59f22edea1996ef9a72798bcda0c57",
-      "cases": 15
+      "sha256": "bef8938a4d5b96d0ef0d70fee40cbc6d3a6bb5bd3dc7a89fad7a294dd9b61c4c",
+      "cases": 16
     },
     {
       "path": "../vectors/state-graph.json",
@@ -3523,6 +3523,11 @@
         {
           "bundle": "slicing.json",
           "id": "empty-portfolio-list.slice",
+          "kind": "value"
+        },
+        {
+          "bundle": "slicing.json",
+          "id": "list-slice-length-at-the-64-bit-edge",
           "kind": "value"
         },
         {

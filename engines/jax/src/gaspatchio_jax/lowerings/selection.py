@@ -201,10 +201,19 @@ def _window(
     if len(call.args) == _WITH_LENGTH:
         count = _counted(call, ctx, 2, "length")
         flag("list_slice.length", count < 0)
-        last = jnp.clip(opened + jnp.maximum(count, 0), first, length)
-    else:
-        last = length
-    return first, jnp.maximum(last - first, 0)
+        wanted = jnp.maximum(count, 0)
+        # Never ``opened + wanted`` where both are large: a 64-bit sum past
+        # 2**63 - 1 wraps negative and would empty a window that runs to the
+        # end. A window opening inside or past the list keeps the lesser of
+        # its length and the cells left after its start; one opening before
+        # the list adds a negative start to a count, which cannot overflow.
+        kept = jnp.where(
+            opened >= 0,
+            jnp.minimum(wanted, length - first),
+            jnp.clip(opened + wanted, 0, length),
+        )
+        return first, kept
+    return first, length - first
 
 
 _WITH_LENGTH: Final = 3

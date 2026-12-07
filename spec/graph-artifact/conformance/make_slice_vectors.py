@@ -145,6 +145,17 @@ add(
     {"x": ("list[f64]", [])},
     ("list[f64]", []),
 )
+# A length to the edge of 64 bits: the end p + length is past 2**63 - 1, and
+# the window is cut to the list rather than wrapped to an empty one.
+add(
+    "list-slice-length-at-the-64-bit-edge",
+    sliced(col("x"), lit(1), col("n")),
+    {
+        "x": ("list[f64]", [[1.0, 2.0, 3.0], [4.0, 5.0]]),
+        "n": ("i64", [2**63 - 1, 2**63 - 1]),
+    },
+    ("list[f64]", [[2.0, 3.0], [5.0]]),
+)
 # A null period inside the window moves with it; nothing is combined.
 add(
     "list-slice-null-period",

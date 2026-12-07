@@ -882,6 +882,7 @@
         "list-slice-decimal-offset",
         "list-slice-head",
         "list-slice-i64",
+        "list-slice-length-at-the-64-bit-edge",
         "list-slice-negative-length",
         "list-slice-nought",
         "list-slice-null-operands",

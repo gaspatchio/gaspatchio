@@ -99,3 +99,36 @@ def test_a_negative_length_read_from_a_column_is_refused_by_its_check() -> None:
     af.kept = af.x.list.slice(0, af.n)
     with pytest.raises(Exception, match=r"list_slice\.length"):
         af.collect(engine="jax")
+
+
+_BIG = 2**63 - 1
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (lambda af: af.x.list.slice(1, _BIG), [[2.0, 3.0], [5.0]]),
+        (lambda af: af.x.list.slice(af.one, af.big), [[2.0, 3.0], [5.0]]),
+        (lambda af: af.x.list.slice(-_BIG, 2), [[], []]),
+        (lambda af: af.x.list.slice(_BIG, _BIG), [[], []]),
+        (lambda af: af.x.list.slice(-(2**63), 1), [[], []]),
+        (lambda af: af.x.list.head(_BIG), [[1.0, 2.0, 3.0], [4.0, 5.0]]),
+        (lambda af: af.x.list.tail(_BIG), [[1.0, 2.0, 3.0], [4.0, 5.0]]),
+    ],
+    ids=["literal", "per-policy", "far-before", "far-after", "least", "head", "tail"],
+)
+def test_a_window_at_the_64_bit_edges_is_polars_own_answer(
+    line: Any, expected: list[list[float]]
+) -> None:
+    """An end past 2**63 - 1 is cut to the list, never wrapped to an empty window."""
+    book = pl.DataFrame(
+        {"x": [[1.0, 2.0, 3.0], [4.0, 5.0]], "one": [1, 1], "big": [_BIG, _BIG]}
+    )
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af.kept = line(af)
+        return af
+
+    assert build().collect()["kept"].to_list() == expected
+    assert build().collect(engine="jax")["kept"].to_list() == expected

@@ -581,6 +581,7 @@
     "list-slice-i64": "value-pass",
     "list-slice-date": "value-pass",
     "empty-portfolio-list.slice": "value-pass",
+    "list-slice-length-at-the-64-bit-edge": "value-pass",
     "list-slice-negative-length": "domain-refusal-matched",
     "list-slice-decimal-offset": "domain-refusal-matched",
     "list-slice-per-policy-operand": "domain-refusal-matched",
