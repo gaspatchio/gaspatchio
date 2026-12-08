@@ -368,8 +368,8 @@ PINNED: Final = (
         (1, 0),
         _BLANK_ARRIVING_NOTE,
     ),
-    Finding("i64.range", "age@1", 145, "policy 120, period 0", (120, 0)),
-    Finding("lookup.miss_raise", "base_mort_rate@1", 415, "policy 7, period 0", (7, 0)),
+    Finding("i64.range", "age@1", 145, "row 120, period 0", (120, 0)),
+    Finding("lookup.miss_raise", "base_mort_rate@1", 415, "row 7, period 0", (7, 0)),
     Finding("i64.range", "maturity_month@1", 2, "row 44", (44, 0)),
 )
 
@@ -385,10 +385,8 @@ PINNED_AT_768: Final = (
         (769, 0),
         _BLANK_ARRIVING_NOTE,
     ),
-    Finding("i64.range", "age@1", 62, "policy 777, period 21", (777, 21)),
-    Finding(
-        "lookup.miss_raise", "base_mort_rate@1", 83, "policy 777, period 0", (777, 0)
-    ),
+    Finding("i64.range", "age@1", 62, "row 777, period 21", (777, 21)),
+    Finding("lookup.miss_raise", "base_mort_rate@1", 83, "row 777, period 0", (777, 0)),
 )
 
 

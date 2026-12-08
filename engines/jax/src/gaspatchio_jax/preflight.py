@@ -673,8 +673,8 @@ def merged_findings(found: Sequence[Finding]) -> tuple[Finding, ...]:
     """Return one finding per check and place, with the counts of every batch.
 
     The first position is the earliest one any batch caught, by the book's
-    own row: a reader told "the first at policy 900,013" should be able to
-    open that policy and see it, whichever batch it was computed in.
+    own row: a reader told "the first at row 900,013" should be able to open
+    that row and see it, whichever batch it was computed in.
     """
     held: dict[tuple[str, str], Finding] = {}
     for one in found:

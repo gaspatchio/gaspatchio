@@ -799,28 +799,31 @@ def spelled_position(
 ) -> str:
     """Return where a caught cell is, as a reader would name it.
 
-    A per-period check's cells are a rectangle of policies by periods, and a
+    A per-period check's cells are a rectangle of rows by periods, and a
     single number out of the flattened array is a cell ordinal rather than a
     row. A reader told "row 913" of a check over a hundred policies would go
-    looking for a policy that is not there. A check over a state graph's cells
-    names the cell it caught: its period and the periods a life has spent in
-    the state there, because a cell ordinal is no period at all.
+    looking for a row that is not there, so the cell is named by its row and
+    its period. The row is the book's own zero-based row, the one a
+    per-policy check names: it is not a policy id, and after a filter the two
+    part company. A check over a state graph's cells names the cell it
+    caught: its period and the periods a life has spent in the state there,
+    because a cell ordinal is no period at all.
     """
     if len(shape) < _TWO_AXES:
         return f"row {flat}"
-    policy, position = flat // shape[1], flat % shape[1]
+    row, position = flat // shape[1], flat % shape[1]
     if cells is not None:
         period, months = cells
         if months is None:
-            return f"policy {policy}, period {int(period[position])}"
+            return f"row {row}, period {int(period[position])}"
         return (
-            f"policy {policy}, period {int(period[position])} with "
+            f"row {row}, period {int(period[position])} with "
             f"{int(months[position])} periods in the state"
         )
-    return f"policy {policy}, period {position}"
+    return f"row {row}, period {position}"
 
 
-# One axis is policies; two are policies by periods.
+# One axis is rows; two are rows by periods.
 _TWO_AXES: Final = 2
 
 

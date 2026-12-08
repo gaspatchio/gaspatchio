@@ -1074,7 +1074,7 @@ def test_a_check_still_refuses_a_cell_that_is_a_period() -> None:
         "list[i64]",
     )
     assert "floordiv.zero_divisor" in report
-    assert "policy 0, period 1" in report
+    assert "row 0, period 1" in report
 
 
 def test_two_per_period_operands_of_one_length_meet_whatever_bucket_they_stand_in() -> (
@@ -1347,7 +1347,7 @@ def test_a_check_in_the_horizon_column_s_ancestry_still_refuses_a_real_period() 
         message = "the engine answered where a refusal was expected"
         raise AssertionError(message)
     assert "floordiv.zero_divisor" in report
-    assert "policy 0, period 1" in report
+    assert "row 0, period 1" in report
     assert "term@1" in report
 
 
