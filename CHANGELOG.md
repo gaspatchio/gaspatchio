@@ -4,6 +4,16 @@
 
 **Added**
 
+- A frame that holds 10 earlier versions of per-period columns says so, once.
+  A model that writes one per-period column over and over keeps each earlier
+  version whole for as long as the frame is in use (`collect()` keeps them
+  for the audit export; `af.materialize()` releases them), so an audit
+  export can show what it held -- about one full column of memory a pass, or some 37 MB at
+  20,000 policies by 240 periods. That stays the default and no audit file
+  changes; the warning names the three ways to hold less: `af.materialize()`
+  between passes, `ActuarialFrame(..., retain_superseded=False)`, and
+  `gspio audit export --no-retain-superseded`. A frame derived from one that
+  said it does not say it again. (#240)
 - `col.list.slice(offset, length=None)`, with `col.list.head(n)` and
   `col.list.tail(n)`, keeps a window of each policy's own periods: the first
   n, a range, or the run-off after a boundary that differs by policy
@@ -46,6 +56,12 @@
 
 **Fixed**
 
+- A mortality read over a table that answers a missing age with NaN or a
+  fill now gives that answer on both engines. The read records the table's
+  policy -- `on_missing`, with `fill_value` beside a fill -- where it is not
+  `raise`, so the JAX engine, which reads only the record, answers the
+  missing age as Polars does instead of refusing it. A read over a table
+  that raises records neither key, so its audit file is unchanged. (#228)
 - `gspio audit compare` judges a line read from a compiled rollforward
   against the rollforward's operands. The line reads only the compilation,
   which holds no values in any result file, so its scale was its own values;
@@ -74,9 +90,8 @@
   with `fill_value`, 11.1.10) was read under the registered table's own
   policy instead, so a file stating `fill` raised on a missing key where it
   asked for the fill, while the JAX engine answered the fill. A `fill`
-  without a number is refused by name. A node that states no policy still
-  runs under the table's own, as before; gaspatchio does not yet write the
-  policy on the reads it records. (#199)
+  without a number is refused by name. A node that states no policy runs
+  under `raise` (see #228). (#199)
 - `projection.set()` reads a horizon written through the frame. A column
   passed as `until_value=af.term_months` failed in Polars' words
   (`cannot cast 'Object' type`) while `"term_months"` and
@@ -198,6 +213,14 @@
 
 **Changed**
 
+- A recorded mortality read that states no miss policy is lowered on Polars
+  under `raise`, as the JAX engine already reads it, rather than under
+  whatever table is registered under that name. No command meets this with
+  a 1.0.0 file: `gspio audit run` offers JAX only, which already refused a
+  missing age on such a file, and a model run in Python records its read
+  afresh, policy included. It reaches only code that lowers a recorded tree
+  itself (`lower_polars` on a node read from a file). To carry a NaN or fill
+  table's answer in an audit file, export the model again on 1.1.0. (#228)
 - `projection.accumulate` refuses `True` or `False` written as an operand
   -- `initial`, `multiplier`, `addend`, `divisor`, `floor` or `cap` -- where
   it is written. 1.0.0 read `multiplier=True` or `initial=False` as 1.0 or
