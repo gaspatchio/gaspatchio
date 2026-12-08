@@ -40,7 +40,9 @@ def _its_own_if_not_finite(function):
     nought already has the operand's sign, so copying it changes nothing.
     """
     return lambda value: (
-        value if not math.isfinite(value) else math.copysign(float(function(value)), value)
+        value
+        if not math.isfinite(value)
+        else math.copysign(float(function(value)), value)
     )
 
 
@@ -639,6 +641,75 @@ def accumulate_row(
     return result[::-1] if reverse else result
 
 
+_STEP_LISTS = ("multiply add floor", "multiply add cap", "multiply add floor cap")
+
+
+def stepped_values(operands: list[Column], attrs: dict) -> Column:
+    """11.1.43: the recurrence with named steps, each bound a comparison."""
+    named = attrs.get("steps")
+    if named not in _STEP_LISTS or len(operands) != 1 + len(named.split()):
+        raise DomainRefusal("accumulate-steps-grammar")
+    if operands[0].listed:
+        raise DomainRefusal("accumulate-initial-per-period")
+    steps = named.split()
+    columns = operands[1:]
+    axes = [column for column in columns if column.listed]
+    if not axes:
+        raise DomainRefusal("accumulation-period-domain")
+    reverse = attrs.get("reverse", False)
+    result = []
+    for row, initial in enumerate(operands[0].values):
+        count = len(axes[0].values[row])
+        runs = [
+            column.values[row] if column.listed else [column.values[row]] * count
+            for column in columns
+        ]
+        if any(run is None or len(run) != count for run in runs):
+            raise DomainRefusal("accumulation-period-domain")
+        result.append(stepped_row(initial, steps, runs, count, reverse=reverse))
+    return Column("list[f64]", result)
+
+
+def stepped_row(
+    initial: float | None, steps: list, runs: list, count: int, *, reverse: bool
+) -> list:
+    """One policy's run: each period through each step in order, then bounded.
+
+    11.1.43 refuses a floor above its cap at the first period where both are
+    present, the whole invocation, so the bounds are read before anything is
+    answered -- a null opening included, which would otherwise answer nulls.
+    """
+    for t in range(count):
+        bounds = dict(zip(steps, (run[t] for run in runs)))
+        floor, cap = bounds.get("floor"), bounds.get("cap")
+        if floor is not None and cap is not None and floor > cap:
+            raise DomainRefusal("accumulate-steps-floor-above-cap")
+    if initial is None:
+        return [None] * count
+    order = range(count - 1, -1, -1) if reverse else range(count)
+    state, result, lost = initial, {}, False
+    for t in order:
+        cells = [run[t] for run in runs]
+        bounds = dict(zip(steps, cells))
+        floor, cap = bounds.get("floor"), bounds.get("cap")
+        if floor is not None and cap is not None and floor > cap:
+            raise DomainRefusal("accumulate-steps-floor-above-cap")
+        if any(cell is None for cell in cells):
+            lost = True
+        if not lost:
+            for step, cell in zip(steps, cells):
+                if step == "multiply":
+                    state = state * cell
+                elif step == "add":
+                    state = state + cell
+                elif step == "floor":
+                    state = cell if state < cell else state
+                else:
+                    state = cell if state > cell else state
+        result[t] = None if lost else state
+    return [result[t] for t in range(count)]
+
+
 def reversed_rows(name: str, operands: list[Column], attrs: dict) -> Column:
     """11.1.41: each policy's own list end for end, a null moving with it."""
     source = operands[0]
@@ -718,6 +789,8 @@ def survival_row(row: list, *, start_at: float | None) -> list:
 def projection_values(name: str, operands: list[Column], attrs: dict) -> Column:
     if name == "projection.accumulate":
         return accumulation_values(operands, reverse=attrs.get("reverse", False))
+    if name == "projection.accumulate_steps":
+        return stepped_values(operands, attrs)
     if name == "projection.cumulative_survival":
         return Column(
             "list[f64]",

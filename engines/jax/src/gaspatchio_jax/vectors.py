@@ -201,6 +201,8 @@ _CAUSES: Final[dict[str, tuple[str | tuple[str, ...], ...]]] = {
     "list-slice-negative-length": ("list_slice.length",),
     "list-slice-count-type": ("11.1.42",),
     "list-slice-shape": ("list.slice",),
+    "accumulate-steps-floor-above-cap": ("accumulate_steps.bounds",),
+    "accumulate-steps-grammar": ("11.1.43",),
     "period-count-mismatch": ("11.1.18",),
     "irr-multiple-sign-changes": ("11.1.36",),
     "yearfrac-basis": ("11.1.34",),

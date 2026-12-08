@@ -383,6 +383,144 @@ def _accumulate(call: Call, ctx: LoweringContext) -> Value:
     return Value(kept.T, "f64", "list", "list[f64]", horizon)
 
 
+# 11.1.43: the step names a stepped recurrence may carry, in this edition's
+# one grammar -- the plain recurrence's multiply and add, then the bounds.
+_STEPPED: Final = "11.1.43"
+_ARITHMETIC: Final = ("multiply", "add")
+_BOUNDS: Final = ("floor", "cap")
+_STEP_LISTS: Final = (
+    "multiply add floor",
+    "multiply add cap",
+    "multiply add floor cap",
+)
+# What a padded cell holds for each step: never read, since the carry is held
+# across it, but a number, so nothing beside it reads a NaN it did not write.
+_PADDING: Final = {"multiply": 1.0, "add": 0.0, "floor": 0.0, "cap": 0.0}
+
+
+def _named_steps(call: Call) -> tuple[str, ...]:
+    """Return the steps a stepped recurrence names, refusing any other list.
+
+    Raises:
+        DomainRefused: If ``steps`` is not one of 11.1.43's lists, or does not
+            name one operand for each operand after the opening value.
+
+    """
+    stated = dict(call.attrs).get("steps")
+    if stated not in _STEP_LISTS or len(call.args) != 1 + len(str(stated).split()):
+        raise DomainRefused(
+            what=(
+                f"projection.accumulate_steps is written with steps={stated!r} "
+                f"over {len(call.args) - 1} operands, and 11.1.43 states the "
+                "steps as 'multiply add' then 'floor', 'cap' or both"
+            ),
+            move="export the model again from the code that wrote it",
+            clause=_STEPPED,
+        )
+    return tuple(str(stated).split())
+
+
+@register(
+    Capability(
+        identifier="projection.accumulate_steps",
+        arity=(4, 5),
+        carriers=(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
+        # As for the plain recurrence: the opening value once per policy, and
+        # each step or bound either shape, the lowering refusing a line with
+        # no per-period operand at all.
+        shapes=(PER_POLICY, EITHER_SHAPE, EITHER_SHAPE, EITHER_SHAPE, EITHER_SHAPE),
+        refused_alike={"shape@0": _ONE_INITIAL},
+        attrs={"reverse": ("True", "False"), "steps": _STEP_LISTS},
+        arity_from_words="steps",
+        checks=("accumulate_steps.bounds",),
+        horizon="reverse-fold",
+        clause=_STEPPED,
+        note=(
+            "stepped period by period like the plain recurrence, each bound a "
+            "compare and a select rather than a maximum, held inside the "
+            "padded-cell guard so a reverse run opens at each policy's own "
+            "last period"
+        ),
+    )
+)
+def _accumulate_steps(call: Call, ctx: LoweringContext) -> Value:
+    """Return the recurrence with its period's named steps applied in order.
+
+    ``s[t] = cap(floor(s[t-1] * multiplier[t] + addend[t]))``: the product
+    rounded before the addend reads it, as the plain recurrence's is, and
+    each bound a comparison -- ``where(x < floor, floor, x)`` -- never a
+    maximum, which would leave the sign of a zero and a NaN to the backend.
+    A NaN step stays NaN, a NaN bound leaves the value as it is, and the
+    bounded value is what the next period opens with. The carry is held
+    across a padded cell as the plain recurrence holds it, so the bounds
+    never act on padding and a reverse run opens at each policy's own last
+    period on exactly ``initial``.
+    """
+    steps = _named_steps(call)
+    initial = carried_to(ctx.lower(call.args[0]), "f64", clause=_STEPPED)
+    if initial.shape == "list":
+        raise DomainRefused(
+            what=(
+                "projection.accumulate_steps is written over one value per "
+                "period at its initial value, and the recurrence starts once "
+                "per policy"
+            ),
+            move=_ONE_INITIAL,
+            clause=_STEPPED,
+        )
+    operands = [
+        carried_to(ctx.lower(operand), "f64", clause=_STEPPED)
+        for operand in call.args[1:]
+    ]
+    axis = aligned(*operands)
+    if axis.horizon is None:
+        raise DomainRefused(
+            what=(
+                "this recurrence is written with no per-period operand at "
+                "all, so nothing supplies the periods to step over"
+            ),
+            move="write one step or bound as the per-period column it is",
+            clause=_STEPPED,
+        )
+    horizon = axis.horizon
+    shape = (initial.array.shape[0], horizon.bucket)
+    cells = tuple(
+        jnp.where(horizon.active, jnp.broadcast_to(array, shape), _PADDING[step])
+        for step, array in zip(steps, axis.arrays, strict=True)
+    )
+    if "floor" in steps and "cap" in steps:
+        floor = cells[steps.index("floor")]
+        cap = cells[steps.index("cap")]
+        flag("accumulate_steps.bounds", horizon.active & (floor > cap))
+
+    def one_period(
+        carry: jax.Array, step: tuple[jax.Array, ...]
+    ) -> tuple[jax.Array, jax.Array]:
+        *values, active = step
+        moved = carry
+        for name, value in zip(steps, values, strict=True):
+            if name == "multiply":
+                moved = multiplied(moved, value)
+            elif name == "add":
+                moved = moved + value
+            elif name == "floor":
+                moved = jnp.where(moved < value, value, moved)
+            else:
+                moved = jnp.where(moved > value, value, moved)
+        moved = jnp.where(active, moved, carry)
+        return moved, moved
+
+    from jax import lax  # noqa: PLC0415 -- the one scan this module takes
+
+    _last, kept = lax.scan(
+        one_period,
+        initial.array,
+        (*(cell.T for cell in cells), horizon.active.T),
+        reverse=_direction(call),
+    )
+    return Value(kept.T, "f64", "list", "list[f64]", horizon)
+
+
 def _direction(call: Call) -> bool:
     """Return whether the recurrence runs back from each policy's last period.
 

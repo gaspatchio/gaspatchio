@@ -104,6 +104,7 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "or": frozenset(),
     "pow": frozenset(),
     "projection.accumulate": frozenset({"reverse"}),
+    "projection.accumulate_steps": frozenset({"reverse", "steps"}),
     "projection.at_period": frozenset({"relative_period"}),
     "projection.broadcast_to_periods": frozenset(),
     "projection.cumulative_survival": frozenset({"from_survival", "start_at"}),

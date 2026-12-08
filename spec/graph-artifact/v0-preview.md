@@ -1795,6 +1795,7 @@ expression's lowered text. The table is this:
 | `projection.cumulative_survival` (11.1.19), `start_at` null | `{first, 0}` |
 | `projection.cumulative_survival`, `start_at` stated | `{first, -1}` |
 | `projection.accumulate` (11.1.20), multiplier and addend | `{first, 0}`; under `reverse: true`, `{0, last}` |
+| `projection.accumulate_steps` (11.1.43), every operand after the opening value | `{first, 0}`; under `reverse: true`, `{0, last}` |
 | `rollforward` (§16), every column a compilation reads as an operation's operand | `{first, 0}` |
 | `state_graph` (§17.1), every column the product's trees read that holds a value per period | `{first, last}` |
 | `projection.remaining_sum` (11.1.20) | `{0, last}` |
@@ -2177,6 +2178,7 @@ an extension domain or is not an operation.
 | `norm_cdf` | `core` | yes |
 | `not_` | `core` | yes |
 | `projection.accumulate` | `core` | no |
+| `projection.accumulate_steps` | `core` | no |
 | `projection.at_period` | `core` | no |
 | `projection.broadcast_to_periods` | `core` | no |
 | `projection.cumulative_survival` | `core` | no |
@@ -3185,8 +3187,8 @@ they encode under the binary-operation tag `0x03` with two operands and no attri
 (section 12.1), and a producer that wrote one as a call has written a different node.
 
 **The schedule.** "Receiver" means the column or expression the operation was reached on.
-Where an operation has one it is **operand 0**, and `projection.accumulate` is the single
-row where that does not hold. Several operations have no receiver at all — `join`,
+Where an operation has one it is **operand 0**, and `projection.accumulate` and
+`projection.accumulate_steps` are the two rows where that does not hold. Several operations have no receiver at all — `join`,
 `projection_set`, the bare `rollforward` and the bare `state_graph` are minted by a
 recording door rather than written on a column, while `finance.present_value`, `finance.discount_factor`,
 `date.date_ranges` and `date.offset_by` are written on the frame and take every operand
@@ -3245,6 +3247,7 @@ from the columns the call names.
 | `mortality.at` | **one per dimension read, in the order the structure takes them**: `aggregate` → age then any further keys; `select_ultimate` → age, duration, then any further keys; `joint` → age_1, age_2, then any further keys | `mortality` (text) always: the wrapper's `source_sha`, over a recipe that carries the base's content hash beside the convention, so it moves when a rate does; `structure` (text) always; `age_basis` (text) always; `dimensions` (text) always, comma-joined **in operand order**, which is what lets this read bind by name where `lookup` above binds only by position; `table` (text) always; `table_fingerprint` (text) always; `select_period` (whole number) **conditional** — present only where the basis has one, absent otherwise (11.1.10); `on_missing` (text) **conditional** — the base's miss policy, in 11.1.24's three values, and written exactly where the base's policy is not `raise` — `nan`, or `fill` — and **where it is absent a consumer applies `raise`** (11.1.10); `fill_value` (decimal) **conditional** — present only with `on_missing: "fill"`, the number a miss answers, under 11.1.24's pairing |
 | `norm_cdf` | 1 — the value. Excel's `NORM.S.DIST(z, TRUE)` is the same call, never a second identifier (11.1.12) | none |
 | `not_` | 1 — the predicate | none |
+| `projection.accumulate_steps` | **one more than its steps — the initial value, then one operand per step in the order `steps` names them**. As for `projection.accumulate`, the receiver is not an operand | `steps` (text) always: the steps each period applies, space-separated, in order (11.1.43); `reverse` (flag) always: whether the recurrence runs back from each policy's own last period |
 | `projection.accumulate` | **3 — the initial value, the multiplier, the addend. The receiver is not an operand at all**, and this is the one exception to receiver-first in the vocabulary: the accessor is reached on a column that supplies the axis rather than a value the fold consumes | `reverse` (flag) always: whether the recurrence runs back from each policy's own last period (11.1.20) |
 | `projection.at_period` | **2 — the value, then the fill value** | `relative_period` (whole number) always |
 | `projection.broadcast_to_periods` | 2 on current emission — the per-policy value, then the list supplying its length (explicit `like` or `col("month")`). Historical 1-operand records remain recognizable but outside §11.1.32's execution domain | none |
@@ -5165,6 +5168,62 @@ The answer is a list whose positions are the window's, not the projection's peri
 `0` is the window's first period. Arithmetic between it and a list of another length is refused
 as any two lists of different lengths are (11.1.18). The operand is one list per policy, of any
 element type; a per-policy value has no periods to keep and is outside this entry.
+
+#### 11.1.43 `projection.accumulate_steps`
+
+`projection.accumulate_steps(initial, o_1, ..., o_n)` is the recurrence of 11.1.20 with its
+period written as a sequence of named steps. The attribute `steps` names them, one word per
+operand after `initial`, in the order they apply. This edition states one grammar: `multiply
+add`, then `floor`, `cap`, or `floor cap`. Every other list of steps is outside this entry.
+Each operand is a finite Float64 literal, a scalar column (one value per policy, repeated
+along that policy's periods by 11.1.18) or a list of the policy's period count; at least one
+is a list and supplies the count.
+
+Starting with `s[-1] = initial`, period `t` takes the state the run just left through each
+step in turn:
+
+```text
+x = s[t - 1]
+multiply:  x = x * multiplier[t]
+add:       x = x + addend[t]
+floor:     if x < floor[t]  then x = floor[t]
+cap:       if x > cap[t]    then x = cap[t]
+s[t] = x
+```
+
+**Each arithmetic step is one IEEE operation**, rounded before the next step reads it: a
+product and a sum are not one fused multiply-add. `multiply add` is therefore 11.1.20's
+recurrence to the bit, and a producer that sets no bound records 11.1.20's identifier
+instead, so a document a producer wrote before this identifier existed is unchanged.
+
+**A bound is a comparison, not a maximum.** A NaN state is not below a floor or above a cap,
+so it stays NaN; a NaN floor or cap is not above or below anything, so it leaves the value as
+it is; and a state of `-0.0` is not below a floor of `0.0`, so it keeps its sign. The bounded
+value, not the value the arithmetic produced, is what period `t + 1` opens with: with
+`initial = 10.0`, `multiplier = [1.0, 1.0, 1.0]`, `addend = [-30.0, -5.0, 7.0]` and
+`floor = 0.0`, the result is `[0.0, 0.0, 7.0]`, where the unbounded recurrence gives
+`[-20.0, -25.0, -18.0]`.
+
+**`reverse` names the direction, as in 11.1.20**, and the bounds are the same in either: under
+`reverse = true` the run starts at `s[T] = initial` after the policy's own last period, period
+`t` takes `s[t + 1]` through the steps, and the floor at position `t` bounds the state at
+period `t`. A workbook's zeroized reserve, `MAX(0, v * V[t+1] + cf[t])`, is `multiply add floor`
+under `reverse = true` with `floor = 0.0`. Each policy starts at its own last period, and a
+backend that pads a book to one width applies no step and no bound to a padded cell.
+
+**A missing operand loses the state**, as in 11.1.20. A null operand at position `t` makes
+`s[t]` and every later position null -- under `reverse`, every earlier one -- whatever step
+it feeds, and a null `initial` answers a run of nulls.
+
+**A floor above its cap is refused**, the whole invocation, at the first period where both are
+present and the floor is greater: no value lies between them. A producer refuses two literals
+where they are written, and data when the plan runs, naming the columns, the policy and the
+period.
+
+No step may be replaced by a closed form: the recurrence is stepped period by period, and a
+zero multiplier is an ordinary value. Non-finite literals, mismatched list lengths within a
+policy, non-Float64 forms and a null outer list are outside this entry, as they are outside
+11.1.20.
 
 ### 11.2 Tiers
 
@@ -10098,6 +10157,14 @@ across a change by a shim that was never written.
   meets an identifier it does not know and refuses it by name (section 11). No member, value or
   encoding of an existing identifier moved, no digest of an existing file moves, and the token
   and the corpus of section 12.5 are unchanged. GitHub #229.
+- `v0-preview.3` — **`projection.accumulate_steps` joins the vocabulary** (11.1.43), with its
+  signature in 11.1.11, its tier in 11.2 and its windows in section 9. A recurrence bounded
+  each period -- a zeroized reserve, a capped account value -- had no core spelling. The new
+  identifier writes the period as named steps: 11.1.20's multiply and add, then a floor, a
+  cap or both, each bound a comparison. A producer that sets no bound records
+  `projection.accumulate` as before, so no existing document, digest or fingerprint moves. A
+  reader that predates the identifier meets one it does not know and refuses it by name
+  (section 11). The token and the corpus of section 12.5 are unchanged. GitHub #236.
 
 - `v0-preview.3` — **A mortality read states its base's miss policy** (11.1.10). A producer
   wrote no policy on a `mortality.at` read, and a consumer reading one that states none applies

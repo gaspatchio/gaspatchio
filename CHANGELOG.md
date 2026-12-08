@@ -18,6 +18,19 @@
   pointing at `polars_native()`, which left the model engine-native. A
   condition on the month remains the way to keep the timeline at full length
   and zero the periods outside a window. (#229)
+- `projection.accumulate(..., floor=, cap=)` bounds each period's state: a
+  sheet's `MAX(0, ...)` zeroized reserve under `reverse=True`, or an account
+  value held below a ceiling. Each bound is a number, a scalar column or a
+  list column; it is applied after the period's multiply and add, by
+  comparison (a NaN step stays NaN, a NaN bound leaves the value alone,
+  `-0.0` keeps its sign), and the bounded value is what the next period
+  opens with. A null bound loses that period and every later one. A floor
+  above its cap is refused: at the call when both are numbers, naming the
+  columns, the policy and the period when the plan runs. A call with a bound
+  records the new identifier `projection.accumulate_steps` (spec 11.1.43),
+  which a reader that predates it refuses by name; a call with neither
+  records `projection.accumulate` exactly as before, so no existing model's
+  record moves. Polars and JAX run it stepped and agree to the bit. (#236)
 
 **Fixed**
 

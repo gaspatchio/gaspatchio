@@ -94,6 +94,11 @@ _DOCSTRING_SITES: Final[tuple[tuple[str, str, str], ...]] = (
         "accumulate",
     ),
     (
+        "projection.accumulate_steps",
+        "gaspatchio.frame.lowering._polars.plugins",
+        "accumulate_steps",
+    ),
+    (
         "projection.remaining_sum",
         "gaspatchio.accessors.projection",
         "ProjectionColumnAccessor.remaining_sum",

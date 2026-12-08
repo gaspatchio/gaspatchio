@@ -57,12 +57,22 @@ _NULL_REFUSAL = "is null for one policy"
 # policy's run, or -- as ``rules/selection.py`` lowers them -- in a missing run
 # or at a missing position.
 _POSITION_REFUSAL = "get index is out of bounds"
+# A stepped recurrence's bounds with no value between them
+# (``core/src/polars_functions/accumulate_steps.rs``).
+_BOUNDS_REFUSAL = "floor above its cap in one policy"
 
 # The operations whose list operands must share their policy's period count,
 # beyond every binary operation and conditional: the calls lowered to a list
 # kernel that pairs its operands period by period.
 _PAIRED_CALLS = frozenset(
-    {"clip", "projection.accumulate", "excel.pv", "excel.yearfrac", "lookup"}
+    {
+        "clip",
+        "projection.accumulate",
+        "projection.accumulate_steps",
+        "excel.pv",
+        "excel.yearfrac",
+        "lookup",
+    }
 )
 _ROLLFORWARD_CALLS = frozenset(
     {"rollforward.state", "rollforward.increment", "rollforward.struct"}
@@ -159,6 +169,8 @@ def locate_refused_policies(
         kind = "null"
     elif _POSITION_REFUSAL in text:
         kind = "position"
+    elif _BOUNDS_REFUSAL in text:
+        kind = "bounds"
     else:
         return None
     from gaspatchio.frame.lowering.context import (  # noqa: PLC0415 -- import cycle
@@ -247,7 +259,7 @@ def _groups(node: OpNode, kind: str, ctx: object) -> Iterator[_Group]:
         yield from _rollforward_groups(node)
 
 
-def _operand_sets(node: OpNode, kind: str) -> Iterator[list[OpNode]]:
+def _operand_sets(node: OpNode, kind: str) -> Iterator[list[OpNode]]:  # noqa: C901 -- one case per refusal kind
     """Walk the tree, yielding each pairing operation's operands as nodes.
 
     A length refusal is about any operation that pairs per-period operands.
@@ -269,6 +281,14 @@ def _operand_sets(node: OpNode, kind: str) -> Iterator[list[OpNode]]:
             yield from _operand_sets(cond, kind)
             yield from _operand_sets(then, kind)
             yield from _operand_sets(otherwise, kind)
+        case Call(name="projection.accumulate_steps", args=args, attrs=attrs) if (
+            kind == "bounds"
+        ):
+            bounds = _floor_and_cap(args, attrs)
+            if bounds is not None:
+                yield bounds
+            for arg in args:
+                yield from _operand_sets(arg, kind)
         case Call(name=name, args=args):
             pairs = kind == "lengths" and name in _PAIRED_CALLS
             if (
@@ -281,6 +301,25 @@ def _operand_sets(node: OpNode, kind: str) -> Iterator[list[OpNode]]:
                 yield from _operand_sets(arg, kind)
         case _:
             return
+
+
+def _floor_and_cap(
+    args: tuple[OpNode, ...], attrs: tuple[tuple[str, object], ...]
+) -> list[OpNode] | None:
+    """Return a stepped recurrence's floor and cap, then its other step operands.
+
+    The others carry the policy's periods: a policy with none is never
+    stepped, so its bounds are never read and it is never the one refused.
+    """
+    steps = dict(attrs).get("steps")
+    if not isinstance(steps, str):
+        return None
+    words = steps.split()
+    if "floor" not in words or "cap" not in words or len(args) != 1 + len(words):
+        return None
+    floor_at, cap_at = 1 + words.index("floor"), 1 + words.index("cap")
+    others = [arg for at, arg in enumerate(args) if at not in {0, floor_at, cap_at}]
+    return [args[floor_at], args[cap_at], *others]
 
 
 def _lowered(operands: list[OpNode], ctx: object) -> tuple[pl.Expr, ...] | None:
@@ -351,7 +390,7 @@ def _rollforward_group(fingerprint: object, schedule: object) -> _Group | None:
     return _Group(tuple(inputs), lengths=lengths)
 
 
-def _mask(group: _Group, kind: str, frame: pl.DataFrame) -> pl.Expr | None:
+def _mask(group: _Group, kind: str, frame: pl.DataFrame) -> pl.Expr | None:  # noqa: PLR0911 -- one answer per refusal kind
     """Return the expression true on each policy ``group`` breaks the rule for."""
     try:
         schema = (
@@ -373,6 +412,8 @@ def _mask(group: _Group, kind: str, frame: pl.DataFrame) -> pl.Expr | None:
             | (position < -length)
         )
     is_list = [isinstance(dtype, pl.List) for dtype in schema.dtypes()]
+    if kind == "bounds":
+        return _bounds_mask(group, is_list)
     lists = [m for m, listed in zip(group.members, is_list, strict=True) if listed]
     if kind == "lengths":
         lengths = [m.list.len().cast(pl.Int64) for m in lists]
@@ -384,6 +425,38 @@ def _mask(group: _Group, kind: str, frame: pl.DataFrame) -> pl.Expr | None:
     if not values or not lists:
         return None
     return pl.any_horizontal(value.is_null() for value in values)
+
+
+def _bounds_mask(group: _Group, is_list: list[bool]) -> pl.Expr:
+    """Return where some period's floor is above its cap, for one policy.
+
+    The floor and the cap are each one value per policy or one per period;
+    the rest of the group is the recurrence's other step operands. A policy
+    with no periods is never stepped, so it is never the one refused, even
+    where its per-policy bounds disagree.
+    """
+    floor, cap, *others = group.members
+    floor_is_list, cap_is_list, *others_are_lists = is_list
+    if floor_is_list and cap_is_list:
+        refused = (floor - cap).list.max() > 0
+    elif floor_is_list:
+        refused = floor.list.max() > cap
+    elif cap_is_list:
+        refused = floor > cap.list.min()
+    else:
+        refused = floor > cap
+    runs = [
+        member.list.len()
+        for member, listed in zip(
+            [floor, cap, *others],
+            [floor_is_list, cap_is_list, *others_are_lists],
+            strict=True,
+        )
+        if listed
+    ]
+    if not runs:
+        return refused
+    return refused & (pl.max_horizontal(runs) > 0)
 
 
 def _refused_rows(frame: pl.DataFrame, masks: list[pl.Expr]) -> list[int]:

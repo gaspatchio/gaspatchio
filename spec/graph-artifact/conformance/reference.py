@@ -82,7 +82,7 @@ _CALL_GROUPS = [
     (fold_call, "sum mean min max list.get cum_sum cum_prod projection.remaining_sum"),
     (
         projection_values,
-        "projection.accumulate projection.prospective_value projection.cumulative_survival projection.previous_period projection.next_period projection.at_period",
+        "projection.accumulate projection.accumulate_steps projection.prospective_value projection.cumulative_survival projection.previous_period projection.next_period projection.at_period",
     ),
 ]
 _CALLS = {name: function for function, names in _CALL_GROUPS for name in names.split()}

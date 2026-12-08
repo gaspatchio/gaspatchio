@@ -5,12 +5,11 @@
 """A floored backward recursion has a core form, and ``accumulate`` names it.
 
 ``V[t] = MAX(0, (V[t+1] + cf[t]) / (1 + i[t]))`` -- a reserve zeroised when
-it turns negative -- is not linear, so ``accumulate`` cannot carry it. The
-``accumulate`` docstring used to stop there ("1.0 has no named form"), and an
-agent believed it and built an accessor. The rollforward builder carries a
-floor, and run over reversed lists it is the backward recursion: reverse the
-cashflow and the one-period discount less one, add, grow, floor, and reverse
-the balance back. Held here against a plain loop.
+it turns negative. From 1.1.0 it is ``accumulate(..., reverse=True,
+floor=0.0)``, one line (spec 11.1.43). The rollforward builder still carries
+a floor too, and run over reversed lists it is the same backward recursion:
+reverse the cashflow and the one-period discount less one, add, grow, floor,
+and reverse the balance back. Both are held here against a plain loop.
 """
 
 from __future__ import annotations
@@ -77,8 +76,34 @@ def test_the_floored_rollback_recipe_matches_a_plain_loop() -> None:
     assert tiers.opaque == ()
 
 
-def test_accumulate_points_a_floored_rollback_at_the_recipe() -> None:
+def test_accumulate_names_its_own_floor_for_a_floored_rollback() -> None:
+    """From 1.1.0 the floored rollback is ``accumulate``'s own ``floor=``."""
     doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
     assert "has no named form" not in doc
-    assert "floor(value=" in doc
-    assert "list.reverse()" in doc
+    assert "floor=0.0" in doc
+    assert "reverse=True" in doc
+
+
+def test_accumulate_s_floor_is_the_recipe_s_answer() -> None:
+    """The one line and the rollforward recipe agree within the recipe's 1e-15.
+
+    The recipe grows by ``1 + (v - 1)`` where the line multiplies by ``v``, so
+    the two are the same reserve to about a unit in the last place, not the
+    same doubles.
+    """
+    af = ActuarialFrame(_book())
+    af.v = 1.0 / (1.0 + af.i)
+    af.reserve = af.cf.projection.accumulate(
+        initial=0.0, multiplier=af.v, addend=af.cf * af.v, reverse=True, floor=0.0
+    )
+    rows = af.collect()
+    for cf, i, got in zip(rows["cf"], rows["i"], rows["reserve"], strict=True):
+        want, state = [], 0.0
+        for c, r in reversed(list(zip(cf, i, strict=True))):
+            state = max(0.0, (state + c) / (1.0 + r))
+            want.append(state)
+        want.reverse()
+        assert all(
+            abs(a - b) <= 1e-12 * max(1.0, abs(b))
+            for a, b in zip(got, want, strict=True)
+        )

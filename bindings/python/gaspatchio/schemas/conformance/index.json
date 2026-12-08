@@ -7,15 +7,15 @@
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
     "integrity-mutation": 14,
-    "portable-domain-refusal": 145,
+    "portable-domain-refusal": 148,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 791
+    "value": 801
   },
-  "producer_checks": 907,
+  "producer_checks": 917,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "4b25c6075f6be60f358b712eb49265eee708b846d6be692e140a841633bd4654"
+    "sha256": "2eb0ad44d63bdec4d088678062d8ae20f9b83ba18d9a8252fc76d83e7c0464fa"
   },
   "bundles": [
     {
@@ -142,6 +142,11 @@
       "path": "../vectors/state-graph.json",
       "sha256": "c7d92fc9d26c74134261ec0f0ab8f1817b5f90847912a4351fb0d7034655b3b1",
       "cases": 28
+    },
+    {
+      "path": "../vectors/stepped.json",
+      "sha256": "9e21dea4e84f650fba963406ea13095113e1569c9eb9caae9c25b5d2966272d8",
+      "cases": 13
     },
     {
       "path": "../vectors/text-order.json",
@@ -573,6 +578,12 @@
           "clause": "11.1.20"
         },
         {
+          "identifier": "projection.accumulate_steps",
+          "status": "lowered",
+          "condition": "4 or 5 operands; one operand more than the words of steps; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy; reverse=True or False; steps=multiply add floor or multiply add cap or multiply add floor cap; stepped period by period like the plain recurrence, each bound a compare and a select rather than a maximum, held inside the padded-cell guard so a reverse run opens at each policy's own last period",
+          "clause": "11.1.43"
+        },
+        {
           "identifier": "projection.at_period",
           "status": "lowered",
           "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; relative_period a whole number; the boundary is that policy's own last period, not the grid's",
@@ -814,7 +825,7 @@
         }
       ],
       "counts": {
-        "lowered": 102,
+        "lowered": 103,
         "refused": 3,
         "lowered-off-trace": 2
       }
@@ -4860,6 +4871,79 @@
           "bundle": "windows.json",
           "id": "window-accumulate-reverse-moved-addend",
           "kind": "value"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "projection.accumulate_steps",
+      "clause": "11.1.43",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-forward",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-backward",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-cap-forward",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-and-cap",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-per-policy",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-zero-multiplier",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-negative-zero-kept",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-null-floor",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-backward-jagged",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "empty-portfolio-projection.accumulate_steps",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-above-cap",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-floor-above-cap-under-a-null-opening",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-steps-outside-the-grammar",
+          "kind": "portable-domain-refusal"
         }
       ],
       "structural_examples": []
