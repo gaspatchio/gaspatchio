@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796683785603,
+  "lastUpdate": 1796692490918,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -16191,6 +16191,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.92,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a947fbaeee3967b1362d5b766d3caecf8f3e69e8",
+          "message": "feat(projection): a floor and a cap on accumulate, recorded as projection.accumulate_steps (#237)\n\n* feat(projection): a floor and a cap on accumulate, recorded as projection.accumulate_steps\n\nA reserve zeroized when it turns negative -- a sheet's MAX(0, ...) on every\nrow of a rollback -- and an account value held below a ceiling had no core\nspelling. accumulate's docstring sent a floored rollback to the rollforward\nbuilder run over reversed lists, which takes several lines, holds one floor\nfor every policy, and agrees with the sheet to about 1e-15 rather than bit\nfor bit.\n\naccumulate gains floor= and cap=, each a number, a scalar column or a list\ncolumn. After a period's multiply and add, a state below the floor becomes\nthe floor and one above the cap becomes the cap; the bounded value is what\nthe next period opens with. Both are comparisons, so a NaN step stays NaN, a\nNaN bound leaves the value alone and -0.0 against a floor of 0.0 keeps its\nsign. A null bound loses that period and every later one. A floor above its\ncap is refused at the call for two numbers and when the plan runs for data,\nnaming the columns, the policy and the period.\n\nA call that sets a bound records the new identifier\nprojection.accumulate_steps, with its period as named steps in a `steps`\nattribute (\"multiply add floor\", \"multiply add cap\", \"multiply add floor\ncap\"); one that sets none records projection.accumulate exactly as before,\nso no 1.0.0 record, digest or fingerprint moves. A reader that predates the\nidentifier refuses it by name.\n\nPolars runs a new Rust kernel, accumulate_steps, that applies the named\nsteps in order, each arithmetic step one IEEE operation and each bound a\ncomparison, stepped and never through a closed form. JAX runs the same steps\nin the existing scan, the product held apart before the add reads it and\neach bound a compare and a select, inside the padded-cell guard. Both agree\nto the bit on random jagged books in both directions.\n\nSpec: 11.1.43, the 11.1.11 signature row, the 11.2 tier row, section 9's\nwindow row and a 14.1 entry. Kit: vectors/stepped.json, twelve hand-derived\ncases the reference reader passes, contracts, the rebuilt reader.pyz, index\nand boundary review. JAX: coverage (102 lowered), expectations, the\nagreement ratchet, a padding witness and the accumulate_steps.bounds check.\n\nServes Meet you where you are and Closed-form by default, escalation when\nstate demands it.\n\nRefs #236\n\n* fix(projection): a floor or cap that is not a number gets the recurrence's own refusal\n\nA floor or cap read from a Boolean or text column failed at assignment\nwith KeyError 'floor' (or 'cap'): the table of what each operand holds,\nwhich the type refusal names, had no entry for the two bounds. They now\nhave one, so a Boolean or text bound is refused as a multiplier or addend\nof that type is, naming the bound and the move that makes it a number.\n\nRefs #236\n\n* fix(projection): accumulate_steps claims on JAX exactly what it runs; comments state the rule, not its number\n\nCI found two faults the local subsets skipped.\n\nThe JAX registration declared operand counts of four or five whatever the\nnode's steps named, so a node whose steps named three operands after the\nopening value read as lowered at five operands and was refused when run.\nA registration can now tie its operand count to an attribute,\narity_from_words: the count admitted is one more than the words of that\nattribute, and accumulate_steps ties it to steps. The stepped recurrence's\nshape domain is the plain recurrence's disjunction -- at least one step or\nbound per period -- which one shape set per position cannot state, so it\njoins that exemption in the preflight sweep and its all-per-policy refusal\nis pinned by its own test.\n\nThree comments and a test docstring cited a decision number. They now state\nthe rule itself: a call that sets no bound records the plain recurrence byte\nfor byte as 1.0.0 wrote it.\n\nRefs #236\n\n* fix(projection): a whole-number floor or cap no double names is refused where it is written\n\nfloor and cap take whole numbers as well as decimals, and the recurrence\nruns in doubles. A whole-number column past 2**53 was already refused by\nboth engines when the plan ran. A literal past it -- 2**63 - 1, say -- was\nnot: Polars read it as its nearest double, 2**63, and answered, while the\nJAX engine refused a whole number past 2**53 meeting a double. Both engines\nnow give one answer: the producer refuses such a literal where it is\nwritten, naming the double it would have become.\n\nTests hold the 64-bit edges, 2**63 - 1 and -2**63, for floor and cap, as a\nliteral and as a column, on both engines, and a bound of exactly 2**53 read\nthe same on both. No integer arithmetic is done on a bound in either engine:\neach is read as a double before any step uses it.\n\nRefs #236\n\n* fix(projection): four review findings on the accumulate bounds\n\nA floor above its cap under reverse=True was reported at the reversed index\nand at the kernel's batch row: period 2 of the policy at book row 1 read as\n\"period 0 of the policy at row 1\" from Polars where the JAX engine said\npolicy 1, period 2. The kernel is now told the direction and names the\nperiod in the policy's own order, and names no row, since the row it could\ncount is its batch's; the error report's policy locator gains the bounds\nrefusal and names the policy by its id and book row. A test holds it on a\nbook split into batches of 1,000 rows, under both collect engines.\n\nA NumPy whole number -- np.int64(2**53 + 1), np.uint64(2**63) -- passed the\nrefusal of a bound no double names, which checked Python's int alone, and\nPolars answered its rounding where the JAX engine refused. The check now\nreads any integral value by its value. Tests cover NumPy floors and caps.\n\nThe accumulate docstring's zeroized-reserve note showed\nMAX(0, (V[t+1] + cf) * v), a different timing from what floor=0.0 with\nmultiplier=v, addend=cf computes. It now states MAX(0, v * V[t+1] + cf).\n\nThe reference reader answered a null opening with nulls before reading the\nbounds, while the kernel refused a floor above its cap. Section 11.1.43\nrefuses that invocation whole, at the first period where both bounds are\npresent and the floor is greater, with no exception for a null opening, so\nthe reader now reads the bounds first; a vector holds it.\n\nRefs #236\n\n* fix(errors): a policy with no periods is not blamed for another's bounds\n\nThe bounds refusal's policy locator judged per-policy floors and caps on\nevery row, so a policy with no periods -- which the kernel never steps, so\nits bounds are never read -- was named when its own bounds disagreed, ahead\nof the policy the kernel actually refused. The locator now carries the\nrecurrence's step operands beside the bounds and names only a policy with\nperiods. A test holds it with an empty policy ahead of the refused one.\n\nRefs #236",
+          "timestamp": "2026-12-08T14:08:17+13:00",
+          "tree_id": "187e2c8e5625a10f381ff24d91e8531b474fa4b6",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/a947fbaeee3967b1362d5b766d3caecf8f3e69e8"
+        },
+        "date": 1796692489273,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.374,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.276,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.143,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 55.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 227,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.937,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 8.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 199.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.55,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.339,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2949.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 269.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.514,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 660.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 266.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.47,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.209,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 4526.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 658.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.871,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3483.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 884.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.3,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 21.166,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 4724.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4252.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 18.898,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5291.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8571.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 0.89,
             "unit": "x"
           }
         ]
