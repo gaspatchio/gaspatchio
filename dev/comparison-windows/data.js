@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796692711692,
+  "lastUpdate": 1796695602700,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -15923,6 +15923,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.03,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "28c58eb93586390f55e3e9f64f30e35810d560a3",
+          "message": "fix(mortality): a read records its table's miss policy where it is not raise, and absence reads as raise (#241)\n\n* fix(mortality): a read records its table's miss policy where it is not raise, and absence reads as raise\n\nA mortality.at read wrote no miss policy, and the Polars lowering, finding none, ran under whatever table was registered under the name while JAX ran under raise, so a read over a table that answers a missing age with NaN or a fill answered on one engine and refused on the other, and the record could not say which it meant. The read now writes on_missing where the table's policy is not raise -- nan, or fill with its fill_value, paired as 11.1.24 pairs them -- and nothing over a table that raises, so that record is unchanged. The Polars lowering reads a read that states no policy as raise. A 1.0.0 audit file written from a NaN or fill table therefore refuses a missing age on 1.1.0's Polars, as it already did on JAX; exporting again writes the policy. The table's fingerprint is unchanged.\n\nRefs #228\n\n* docs(changelog): say which call meets a 1.0.0 mortality read with no policy\n\nA run showed no command reaches it: gspio audit run knows no engine named polars, the JAX engine already refused a missing age on such a 1.0.0 file, and a 1.0.0 file whose filter reads a mortality rate stops earlier, its table not registered in the replay process, with or without this change. The entry now says so, and names the one place the rule applies: lowering a recorded tree directly.\n\nRefs #228",
+          "timestamp": "2026-12-08T14:59:12+13:00",
+          "tree_id": "0bdcd14f7a17f57066c9ee47ccfc29b85d2af187",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/28c58eb93586390f55e3e9f64f30e35810d560a3"
+        },
+        "date": 1796695600179,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.333,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.29,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.118,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 67.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 144.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.68,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.76,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.253,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 3952.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 190.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.176,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 850.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 205,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.65,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.727,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 5790.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 574.5,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.491,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 4014.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.44,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 14.593,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 6852.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4213.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 16.938,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5903.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.16,
             "unit": "x"
           }
         ]
