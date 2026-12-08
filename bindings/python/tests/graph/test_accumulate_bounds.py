@@ -421,3 +421,36 @@ def test_a_policy_with_no_periods_is_not_blamed_for_another_s_bounds() -> None:
     message = str(refused.value)
     assert "policy_id=P1 (row 1)" in message, message
     assert "P0" not in message, message
+
+
+def test_a_policy_past_the_report_s_row_cap_is_said_to_lie_past_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The search reads only the first rows; a refusal beyond them says so.
+
+    The report's cap is lowered to 1,000 rows here so the book stays small;
+    the bad cell sits at row 2,718, past it.
+    """
+    from gaspatchio.errors import boundary
+
+    monkeypatch.setattr(boundary, "_REPLAY_MAX_ROWS", 1_000)
+    rows = 3_000
+    floors = [0.0] * rows
+    floors[2_718] = 5.0
+    book = pl.DataFrame(
+        {
+            "policy_id": [f"P{k:05d}" for k in range(rows)],
+            "m": [[1.0, 1.0]] * rows,
+            "a": [[0.0, 0.0]] * rows,
+            "f": floors,
+            "c": [4.0] * rows,
+        }
+    )
+    af = ActuarialFrame(book)
+    af.s = af.a.projection.accumulate(
+        initial=0.0, multiplier=af.m, addend=af.a, floor=af.f, cap=af.c
+    )
+    with pytest.raises(pl.exceptions.ComputeError) as refused:
+        af.collect()
+    message = str(refused.value)
+    assert "Policy:         past the first 1,000 rows" in message, message
