@@ -178,12 +178,14 @@
 
 **Changed**
 
-- A mortality read whose audit file states no miss policy now runs under
-  `raise` on Polars, as it already did on JAX, whatever table is registered
-  under the name. An audit file written by 1.0.0 from a mortality table that
-  answers a miss with NaN or a fill therefore refuses a missing age on
-  1.1.0's Polars where it answered before. Export the model again on 1.1.0,
-  which writes the policy on the read. (#228)
+- A recorded mortality read that states no miss policy is lowered on Polars
+  under `raise`, as the JAX engine already reads it, rather than under
+  whatever table is registered under that name. No command meets this with
+  a 1.0.0 file: `gspio audit run` offers JAX only, which already refused a
+  missing age on such a file, and a model run in Python records its read
+  afresh, policy included. It reaches only code that lowers a recorded tree
+  itself (`lower_polars` on a node read from a file). To carry a NaN or fill
+  table's answer in an audit file, export the model again on 1.1.0. (#228)
 - An audit file's call carrying an attribute key its operation does not
   define is refused by name -- the operation, the key and its value -- by
   `validate_artifact`, by the Polars engine and by the JAX engine. A reader
