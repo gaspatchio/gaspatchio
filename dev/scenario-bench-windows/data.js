@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796696206028,
+  "lastUpdate": 1796698714930,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -12138,6 +12138,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 5219.3,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b8635647f5da270ac11dccc9fdc44ce4f2fb485c",
+          "message": "feat(frame): a frame says once when it holds ten earlier versions of per-period columns (#242)\n\n* feat(frame): a frame says once when it holds ten earlier versions of per-period columns\n\nA model that writes one per-period column over and over keeps each earlier\nversion whole until the frame is collected, so an audit export can show\nwhat it held. That is the default and stays so, but it costs one full\ncolumn of memory a pass -- about 37 MB at 20,000 policies by 240 periods,\n1.6 GB after 40 rewrites against 244 MB with retention off -- and nothing\nsaid so.\n\nAt ten retained per-period versions the frame now warns once, naming what\nit holds and the three ways to hold less: af.materialize() between passes,\nActuarialFrame(..., retain_superseded=False), and gspio audit export\n--no-retain-superseded. Only per-period columns count. The check runs only\nwhere a definition was just retained, reads the predecessor's type off the\nschema as last cached without resolving it, so the schema cache is left as\nit was, and a frame derived from one that said it does not say it again.\nNo audit file and no default changes.\n\nServes Optimize for the laptop; Audit by default is unchanged.\n\nRefs #240\n\n* fix(frame): a freeze releases the earlier versions it settled, so they stop counting\n\naf.materialize() collects, and the collect takes every retained earlier version off the frame it hands back, so after a freeze none is held. The count kept them, so a model that already froze between passes was told it held versions it had released: 8 versions, a freeze, then 3 more read as ten. The freeze now clears the count. Tests: a freeze between 8 and 3 says nothing, ten more after a freeze say it once, and a freeze after every pass for 40 passes never says it.\n\nRefs #240\n\n* fix(frame): the retained-versions warning comes after the write, and says what collect keeps\n\nA caller that turns GaspatchioWarning into an error got it in the middle of the tenth write: the plan had changed and the write was not yet recorded, so the frame and its history disagreed. The warning is now raised after the write is applied and recorded, outside the write itself. Its text said the memory was held until the frame is collected, but collect() keeps the earlier versions for the audit export; it now says so, and that only materialize() releases them. The method's docstring and the changelog entry say the same.\n\nRefs #240",
+          "timestamp": "2026-12-08T15:38:42+13:00",
+          "tree_id": "8ec55e43043dbcd45a8342e6d9bb32a4d063c4e6",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/b8635647f5da270ac11dccc9fdc44ce4f2fb485c"
+        },
+        "date": 1796698710361,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 3.795,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 619.5,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2635,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 31.852,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2058.7,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 3139.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 516.046,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2140.1,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1937.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 21.837,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3352.3,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 4579.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 214.518,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8439.8,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 4661.6,
             "unit": "scenario-points/sec"
           },
           {
