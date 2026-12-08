@@ -329,3 +329,30 @@ def test_the_number_a_flag_stood_for_is_polars_own_answer(operand: str) -> None:
     assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
         build().collect()["s"].to_list()
     )
+
+
+@pytest.mark.parametrize("value", [2**53, -(2**53)], ids=["2**53", "-2**53"])
+@pytest.mark.parametrize("operand", ["initial", "multiplier", "addend"])
+@pytest.mark.parametrize("stepped", [False, True], ids=["plain", "stepped"])
+def test_a_whole_number_operand_at_2_53_is_polars_own_answer(
+    operand: str, value: int, *, stepped: bool
+) -> None:
+    book = pl.DataFrame({"m": [[1.0, 0.5]], "a": [[1.0, -2.0]], "d": [[2.0, 4.0]]})
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        call: dict[str, object] = {"initial": 1.0, "multiplier": af.m, "addend": af.a}
+        if stepped:
+            call |= {
+                "divisor": af.d,
+                "order": ("multiply", "add", "divide"),
+                "floor": -1.0e30,
+                "cap": 1.0e30,
+            }
+        call[operand] = value
+        af.s = af.a.projection.accumulate(**call)
+        return af
+
+    assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
+        build().collect()["s"].to_list()
+    )

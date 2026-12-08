@@ -509,3 +509,51 @@ def test_with_no_frame_beside_it_the_line_names_no_row_on_a_book_under_the_head(
         error,
         book_runs_past_the_head=True,
     ).startswith("past the first")
+
+
+_PAST_2_53 = [
+    2**53 + 1,
+    -(2**53) - 1,
+    np.int64(2**53 + 1),
+    np.int64(-(2**53) - 1),
+]
+_PAST_IDS = ["int-past", "int-below", "int64-past", "int64-below"]
+
+
+@pytest.mark.parametrize("value", _PAST_2_53, ids=_PAST_IDS)
+@pytest.mark.parametrize("operand", ["initial", "multiplier", "addend"])
+def test_a_whole_number_operand_no_double_names_is_refused_on_the_plain_call(
+    operand: str, value: object
+) -> None:
+    """1.0.0's Polars read 2**53 + 1 as 2**53; the line is refused instead."""
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]]})
+    call: dict[str, object] = {"initial": 0.0, "multiplier": af.m, "addend": af.a}
+    call[operand] = value
+    with pytest.raises(
+        ValueError, match=rf"accumulate\({operand}=.*outside \[-2\*\*53, 2\*\*53\]"
+    ):
+        af.a.projection.accumulate(**call)
+
+
+@pytest.mark.parametrize("value", _PAST_2_53, ids=_PAST_IDS)
+@pytest.mark.parametrize(
+    "operand", ["initial", "multiplier", "addend", "divisor", "floor", "cap"]
+)
+def test_a_whole_number_operand_no_double_names_is_refused_on_the_stepped_call(
+    operand: str, value: object
+) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]]})
+    call: dict[str, object] = {
+        "initial": 0.0,
+        "multiplier": af.m,
+        "addend": af.a,
+        "divisor": af.d,
+        "order": ("multiply", "add", "divide"),
+        "floor": -1.0e30,
+        "cap": 1.0e30,
+    }
+    call[operand] = value
+    with pytest.raises(
+        ValueError, match=rf"accumulate\({operand}=.*outside \[-2\*\*53, 2\*\*53\]"
+    ):
+        af.a.projection.accumulate(**call)
