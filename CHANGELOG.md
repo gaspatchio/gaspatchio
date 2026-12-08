@@ -56,6 +56,22 @@
 
 **Fixed**
 
+- `run_aggregated` and `for_each_scenario` with a per-period aggregator
+  (`PeriodSum`, `PeriodMean`, `PeriodMedian` and the rest) no longer raise
+  Polars' `DeprecationWarning` from inside gaspatchio. Polars 1.42 warns
+  wherever `explode()` is called without `empty_as_null`, because its
+  default changes in Polars 2.0, so a model run under
+  `warnings.simplefilter("error")` or `python -W error` stopped on that
+  warning instead of returning its totals. Every such call in the package now
+  passes `empty_as_null=True`, the value Polars uses today when it is left
+  out, so no value changes, now or when the default flips. The
+  `gspio describe` snippet that explodes a column, and the level-4
+  tutorial's reconciliation script, pass it too. Two other Polars 1.42
+  deprecations raised from gaspatchio's own code are gone the same way: an
+  error panel that truncates a wide table concatenates with
+  `how="horizontal_extend"`, which Polars names as today's behaviour, and a
+  CSV model-point file is read without the `cache=` argument Polars has
+  ignored since 1.39. (#250)
 - The JAX engine's refusals name a caught per-period cell by its row: `first
   at row 2, period 6`, where 1.0.0 said `first at policy 2, period 6`. The
   number was always the zero-based row of the book the engine ran, not a

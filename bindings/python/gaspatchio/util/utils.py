@@ -24,7 +24,6 @@ def _scan_model_points(
     suffix = Path(source).suffix.lower()
     scan_kwargs: dict[str, Any] = {
         "low_memory": True,  # Minimize memory usage
-        "cache": True,  # Cache the data for repeated access
         "row_index_name": None,  # Disable row count column
         "rechunk": False,  # Avoid rechunking during read
     }

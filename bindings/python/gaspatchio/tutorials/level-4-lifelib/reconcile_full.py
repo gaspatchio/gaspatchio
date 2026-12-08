@@ -136,7 +136,7 @@ def explode_gaspatchio(gaspatchio_df: pl.DataFrame) -> pl.DataFrame:
 
     # Explode the time index together with the list columns; polars raises
     # if any row's lists disagree on length, so t stays aligned per policy.
-    return df.explode([*list_cols, "t"])
+    return df.explode([*list_cols, "t"], empty_as_null=True)
 
 
 def pct_diff(g_val: float, l_val: float) -> float:
