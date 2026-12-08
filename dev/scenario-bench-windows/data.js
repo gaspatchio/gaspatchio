@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796766764013,
+  "lastUpdate": 1796769703178,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -12758,6 +12758,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 4223.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f918ecd81db21dcc4bf95ac6d210757a1c578d1c",
+          "message": "fix(multistate): the advice for probability moving between states names StateGraph (#253)\n\nThe refusal for a rollforward op that reads an expression over a running\nbalance said probability moving between states is one\nprojection.accumulate() per state, repeated in sweeps with recovery. That\npredates StateGraph. It now names StateGraph first (gaspatchio.multistate,\nworked through by gspio tutorial init disability-income) and keeps the\nper-state accumulate route only for porting a hand-built Kolmogorov sheet\ncell for cell, as the model-building skill already says. The sentence on a\nratchet reading the fund is unchanged.\n\ngspio grade's I2 finding, its module docstring and the comment on the\ncoupling check keep \"a chain of states that never reads back is one\naccumulate per state\", which an absorbing chain still is, and add that\nprobability moving between states with recovery or with rates keyed on the\nstate is a StateGraph.\n\nStateGraph.probability now says when a rate moves lives: the rate at\nperiod t moves the lives in src at boundary t to dst at boundary t + 1, and\nnothing moves at the last boundary. The fold does exactly that: a rate of\n0.5 at position 1 alone puts half the lives in dst from boundary 2.\n\nThe refusal's test now pins StateGraph ahead of the per-state route.\n\nFor #252",
+          "timestamp": "2026-12-09T11:16:56+13:00",
+          "tree_id": "790d16238be1705f3b25dae8a7ecb5a08ee93352",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/f918ecd81db21dcc4bf95ac6d210757a1c578d1c"
+        },
+        "date": 1796769698704,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.666,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 605.6,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2143.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 53.715,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 1977.5,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 1861.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 657.066,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2139.9,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1521.9,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 28.132,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3282.2,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3554.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 275.327,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8036.2,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3632,
             "unit": "scenario-points/sec"
           },
           {
