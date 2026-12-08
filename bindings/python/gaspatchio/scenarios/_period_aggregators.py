@@ -272,7 +272,7 @@ def _reduce_by_period(
     return (
         frame.lazy()
         .select(pl.col(period), pl.col(column))
-        .explode([period, column])
+        .explode([period, column], empty_as_null=True)
         .filter(pl.col(period).is_not_null())
         .group_by(period)
         .agg(*aggs)
@@ -299,7 +299,7 @@ def _reduce_by_period_over(
     reduced = (
         frame.lazy()
         .select(*[pl.col(b) for b in by], pl.col(period), pl.col(column))
-        .explode([period, column])
+        .explode([period, column], empty_as_null=True)
         .filter(pl.col(period).is_not_null())
         .group_by([*by, period])
         .agg(*aggs)
@@ -346,7 +346,7 @@ def _reduce_by_period_within(
     stage1 = (
         frame.lazy()
         .select(*[pl.col(b) for b in within_by], pl.col(period), pl.col(column))
-        .explode([period, column])
+        .explode([period, column], empty_as_null=True)
         .filter(pl.col(period).is_not_null())
     )
     totals = _scenario_totals(
@@ -428,7 +428,7 @@ def _reduce_by_period_over_within(  # noqa: PLR0913 -- the frame, its axes, the 
             pl.col(period),
             pl.col(column),
         )
-        .explode([period, column])
+        .explode([period, column], empty_as_null=True)
         .filter(pl.col(period).is_not_null())
     )
     totals = _scenario_totals(
@@ -458,7 +458,7 @@ def _tidy_partitioned_vector(
     return (
         df.with_columns(pl.col(alias).cast(pl.List(pl.Float64)))
         .with_columns(pl.int_ranges(pl.col(alias).list.len()).alias("period"))
-        .explode([alias, "period"])
+        .explode([alias, "period"], empty_as_null=True)
         .select([*by, "period", alias])
     )
 

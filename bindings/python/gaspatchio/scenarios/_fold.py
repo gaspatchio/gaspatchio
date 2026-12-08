@@ -95,7 +95,7 @@ def refuse_a_total_over_a_wide_integer(
             continue
         values = frame.get_column(column)
         for _ in range(depth):
-            values = values.explode()
+            values = values.explode(empty_as_null=True)
         if values.cast(pl.Int64, strict=False).null_count() > values.null_count():
             raise ValueError(wide_read_refusal(column, read))
 
@@ -541,7 +541,7 @@ def _fold_vector_in_order(
     cells = (
         frame.select(_POS, _ROW, "scenario_id", *extra, vec.column)
         .with_columns(pl.int_ranges(pl.col(vec.column).list.len()).alias(_PERIOD))
-        .explode([_PERIOD, vec.column])
+        .explode([_PERIOD, vec.column], empty_as_null=True)
         .filter(pl.col(_PERIOD).is_not_null())
     )
     keys = [_POS, *extra, _PERIOD]

@@ -334,7 +334,7 @@ class ExcelColumnAccessor(BaseColumnAccessor):
                 af_proj.collect()
                 .lazy()
                 .with_row_index("_idx")
-                .explode("projection_dates")
+                .explode("projection_dates", empty_as_null=True)
                 .with_columns(
                     yearfrac(
                         pl.col("projection_dates"),

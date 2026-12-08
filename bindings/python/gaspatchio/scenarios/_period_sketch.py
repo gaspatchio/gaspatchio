@@ -55,7 +55,9 @@ def build_period_sketches(
 
     """
     exploded = (
-        frame.lazy().select(pl.col(period), pl.col(column)).explode([period, column])
+        frame.lazy()
+        .select(pl.col(period), pl.col(column))
+        .explode([period, column], empty_as_null=True)
     )
     return _sketches_from_exploded(
         exploded, period, column, relative_accuracy=relative_accuracy
@@ -264,7 +266,7 @@ class _PeriodSketchAgg(VectorAggregator):
                 pl.col(period),
                 pl.col(self.column),
             )
-            .explode([period, self.column])
+            .explode([period, self.column], empty_as_null=True)
             .filter(pl.col(period).is_not_null())
         )
         return _scenario_totals(

@@ -189,7 +189,7 @@ class DataFrameFilter:
 
         for col in self.df.columns:
             if isinstance(df[col].dtype, pl.List):
-                df = df.explode(col)
+                df = df.explode(col, empty_as_null=True)
 
         logger.debug(f"After exploding: {len(df)} rows")
         return df
