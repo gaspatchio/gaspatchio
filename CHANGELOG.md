@@ -21,6 +21,12 @@
 
 **Fixed**
 
+- A mortality read over a table that answers a missing age with NaN or a
+  fill now gives that answer on both engines. The read records the table's
+  policy -- `on_missing`, with `fill_value` beside a fill -- where it is not
+  `raise`, so the JAX engine, which reads only the record, answers the
+  missing age as Polars does instead of refusing it. A read over a table
+  that raises records neither key, so its audit file is unchanged. (#228)
 - `gspio audit compare` judges a line read from a compiled rollforward
   against the rollforward's operands. The line reads only the compilation,
   which holds no values in any result file, so its scale was its own values;
@@ -49,9 +55,8 @@
   with `fill_value`, 11.1.10) was read under the registered table's own
   policy instead, so a file stating `fill` raised on a missing key where it
   asked for the fill, while the JAX engine answered the fill. A `fill`
-  without a number is refused by name. A node that states no policy still
-  runs under the table's own, as before; gaspatchio does not yet write the
-  policy on the reads it records. (#199)
+  without a number is refused by name. A node that states no policy runs
+  under `raise` (see #228). (#199)
 - `projection.set()` reads a horizon written through the frame. A column
   passed as `until_value=af.term_months` failed in Polars' words
   (`cannot cast 'Object' type`) while `"term_months"` and
@@ -173,6 +178,12 @@
 
 **Changed**
 
+- A mortality read whose audit file states no miss policy now runs under
+  `raise` on Polars, as it already did on JAX, whatever table is registered
+  under the name. An audit file written by 1.0.0 from a mortality table that
+  answers a miss with NaN or a fill therefore refuses a missing age on
+  1.1.0's Polars where it answered before. Export the model again on 1.1.0,
+  which writes the policy on the read. (#228)
 - An audit file's call carrying an attribute key its operation does not
   define is refused by name -- the operation, the key and its value -- by
   `validate_artifact`, by the Polars engine and by the JAX engine. A reader

@@ -244,6 +244,7 @@ class MortalityTable:
             ("table", self.table.name),
             ("table_fingerprint", register_table(self.table)),
         ]
+        attrs += _miss_policy_attrs(self.table)
         node = emit.call_node("mortality.at", tuple(keys.values()), tuple(attrs))
         ctx = context_for_operands(keys.values())
         parent = None if ctx is None else ctx.frame
@@ -328,3 +329,21 @@ def recipe_sha(form: Mapping[str, object]) -> str:
 
 
 __all__ = ["MortalityTable", "mortality_recipe", "recipe_sha"]
+
+
+def _miss_policy_attrs(table: object) -> list[tuple[str, AttrValue]]:
+    """Return the keys that state a read's miss policy, where it is not the default.
+
+    11.1.10: a ``mortality.at`` read runs under its base's miss policy, and a
+    consumer reading a node that states none applies ``raise``. So a read
+    over a base that raises writes nothing -- its record is the one 1.0.0
+    wrote -- and a read over one that answers NaN or a fill says so, paired
+    as 11.1.24 pairs them: ``on_missing``, and ``fill_value`` with a fill.
+    """
+    mode = getattr(table, "_on_missing_mode", "raise")
+    if mode == "raise":
+        return []
+    if mode == "fill":
+        fill = getattr(table, "_on_missing_fill", None)
+        return [("on_missing", "fill"), ("fill_value", fill)]
+    return [("on_missing", str(mode))]
