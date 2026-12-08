@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796705151078,
+  "lastUpdate": 1796716043304,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -16445,6 +16445,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.97,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "599c7de7889cc019e04157f5f39d63ecaecc8786",
+          "message": "fix(projection): accumulate refuses a whole-number operand no double holds (#245)\n\n* fix(projection): accumulate refuses a whole-number operand no double holds\n\nA whole number outside [-2**53, 2**53] written as accumulate's multiplier\nor addend was rounded to the nearest double by the Polars engine, so\naddend=2**53 + 1 added 2**53, while the JAX engine refused the same line.\nThe refusal already applied to divisor, floor and cap now applies to\ninitial, multiplier and addend too. It runs at the call, before the plain\nrecurrence is chosen, so both the plain and the stepped call refuse.\n\ninitial does not split between the engines: both read the opening as its\ndouble and round it the same way. It is refused anyway, because the\nrounding is still silent and nobody wrote the number it is read as.\n\n2**53 and -2**53 are still answered, the same on both engines.\n\nFor #244\n\n* fix(projection): the whole-number refusal says to bring the value in as a float column\n\nA whole-number column past 2**53 is refused when the plan runs, so \"bring it in as a column\" pointed at another refusal. The message and the changelog line now say a float column.\n\nFor #244",
+          "timestamp": "2026-12-08T20:38:12+13:00",
+          "tree_id": "c40ff2fb3c7f96206232ca2207e742268292c30a",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/599c7de7889cc019e04157f5f39d63ecaecc8786"
+        },
+        "date": 1796716040059,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.326,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.279,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.115,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 69.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 144.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.664,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 12,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.77,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.25,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 4000,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 192,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.163,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 859.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.5,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.65,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.512,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 6613.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 574.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.314,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 4321.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 818.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.53,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 14.041,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 7122,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4218.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 16.515,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 6055.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8496.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.18,
             "unit": "x"
           }
         ]
