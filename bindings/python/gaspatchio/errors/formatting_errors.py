@@ -1511,11 +1511,17 @@ def _attribution_text(
     """
     if isinstance(attribution, AmbiguousAttribution):
         return _refusal_line(attribution)
+    past_the_head = last_good is None and boundary.book_runs_past_the_head(frame)
     return _attribution_block(
         attribution,
         graph_facts(frame, attribution),
         diagnosis=str(exception),
-        policy=policy_line(attribution, last_good, exception),
+        policy=policy_line(
+            attribution,
+            last_good,
+            exception,
+            book_runs_past_the_head=past_the_head,
+        ),
     )
 
 

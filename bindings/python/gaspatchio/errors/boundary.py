@@ -773,6 +773,32 @@ _ATTRIBUTABLE_ERRORS = (
 _REPLAY_MAX_ROWS = 10_000
 
 
+def book_runs_past_the_head(af: ActuarialFrame) -> bool:
+    """Return whether the book holds more rows than the replay's head reads.
+
+    Read off each window's baseline -- the frame before any of its
+    calculations, which collects where the replay's own head did -- counting
+    no further than one row past the head. A window whose baseline does not
+    collect says nothing either way.
+    """
+    for window in replay_windows(af):
+        if window.baseline is None:
+            continue
+        try:
+            rows = (
+                window.baseline.limit(_REPLAY_MAX_ROWS + 1)
+                .select(pl.len())
+                .collect()
+                .item()
+            )
+        except Exception as error:  # noqa: BLE001 -- never make the error worse
+            logger.debug(f"Book length not read ({error!r})")
+            continue
+        if rows > _REPLAY_MAX_ROWS:
+            return True
+    return False
+
+
 class _AttributionReplayFinder(ErrorBoundaryFinder):
     """Stricter finder for default-mode collect attribution (#39).
 

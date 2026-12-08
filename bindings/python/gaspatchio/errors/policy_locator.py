@@ -217,6 +217,8 @@ def policy_line(
     record: CalculationRecord,
     last_good: pl.DataFrame | None,
     exception: BaseException,
+    *,
+    book_runs_past_the_head: bool = False,
 ) -> str | None:
     """Name the policy a list kernel refused, as the error report's line.
 
@@ -226,7 +228,11 @@ def policy_line(
     where locating it raised: a diagnosis never makes the error worse.
     """
     if last_good is None:
-        return _past_the_head(exception)
+        # No frame beside a named calculation: the replay read its head and
+        # nothing failed there. The policy lies past that head only where the
+        # book is longer than it; on a shorter book the failure was missed for
+        # some other reason, and no row is claimed.
+        return _past_the_head(exception) if book_runs_past_the_head else None
     from . import boundary  # noqa: PLC0415 -- boundary reads the frame layer
 
     try:
