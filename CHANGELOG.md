@@ -198,6 +198,11 @@
 
 **Changed**
 
+- `projection.accumulate` refuses `True` or `False` written as an operand
+  -- `initial`, `multiplier`, `addend`, `divisor`, `floor` or `cap` -- where
+  it is written. 1.0.0 read `multiplier=True` or `initial=False` as 1.0 or
+  0.0, a number nobody wrote; write `1.0` or `0.0` instead, and a flag column
+  is still refused when the formula is assigned, as before. (#238)
 - An audit file's call carrying an attribute key its operation does not
   define is refused by name -- the operation, the key and its value -- by
   `validate_artifact`, by the Polars engine and by the JAX engine. A reader

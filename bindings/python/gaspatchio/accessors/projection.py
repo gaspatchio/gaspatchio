@@ -1766,8 +1766,9 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         Raises
         ------
         TypeError
-            At the call, if an operand is a bare string, or if ``reverse`` is
-            not ``True`` or ``False``. When the formula is assigned, if an
+            At the call, if an operand is a bare string or a Boolean
+            (``True``/``False``; write ``1.0`` or ``0.0``), or if ``reverse``
+            is not ``True`` or ``False``. When the formula is assigned, if an
             operand resolves to anything but a number, a Boolean, a null or a
             Decimal.
         ValueError
@@ -1887,6 +1888,7 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
                     operand, parameter=name, value_hint="a number"
                 )
         for name, operand in (
+            ("initial", initial),
             ("multiplier", multiplier),
             ("addend", addend),
             ("divisor", divisor),
@@ -1954,7 +1956,9 @@ def _refuse_a_flag_as_an_amount(name: str, value: object) -> None:
     """Refuse True or False written where the recurrence needs an amount.
 
     A Python ``bool`` is an ``int``, so ``divisor=False`` would be read as a
-    divisor of nought and ``floor=True`` as a floor of one. A flag column is
+    divisor of nought, ``floor=True`` as a floor of one and ``initial=True``
+    as an opening balance of one -- on every call, the plain recurrence's
+    included, which until 1.1.0 read ``multiplier=True`` as 1.0. A flag column is
     refused when the formula is assigned; a flag written as a literal is
     refused here, where it was written.
     """

@@ -290,3 +290,51 @@ def test_an_order_with_no_bound_records_its_steps_alone() -> None:
     )
     tree = fold(af).op_trees["s@1"]
     assert dict(tree.attrs)["steps"] == "add divide multiply"
+
+
+_ALL_SIX = ("initial", "multiplier", "addend", "divisor", "floor", "cap")
+
+
+def _a_call(af: ActuarialFrame, operand: str, value: object) -> dict[str, object]:
+    """Return a call that takes all six operands, with one replaced."""
+    call: dict[str, object] = {
+        "initial": 1.0,
+        "multiplier": af.m,
+        "addend": af.a,
+        "divisor": af.d,
+        "order": ("multiply", "add", "divide"),
+        "floor": -1.0e9,
+        "cap": 1.0e9,
+    }
+    call[operand] = value
+    return call
+
+
+@pytest.mark.parametrize("operand", _ALL_SIX)
+@pytest.mark.parametrize("flag", [True, False])
+def test_a_flag_in_any_of_the_six_operands_is_refused_at_the_call(
+    operand: str, *, flag: bool
+) -> None:
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]]})
+    with pytest.raises(TypeError, match=rf"accumulate\({operand}={flag}\): a Boolean"):
+        af.a.projection.accumulate(**_a_call(af, operand, flag))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("flag", [True, False])
+@pytest.mark.parametrize("operand", ["initial", "multiplier", "addend"])
+def test_the_plain_recurrence_refuses_a_flag_too(operand: str, *, flag: bool) -> None:
+    """1.0.0 read ``multiplier=True`` as 1.0; from 1.1.0 it is refused."""
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]]})
+    call: dict[str, object] = {"initial": 1.0, "multiplier": af.m, "addend": af.a}
+    call[operand] = flag
+    with pytest.raises(TypeError, match=r"a Boolean is a selection, not an amount"):
+        af.a.projection.accumulate(**call)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("operand", _ALL_SIX)
+def test_the_number_a_flag_stood_for_runs(operand: str) -> None:
+    """Writing 1.0 where True was meant is the fix, and the call runs."""
+    af = ActuarialFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]]})
+    value = 0.0 if operand == "floor" else 1.0
+    af.s = af.a.projection.accumulate(**_a_call(af, operand, value))  # type: ignore[arg-type]
+    assert len(af.collect()["s"].to_list()[0]) == 1

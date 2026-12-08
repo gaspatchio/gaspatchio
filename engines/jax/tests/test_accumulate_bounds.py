@@ -288,3 +288,44 @@ def test_a_whole_number_divisor_at_2_53_is_polars_own_answer() -> None:
     assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
         build().collect()["s"].to_list()
     )
+
+
+_SIX = ("initial", "multiplier", "addend", "divisor", "floor", "cap")
+
+
+def _six(af: ActuarialFrame, operand: str, value: object) -> dict[str, object]:
+    call: dict[str, object] = {
+        "initial": 1.0,
+        "multiplier": af.m,
+        "addend": af.a,
+        "divisor": af.d,
+        "order": ("multiply", "add", "divide"),
+        "floor": -1.0e9,
+        "cap": 1.0e9,
+    }
+    call[operand] = value
+    return call
+
+
+@pytest.mark.parametrize("operand", _SIX)
+@pytest.mark.parametrize("flag", [True, False])
+def test_a_flag_operand_never_reaches_this_engine(operand: str, *, flag: bool) -> None:
+    """Refused where it is written, so no record this engine reads carries it."""
+    af = ActuarialFrame(pl.DataFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]]}))
+    with pytest.raises(TypeError, match=r"a Boolean is a selection, not an amount"):
+        af.a.projection.accumulate(**_six(af, operand, flag))
+
+
+@pytest.mark.parametrize("operand", _SIX)
+def test_the_number_a_flag_stood_for_is_polars_own_answer(operand: str) -> None:
+    book = pl.DataFrame({"m": [[1.0, 0.5]], "a": [[1.0, 2.0]], "d": [[2.0, 4.0]]})
+    value = 0.0 if operand == "floor" else 1.0
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af.s = af.a.projection.accumulate(**_six(af, operand, value))
+        return af
+
+    assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
+        build().collect()["s"].to_list()
+    )
