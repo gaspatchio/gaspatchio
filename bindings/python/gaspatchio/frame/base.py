@@ -44,6 +44,7 @@ from gaspatchio._semantic.ir import (
 from gaspatchio._semantic.join_keys import join_on_attribute, unwritable_join_keys
 from gaspatchio._shape import _resolve_expr_output_dtype
 from gaspatchio._source import display_filename
+from gaspatchio._warning import warn
 from gaspatchio.engines.report import RunReport, RunSummary, _stating
 
 # Import types
@@ -184,6 +185,10 @@ _DEFAULT_THREADS = 0
 # ``collect_schema()`` is already cheap, so incremental schema maintenance on
 # assignment is not worth its overhead (matches column/shape.py's probe gate).
 _INCREMENTAL_SCHEMA_MIN_COLS = 16
+
+# How many superseded per-period definitions a frame carries before it says
+# so: about 370 MB at 20,000 policies by 240 periods (ruled 2026-12-08).
+_RETAINED_LISTS_BEFORE_A_WARNING = 10
 
 # The three names Polars answers to. Anything else at ``collect(engine=)``
 # is a second engine's name, looked for through ``gaspatchio.engines``.
@@ -2253,6 +2258,13 @@ class ActuarialFrame(_CalculationLogMixin):
         # Read at the assignment door, which is the only place the cost can
         # be declined rather than merely unspent later.
         self._retain_superseded: bool = retain_superseded
+        # Whether this frame has already said how many superseded per-period
+        # definitions it is carrying. Said once, and carried to a frame
+        # derived from this one, so a model hears it once.
+        self._retained_lists_warned: bool = False
+        # The retained names whose earlier definition held one value per
+        # period, read off the cached schema as each is minted.
+        self._retained_lists: set[str] = set()
         # Where in the calculation log each compiled rollforward's struct was
         # last put on the plan. A state's increments and captures are read
         # from that struct, and they belong to the column only while it is
@@ -2736,11 +2748,23 @@ class ActuarialFrame(_CalculationLogMixin):
             self._open_attribution_window_if_needed()
             held = self._retained_alias_name(key, superseded)
             aliases = () if held is None else (pl.col(key).alias(held),)
+            # What the replaced definition held, from the schema as last
+            # cached: read, never resolved, so the cache is left as it was.
+            was = (
+                None
+                if held is None
+                else (
+                    object.__getattribute__(self, "__dict__").get("_schema_value") or {}
+                ).get(key)
+            )
             self._set_plan(self._df.with_columns(*aliases, expr.alias(key)))
             if held is not None:
                 # Recorded after the plan took it, so that nothing downstream
                 # goes looking for a column a refused assignment never wrote.
                 self._retained_columns.add(held)
+                if isinstance(was, pl.List):
+                    self._retained_lists.add(held)
+                    self._warn_of_retained_lists()
             # The durable record, minted in every mode: the log is what the
             # model is auditable FROM, not a debugging aid that a mode flag
             # switches off. Appended AFTER the successful apply, so a
@@ -2784,6 +2808,41 @@ class ActuarialFrame(_CalculationLogMixin):
             )
             raise rewrapped(e, msg) from e
         # No return self needed for __setitem__
+
+    def _warn_of_retained_lists(self) -> None:
+        """Say once that the frame is carrying many superseded per-period columns.
+
+        Each one is a whole per-period column held until the frame is
+        collected, so a model that writes one name over and over grows by a
+        column a pass: at 20,000 policies by 240 periods, about 37 MB each.
+        Retention is the default because an audit file is written from it,
+        and that is ruled to stay, so the frame says what it is holding and
+        names the three ways to hold less.
+
+        Asked only where a per-period definition was just retained, which
+        is the rare path, and it counts names the frame recorded as it went,
+        resolving no schema, so an ordinary assignment pays nothing and the
+        schema cache is left as it was; a frame that has said it asks no
+        more.
+        """
+        if self._retained_lists_warned:
+            return
+        held = len(self._retained_lists & self._retained_columns)
+        if held < _RETAINED_LISTS_BEFORE_A_WARNING:
+            return
+        self._retained_lists_warned = True
+        warn(
+            f"This frame is holding {held} earlier versions of per-period "
+            "columns the model wrote over, each kept whole so an audit export "
+            "can show what it held -- about one full per-period column of "
+            "memory each, until the frame is collected. A model that writes "
+            "one name over and over grows by a column a pass. To hold less: "
+            "call af.materialize() between passes, which settles what is "
+            "kept so far; build the frame with ActuarialFrame(..., "
+            "retain_superseded=False), which keeps each earlier version's "
+            "formula and not its values; or, from the command line, export "
+            "with gspio audit export --no-retain-superseded."
+        )
 
     def _retained_alias_name(self, key: str, superseded: int) -> str | None:
         """Return the hidden name to carry a superseded definition's output under.
@@ -6905,6 +6964,8 @@ class ActuarialFrame(_CalculationLogMixin):
                 "_retained_for",
                 "_retained_columns",
                 "_retain_superseded",
+                "_retained_lists_warned",
+                "_retained_lists",
                 "_wide_judged",
                 "_rollforward_runs",
                 "_state_graph_runs",

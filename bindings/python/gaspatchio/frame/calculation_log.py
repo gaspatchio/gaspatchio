@@ -367,6 +367,8 @@ class _CalculationLogMixin:
     _book_columns: frozenset[str] | None
     _rebuilt: dict[str, Origin]
     _retained_columns: set[str]
+    _retained_lists_warned: bool
+    _retained_lists: set[str]
     _rollforward_runs: dict[str, int]
     _state_graph_runs: dict[str, _RunLaid]
     _run_scans: dict[str, _RunScan]
@@ -773,6 +775,9 @@ class _CalculationLogMixin:
         successor._retained_columns = {
             name for name in self._retained_columns if name in (successor._schema or ())
         }
+        # Said once for the model, not once for each frame it derives.
+        successor._retained_lists_warned = self._retained_lists_warned
+        successor._retained_lists = self._retained_lists & successor._retained_columns
         # Where each compiled rollforward's struct and each state graph
         # valuation's fold went on the plan, by the same positions, since the
         # log above is carried entry for entry. A successor whose plan
