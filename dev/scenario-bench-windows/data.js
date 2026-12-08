@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796721088737,
+  "lastUpdate": 1796766764013,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -12634,6 +12634,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 3599.1,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b2fea6c8098c10801effc5ca0ca46d013b8b6760",
+          "message": "fix(polars): gaspatchio's own calls raise no Polars 1.42 deprecation (#251)\n\nPolars 1.42 warns wherever explode() is left to its empty_as_null default,\nwhich Polars 2.0 changes. run_aggregated and for_each_scenario with a\nper-period aggregator hit that from inside gaspatchio, so a model run with\nwarnings as errors stopped on it instead of returning its totals.\n\nEvery explode the package calls now passes empty_as_null=True, the value\nPolars substitutes today when it is left out, so no value changes now or\nwhen the default flips: the per-period aggregators and sketches, the\nscenario fold, the graph filter, the artifact's text-column check, the\nyearfrac docstring example, the gspio describe snippet and the level-4\ntutorial's reconciliation script.\n\nThe same search found two other 1.42 deprecations raised from package code.\nThe error panel's wide-table truncation concatenates with\nhow=\"horizontal_extend\", which Polars names as today's behaviour and which\nthese three equal-height frames give identically. The model-point reader\nno longer passes cache=True: scan_csv has ignored it since 1.39, and\nscan_parquet's default is already True.\n\nFor #250",
+          "timestamp": "2026-12-09T10:31:25+13:00",
+          "tree_id": "4360739aa5a003116bbc71159b01ec926574f683",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/b2fea6c8098c10801effc5ca0ca46d013b8b6760"
+        },
+        "date": 1796766759914,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 3.961,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 624.5,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2524.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 33.798,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2050.9,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2958.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 539.305,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2128.2,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1854.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 23.663,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3332.7,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 4226,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 236.775,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8184.2,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 4223.4,
             "unit": "scenario-points/sec"
           },
           {
