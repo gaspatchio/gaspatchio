@@ -10,8 +10,10 @@ first", which is a move an actuary can make. A ``state@point`` read is a
 running balance the machine computes: it has no column until the machine has
 run, so the same advice names the impossible. That shape is nearly always a
 probability moving between states -- healthy to sick at an intensity -- and
-the route that works there is one ``accumulate()`` per state, so the refusal
-names it. The route itself is run here to show it is a move that works.
+the route for that is a ``StateGraph``, so the refusal names it first, and one
+``accumulate()`` per state after it, only to port a hand-built Kolmogorov
+sheet cell for cell. The per-state route is run here to show it is a move
+that works.
 """
 
 from __future__ import annotations
@@ -48,7 +50,10 @@ def test_a_transfer_between_states_names_the_per_state_accumulate_route() -> Non
     assert "is an expression over 2 of them" in msg
     assert "'p0@bop' is a running balance the machine itself computes" in msg
     assert "no column until it has run" in msg
-    assert "one projection.accumulate() per state" in msg
+    assert "that is not a rollforward but a StateGraph (gaspatchio.multistate" in msg
+    assert "gspio tutorial init disability-income" in msg
+    assert msg.index("StateGraph") < msg.index("one projection.accumulate() per state")
+    assert "Only to port a hand-built Kolmogorov sheet cell for cell" in msg
     assert "Work the expression out as a column of the frame" not in msg
 
 

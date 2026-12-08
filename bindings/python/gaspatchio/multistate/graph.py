@@ -426,6 +426,8 @@ class StateGraph:
         When to use: the basis publishes the rate as a probability for the
         projection period (monthly ``q``, a monthly inception rate). The
         exits from one state are dependent rates: staying is ``1 - Σ exits``.
+        The rate at period ``t`` moves the lives in ``src`` at boundary ``t``
+        to ``dst`` at boundary ``t + 1``; at the last boundary nothing moves.
         """
         self._add_edge(src, dst, expr, kind="probability")
 

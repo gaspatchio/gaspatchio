@@ -20,9 +20,11 @@ of which met its bar on the 154 graded models before it was built:
   cannot ask for what the product does not have. A column that only holds
   another's value in the same period is that state under a second name, and a
   chain of states that never reads back is one accumulate per state, so
-  neither makes a loop coupled (ruled 2026-11-26). The finding names the one
-  loop the skills ask for: a sweep matching a source's unstable step in its
-  own order, which it still counts (ruled 2026-11-27).
+  neither makes a loop coupled (ruled 2026-11-26). Probability moving between
+  states, with recovery or with rates keyed on the state, is a ``StateGraph``.
+  The finding names the one loop the skills ask for: a sweep matching a
+  source's unstable step in its own order, which it still counts (ruled
+  2026-11-27).
 
 A module that will not parse, or is imported by a route a reading cannot
 follow (``importlib``, ``exec``), is not read: the scan says what it found,
@@ -288,6 +290,8 @@ def _states_read_each_other(assignments: list[tuple[str, ast.expr]]) -> bool:
     second name, not a second state, and is folded into it. What is coupled
     is then a cycle left between two states. A state that reads an earlier
     one but is never read back is a chain, one accumulate per state in order.
+    Probability moving between states, with recovery or with rates keyed on
+    the state, is a ``StateGraph``.
     """
     assigned = {column for column, _ in assignments}
     if len(assigned) < 2:  # noqa: PLR2004 -- coupling takes two
@@ -507,7 +511,9 @@ def _loop(node: ast.For, name: str) -> IdiomFinding:
         node.lineno,
         "a loop over data, where a column expression belongs: a recursion of one "
         "column is projection.accumulate, a chain of states that never read back "
-        "is one accumulate per state in order, a sum over periods is a cumulative "
+        "is one accumulate per state in order, probability moving between states "
+        "with recovery or rates keyed on the state is a StateGraph, a sum over "
+        "periods is a cumulative "
         "sum, and a row at a time is a column of all of them at once. The one "
         "exception is a sweep matching a source's unstable step (a multiplier past "
         "-1) in the sheet's own order, which accumulate's order cannot reproduce",

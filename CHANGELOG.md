@@ -56,6 +56,17 @@
 
 **Fixed**
 
+- The refusal for a rollforward op that reads an expression over a running
+  balance, and `gspio grade`'s I2 finding, name `StateGraph`
+  (`gaspatchio.multistate`, worked through by
+  `gspio tutorial init disability-income`) for probability moving between
+  states, with recovery or with rates keyed on the state. They used to
+  route it to one `projection.accumulate()` per state repeated in sweeps,
+  which now stays only for porting a hand-built Kolmogorov sheet cell for
+  cell; a chain of states that never reads back is still one accumulate per
+  state. `StateGraph.probability` now says when a rate moves lives: the rate
+  at period `t` moves the lives in `src` at boundary `t` to `dst` at
+  boundary `t + 1`. No value changes. (#252)
 - The JAX engine's refusals name a caught per-period cell by its row: `first
   at row 2, period 6`, where 1.0.0 said `first at policy 2, period 6`. The
   number was always the zero-based row of the book the engine ran, not a
