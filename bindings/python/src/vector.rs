@@ -128,6 +128,15 @@ pub fn accumulate(inputs: &[Series]) -> PolarsResult<Series> {
     gaspatchio_core_lib::polars_functions::accumulate(inputs)
 }
 
+/// PyO3 wrapper for accumulate_steps - a recurrence whose period is named steps
+#[polars_expr(output_type_func = accumulate_output)]
+pub fn accumulate_steps(
+    inputs: &[Series],
+    kwargs: gaspatchio_core_lib::AccumulateStepsKwargs,
+) -> PolarsResult<Series> {
+    gaspatchio_core_lib::polars_functions::accumulate_steps(inputs, &kwargs)
+}
+
 /// Output type for list_conditional: List<Float64>, or List<String> when a
 /// branch (then/otherwise, fields 2/3) is string-valued — the kernel's Utf8
 /// path (GSP-110). Mixed string/numeric branches are rejected at run time;

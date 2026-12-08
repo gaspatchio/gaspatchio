@@ -19,6 +19,8 @@ from gaspatchio._internal import __file__ as native_path
 from gaspatchio.frame.lowering._polars._shared import _unwrap_proxy
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import polars as pl
 
     from gaspatchio.typing import IntoExprColumn
@@ -109,6 +111,65 @@ def accumulate(initial: pl.Expr, multiplier: pl.Expr, addend: pl.Expr) -> pl.Exp
         plugin_path=_get_lib(),
         function_name="accumulate",
         args=[initial, multiplier, addend],
+        is_elementwise=True,
+    )
+
+
+def accumulate_steps(
+    initial: pl.Expr,
+    operands: Sequence[pl.Expr],
+    *,
+    steps: Sequence[str],
+    floor_name: str | None = None,
+    cap_name: str | None = None,
+    reverse: bool = False,
+) -> pl.Expr:
+    """Run a recurrence whose period applies named steps to the state in order.
+
+    Each period's state is the previous state with each of ``steps`` applied
+    in turn: ``"multiply"`` and ``"add"`` are one IEEE operation each, never
+    fused, and ``"floor"`` and ``"cap"`` replace the state by their bound only
+    where it is below the floor or above the cap. ``operands`` are list
+    columns, one per step, of each policy's own length.
+
+    A null operand at position ``t`` makes ``s[t]`` and every later
+    position null. A floor above its cap at any period refuses the run,
+    naming ``floor_name`` and ``cap_name`` where they are given and the period
+    in the policy's own order: ``reverse`` says the operands arrive reversed.
+
+    Examples
+    --------
+    >>> import polars as pl
+    >>> from gaspatchio.frame.lowering._polars.plugins import accumulate_steps
+    >>> df = pl.DataFrame(
+    ...     {
+    ...         "initial": [10.0],
+    ...         "m": [[1.0, 1.0, 1.0]],
+    ...         "a": [[-30.0, -5.0, 7.0]],
+    ...         "f": [[0.0, 0.0, 0.0]],
+    ...     }
+    ... )
+    >>> out = df.select(
+    ...     accumulate_steps(
+    ...         pl.col("initial"),
+    ...         [pl.col("m"), pl.col("a"), pl.col("f")],
+    ...         steps=["multiply", "add", "floor"],
+    ...     ).alias("s")
+    ... )
+    >>> out["s"].to_list()
+    [[0.0, 0.0, 7.0]]
+
+    """
+    return register_plugin_function(
+        plugin_path=_get_lib(),
+        function_name="accumulate_steps",
+        args=[initial, *operands],
+        kwargs={
+            "steps": list(steps),
+            "floor_name": floor_name,
+            "cap_name": cap_name,
+            "reverse": reverse,
+        },
         is_elementwise=True,
     )
 

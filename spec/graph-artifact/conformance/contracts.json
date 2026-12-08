@@ -65,6 +65,7 @@
   "or": "11.1.27",
   "pow": "11.1.25",
   "projection.accumulate": "11.1.20",
+  "projection.accumulate_steps": "11.1.43",
   "projection.at_period": "11.1.19",
   "projection.broadcast_to_periods": "11.1.32",
   "projection.cumulative_survival": "11.1.19",

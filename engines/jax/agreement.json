@@ -118,6 +118,7 @@
     "or": 0.0,
     "pow": 0.0,
     "projection.accumulate": 0.0,
+    "projection.accumulate_steps": 0.0,
     "projection.at_period": 0.0,
     "projection.cumulative_survival": 1.541976423090495e-16,
     "projection.next_period": 0.0,

@@ -406,6 +406,12 @@
       "clause": "11.1.20"
     },
     {
+      "identifier": "projection.accumulate_steps",
+      "status": "lowered",
+      "condition": "4 or 5 operands; one operand more than the words of steps; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy; reverse=True or False; steps=multiply add floor or multiply add cap or multiply add floor cap; stepped period by period like the plain recurrence, each bound a compare and a select rather than a maximum, held inside the padded-cell guard so a reverse run opens at each policy's own last period",
+      "clause": "11.1.43"
+    },
+    {
       "identifier": "projection.at_period",
       "status": "lowered",
       "condition": "2 operands; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period then one value per period, one value per policy; relative_period a whole number; the boundary is that policy's own last period, not the grid's",
@@ -647,7 +653,7 @@
     }
   ],
   "counts": {
-    "lowered": 102,
+    "lowered": 103,
     "refused": 3,
     "lowered-off-trace": 2
   }
