@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796765853999,
+  "lastUpdate": 1796768530543,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -17583,6 +17583,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.88,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f918ecd81db21dcc4bf95ac6d210757a1c578d1c",
+          "message": "fix(multistate): the advice for probability moving between states names StateGraph (#253)\n\nThe refusal for a rollforward op that reads an expression over a running\nbalance said probability moving between states is one\nprojection.accumulate() per state, repeated in sweeps with recovery. That\npredates StateGraph. It now names StateGraph first (gaspatchio.multistate,\nworked through by gspio tutorial init disability-income) and keeps the\nper-state accumulate route only for porting a hand-built Kolmogorov sheet\ncell for cell, as the model-building skill already says. The sentence on a\nratchet reading the fund is unchanged.\n\ngspio grade's I2 finding, its module docstring and the comment on the\ncoupling check keep \"a chain of states that never reads back is one\naccumulate per state\", which an absorbing chain still is, and add that\nprobability moving between states with recovery or with rates keyed on the\nstate is a StateGraph.\n\nStateGraph.probability now says when a rate moves lives: the rate at\nperiod t moves the lives in src at boundary t to dst at boundary t + 1, and\nnothing moves at the last boundary. The fold does exactly that: a rate of\n0.5 at position 1 alone puts half the lives in dst from boundary 2.\n\nThe refusal's test now pins StateGraph ahead of the per-state route.\n\nFor #252",
+          "timestamp": "2026-12-09T11:16:56+13:00",
+          "tree_id": "790d16238be1705f3b25dae8a7ecb5a08ee93352",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/f918ecd81db21dcc4bf95ac6d210757a1c578d1c"
+        },
+        "date": 1796768528327,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.314,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.226,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.11,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 72.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 225.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.73,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 198.5,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.64,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.24,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 4166.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 267.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.215,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 823,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 265.4,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 5.06,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.488,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 6720.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 659.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.28,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 4386,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 883.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.53,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 13.964,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 7161.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4195.5,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 15.832,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 6316.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8570.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.13,
             "unit": "x"
           }
         ]
