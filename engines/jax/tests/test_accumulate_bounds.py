@@ -176,6 +176,47 @@ def test_the_optimised_program_selects_the_bound_and_takes_no_maximum() -> None:
     assert not re.search(r"\bmaximum\(", text)
 
 
+_SHEET_ROWS = {
+    "add-multiply": ("add", "multiply"),
+    "add-divide-multiply": ("add", "divide", "multiply"),
+    "multiply-add-divide": ("multiply", "add", "divide"),
+    "divide-add": ("divide", "add"),
+}
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["forward", "backward"])
+@pytest.mark.parametrize("row", list(_SHEET_ROWS))
+def test_a_sheet_row_in_its_own_order_is_polars_own_answer_to_the_bit(
+    row: str, *, reverse: bool
+) -> None:
+    """Each step one IEEE operation in the named order, on both engines."""
+    order = _SHEET_ROWS[row]
+    rng = random.Random(20261208)  # noqa: S311 -- a reproducible book, not a secret
+    lengths = [rng.randint(1, 60) for _ in range(120)]
+    book = pl.DataFrame(
+        {
+            "m": [[rng.uniform(0.9, 1.1) for _ in range(n)] for n in lengths],
+            "a": [[rng.uniform(-50.0, 50.0) for _ in range(n)] for n in lengths],
+            "d": [[1.0 + rng.uniform(0.0, 0.08) for _ in range(n)] for n in lengths],
+            "i": [100.0] * len(lengths),
+        }
+    )
+    operands = {"multiply": "multiplier", "add": "addend", "divide": "divisor"}
+    columns = {"multiply": "m", "add": "a", "divide": "d"}
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        written = {operands[step]: af[columns[step]] for step in order}
+        af.s = af.a.projection.accumulate(
+            initial=af.i, order=order, reverse=reverse, floor=-1.0e9, **written
+        )
+        return af
+
+    on_polars = build().collect()["s"].to_list()
+    on_jax = build().collect(engine="jax")["s"].to_list()
+    assert _bits(on_jax) == _bits(on_polars)
+
+
 @pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
 @pytest.mark.parametrize("bound", ["floor", "cap"])
 def test_a_whole_number_column_bound_at_a_64_bit_edge_is_refused_as_polars_refuses(
@@ -207,6 +248,82 @@ def test_a_whole_number_bound_at_2_53_is_polars_own_answer(bound: str) -> None:
         af.s = af.a.projection.accumulate(
             initial=1.0, multiplier=af.m, addend=af.a, **{bound: 2**53}
         )
+        return af
+
+    assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
+        build().collect()["s"].to_list()
+    )
+
+
+@pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
+def test_a_whole_number_divisor_column_at_a_64_bit_edge_is_refused_on_both(
+    edge: int,
+) -> None:
+    book = pl.DataFrame(
+        {"a": [[1.0]], "e": [edge]},
+        schema={"a": pl.List(pl.Float64), "e": pl.Int64},
+    )
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af.s = af.a.projection.accumulate(
+            initial=0.0, addend=af.a, divisor=af.e, order=("add", "divide")
+        )
+        return af
+
+    with pytest.raises(Exception, match=r"2\*\*53"):
+        build().collect()
+    with pytest.raises(Exception, match=r"2\^53|2\*\*53"):
+        build().collect(engine="jax")
+
+
+def test_a_whole_number_divisor_at_2_53_is_polars_own_answer() -> None:
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(pl.DataFrame({"a": [[1.0, -2.0]]}))
+        af.s = af.a.projection.accumulate(
+            initial=1.0, addend=af.a, divisor=2**53, order=("add", "divide")
+        )
+        return af
+
+    assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(
+        build().collect()["s"].to_list()
+    )
+
+
+_SIX = ("initial", "multiplier", "addend", "divisor", "floor", "cap")
+
+
+def _six(af: ActuarialFrame, operand: str, value: object) -> dict[str, object]:
+    call: dict[str, object] = {
+        "initial": 1.0,
+        "multiplier": af.m,
+        "addend": af.a,
+        "divisor": af.d,
+        "order": ("multiply", "add", "divide"),
+        "floor": -1.0e9,
+        "cap": 1.0e9,
+    }
+    call[operand] = value
+    return call
+
+
+@pytest.mark.parametrize("operand", _SIX)
+@pytest.mark.parametrize("flag", [True, False])
+def test_a_flag_operand_never_reaches_this_engine(operand: str, *, flag: bool) -> None:
+    """Refused where it is written, so no record this engine reads carries it."""
+    af = ActuarialFrame(pl.DataFrame({"m": [[1.0]], "a": [[1.0]], "d": [[2.0]]}))
+    with pytest.raises(TypeError, match=r"a Boolean is a selection, not an amount"):
+        af.a.projection.accumulate(**_six(af, operand, flag))
+
+
+@pytest.mark.parametrize("operand", _SIX)
+def test_the_number_a_flag_stood_for_is_polars_own_answer(operand: str) -> None:
+    book = pl.DataFrame({"m": [[1.0, 0.5]], "a": [[1.0, 2.0]], "d": [[2.0, 4.0]]})
+    value = 0.0 if operand == "floor" else 1.0
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        af.s = af.a.projection.accumulate(**_six(af, operand, value))
         return af
 
     assert _bits(build().collect(engine="jax")["s"].to_list()) == _bits(

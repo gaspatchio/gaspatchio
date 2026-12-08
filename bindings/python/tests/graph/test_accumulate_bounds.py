@@ -246,8 +246,8 @@ def test_a_stepped_node_with_steps_outside_the_grammar_is_refused_by_name() -> N
 
     tree = Call(
         "projection.accumulate_steps",
-        (Lit(0.0), Col("m"), Lit(0.0)),
-        (("reverse", False), ("steps", "multiply floor")),
+        (Lit(0.0), Lit(0.0), Col("m")),
+        (("reverse", False), ("steps", "floor multiply")),
     )
     with pytest.raises(TypeError, match=r"11\.1\.43 states the steps"):
         lower_polars(tree, None)
@@ -421,3 +421,91 @@ def test_a_policy_with_no_periods_is_not_blamed_for_another_s_bounds() -> None:
     message = str(refused.value)
     assert "policy_id=P1 (row 1)" in message, message
     assert "P0" not in message, message
+
+
+def test_a_policy_past_the_report_s_row_cap_is_said_to_lie_past_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The search reads only the first rows; a refusal beyond them says so.
+
+    The report's cap is lowered to 1,000 rows here so the book stays small;
+    the bad cell sits at row 2,718, past it.
+    """
+    from gaspatchio.errors import boundary
+
+    monkeypatch.setattr(boundary, "_REPLAY_MAX_ROWS", 1_000)
+    rows = 3_000
+    floors = [0.0] * rows
+    floors[2_718] = 5.0
+    book = pl.DataFrame(
+        {
+            "policy_id": [f"P{k:05d}" for k in range(rows)],
+            "m": [[1.0, 1.0]] * rows,
+            "a": [[0.0, 0.0]] * rows,
+            "f": floors,
+            "c": [4.0] * rows,
+        }
+    )
+    af = ActuarialFrame(book)
+    af.s = af.a.projection.accumulate(
+        initial=0.0, multiplier=af.m, addend=af.a, floor=af.f, cap=af.c
+    )
+    with pytest.raises(pl.exceptions.ComputeError) as refused:
+        af.collect()
+    message = str(refused.value)
+    assert "Policy:         past the first 1,000 rows" in message, message
+
+
+def _crossed_book() -> pl.DataFrame:
+    """Three policies under the report's head; A and C carry crossed bounds."""
+    return pl.DataFrame(
+        {
+            "policy_id": ["A", "B", "C"],
+            "keep": [0, 1, 1],
+            "m": [[1.0]] * 3,
+            "a": [[0.0]] * 3,
+            "f": [5.0, 0.0, 7.0],
+            "c": [4.0, 9.0, 6.0],
+        }
+    )
+
+
+@pytest.mark.parametrize("engine", ["streaming", "in-memory"])
+def test_a_small_book_filtered_after_the_bounds_claims_no_row_past_the_head(
+    engine: str,
+) -> None:
+    """The reproduction: a filter after the call leaves the replay no frame.
+
+    The replay reads the book's head and reproduces nothing, because the
+    filter it replays drops the plan the failure ran in; the calculation is
+    named from the plan alone. On a book of three rows the policy cannot lie
+    past the first 10,000, so the report claims no such thing.
+    """
+    af = ActuarialFrame(_crossed_book())
+    af.s = af.a.projection.accumulate(
+        initial=0.0, multiplier=af.m, addend=af.a, floor=af.f, cap=af.c
+    )
+    af = af.filter(af.keep > 0)
+    with pytest.raises(pl.exceptions.ComputeError) as refused:
+        af.collect(engine=engine)
+    message = str(refused.value)
+    assert "floor above its cap in one policy" in message, message
+    assert "past the first" not in message, message
+
+
+def test_with_no_frame_beside_it_the_line_names_no_row_on_a_book_under_the_head() -> (
+    None
+):
+    """The gate itself: no frame and a book within the head say nothing."""
+    from gaspatchio.errors.policy_locator import policy_line
+
+    error = pl.exceptions.ComputeError(
+        "accumulate(): floor above its cap in one policy -- 'f' is 5 and 'c' is 4"
+    )
+    assert policy_line(object(), None, error) is None  # type: ignore[arg-type]
+    assert policy_line(
+        object(),  # type: ignore[arg-type]
+        None,
+        error,
+        book_runs_past_the_head=True,
+    ).startswith("past the first")

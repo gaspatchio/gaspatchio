@@ -35,6 +35,7 @@ is on each registration rather than argued once for the module:
 
 from __future__ import annotations
 
+from itertools import permutations
 from typing import TYPE_CHECKING, Final
 
 import jax.numpy as jnp
@@ -383,19 +384,28 @@ def _accumulate(call: Call, ctx: LoweringContext) -> Value:
     return Value(kept.T, "f64", "list", "list[f64]", horizon)
 
 
-# 11.1.43: the step names a stepped recurrence may carry, in this edition's
-# one grammar -- the plain recurrence's multiply and add, then the bounds.
+# 11.1.43: the step lists a stepped recurrence may carry -- one or more of
+# multiply, add and divide, each once and in any order, then the bounds, the
+# floor before the cap -- every one of them, so the capability states the
+# grammar as the set it admits.
 _STEPPED: Final = "11.1.43"
-_ARITHMETIC: Final = ("multiply", "add")
+_ARITHMETIC: Final = ("multiply", "add", "divide")
 _BOUNDS: Final = ("floor", "cap")
-_STEP_LISTS: Final = (
-    "multiply add floor",
-    "multiply add cap",
-    "multiply add floor cap",
+_STEP_LISTS: Final = tuple(
+    " ".join((*arithmetic, *bounds))
+    for size in range(1, len(_ARITHMETIC) + 1)
+    for arithmetic in permutations(_ARITHMETIC, size)
+    for bounds in ((), ("floor",), ("cap",), ("floor", "cap"))
 )
 # What a padded cell holds for each step: never read, since the carry is held
 # across it, but a number, so nothing beside it reads a NaN it did not write.
-_PADDING: Final = {"multiply": 1.0, "add": 0.0, "floor": 0.0, "cap": 0.0}
+_PADDING: Final = {
+    "multiply": 1.0,
+    "add": 0.0,
+    "divide": 1.0,
+    "floor": 0.0,
+    "cap": 0.0,
+}
 
 
 def _named_steps(call: Call) -> tuple[str, ...]:
@@ -412,7 +422,8 @@ def _named_steps(call: Call) -> tuple[str, ...]:
             what=(
                 f"projection.accumulate_steps is written with steps={stated!r} "
                 f"over {len(call.args) - 1} operands, and 11.1.43 states the "
-                "steps as 'multiply add' then 'floor', 'cap' or both"
+                "steps as one or more of 'multiply', 'add' and 'divide', each "
+                "once, then 'floor', 'cap' or both"
             ),
             move="export the model again from the code that wrote it",
             clause=_STEPPED,
@@ -423,12 +434,12 @@ def _named_steps(call: Call) -> tuple[str, ...]:
 @register(
     Capability(
         identifier="projection.accumulate_steps",
-        arity=(4, 5),
-        carriers=(NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC),
+        arity=(2, 3, 4, 5, 6),
+        carriers=(NUMERIC,) * 6,
         # As for the plain recurrence: the opening value once per policy, and
         # each step or bound either shape, the lowering refusing a line with
         # no per-period operand at all.
-        shapes=(PER_POLICY, EITHER_SHAPE, EITHER_SHAPE, EITHER_SHAPE, EITHER_SHAPE),
+        shapes=(PER_POLICY, *(EITHER_SHAPE,) * 5),
         refused_alike={"shape@0": _ONE_INITIAL},
         attrs={"reverse": ("True", "False"), "steps": _STEP_LISTS},
         arity_from_words="steps",
@@ -446,8 +457,11 @@ def _named_steps(call: Call) -> tuple[str, ...]:
 def _accumulate_steps(call: Call, ctx: LoweringContext) -> Value:
     """Return the recurrence with its period's named steps applied in order.
 
-    ``s[t] = cap(floor(s[t-1] * multiplier[t] + addend[t]))``: the product
-    rounded before the addend reads it, as the plain recurrence's is, and
+    Each period takes ``s[t-1]`` through the arithmetic steps in the order
+    named -- ``(s + a) / d * m`` for ``add divide multiply`` -- then the floor
+    and the cap: every product and quotient rounded before the next step
+    reads it, as the plain recurrence's product is, a divide a division and
+    never a reciprocal, and
     each bound a comparison -- ``where(x < floor, floor, x)`` -- never a
     maximum, which would leave the sign of a zero and a NaN to the backend.
     A NaN step stays NaN, a NaN bound leaves the value as it is, and the
@@ -501,6 +515,8 @@ def _accumulate_steps(call: Call, ctx: LoweringContext) -> Value:
         for name, value in zip(steps, values, strict=True):
             if name == "multiply":
                 moved = multiplied(moved, value)
+            elif name == "divide":
+                moved = divided(moved, value)
             elif name == "add":
                 moved = moved + value
             elif name == "floor":

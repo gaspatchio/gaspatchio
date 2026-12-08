@@ -737,18 +737,27 @@ def _lower_prospective_value(node: Call, ctx: LoweringContext | None) -> pl.Expr
     )
 
 
+# The plain recurrence, as a refusal states it.
+_PLAIN_FORMULA = "state[t] = state[t-1] * multiplier[t] + addend[t]"
+
 # What each operand of the recurrence holds, in the words its refusal uses.
 _RECURRENCE_ROLES: dict[str, str] = {
     "initial": "the opening balance",
     "multiplier": "the growth factor for each period",
     "addend": "the amount added each period",
+    "divisor": "what the running value is divided by each period",
     "floor": "the least each period's state may be",
     "cap": "the most each period's state may be",
 }
 
 
 def _as_a_number(
-    parameter: str, operand: OpNode, expr: pl.Expr, ctx: LoweringContext | None
+    parameter: str,
+    operand: OpNode,
+    expr: pl.Expr,
+    ctx: LoweringContext | None,
+    *,
+    formula: str = _PLAIN_FORMULA,
 ) -> pl.Expr:
     """Return one operand as the number the recurrence reads, or refuse it.
 
@@ -800,7 +809,7 @@ def _as_a_number(
         )
     if base in (pl.Null, pl.Unknown) or element.is_numeric():
         return expr
-    raise TypeError(_not_a_number(parameter, operand, dtype, element))
+    raise TypeError(_not_a_number(parameter, operand, dtype, element, formula))
 
 
 def _not_a_number(
@@ -808,12 +817,17 @@ def _not_a_number(
     operand: OpNode,
     dtype: pl.DataType | None,
     element: pl.DataType | DataTypeClass,
+    formula: str = _PLAIN_FORMULA,
 ) -> str:
-    """Say why one operand is not a number, and the move that makes it one."""
+    """Say why one operand is not a number, and the move that makes it one.
+
+    The opening states the recurrence the call actually runs, so a line
+    written in a sheet's own order is described in that order.
+    """
     role = _RECURRENCE_ROLES[parameter]
     opening = (
-        "accumulate() runs state[t] = state[t-1] * multiplier[t] + addend[t] "
-        f"over numbers, and {parameter} -- {role} -- resolved to {dtype}. "
+        f"accumulate() runs {formula} over numbers, and {parameter} -- "
+        f"{role} -- resolved to {dtype}. "
     )
     base = element.base_type()
     if element.is_temporal():
@@ -890,7 +904,9 @@ def _stated_direction(node: Call) -> bool:
     return reverse
 
 
-def _opening_state(node: Call, ctx: LoweringContext | None) -> pl.Expr:
+def _opening_state(
+    node: Call, ctx: LoweringContext | None, *, formula: str = _PLAIN_FORMULA
+) -> pl.Expr:
     """Lower a recurrence's opening value, refusing one given per period."""
     initial_expr, initial_shape = lower_arg(node.args[0], ctx)
     if initial_shape == "list":
@@ -905,7 +921,7 @@ def _opening_state(node: Call, ctx: LoweringContext | None) -> pl.Expr:
                 "from it and runs over the per-period multiplier and addend."
             ),
         )
-    return _as_a_number("initial", node.args[0], initial_expr, ctx)
+    return _as_a_number("initial", node.args[0], initial_expr, ctx, formula=formula)
 
 
 @register_lowering("projection.accumulate")
@@ -963,28 +979,31 @@ def _lower_accumulate(node: Call, ctx: LoweringContext | None) -> pl.Expr:
 _STEP_ROLES: Final[dict[str, str]] = {
     "multiply": "multiplier",
     "add": "addend",
+    "divide": "divisor",
     "floor": "floor",
     "cap": "cap",
 }
-# The arithmetic a period runs, in the order this edition states it; the
-# bounds follow it, the floor before the cap.
-_ARITHMETIC: Final[tuple[str, ...]] = ("multiply", "add")
+# The arithmetic a period may run, each at most once in any order; the bounds
+# follow the last of it, the floor before the cap.
+_ARITHMETIC: Final[frozenset[str]] = frozenset({"multiply", "add", "divide"})
 _BOUNDS: Final[tuple[str, ...]] = ("floor", "cap")
 
 
 def _stated_steps(node: Call) -> tuple[str, ...]:
     """Return the steps a stepped recurrence names, refusing a malformed list.
 
-    11.1.43's grammar: the arithmetic ``multiply add``, then ``floor``,
-    ``cap`` or both in that order, each at most once, one operand per step
-    after the opening value.
+    11.1.43's grammar: one or more of ``multiply``, ``add`` and ``divide``,
+    each at most once and in any order, then ``floor``, ``cap`` or both in
+    that order, one operand per step after the opening value.
     """
     stated = dict(node.attrs).get("steps")
     steps = tuple(stated.split()) if isinstance(stated, str) else ()
-    arithmetic, bounds = steps[: len(_ARITHMETIC)], steps[len(_ARITHMETIC) :]
+    cut = next((at for at, step in enumerate(steps) if step in _BOUNDS), len(steps))
+    arithmetic, bounds = steps[:cut], steps[cut:]
     well_formed = (
-        arithmetic == _ARITHMETIC
-        and 0 < len(bounds) <= len(_BOUNDS)
+        len(arithmetic) > 0
+        and set(arithmetic) <= _ARITHMETIC
+        and len(set(arithmetic)) == len(arithmetic)
         and bounds == tuple(name for name in _BOUNDS if name in bounds)
         and len(node.args) == 1 + len(steps)
     )
@@ -992,20 +1011,48 @@ def _stated_steps(node: Call) -> tuple[str, ...]:
         msg = (
             f"projection.accumulate_steps carries steps={stated!r} over "
             f"{len(node.args) - 1} operands after its opening value. Section "
-            "11.1.43 states the steps as 'multiply add' followed by 'floor', "
-            "'cap' or both in that order, one operand for each. Export the "
-            "model again from the code that wrote it."
+            "11.1.43 states the steps as one or more of 'multiply', 'add' and "
+            "'divide', each at most once, followed by 'floor', 'cap' or both "
+            "in that order, one operand for each. Export the model again from "
+            "the code that wrote it."
         )
         raise TypeError(msg)
     return steps
 
 
+def _stated_formula(steps: tuple[str, ...]) -> str:
+    """Return the recurrence a list of steps runs, written in its own order.
+
+    ``add divide multiply floor`` reads ``state[t] = (state[t-1] +
+    addend[t]) / divisor[t] * multiplier[t], then held at or above
+    floor[t]``: a sum is bracketed where a product or quotient reads it, and
+    the bounds are named after the arithmetic they follow.
+    """
+    written = "state[t-1]"
+    symbol = {"multiply": "*", "add": "+", "divide": "/"}
+    previous = None
+    for step in steps:
+        if step in _BOUNDS:
+            continue
+        if step != "add" and previous == "add":
+            written = f"({written})"
+        written = f"{written} {symbol[step]} {_STEP_ROLES[step]}[t]"
+        previous = step
+    bounds = [step for step in steps if step in _BOUNDS]
+    held = {"floor": "held at or above floor[t]", "cap": "held at or below cap[t]"}
+    tail = "".join(f", then {held[bound]}" for bound in bounds)
+    return f"state[t] = {written}{tail}"
+
+
 @register_lowering("projection.accumulate_steps")
 def _lower_accumulate_steps(node: Call, ctx: LoweringContext | None) -> pl.Expr:
-    """Run the recurrence with its period's named steps: the plain one, then bounds.
+    """Run the recurrence with its period's named steps in order, then its bounds.
 
-    ``state[t] = cap(floor(state[t-1] * multiplier[t] + addend[t]))``, each
-    bound a comparison and each arithmetic step one IEEE operation, stepped
+    Each period takes the state the run just left through the arithmetic
+    steps in the order named -- ``(s + a) / d * m`` for ``add divide
+    multiply`` -- then the floor and the cap: each bound a comparison and
+    each arithmetic step one IEEE operation, a divide never a reciprocal,
+    stepped
     period by period in the kernel and never through a closed form. A scalar
     operand borrows a list operand's per-policy lengths, as the plain
     recurrence's do; under ``reverse`` every operand is reversed within its
@@ -1014,11 +1061,13 @@ def _lower_accumulate_steps(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     """
     reverse = _stated_direction(node)
     steps = _stated_steps(node)
-    initial_expr = _opening_state(node, ctx)
+    formula = _stated_formula(steps)
+    initial_expr = _opening_state(node, ctx, formula=formula)
     operands: list[tuple[pl.Expr, Shape]] = []
     for step, operand in zip(steps, node.args[1:], strict=True):
         expr, shape = _accumulate_operand(operand, ctx)
-        operands.append((_as_a_number(_STEP_ROLES[step], operand, expr, ctx), shape))
+        number = _as_a_number(_STEP_ROLES[step], operand, expr, ctx, formula=formula)
+        operands.append((number, shape))
     timeline = next((expr for expr, shape in operands if shape == "list"), None)
     if timeline is None:
         msg = (

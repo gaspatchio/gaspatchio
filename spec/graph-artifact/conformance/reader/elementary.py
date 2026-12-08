@@ -641,13 +641,29 @@ def accumulate_row(
     return result[::-1] if reverse else result
 
 
-_STEP_LISTS = ("multiply add floor", "multiply add cap", "multiply add floor cap")
+_ARITHMETIC = {"multiply", "add", "divide"}
+_BOUNDS = ("floor", "cap")
+
+
+def _well_formed_steps(named: object) -> bool:
+    """11.1.43's grammar: arithmetic once each in any order, then the bounds."""
+    if not isinstance(named, str):
+        return False
+    steps = named.split()
+    cut = next((at for at, step in enumerate(steps) if step in _BOUNDS), len(steps))
+    arithmetic, bounds = steps[:cut], steps[cut:]
+    return (
+        len(arithmetic) > 0
+        and set(arithmetic) <= _ARITHMETIC
+        and len(set(arithmetic)) == len(arithmetic)
+        and bounds == [name for name in _BOUNDS if name in bounds]
+    )
 
 
 def stepped_values(operands: list[Column], attrs: dict) -> Column:
     """11.1.43: the recurrence with named steps, each bound a comparison."""
     named = attrs.get("steps")
-    if named not in _STEP_LISTS or len(operands) != 1 + len(named.split()):
+    if not _well_formed_steps(named) or len(operands) != 1 + len(named.split()):
         raise DomainRefusal("accumulate-steps-grammar")
     if operands[0].listed:
         raise DomainRefusal("accumulate-initial-per-period")
@@ -668,6 +684,16 @@ def stepped_values(operands: list[Column], attrs: dict) -> Column:
             raise DomainRefusal("accumulation-period-domain")
         result.append(stepped_row(initial, steps, runs, count, reverse=reverse))
     return Column("list[f64]", result)
+
+
+def quotient(numerator: float, divisor: float) -> float:
+    """One IEEE division, nought included: Python's own raises at nought."""
+    if divisor != 0.0:
+        return numerator / divisor
+    if numerator != numerator or numerator == 0.0:
+        return math.nan
+    negative = (numerator < 0.0) != (math.copysign(1.0, divisor) < 0.0)
+    return -math.inf if negative else math.inf
 
 
 def stepped_row(
@@ -702,6 +728,8 @@ def stepped_row(
                     state = state * cell
                 elif step == "add":
                     state = state + cell
+                elif step == "divide":
+                    state = quotient(state, cell)
                 elif step == "floor":
                     state = cell if state < cell else state
                 else:

@@ -23,6 +23,8 @@ from gaspatchio.accessors.base import (
 from gaspatchio.frame.registry import register_accessor
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from polars.datatypes import DataTypeClass
 
     from gaspatchio._semantic.ir import OpNode
@@ -1599,11 +1601,13 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         self,
         *,
         initial: float | pl.Expr | ExpressionProxy | ColumnProxy,
-        multiplier: float | pl.Expr | ExpressionProxy | ColumnProxy,
-        addend: float | pl.Expr | ExpressionProxy | ColumnProxy,
+        multiplier: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
+        addend: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
         reverse: bool = False,
         floor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
         cap: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
+        divisor: float | pl.Expr | ExpressionProxy | ColumnProxy | None = None,
+        order: Sequence[str] = ("multiply", "add"),
     ) -> ExpressionProxy:
         """Accumulate values using a linear recurrence, forward or backward.
 
@@ -1626,38 +1630,22 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         an ordinary value in either direction. The direction is on the record:
         the node carries ``reverse`` whichever way it ran.
 
-        **Matching a workbook.** Each step is ``state * multiplier + addend``
-        -- one multiply, then one add, with no fused multiply-add -- so the
-        result matches a workbook bit for bit only when the row is literally
-        ``prev * m + a``. A row that works on the running value in another
-        order, such as ``(V + CF) / (1 + i) * p``, has to be refactored into a
-        multiplier (``p / (1 + i)``) and an addend (``CF * p / (1 + i)``), and
-        that rounds differently: expect last-bit differences in most periods,
-        up to about a dozen ulp after 60 steps, with both orders about equally
-        close to the exact value. Neither is wrong. While every multiplier is
-        at most 1 in size, as it is for survival and discounting, those
-        differences die away: reconcile with an ulp or relative tolerance
-        (1e-12 relative passes with a wide margin), never ``==``. Where a
-        multiplier exceeds 1 in size -- an explicit Euler step
-        ``x + h * (c - mu * x)`` once ``h * mu`` passes 2, as a multi-state
-        sheet's does at extreme ages -- each rounding difference grows by that
-        factor every period and no tolerance holds. The sheet's own late values
-        are then rounding, not a result: say so in the reconciliation rather
-        than chase them. Only for a short run -- a few dozen periods -- can the steps
-        be written out as an unrolled expression, one column per period in
-        the sheet's order, to match it bit for bit: every unrolled period is
-        a column of its own, and memory grows with the square of the period
-        count. Four states on one policy took 0.3 GB at 120 periods, 1.7 GB
-        at 480 and 5.8 GB at 960; a monthly run of a hundred years does not
-        fit on a laptop. Past a few dozen periods, use ``accumulate`` and the
-        tolerance. To reproduce an unstable sheet anyway on a handful of
-        policies, write its step in the sheet's order and sweep it over the
-        whole timeline once per period -- after ``k`` sweeps the first ``k``
-        periods are exact -- calling ``af.materialize()`` every 32 sweeps to
-        keep the plan small. That matched a plain loop in every cell: one
-        policy at 975 periods took 4 s and 0.18 GB with the checkpoints (18 s
-        and 1.1 GB without), and 100 policies at 2,947 periods took 32 s and
-        0.44 GB. It reconciles a sheet; it is not a way to run a book.
+        **Matching a workbook.** Each period applies the operations ``order``
+        names to the running value, in that order, each one IEEE operation
+        with no fused multiply-add and no reciprocal: the default is
+        ``state * multiplier + addend``. A sheet row that works on the running
+        value in another order is written in that order and matches the sheet
+        bit for bit -- ``(V + CF) / (1 + i) * p`` is
+        ``addend=af.cf, divisor=1 + af.i, multiplier=af.p,
+        order=("add", "divide", "multiply")``. Refactoring such a row into a
+        single multiplier and addend instead rounds differently: about a
+        dozen ulp after 60 steps, both orders about equally close to the
+        exact value. Where a multiplier exceeds 1 in size -- an explicit
+        Euler step ``x + h * (c - mu * x)`` once ``h * mu`` passes 2, as a
+        multi-state sheet's does at extreme ages -- each rounding difference
+        a different order makes grows by that factor every period and no
+        tolerance holds, so write the sheet's own order rather than a
+        refactoring of it.
 
         The actuary pre-computes the multiplicative and additive components in
         Python, keeping business logic readable, while the Rust kernel handles
@@ -1746,6 +1734,20 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             floor leaves the value alone, and ``-0.0`` against a floor of
             ``0.0`` keeps its sign. A null floor at ``t`` loses that period
             and every later one, as a null step does.
+        divisor : float or pl.Expr or ExpressionProxy or ColumnProxy, optional
+            What the running value is divided by, where ``order`` names
+            ``"divide"``: a number, a scalar column or a list column. A divide
+            is one IEEE division, never a multiplication by a reciprocal, and
+            a zero divisor gives IEEE's infinity or NaN.
+        order : sequence of str, default ("multiply", "add")
+            The operations applied to the running value each period, in
+            sequence -- a tuple or a list of names, read the same way --
+            each of ``"multiply"``, ``"add"`` and ``"divide"`` at most once.
+            An operation named here needs its operand (``multiplier``,
+            ``addend``, ``divisor``), and an operand given
+            needs its operation named here; ``multiplier`` and ``addend`` are
+            optional when ``order`` leaves them out. Any ``floor`` and ``cap``
+            apply after the last operation of the period.
         cap : float or pl.Expr or ExpressionProxy or ColumnProxy, optional
             An upper bound, applied after the floor, by the same rules. A
             floor above its cap is refused: at the call when both are
@@ -1755,16 +1757,18 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         -------
         ExpressionProxy
             List column of accumulated values at each time step. A call with
-            no ``floor`` and no ``cap`` records ``projection.accumulate``; one
-            with either records ``projection.accumulate_steps`` (spec
-            11.1.43), which a reader that predates the bounds
+            the default ``order``, no ``divisor`` and no bound records
+            ``projection.accumulate``; any other records
+            ``projection.accumulate_steps`` (spec 11.1.43), which a reader that
+            predates it
             refuses by name rather than reading as the plain recurrence.
 
         Raises
         ------
         TypeError
-            At the call, if an operand is a bare string, or if ``reverse`` is
-            not ``True`` or ``False``. When the formula is assigned, if an
+            At the call, if an operand is a bare string or a Boolean
+            (``True``/``False``; write ``1.0`` or ``0.0``), or if ``reverse``
+            is not ``True`` or ``False``. When the formula is assigned, if an
             operand resolves to anything but a number, a Boolean, a null or a
             Decimal.
         ValueError
@@ -1872,13 +1876,27 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
         # number and a meaningless one), so the remedy names only what the
         # recurrence can actually use.
         refuse_bare_string_operand(initial, parameter="initial", value_hint="a number")
-        refuse_bare_string_operand(
-            multiplier, parameter="multiplier", value_hint="a number"
-        )
-        refuse_bare_string_operand(addend, parameter="addend", value_hint="a number")
-        for name, bound in (("floor", floor), ("cap", cap)):
-            if bound is not None:
-                refuse_bare_string_operand(bound, parameter=name, value_hint="a number")
+        for name, operand in (
+            ("multiplier", multiplier),
+            ("addend", addend),
+            ("divisor", divisor),
+            ("floor", floor),
+            ("cap", cap),
+        ):
+            if operand is not None:
+                refuse_bare_string_operand(
+                    operand, parameter=name, value_hint="a number"
+                )
+        for name, operand in (
+            ("initial", initial),
+            ("multiplier", multiplier),
+            ("addend", addend),
+            ("divisor", divisor),
+            ("floor", floor),
+            ("cap", cap),
+        ):
+            _refuse_a_flag_as_an_amount(name, operand)
+        steps = _ordered_steps(order, multiplier, addend, divisor)
         # The direction is the calculation, so it is never inferred: a 1, a
         # "yes" or a NumPy flag is refused rather than read as one.
         if not isinstance(reverse, bool):
@@ -1891,33 +1909,113 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             raise TypeError(msg)
 
         parent_af = self._get_parent_frame()
-        operands = (
-            _read_as_a_double(initial, parent_af, opening=True),
-            _read_as_a_double(multiplier, parent_af, opening=False),
-            _read_as_a_double(addend, parent_af, opening=False),
-        )
-        if floor is None and cap is None:
-            # Unchanged from 1.0.0, byte for byte: a call that sets no bound
-            # is the plain recurrence and records as one, so a 1.0.0 model's
-            # record does not move.
+        opening = _read_as_a_double(initial, parent_af, opening=True)
+        written = {"multiply": multiplier, "add": addend, "divide": divisor}
+        if steps == _PLAIN_ORDER and floor is None and cap is None:
+            # Unchanged from 1.0.0, byte for byte: a call in the plain order
+            # with no divisor and no bound is the plain recurrence and
+            # records as one, so a 1.0.0 model's record does not move.
             return emit.call(
-                "projection.accumulate", operands, parent_af, (("reverse", reverse),)
+                "projection.accumulate",
+                (
+                    opening,
+                    _read_as_a_double(multiplier, parent_af, opening=False),
+                    _read_as_a_double(addend, parent_af, opening=False),
+                ),
+                parent_af,
+                (("reverse", reverse),),
             )
         _refuse_a_written_floor_above_its_cap(floor, cap)
-        for name, bound in (("floor", floor), ("cap", cap)):
+        for name, bound in (("floor", floor), ("cap", cap), ("divisor", divisor)):
             _refuse_a_whole_number_no_double_names(name, bound)
-        steps = ["multiply", "add"]
-        bounds: list[object] = []
+        named = list(steps)
+        operands = [
+            _read_as_a_double(written[step], parent_af, opening=False) for step in steps
+        ]
         for name, bound in (("floor", floor), ("cap", cap)):
             if bound is not None:
-                steps.append(name)
-                bounds.append(_read_as_a_double(bound, parent_af, opening=False))
+                named.append(name)
+                operands.append(_read_as_a_double(bound, parent_af, opening=False))
         return emit.call(
             "projection.accumulate_steps",
-            (*operands, *bounds),
+            (opening, *operands),
             parent_af,
-            (("reverse", reverse), ("steps", " ".join(steps))),
+            (("reverse", reverse), ("steps", " ".join(named))),
         )
+
+
+_PLAIN_ORDER: tuple[str, ...] = ("multiply", "add")
+_OPERAND_OF: dict[str, str] = {
+    "multiply": "multiplier",
+    "add": "addend",
+    "divide": "divisor",
+}
+
+
+def _refuse_a_flag_as_an_amount(name: str, value: object) -> None:
+    """Refuse True or False written where the recurrence needs an amount.
+
+    A Python ``bool`` is an ``int``, so ``divisor=False`` would be read as a
+    divisor of nought, ``floor=True`` as a floor of one and ``initial=True``
+    as an opening balance of one -- on every call, the plain recurrence's
+    included, which until 1.1.0 read ``multiplier=True`` as 1.0. A flag column is
+    refused when the formula is assigned; a flag written as a literal is
+    refused here, where it was written.
+    """
+    if isinstance(value, bool):
+        msg = (
+            f"accumulate({name}={value!r}): a Boolean is a selection, not an "
+            f"amount, and the {name} is an amount. Write the number it stands "
+            "for -- 1.0 or 0.0 -- or leave the operand out."
+        )
+        raise TypeError(msg)
+
+
+def _ordered_steps(
+    order: object, multiplier: object, addend: object, divisor: object
+) -> tuple[str, ...]:
+    """Return the operations ``order`` names, refusing a list that cannot run.
+
+    Each of ``multiply``, ``add`` and ``divide`` at most once and at least one
+    of them; an operation named must have its operand and an operand given
+    must have its operation named, so nothing written is silently unused and
+    nothing named runs on a default.
+    """
+    if isinstance(order, str) or not isinstance(order, (tuple, list)):
+        msg = (
+            f"accumulate(order=...) takes a tuple or list of operation names, "
+            f"and got "
+            f"{order!r}. Write the sheet row's steps in its own order, such as "
+            'order=("add", "divide", "multiply") for (V + CF) / (1 + i) * p.'
+        )
+        raise TypeError(msg)
+    steps = tuple(order)
+    unknown = [step for step in steps if step not in _OPERAND_OF]
+    if unknown or not steps or len(set(steps)) != len(steps):
+        msg = (
+            f"accumulate(order={steps!r}): each step is one of 'multiply', "
+            "'add' and 'divide', named at most once, and at least one is "
+            "named."
+        )
+        raise ValueError(msg)
+    given = {"multiply": multiplier, "add": addend, "divide": divisor}
+    for step, operand in given.items():
+        name = _OPERAND_OF[step]
+        if step in steps and operand is None:
+            msg = (
+                f"accumulate(order={steps!r}) names {step!r} but no {name} was "
+                f"given. Pass {name}=..., or leave {step!r} out of the order."
+            )
+            raise ValueError(msg)
+        if step not in steps and operand is not None:
+            msg = (
+                f"accumulate() was given {name}=... but order={steps!r} does "
+                f"not name {step!r}, so it would never be applied. Add "
+                f"{step!r} to the order where the sheet applies it, or drop "
+                f"the {name}."
+            )
+            raise ValueError(msg)
+    return steps
 
 
 # The widest whole number every double below it names exactly.

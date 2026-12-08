@@ -115,7 +115,7 @@ def accumulate(initial: pl.Expr, multiplier: pl.Expr, addend: pl.Expr) -> pl.Exp
     )
 
 
-def accumulate_steps(
+def accumulate_steps(  # noqa: PLR0913 -- the kernel's operands, then its keywords
     initial: pl.Expr,
     operands: Sequence[pl.Expr],
     *,
@@ -127,9 +127,10 @@ def accumulate_steps(
     """Run a recurrence whose period applies named steps to the state in order.
 
     Each period's state is the previous state with each of ``steps`` applied
-    in turn: ``"multiply"`` and ``"add"`` are one IEEE operation each, never
-    fused, and ``"floor"`` and ``"cap"`` replace the state by their bound only
-    where it is below the floor or above the cap. ``operands`` are list
+    in turn: ``"multiply"``, ``"add"`` and ``"divide"`` are one IEEE operation
+    each, never fused and a divide never a reciprocal, and ``"floor"`` and
+    ``"cap"`` replace the state by their bound only where it is below the
+    floor or above the cap. ``operands`` are list
     columns, one per step, of each policy's own length.
 
     A null operand at position ``t`` makes ``s[t]`` and every later

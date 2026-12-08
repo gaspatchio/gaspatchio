@@ -41,6 +41,18 @@
   which a reader that predates it refuses by name; a call with neither
   records `projection.accumulate` exactly as before, so no existing model's
   record moves. Polars and JAX run it stepped and agree to the bit. (#236)
+- `projection.accumulate(..., order=, divisor=)` applies a sheet row's steps
+  in the sheet's own order: `(V + CF) / (1 + i) * p` is `addend=af.cf,
+  divisor=1 + af.i, multiplier=af.p, order=("add", "divide", "multiply")`.
+  Each of multiply, add and divide is one IEEE operation in the order named
+  -- no fused multiply-add, no reciprocal -- so the row matches the sheet bit
+  for bit, where refactoring it into one multiplier and one addend rounded
+  differently by about a dozen ulp after 60 steps. An operation named needs
+  its operand and an operand given needs its operation, or the call is
+  refused by name; `multiplier` and `addend` are optional when `order`
+  leaves them out. Any floor or cap applies after the last operation. A call
+  in the default order with no divisor and no bound records
+  `projection.accumulate` exactly as before. (#238)
 
 **Fixed**
 
@@ -209,6 +221,11 @@
   afresh, policy included. It reaches only code that lowers a recorded tree
   itself (`lower_polars` on a node read from a file). To carry a NaN or fill
   table's answer in an audit file, export the model again on 1.1.0. (#228)
+- `projection.accumulate` refuses `True` or `False` written as an operand
+  -- `initial`, `multiplier`, `addend`, `divisor`, `floor` or `cap` -- where
+  it is written. 1.0.0 read `multiplier=True` or `initial=False` as 1.0 or
+  0.0, a number nobody wrote; write `1.0` or `0.0` instead, and a flag column
+  is still refused when the formula is assigned, as before. (#238)
 - An audit file's call carrying an attribute key its operation does not
   define is refused by name -- the operation, the key and its value -- by
   `validate_artifact`, by the Polars engine and by the JAX engine. A reader

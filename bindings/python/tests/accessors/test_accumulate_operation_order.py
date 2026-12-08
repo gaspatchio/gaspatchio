@@ -6,13 +6,12 @@
 ``accumulate`` steps ``state * multiplier + addend``: one multiply, then one
 add, and no fused multiply-add. A workbook row written in exactly that form is
 matched bit for bit. A row that divides the running value first --
-``(V + CF) / (1 + i) * p`` -- has to be refactored into a multiplier and an
-addend to use it, and the refactoring rounds differently: last-bit
+``(V + CF) / (1 + i) * p`` -- is written in its own order with ``order=`` and
+``divisor=`` from 1.1.0, and is matched bit for bit too; refactored into one
+multiplier and one addend instead, it rounds differently: last-bit
 differences, about as close to the exact value as the sheet's own order.
 
-An agent reconciling a workbook could not tell which of the two it was
-seeing, so the docstring now says so. These tests hold both halves of what it says, and the
-note itself.
+These tests hold both halves, and the docstring note that says which is which.
 """
 
 from __future__ import annotations
@@ -100,30 +99,38 @@ def test_a_divide_first_row_differs_in_the_last_bits_only() -> None:
     assert worst_rel <= 1e-12
 
 
-def test_the_docstring_says_when_a_workbook_is_matched_exactly() -> None:
+def test_the_docstring_says_a_row_in_its_own_order_is_matched_exactly() -> None:
     """The note an agent reconciling against a workbook needs is on the method."""
     from gaspatchio.accessors.projection import ProjectionColumnAccessor
 
     doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
-    assert "bit for bit only when the row is literally" in doc
+    assert "matches the sheet bit for bit" in doc
     assert "(V + CF) / (1 + i) * p" in doc
-    assert "unrolled" in doc
+    assert 'order=("add", "divide", "multiply")' in doc
     assert "ulp" in doc
 
 
-def test_the_unroll_advice_says_where_it_stops_working() -> None:
-    """Unrolling is for short runs: the docstring gives the limit and its cost.
-
-    A room's agent followed the advice to unroll one column per period on a
-    2,947-period model and ran out of memory at 12 GB: each unrolled period
-    is its own column, and memory grows with the square of the period count.
-    """
-    from gaspatchio.accessors.projection import ProjectionColumnAccessor
-
-    doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
-    assert "a few dozen periods" in doc
-    assert "square of the period count" in doc
-    assert "1.7 GB at 480" in doc
+def test_a_divide_first_row_written_in_its_order_matches_a_hand_loop_bit_for_bit() -> (
+    None
+):
+    """``(V + CF) / (1 + i) * p`` written with ``order``: no refactoring, no ulp."""
+    book = _book(20261208)
+    af = ActuarialFrame(book)
+    af.d = 1.0 + af.i
+    af.v = af.cf.projection.accumulate(
+        initial=0.0,
+        addend=af.cf,
+        divisor=af.d,
+        multiplier=af.p,
+        order=("add", "divide", "multiply"),
+    )
+    got = af.collect()["v"].to_list()
+    for k, row in enumerate(got):
+        state, want = 0.0, []
+        for cf, i, p in zip(book["cf"][k], book["i"][k], book["p"][k], strict=True):
+            state = (state + cf) / (1.0 + i) * p
+            want.append(state)
+        assert row == want, k
 
 
 def _forces() -> list[float]:
@@ -169,14 +176,13 @@ def test_an_unstable_recurrence_holds_no_tolerance() -> None:
     )
 
 
-def test_the_docstring_withdraws_the_tolerance_for_an_unstable_recurrence() -> None:
-    """The note says when the tolerance holds, and what to say when it cannot."""
+def test_the_docstring_keeps_the_warning_for_an_unstable_recurrence() -> None:
+    """Where a multiplier exceeds 1 in size no tolerance holds a refactoring."""
     from gaspatchio.accessors.projection import ProjectionColumnAccessor
 
     doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
-    assert "at most 1 in size" in doc
+    assert "exceeds 1 in size" in doc
     assert "no tolerance holds" in doc
-    assert "rounding, not a result" in doc
 
 
 def test_the_sheet_order_sweep_reproduces_an_unstable_sheet_bit_for_bit() -> None:
@@ -214,13 +220,3 @@ def test_the_sheet_order_sweep_reproduces_an_unstable_sheet_bit_for_bit() -> Non
         state = state + h * (mu[t] * s - mu[t] * state)
         want.append(state)
     assert got == want
-
-
-def test_the_docstring_names_the_sweep_and_its_cost() -> None:
-    """The recipe is offered for a handful of policies, with what it costs."""
-    from gaspatchio.accessors.projection import ProjectionColumnAccessor
-
-    doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
-    assert "handful of policies" in doc
-    assert "af.materialize()" in doc
-    assert "it is not a way to run a book" in doc

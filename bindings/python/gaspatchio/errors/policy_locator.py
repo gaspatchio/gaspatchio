@@ -109,9 +109,11 @@ class LocatedPolicies:
     applied to; ``policy`` is its identifier where an id column resolved;
     ``more`` counts the others found; ``capped_at`` is the replay's row cap
     when the frame reached it, so policies past it were not looked at.
+    ``row`` is ``None`` when the search reached that cap and found none:
+    the policy lies past the rows it looked at.
     """
 
-    row: int
+    row: int | None
     id_column: str | None
     policy: str | None
     more: int
@@ -119,6 +121,11 @@ class LocatedPolicies:
 
     def text(self) -> str:
         """Render the policy as one line: ``policy_id=P002 (row 1), and 2 more``."""
+        if self.row is None:
+            return (
+                f"past the first {self.capped_at:,} rows, which the report "
+                "looked at and found no policy in that breaks the rule"
+            )
         first = (
             f"row {self.row}"
             if self.id_column is None
@@ -186,11 +193,17 @@ def locate_refused_policies(
     if not masks:
         return None
     rows = _refused_rows(frame, masks)
+    reached_cap = capped_at is not None and frame.height >= capped_at
     if not rows:
-        return None
+        # The search stopped at the report's row cap and the refused policy
+        # was not among the rows it read: say so, rather than name nothing.
+        if not reached_cap:
+            return None
+        return LocatedPolicies(
+            row=None, id_column=None, policy=None, more=0, capped_at=capped_at
+        )
     id_column = _policy_id_column(frame)
     policy = None if id_column is None else str(frame[id_column][rows[0]])
-    reached_cap = capped_at is not None and frame.height >= capped_at
     return LocatedPolicies(
         row=rows[0],
         id_column=id_column,
@@ -204,6 +217,8 @@ def policy_line(
     record: CalculationRecord,
     last_good: pl.DataFrame | None,
     exception: BaseException,
+    *,
+    book_runs_past_the_head: bool = False,
 ) -> str | None:
     """Name the policy a list kernel refused, as the error report's line.
 
@@ -213,7 +228,11 @@ def policy_line(
     where locating it raised: a diagnosis never makes the error worse.
     """
     if last_good is None:
-        return None
+        # No frame beside a named calculation: the replay read its head and
+        # nothing failed there. The policy lies past that head only where the
+        # book is longer than it; on a shorter book the failure was missed for
+        # some other reason, and no row is claimed.
+        return _past_the_head(exception) if book_runs_past_the_head else None
     from . import boundary  # noqa: PLC0415 -- boundary reads the frame layer
 
     try:
@@ -228,6 +247,34 @@ def policy_line(
         logger.debug(f"Policy location failed ({locate_error!r}); leaving it out")
         return None
     return None if located is None else located.text()
+
+
+def _past_the_head(exception: BaseException) -> str | None:
+    """Say a refused policy lies past the rows the report read, where it does.
+
+    A named calculation with no frame beside it was named from the plan alone,
+    because the replay read the report's first rows and the failure was not
+    among them: the policy the kernel refused is past them. Only a refusal
+    this module locates says so; anything else names nothing.
+    """
+    text = str(exception)
+    locatable = (
+        _LENGTH_REFUSAL,
+        _NULL_REFUSAL,
+        _POSITION_REFUSAL,
+        _BOUNDS_REFUSAL,
+    )
+    if not any(refusal in text for refusal in locatable):
+        return None
+    from . import boundary  # noqa: PLC0415 -- boundary reads the frame layer
+
+    return LocatedPolicies(
+        row=None,
+        id_column=None,
+        policy=None,
+        more=0,
+        capped_at=boundary._REPLAY_MAX_ROWS,  # noqa: SLF001
+    ).text()
 
 
 class _FrameSchema:

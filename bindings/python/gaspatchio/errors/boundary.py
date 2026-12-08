@@ -773,6 +773,32 @@ _ATTRIBUTABLE_ERRORS = (
 _REPLAY_MAX_ROWS = 10_000
 
 
+def book_runs_past_the_head(af: ActuarialFrame) -> bool:
+    """Return whether the book holds more rows than the replay's head reads.
+
+    Read off each window's baseline -- the frame before any of its
+    calculations, which collects where the replay's own head did -- counting
+    no further than one row past the head. A window whose baseline does not
+    collect says nothing either way.
+    """
+    for window in replay_windows(af):
+        if window.baseline is None:
+            continue
+        try:
+            rows = (
+                window.baseline.limit(_REPLAY_MAX_ROWS + 1)
+                .select(pl.len())
+                .collect()
+                .item()
+            )
+        except Exception as error:  # noqa: BLE001 -- never make the error worse
+            logger.debug(f"Book length not read ({error!r})")
+            continue
+        if rows > _REPLAY_MAX_ROWS:
+            return True
+    return False
+
+
 class _AttributionReplayFinder(ErrorBoundaryFinder):
     """Stricter finder for default-mode collect attribution (#39).
 
@@ -1477,7 +1503,9 @@ def _the_refusal_s_own_line(
       by position, ``.list.get(``;
     - a strict cast of a named column -- text parsed as a date, or as a
       date and time in any unit and zone -- names the column it read,
-      ``col("<name>").str.strptime(``.
+      ``col("<name>").str.strptime(``;
+    - a floor above its cap comes only from the stepped recurrence's kernel,
+      ``:accumulate_steps(``.
 
     None where the failure is none of these, or where no one calculation, or
     more than one, holds the operation: two candidates name neither.
@@ -1498,6 +1526,10 @@ def _the_refusal_s_own_line(
 
 # Polars' one line for a strict read by position that finds no value.
 _POSITION_NOT_HELD = "get index is out of bounds"
+# The stepped recurrence's kernel's refusal of bounds with nothing between
+# them, and the kernel's name as a rendered plan writes its call.
+_BOUNDS_NOT_MET = "floor above its cap in one policy"
+_THE_STEPPED_KERNEL = ":accumulate_steps("
 # A strict cast's two types where text was parsed by ``str.strptime``: to a
 # date, or to a date and time in any unit and zone (``datetime[μs, UTC]``).
 _A_DATE_PARSE = re.compile(r"`str` to `(?:date|datetime\[[^`]*\])`")
@@ -1513,6 +1545,10 @@ def _what_the_failure_names(exception: BaseException) -> frozenset[str]:
         and _first_line(exception).strip() == _POSITION_NOT_HELD
     ):
         return frozenset({".list.get("})
+    if isinstance(
+        exception, pl.exceptions.ComputeError
+    ) and _BOUNDS_NOT_MET in _first_line(exception):
+        return frozenset({_THE_STEPPED_KERNEL})
     cast = _STRICT_CAST_LINE.fullmatch(_first_line(exception))
     if (
         isinstance(exception, pl.exceptions.InvalidOperationError)

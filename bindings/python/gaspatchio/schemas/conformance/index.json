@@ -7,15 +7,15 @@
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
     "integrity-mutation": 14,
-    "portable-domain-refusal": 148,
+    "portable-domain-refusal": 149,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 801
+    "value": 805
   },
-  "producer_checks": 917,
+  "producer_checks": 921,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "2eb0ad44d63bdec4d088678062d8ae20f9b83ba18d9a8252fc76d83e7c0464fa"
+    "sha256": "d7865186dbdbfbca8c1f60e794ecfdeb85fb2bb903fad23d9eef04d2e3b316c4"
   },
   "bundles": [
     {
@@ -145,8 +145,8 @@
     },
     {
       "path": "../vectors/stepped.json",
-      "sha256": "9e21dea4e84f650fba963406ea13095113e1569c9eb9caae9c25b5d2966272d8",
-      "cases": 13
+      "sha256": "dd63ed771c8f4b13c0867fd5d746a4ea7de8354c8267e74717367ba6adc80b5f",
+      "cases": 18
     },
     {
       "path": "../vectors/text-order.json",
@@ -580,7 +580,7 @@
         {
           "identifier": "projection.accumulate_steps",
           "status": "lowered",
-          "condition": "4 or 5 operands; one operand more than the words of steps; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy; reverse=True or False; steps=multiply add floor or multiply add cap or multiply add floor cap; stepped period by period like the plain recurrence, each bound a compare and a select rather than a maximum, held inside the padded-cell guard so a reverse run opens at each policy's own last period",
+          "condition": "2 or 3 or 4 or 5 or 6 operands; one operand more than the words of steps; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy then one value per period, one value per policy; reverse=True or False; steps=multiply or multiply floor or multiply cap or multiply floor cap or add or add floor or add cap or add floor cap or divide or divide floor or divide cap or divide floor cap or multiply add or multiply add floor or multiply add cap or multiply add floor cap or multiply divide or multiply divide floor or multiply divide cap or multiply divide floor cap or add multiply or add multiply floor or add multiply cap or add multiply floor cap or add divide or add divide floor or add divide cap or add divide floor cap or divide multiply or divide multiply floor or divide multiply cap or divide multiply floor cap or divide add or divide add floor or divide add cap or divide add floor cap or multiply add divide or multiply add divide floor or multiply add divide cap or multiply add divide floor cap or multiply divide add or multiply divide add floor or multiply divide add cap or multiply divide add floor cap or add multiply divide or add multiply divide floor or add multiply divide cap or add multiply divide floor cap or add divide multiply or add divide multiply floor or add divide multiply cap or add divide multiply floor cap or divide multiply add or divide multiply add floor or divide multiply add cap or divide multiply add floor cap or divide add multiply or divide add multiply floor or divide add multiply cap or divide add multiply floor cap; stepped period by period like the plain recurrence, each bound a compare and a select rather than a maximum, held inside the padded-cell guard so a reverse run opens at each policy's own last period",
           "clause": "11.1.43"
         },
         {
@@ -4927,6 +4927,26 @@
         },
         {
           "bundle": "stepped.json",
+          "id": "stepped-add-then-multiply",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-add-divide-multiply",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-multiply-add-divide",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-order-then-floor",
+          "kind": "value"
+        },
+        {
+          "bundle": "stepped.json",
           "id": "empty-portfolio-projection.accumulate_steps",
           "kind": "value"
         },
@@ -4938,6 +4958,11 @@
         {
           "bundle": "stepped.json",
           "id": "stepped-floor-above-cap-under-a-null-opening",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "stepped.json",
+          "id": "stepped-a-step-named-twice",
           "kind": "portable-domain-refusal"
         },
         {
