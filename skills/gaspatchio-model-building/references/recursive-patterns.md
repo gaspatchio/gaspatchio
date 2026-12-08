@@ -15,7 +15,8 @@ Values at time *t* depend on accumulated state at *t-1*. Two primitives cover th
 | Reserve rolled back from the last period, `V[t] = v[t]·V[t+1] + cf[t]` | `accumulate(reverse=True)` (Pattern 5) |
 | Multi-state product — rates keyed on state or time in state (DI, LTC) | `StateGraph` — **not** the rollforward |
 | A hand-built Kolmogorov sheet matched column by column | one `accumulate` per state on the fixed-step axis (Pattern 6) |
-| Backward recursion with a floor, `V[t] = max(floor, a[t] + b[t]·V[t+1])` | a constant floor: the rollforward builder over reversed lists; a floor that varies: a doubling scan (both Pattern 7) |
+| A sheet row in another order, `(V + CF) / (1 + i) * p` | `accumulate(order=..., divisor=...)` (below) |
+| Backward recursion with a floor, `V[t] = max(floor, a[t] + b[t]·V[t+1])` | `accumulate(floor=..., reverse=True)` (Pattern 7) |
 | UL fund with COI on net amount at risk | rollforward kernel |
 | IUL fund with floor/cap on the period's index credit | rollforward kernel |
 | VA + GMDB anniversary ratchet to the AV high-water mark | rollforward kernel (two balances: the ratchet reads the fund) |
@@ -44,16 +45,30 @@ Under `reverse=True` the recurrence runs from each policy's own last period back
 `state[t] = state[t+1] * multiplier[t] + addend[t]`, and `initial` is the value *after* the
 last period (Pattern 5).
 
-**Matching a workbook bit for bit.** Each step is a plain multiply, then an add (no fused
-multiply-add), so `accumulate` reproduces a sheet exactly only when the row is literally
-`=prev*m + a`. A row in another order — `(V + CF) / (1 + i) * p` — has to be refactored into
-`m = p / (1 + i)` and `a = CF * p / (1 + i)`, and that rounds differently. Expect last-bit
-differences in about three periods in four, up to about a dozen ulp after 60 steps; both
-orders are about equally close to the exact value, so neither is wrong. While every multiplier
-is at most 1 in size, as it is for survival and discounting, those differences die away: compare
-with an ulp or relative tolerance (1e-12 relative passes with a wide margin), never `==`.
+**Matching a workbook bit for bit: the sheet's own step order.** Each period applies the
+operations `order` names to the running value, in that order, each one IEEE operation with no
+fused multiply-add and no reciprocal; the default is `state * multiplier + addend`. A row in
+another order is written in that order and matches the sheet bit for bit:
 
-Where a multiplier exceeds 1 in size, the differences grow instead. An explicit Euler step
+```python
+# The sheet's row: V[t] = (V[t+1] + CF[t]) / (1 + i[t]) * p[t], V = 0 after the last period.
+af.v = af.cf.projection.accumulate(
+    initial=0.0, reverse=True, order=("add", "divide", "multiply"),
+    addend=af.cf, divisor=1.0 + af.i, multiplier=af.p,
+)
+```
+
+Each of `"multiply"`, `"add"` and `"divide"` appears at most once; an operation named needs its
+operand (`multiplier`, `addend`, `divisor`), and an operand given needs its operation named. A
+divide is one IEEE division, so a zero divisor gives infinity or NaN. Refactoring such a row
+into one multiplier and one addend instead rounds differently: last-bit differences in about
+three periods in four, up to about a dozen ulp after 60 steps, both orders about equally close
+to the exact value. While every multiplier is at most 1 in size, as it is for survival and
+discounting, those differences die away: a refactored row is compared with an ulp or relative
+tolerance (1e-12 relative passes with a wide margin), never `==`. Look up the contract with
+`uv run gspio docs "accumulate"`.
+
+Where a multiplier exceeds 1 in size, the differences a refactoring makes grow instead. An explicit Euler step
 `x + h * (c - mu * x)` is the usual case: once `h * mu` passes 2, as a multi-state sheet's does
 at extreme ages, the multiplier `1 - h * mu` is below -1 and each rounding difference grows by
 its size every period. One room's late rows were 16% apart. Reproduce the sheet's order first,
@@ -64,14 +79,18 @@ variable and the period from which the step's multiplier passes -1
 
 To reproduce such a sheet on the policies you reconcile, keep the sheet's order and sweep the
 step over the whole timeline once per period. After `k` sweeps the first `k` periods are exact,
-and `af.materialize()` every 32 sweeps keeps the plan small:
+and `af.materialize()` every 8 sweeps keeps the plan small. Each sweep writes `x` over, and a
+frame keeps every earlier version of a per-period column it writes over, in memory, for the
+audit file; from 1.1.0 it warns when it holds ten. Call `af.materialize()` between passes, which
+releases them, or build the frame with `ActuarialFrame(..., retain_superseded=False)` when the
+audit file needs only the formulas:
 
 ```python
 af.x = when(af.month == 0).then(af.x0).otherwise(0.0)
 for sweep in range(n_periods):
     prior = af.x.projection.previous_period()
     af.x = when(af.month == 0).then(af.x0).otherwise(prior + af.h * (af.c_prev - af.mu_prev * prior))
-    if (sweep + 1) % 32 == 0:
+    if (sweep + 1) % 8 == 0:
         af.materialize()
 ```
 
@@ -293,7 +312,7 @@ af = ActuarialFrame(pl.DataFrame({"policy_id": ["A"]}))
 af = af.projection.set(n_periods=N, step_years=H)
 af.zero = af.projection.t_years() * 0.0
 af.p1 = af.zero                                       # first guess: nobody sick
-for _ in range(SWEEPS):
+for sweep in range(SWEEPS):
     af.p0_after = af.zero.projection.accumulate(
         initial=1.0, multiplier=(1 - H * (mu01 + mu02)), addend=H * mu10 * af.p1
     )
@@ -302,6 +321,8 @@ for _ in range(SWEEPS):
         initial=0.0, multiplier=(1 - H * (mu10 + mu12)), addend=H * mu01 * af.p0
     )
     af.p1 = af.p1_after.projection.previous_period(fill_value=0.0)
+    if (sweep + 1) % 2 == 0:   # releases the earlier versions each sweep writes over
+        af.materialize()
 ```
 
 **Precision, stated.** Sweep `k` is exact at least through step `k`. On this example, 5
@@ -309,63 +330,39 @@ sweeps are bit-exact through step 13 of 50 (largest error 2.8e-10) and 10 sweeps
 at every step; more sweeps change nothing. Check convergence on your own basis — build with
 `k` and `k + 1` sweeps and compare — because the sweep count is a convergence setting for the
 basis, not a property of the product. Every sweep leaves a superseded definition per state on
-the record (`af.graph.versions("p0")` lists them).
+the record (`af.graph.versions("p0")` lists them), and the frame holds each earlier version's
+values for the audit file until `af.materialize()` releases them, which the loop does every two
+sweeps to stay under the ten 1.1.0 warns at.
 
 ---
 
 ## Pattern 7: Backward Recursion with a Floor
 
-`accumulate` cannot carry the `max` in a floored backward recursion (`MAX(floor, …R[1]C…)`).
-
-**A constant floor: the rollforward builder over reversed lists.** The builder carries a
-floor, and run over reversed lists it is the backward recursion, all in core operations:
-
-```python
-# V[t] = max(0, (V[t+1] + cf[t]) / (1 + i[t])), with V = 0 after the last period.
-af.cf_back = af.cf.list.reverse()
-af.discount_less_one = (1.0 / (1.0 + af.i) - 1.0).list.reverse()
-plan = af.projection.rollforward(states={"reserve": af["opening"]})   # opening = 0.0
-plan["reserve"].add(af["cf_back"], label="cashflow").grow(
-    af["discount_less_one"], label="discount"
-).floor(value=0.0)
-af.reserve_back = compile_rollforward(plan).expr_for("reserve")
-af.reserve = af.reserve_back.list.reverse()
-```
-
-The floor is one number for every policy, and `grow` multiplies by `1 + (v - 1)`, so it agrees
-with a sheet's division to about 1e-15, not bit for bit.
-
-**A floor that varies by policy or period: a doubling scan.** The reverse running maximum
-some floors reduce to (`cum_max(reverse=True)`) is not declared — through `.polars_native()`
-it records `engine_native`, which runs only on Polars. The portable route is a doubling scan
-in core operations: each period holds the map `x ↦ max(c, α + β·x)`, and each pass composes it with
-the map `2^j` periods on, so ⌈log₂ T⌉ passes give every period its value.
+A floor or a cap on each period's state is part of `accumulate`: `floor=` and `cap=` bound
+the state after each period's steps, and the bounded value is what the next period reads. Under
+`reverse=True` that is a sheet's floored rollback, `MAX(floor, …R[1]C…)`, in one line:
 
 ```python
-# V[t] = max(floor, a[t] + b[t] * V[t+1]), with V = 0 after the last period.
-af.c = af.floor.projection.broadcast_to_periods(like=af.a)
-af.al = af.a
-af.be = af.b
-T = 1200                           # at least the longest policy's period count
-k = 1
-while k < T:                       # ceil(log2 T) passes, written at build time
-    c2 = af.c.projection.at_period(k, fill_value=0.0)    # past the end: the constant 0 map
-    al2 = af.al.projection.at_period(k, fill_value=0.0)
-    be2 = af.be.projection.at_period(k, fill_value=0.0)
-    cand = af.al + af.be * c2
-    af.c_next = when(af.c >= cand).then(af.c).otherwise(cand)   # a tie keeps the floor
-    af.al_next = af.al + af.be * al2
-    af.be_next = af.be * be2
-    af.c, af.al, af.be = af.c_next, af.al_next, af.be_next
-    k *= 2
-af.V = when(af.c >= af.al).then(af.c).otherwise(af.al)
+# The sheet's row: V[t] = MAX(0, (V[t+1] + cf[t]) / (1 + i[t])), V = 0 after the last period.
+af.reserve = af.cf.projection.accumulate(
+    initial=0.0, reverse=True, floor=0.0,
+    addend=af.cf, divisor=1.0 + af.i, order=("add", "divide"),
+)
+
+# A floor that varies by policy or period: V[t] = MAX(fl[t], a[t] + b[t] * V[t+1]).
+af.v = af.a.projection.accumulate(
+    initial=0.0, reverse=True, floor=af.fl, multiplier=af.b, addend=af.a,
+)
 ```
 
-Here `a` is the period's net amount and `b` its `v·p`. Against a plain loop the scan agrees to
-1e-14 relative at 600 periods and 1e-12 at 1,200, and floors in the same periods; it drifts
-slowly with the horizon, so state the tolerance you reconcile to. A tie at the floor must
-prefer the floor (`>=`). For a non-zero value after the last period, the past-the-end map is
-that constant, not `fill_value=0.0`.
+Both match a plain loop bit for bit: the steps run in the sheet's order and the floor is a
+comparison, not a maximum. A floor or a cap is a number, a scalar column (one per policy) or a
+list column (one per period); `cap` is applied after `floor`. A NaN step stays NaN, a NaN bound
+leaves the value alone, `-0.0` against a floor of `0.0` keeps its sign, and a null bound loses
+that period and every later one, as a null step does. A floor above its cap is refused: at the
+call when both are numbers, when the plan runs when either is data. Forward, `cap=` holds an
+account value under a ceiling the same way. A non-zero value after the last period is
+`initial`. Look up the contract with `uv run gspio docs "accumulate"`.
 
 ---
 
@@ -375,9 +372,8 @@ Some recurrences can't be expressed as `state[t] = state[t-1] * multiplier[t] + 
 
 - **Charges that depend on the running balance** (COI on net amount at risk, IUL floor/cap on the in-period credit, AV-banded fees, GMDB ratchets) — use the rollforward kernel (`af.projection.rollforward`).
 - **Probability moving between states** (disability, levels of care) — not the rollforward: `StateGraph`; one `accumulate` per state (Pattern 6) only to match a hand-built Kolmogorov sheet.
-- **A backward recursion with a floor or a max** — the doubling scan, Pattern 7.
 - **Newton-Raphson or solver-based calculations** (IRR, implied volatility) — iterative solvers, not projection patterns.
 - **Discrete-state staging transitions** (IFRS 9 stage 1→2→3) — `when/then/otherwise` chains, not `accumulate`.
 - **Nested stochastic** (outer × inner scenarios) — framework-level feature, not model-level.
 
-If you're not sure: try to write the recurrence as `state[t] = state[t-1] * f(inputs[t]) + g(inputs[t])`. If `f` and `g` truly don't depend on `state`, it's linear → `accumulate`. If either depends on the running balance (even via a max/min/clip), it's a state-machine → rollforward kernel.
+If you're not sure: try to write the recurrence as `state[t] = state[t-1] * f(inputs[t]) + g(inputs[t])`. If `f` and `g` truly don't depend on `state`, it's linear → `accumulate`. If either depends on the running balance (even via a max/min/clip inside the period), it's a state-machine → rollforward kernel. A floor or a cap on the state itself, after the period's steps, is still `accumulate`: `floor=`/`cap=` (Pattern 7).
