@@ -134,6 +134,20 @@ af.total_claims = af.claims.list.sum()
 af.pv_claims = (af.claims * af.discount_factors).list.sum()
 ```
 
+**A total over a stretch of each policy's months is a window, then a sum.** The first year, the
+last 12 months, the months still to come: take the window with `list.head`, `list.tail` or
+`list.slice` (next section), then `.list.sum()` it.
+
+```python
+# cashflow is 1.0, 2.0, ... per month: 24 months for policy 1, 6 for policy 2
+af.first_year = af.cashflow.list.head(12).list.sum()                      # 78.0, 21.0
+af.last_12_months = af.cashflow.list.tail(12).list.sum()                  # 222.0, 21.0
+af.months_to_come = af.cashflow.list.slice(af.months_elapsed).list.sum()  # 129.0, 18.0  (elapsed 18, 2)
+af.months_7_to_12 = af.cashflow.list.slice(6, 6).list.sum()               # 57.0, 0.0
+```
+
+A policy shorter than the window keeps what it has, and a window past its end sums to `0.0`.
+
 ### A Window of Each Policy's Periods (`list.slice`, `head`, `tail`)
 
 A sheet that reads a stretch of each policy's timeline — the first policy year, the periods
