@@ -2711,6 +2711,9 @@ class ActuarialFrame(_CalculationLogMixin):
         if column_is_new:
             self._column_order.append(key)
             self._refresh_attr_columns_set()
+        # Whether this write just retained an earlier per-period version: said
+        # after the write is applied and recorded, never in the middle of it.
+        retained_a_list = False
         try:
             self._refuse_a_row_operation_over_periods(value)
             expr = self._convert_to_expr(value)
@@ -2764,7 +2767,7 @@ class ActuarialFrame(_CalculationLogMixin):
                 self._retained_columns.add(held)
                 if isinstance(was, pl.List):
                     self._retained_lists.add(held)
-                    self._warn_of_retained_lists()
+                    retained_a_list = True
             # The durable record, minted in every mode: the log is what the
             # model is auditable FROM, not a debugging aid that a mode flag
             # switches off. Appended AFTER the successful apply, so a
@@ -2807,14 +2810,21 @@ class ActuarialFrame(_CalculationLogMixin):
                 f"Value type: {type(value).__name__}"
             )
             raise rewrapped(e, msg) from e
+        # Outside the write: a caller that turns warnings into errors gets the
+        # error with the write already applied and recorded, so the frame and
+        # its history still agree.
+        if retained_a_list:
+            self._warn_of_retained_lists()
         # No return self needed for __setitem__
 
     def _warn_of_retained_lists(self) -> None:
         """Say once that the frame is carrying many superseded per-period columns.
 
-        Each one is a whole per-period column held until the frame is
-        collected, so a model that writes one name over and over grows by a
-        column a pass: at 20,000 policies by 240 periods, about 37 MB each.
+        Each one is a whole per-period column, held for as long as the frame
+        is in use -- collect() keeps them for the audit export, and only
+        materialize() releases them -- so a model that writes one name over
+        and over grows by a column a pass: at 20,000 policies by 240
+        periods, about 37 MB each.
         Retention is the default because an audit file is written from it,
         and that is ruled to stay, so the frame says what it is holding and
         names the three ways to hold less.
@@ -2835,10 +2845,11 @@ class ActuarialFrame(_CalculationLogMixin):
             f"This frame is holding {held} earlier versions of per-period "
             "columns the model wrote over, each kept whole so an audit export "
             "can show what it held -- about one full per-period column of "
-            "memory each, until the frame is collected. A model that writes "
-            "one name over and over grows by a column a pass. To hold less: "
-            "call af.materialize() between passes, which settles what is "
-            "kept so far; build the frame with ActuarialFrame(..., "
+            "memory each, for as long as the frame is in use: collect() keeps "
+            "them too, for the export. A model that writes one name over and "
+            "over grows by a column a pass. To hold less: call "
+            "af.materialize() between passes, which releases the versions "
+            "written so far; build the frame with ActuarialFrame(..., "
             "retain_superseded=False), which keeps each earlier version's "
             "formula and not its values; or, from the command line, export "
             "with gspio audit export --no-retain-superseded."

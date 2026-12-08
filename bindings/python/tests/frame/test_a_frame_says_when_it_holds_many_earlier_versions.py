@@ -12,6 +12,7 @@ frame says so, once, naming the three ways to hold less.
 
 from __future__ import annotations
 
+import contextlib
 import warnings
 
 from gaspatchio import ActuarialFrame
@@ -123,3 +124,22 @@ def test_after_a_freeze_only_what_is_held_counts() -> None:
 
 def test_a_freeze_after_every_pass_never_says_it() -> None:
     assert _said_with_freezes(["w", "m"] * 40) == []
+
+
+def test_a_warning_raised_as_an_error_leaves_the_write_whole() -> None:
+    """The tenth write is applied and recorded before anything is said."""
+    af = ActuarialFrame({"x": [[1.0, 2.0]]})
+    for _ in range(10):
+        af.x = af.x * 2.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", GaspatchioWarning)
+        with contextlib.suppress(GaspatchioWarning):
+            af.x = af.x * 2.0
+    assert len(af.graph.versions("x")) == 11
+    assert af.collect()["x"].to_list() == [[2048.0, 4096.0]]
+
+
+def test_the_message_says_collect_keeps_them_and_materialize_releases_them() -> None:
+    (said,) = _about_retention(_rewritten(10))
+    assert "collect() keeps them" in said
+    assert "releases the versions" in said

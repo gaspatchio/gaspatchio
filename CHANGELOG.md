@@ -6,8 +6,9 @@
 
 - A frame that holds 10 earlier versions of per-period columns says so, once.
   A model that writes one per-period column over and over keeps each earlier
-  version whole until the frame is collected, so an audit export can show
-  what it held -- about one full column of memory a pass, or some 37 MB at
+  version whole for as long as the frame is in use (`collect()` keeps them
+  for the audit export; `af.materialize()` releases them), so an audit
+  export can show what it held -- about one full column of memory a pass, or some 37 MB at
   20,000 policies by 240 periods. That stays the default and no audit file
   changes; the warning names the three ways to hold less: `af.materialize()`
   between passes, `ActuarialFrame(..., retain_superseded=False)`, and
