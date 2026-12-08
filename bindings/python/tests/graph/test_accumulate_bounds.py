@@ -392,3 +392,32 @@ def test_the_zeroized_reserve_note_states_what_the_call_computes() -> None:
     doc = " ".join((ProjectionColumnAccessor.accumulate.__doc__ or "").split())
     assert "MAX(0, v * V[t+1] + cf)" in doc
     assert "MAX(0, (V[t+1] + cf) * v)" not in doc
+
+
+def test_a_policy_with_no_periods_is_not_blamed_for_another_s_bounds() -> None:
+    """The kernel skips an empty run, so the error report must not name it."""
+    book = pl.DataFrame(
+        {
+            "policy_id": ["P0", "P1"],
+            "m": [[], [1.0]],
+            "a": [[], [0.0]],
+            "f": [5.0, 6.0],
+            "c": [4.0, 4.0],
+        },
+        schema={
+            "policy_id": pl.String,
+            "m": pl.List(pl.Float64),
+            "a": pl.List(pl.Float64),
+            "f": pl.Float64,
+            "c": pl.Float64,
+        },
+    )
+    af = ActuarialFrame(book)
+    af.s = af.a.projection.accumulate(
+        initial=0.0, multiplier=af.m, addend=af.a, floor=af.f, cap=af.c
+    )
+    with pytest.raises(pl.exceptions.ComputeError) as refused:
+        af.collect()
+    message = str(refused.value)
+    assert "policy_id=P1 (row 1)" in message, message
+    assert "P0" not in message, message

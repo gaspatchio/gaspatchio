@@ -306,14 +306,20 @@ def _operand_sets(node: OpNode, kind: str) -> Iterator[list[OpNode]]:  # noqa: C
 def _floor_and_cap(
     args: tuple[OpNode, ...], attrs: tuple[tuple[str, object], ...]
 ) -> list[OpNode] | None:
-    """Return a stepped recurrence's floor and cap operands, where it has both."""
+    """Return a stepped recurrence's floor and cap, then its other step operands.
+
+    The others carry the policy's periods: a policy with none is never
+    stepped, so its bounds are never read and it is never the one refused.
+    """
     steps = dict(attrs).get("steps")
     if not isinstance(steps, str):
         return None
     words = steps.split()
     if "floor" not in words or "cap" not in words or len(args) != 1 + len(words):
         return None
-    return [args[1 + words.index("floor")], args[1 + words.index("cap")]]
+    floor_at, cap_at = 1 + words.index("floor"), 1 + words.index("cap")
+    others = [arg for at, arg in enumerate(args) if at not in {0, floor_at, cap_at}]
+    return [args[floor_at], args[cap_at], *others]
 
 
 def _lowered(operands: list[OpNode], ctx: object) -> tuple[pl.Expr, ...] | None:
@@ -424,17 +430,33 @@ def _mask(group: _Group, kind: str, frame: pl.DataFrame) -> pl.Expr | None:  # n
 def _bounds_mask(group: _Group, is_list: list[bool]) -> pl.Expr:
     """Return where some period's floor is above its cap, for one policy.
 
-    The floor and the cap are each one value per policy or one per period.
+    The floor and the cap are each one value per policy or one per period;
+    the rest of the group is the recurrence's other step operands. A policy
+    with no periods is never stepped, so it is never the one refused, even
+    where its per-policy bounds disagree.
     """
-    floor, cap = group.members
-    floor_is_list, cap_is_list = is_list
+    floor, cap, *others = group.members
+    floor_is_list, cap_is_list, *others_are_lists = is_list
     if floor_is_list and cap_is_list:
-        return (floor - cap).list.max() > 0
-    if floor_is_list:
-        return floor.list.max() > cap
-    if cap_is_list:
-        return floor > cap.list.min()
-    return floor > cap
+        refused = (floor - cap).list.max() > 0
+    elif floor_is_list:
+        refused = floor.list.max() > cap
+    elif cap_is_list:
+        refused = floor > cap.list.min()
+    else:
+        refused = floor > cap
+    runs = [
+        member.list.len()
+        for member, listed in zip(
+            [floor, cap, *others],
+            [floor_is_list, cap_is_list, *others_are_lists],
+            strict=True,
+        )
+        if listed
+    ]
+    if not runs:
+        return refused
+    return refused & (pl.max_horizontal(runs) > 0)
 
 
 def _refused_rows(frame: pl.DataFrame, masks: list[pl.Expr]) -> list[int]:
