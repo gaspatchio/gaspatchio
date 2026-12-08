@@ -316,6 +316,20 @@
   suite its row through `JAX_ROW`; unset, the suite is exact. No engine
   calculation changes.
 
+**Deprecated**
+
+- A window written through the escape --
+  `af.x.polars_native().list.head(n)`, `.list.tail(n)` or `.list.slice(...)`
+  -- still runs in 1.1.0, recorded as Polars text as on 1.0.0, and warns at
+  the line with a `FutureWarning` that it is refused from the next release.
+  1.0.0's own refusal advised writing `.polars_native().list.head(n)`, and its
+  curves page taught `polars_native().list.tail`, so a model written to that
+  advice keeps running for one release. `list.slice` is declared now, with
+  `head` and `tail` as its spellings: write `af.x.list.head(n)`,
+  `af.x.list.tail(n)` or `af.x.list.slice(...)` directly, which records the
+  operation any engine can run. Every other method the vocabulary names is
+  still refused through the escape, as before.
+
 ## [1.0.0] — 2026-12-04 — A model shows its work
 
 The first stable release of 1.0. It is 1.0.0rc4 with nothing changed in what

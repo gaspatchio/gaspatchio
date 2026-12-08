@@ -43,6 +43,16 @@ class GaspatchioWarning(UserWarning):
     """
 
 
+class SpellingRemovedNextReleaseWarning(GaspatchioWarning, FutureWarning):
+    """A spelling that still runs in this release and is refused from the next.
+
+    A ``FutureWarning`` as well as a ``GaspatchioWarning``, so Python shows it
+    by default wherever the model runs -- a ``DeprecationWarning`` is hidden
+    unless it is raised in ``__main__``, and a model run by ``gspio`` is not
+    -- and a filter on either class reaches it.
+    """
+
+
 # Defined here, beside the channel that raises it, so that the lowering -- which
 # may import nothing that reaches the frame -- can raise it too.
 class PerformanceWarning(GaspatchioWarning):
