@@ -3110,7 +3110,11 @@ policy is `"raise"`** — the default an assumption base takes where a model has
 so a key the base does not carry refuses the invocation and names the key, rather than being
 answered by a consumer's own choice between a zero, a null and a NaN; where the node does
 carry one, it is read as 11.1.24 states it, in that clause's three values and under the same
-`fill_value` pairing.
+`fill_value` pairing. **A producer writes the base's policy exactly where it is not
+`"raise"`**: `on_missing: "nan"` alone, or `on_missing: "fill"` with the `fill_value` it
+answers. A read over a base that refuses a miss carries neither key, so its record is the one
+written before the policy travelled, and a consumer reading a record that states nothing
+applies `"raise"` whatever the base registered under the name answers today.
 
 **`age_basis` is recorded and never converted.** `age_last_birthday` and
 `age_nearest_birthday` are different definitions of the same integer, and a rate table built
@@ -3127,21 +3131,14 @@ each period's own keys are read, and the clamp holds each period's own duration;
 operation has no view across periods and never compares one period with another. A
 per-period duration with a per-policy age reads that policy's age in every period.
 
-**What a conforming producer will add.** Three things, all stated here rather than made
+**What a conforming producer will add.** Two things, both stated here rather than made
 silently.
 
 1. **The dimension names are one flat string.** A call's attribute is a flat typed value
    (section 12.1), so several names are comma-separated — which makes a dimension whose name
    contains a comma ambiguous on the wire, exactly as 11.1.2 says of a join's keys. A
    conforming producer will carry the name list structurally.
-2. **A base whose miss policy is not the default will travel with it.** The paragraph above
-   says what a consumer applies where the node states nothing, and that is a default rather
-   than a reading of the base: a base registered to answer a miss with a NaN or with a fill
-   is, on today's record, indistinguishable from one that refuses — and the two differ at
-   exactly the keys a model with a guarded read was written around. A conforming producer
-   will carry the base's own policy on the node, under `on_missing`, with the `fill_value`
-   pairing 11.1.24 states.
-3. **The wrapper has no assumptions entry of its own.** The base appears in the artifact's
+2. **The wrapper has no assumptions entry of its own.** The base appears in the artifact's
    assumptions section under the *assumption table's* identity, which is what `table` and
    `table_fingerprint` name; the wrapper's identity travels as the `mortality` attribute and
    nothing else. A reader can therefore say which grid was read and under which convention,
@@ -3247,7 +3244,7 @@ from the columns the call names.
 | `max` | 1 — the per-period value | none |
 | `mean` | 1 — the per-period value | none |
 | `min` | 1 — the per-period value | none |
-| `mortality.at` | **one per dimension read, in the order the structure takes them**: `aggregate` → age then any further keys; `select_ultimate` → age, duration, then any further keys; `joint` → age_1, age_2, then any further keys | `mortality` (text) always: the wrapper's `source_sha`, over a recipe that carries the base's content hash beside the convention, so it moves when a rate does; `structure` (text) always; `age_basis` (text) always; `dimensions` (text) always, comma-joined **in operand order**, which is what lets this read bind by name where `lookup` above binds only by position; `table` (text) always; `table_fingerprint` (text) always; `select_period` (whole number) **conditional** — present only where the basis has one, absent otherwise (11.1.10); `on_missing` (text) **conditional** — the base's miss policy, in 11.1.24's three values, and **where it is absent a consumer applies `raise`** (11.1.10, which also says a producer carrying a base's non-default policy is what closes the gap); `fill_value` (decimal, nullable) **conditional** — present exactly where `on_missing` is, under 11.1.24's pairing |
+| `mortality.at` | **one per dimension read, in the order the structure takes them**: `aggregate` → age then any further keys; `select_ultimate` → age, duration, then any further keys; `joint` → age_1, age_2, then any further keys | `mortality` (text) always: the wrapper's `source_sha`, over a recipe that carries the base's content hash beside the convention, so it moves when a rate does; `structure` (text) always; `age_basis` (text) always; `dimensions` (text) always, comma-joined **in operand order**, which is what lets this read bind by name where `lookup` above binds only by position; `table` (text) always; `table_fingerprint` (text) always; `select_period` (whole number) **conditional** — present only where the basis has one, absent otherwise (11.1.10); `on_missing` (text) **conditional** — the base's miss policy, in 11.1.24's three values, and written exactly where the base's policy is not `raise` — `nan`, or `fill` — and **where it is absent a consumer applies `raise`** (11.1.10); `fill_value` (decimal) **conditional** — present only with `on_missing: "fill"`, the number a miss answers, under 11.1.24's pairing |
 | `norm_cdf` | 1 — the value. Excel's `NORM.S.DIST(z, TRUE)` is the same call, never a second identifier (11.1.12) | none |
 | `not_` | 1 — the predicate | none |
 | `projection.accumulate_steps` | **one more than its steps — the initial value, then one operand per step in the order `steps` names them**. As for `projection.accumulate`, the receiver is not an operand | `steps` (text) always: the steps each period applies, space-separated, in order (11.1.43); `reverse` (flag) always: whether the recurrence runs back from each policy's own last period |
@@ -10168,6 +10165,17 @@ across a change by a shim that was never written.
   `projection.accumulate` as before, so no existing document, digest or fingerprint moves. A
   reader that predates the identifier meets one it does not know and refuses it by name
   (section 11). The token and the corpus of section 12.5 are unchanged. GitHub #236.
+
+- `v0-preview.3` — **A mortality read states its base's miss policy** (11.1.10). A producer
+  wrote no policy on a `mortality.at` read, and a consumer reading one that states none applies
+  `"raise"`, so a read over a base that answers a miss with a NaN or a fill refused on one
+  engine and answered on another, and a file could not say which it meant. A read now carries
+  `on_missing` where its base's policy is not `"raise"` — `"nan"`, or `"fill"` with its
+  `fill_value` — and one over a base that raises carries neither, so its bytes are unchanged.
+  A consumer applies `"raise"` to a record that states nothing, whatever table is registered
+  under the name. A record written earlier from a NaN or fill base therefore refuses a miss
+  where it answered before; exporting it again writes the policy. No member or encoding moved,
+  and the token and the corpus of section 12.5 are unchanged. GitHub #228.
 
 ### 14.2 The change report
 

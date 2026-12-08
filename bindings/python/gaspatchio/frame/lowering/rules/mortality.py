@@ -158,13 +158,15 @@ def _lower_mortality_at(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     return lower_polars(lookup_node(basis, keys, _stated_miss_policy(attrs)))
 
 
-def _stated_miss_policy(attrs: Mapping[str, object]) -> str | float | None:
+def _stated_miss_policy(attrs: Mapping[str, object]) -> str | float:
     """Return the miss policy the node states, in the form a lookup override takes.
 
-    11.1.10: a node may carry its base's policy under ``on_missing``, read as
-    11.1.24 states it -- ``raise``, ``nan``, or ``fill`` with ``fill_value``
-    -- and a stated policy is the one this read runs under. Where the node
-    states none the registered table's own policy stands, as it always has.
+    11.1.10: a node carries its base's policy under ``on_missing`` where it
+    is not ``raise``, read as 11.1.24 states it -- ``nan``, or ``fill`` with
+    ``fill_value`` -- and a node that states none runs under ``raise``, as
+    every consumer of the record reads it. The registered table's own policy
+    is never consulted: a file that says nothing means the default, on every
+    engine, whatever table happens to be registered under the name.
 
     Raises:
         TypeError: ``fill`` is stated without a numeric ``fill_value``.
@@ -172,7 +174,7 @@ def _stated_miss_policy(attrs: Mapping[str, object]) -> str | float | None:
     """
     stated = attrs.get("on_missing")
     if stated is None:
-        return None
+        return "raise"
     if stated != "fill":
         return str(stated)
     fill = attrs.get("fill_value")

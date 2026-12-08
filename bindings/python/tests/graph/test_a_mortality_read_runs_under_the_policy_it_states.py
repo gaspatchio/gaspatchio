@@ -8,8 +8,8 @@ A ``mortality.at`` node may carry its base's miss policy under ``on_missing``,
 read as 11.1.24 states it: ``raise``, ``nan``, or ``fill`` with
 ``fill_value``. The Polars lowering read the registered table's policy and
 ignored the node's, so a file stating ``fill`` raised on a missing key where
-it asked for the fill. Where the node states none, the table's own policy
-stands, as it did.
+it asked for the fill. Where the node states none it runs under ``raise``,
+as every consumer of the record reads it.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def test_a_stated_nan_answers_the_missing_key_with_nan() -> None:
     assert missing != missing  # noqa: PLR0124 -- NaN is the answer asked for
 
 
-def test_with_no_stated_policy_the_table_s_own_stands() -> None:
+def test_with_no_stated_policy_a_missing_key_refuses() -> None:
     with pytest.raises(Exception, match="99"):
         _answers(_read())
 

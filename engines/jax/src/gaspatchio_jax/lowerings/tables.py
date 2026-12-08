@@ -215,8 +215,8 @@ def _mortality_at(call: Call, ctx: LoweringContext) -> Value:
         ctx,
         storage,
         keys,
-        # The base's miss policy is not on the record, and 11.1.10 states the
-        # default a consumer applies where the node says nothing.
+        # The read states its base's miss policy where it is not raise, and
+        # 11.1.10 states raise as what a consumer applies where it says nothing.
         Miss(
             str(attrs.get("on_missing") or _RAISE),
             attrs.get("fill_value"),
