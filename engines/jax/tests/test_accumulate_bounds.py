@@ -217,6 +217,78 @@ def test_a_sheet_row_in_its_own_order_is_polars_own_answer_to_the_bit(
     assert _bits(on_jax) == _bits(on_polars)
 
 
+@pytest.mark.parametrize("reverse", [False, True], ids=["forward", "backward"])
+@pytest.mark.parametrize("row", list(_SHEET_ROWS))
+def test_a_floor_that_binds_off_zero_is_polars_own_answer_to_the_bit(
+    row: str, *, reverse: bool
+) -> None:
+    """A floor of 0 cannot show where it is held after a positive scaling.
+
+    max(0, y) / d is max(0, y / d), so these floors sit between 40 and 120,
+    where most periods meet them and the two placements disagree.
+    """
+    order = _SHEET_ROWS[row]
+    rng = random.Random(20261209)  # noqa: S311 -- a reproducible book, not a secret
+    lengths = [rng.randint(1, 60) for _ in range(120)]
+    book = pl.DataFrame(
+        {
+            "m": [[rng.uniform(0.9, 1.1) for _ in range(n)] for n in lengths],
+            "a": [[rng.uniform(-50.0, 50.0) for _ in range(n)] for n in lengths],
+            "d": [[1.0 + rng.uniform(0.01, 0.08) for _ in range(n)] for n in lengths],
+            "f": [[rng.uniform(40.0, 120.0) for _ in range(n)] for n in lengths],
+            "i": [100.0] * len(lengths),
+        }
+    )
+    operands = {"multiply": "multiplier", "add": "addend", "divide": "divisor"}
+    columns = {"multiply": "m", "add": "a", "divide": "d"}
+
+    def build() -> ActuarialFrame:
+        af = ActuarialFrame(book)
+        written = {operands[step]: af[columns[step]] for step in order}
+        af.s = af.a.projection.accumulate(
+            initial=af.i, order=order, reverse=reverse, floor=af.f, **written
+        )
+        return af
+
+    on_polars = build().collect()["s"].to_list()
+    on_jax = build().collect(engine="jax")["s"].to_list()
+    assert _bits(on_jax) == _bits(on_polars)
+
+
+# Held at 1 after the last step; held there before it, the row would read
+# [0.5, 0.75] and [0.5, 1.75] instead.
+_FLOOR_AFTER_THE_SCALING = {
+    "multiply-add-divide": (
+        ("multiply", "add", "divide"),
+        3.0,
+        {"m": [1.0, 1.0], "a": [-9.0, 1.0], "d": [2.0, 2.0]},
+        [1.0, 1.0],
+        [0.5, 0.75],
+    ),
+    "add-divide-multiply": (
+        ("add", "divide", "multiply"),
+        1.0,
+        {"a": [-3.0, 3.0], "d": [1.0, 1.0], "m": [0.5, 0.5]},
+        [1.0, 2.0],
+        [0.5, 1.75],
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(_FLOOR_AFTER_THE_SCALING))
+def test_a_floor_is_held_after_the_last_step_on_this_engine_too(case: str) -> None:
+    order, initial, columns, after, before = _FLOOR_AFTER_THE_SCALING[case]
+    assert after != before
+    operands = {"multiply": "multiplier", "add": "addend", "divide": "divisor"}
+    names = {"multiply": "m", "add": "a", "divide": "d"}
+    af = ActuarialFrame(pl.DataFrame({k: [v] for k, v in columns.items()}))
+    written = {operands[step]: af[names[step]] for step in order}
+    af.s = af.a.projection.accumulate(
+        initial=initial, order=order, floor=1.0, **written
+    )
+    assert af.collect(engine="jax")["s"].to_list() == [after]
+
+
 @pytest.mark.parametrize("edge", [2**63 - 1, -(2**63)], ids=["i64-max", "i64-min"])
 @pytest.mark.parametrize("bound", ["floor", "cap"])
 def test_a_whole_number_column_bound_at_a_64_bit_edge_is_refused_as_polars_refuses(
