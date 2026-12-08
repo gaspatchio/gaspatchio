@@ -4,6 +4,16 @@
 
 **Added**
 
+- A frame that holds 10 earlier versions of per-period columns says so, once.
+  A model that writes one per-period column over and over keeps each earlier
+  version whole for as long as the frame is in use (`collect()` keeps them
+  for the audit export; `af.materialize()` releases them), so an audit
+  export can show what it held -- about one full column of memory a pass, or some 37 MB at
+  20,000 policies by 240 periods. That stays the default and no audit file
+  changes; the warning names the three ways to hold less: `af.materialize()`
+  between passes, `ActuarialFrame(..., retain_superseded=False)`, and
+  `gspio audit export --no-retain-superseded`. A frame derived from one that
+  said it does not say it again. (#240)
 - `col.list.slice(offset, length=None)`, with `col.list.head(n)` and
   `col.list.tail(n)`, keeps a window of each policy's own periods: the first
   n, a range, or the run-off after a boundary that differs by policy
