@@ -525,7 +525,9 @@ class FriendlyErrorFormatter:
         ellipsis_df = pl.DataFrame({"...": ["..."] * len(df)})
 
         # Combine parts
-        return pl.concat([first_part, ellipsis_df, last_part], how="horizontal")
+        return pl.concat(
+            [first_part, ellipsis_df, last_part], how="horizontal_extend"
+        )
 
     def _clean_error_message(self, message: str) -> str:
         """Render polars' text as the panel's one-line ``Message:`` field.

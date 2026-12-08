@@ -2241,7 +2241,7 @@ def _nested_read_back_example(file_path: Path, nested: list[str]) -> str:
             f"df.select(\n    {lengths}\n).head()",
             "",
             "# Explode one to inspect it period by period",
-            f"df.select({first}).explode({first}).head(12)",
+            f"df.select({first}).explode({first}, empty_as_null=True).head(12)",
         ]
     return "\n".join(lines)
 
