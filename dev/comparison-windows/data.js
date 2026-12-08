@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796695602700,
+  "lastUpdate": 1796698257388,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -16097,6 +16097,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.16,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b8635647f5da270ac11dccc9fdc44ce4f2fb485c",
+          "message": "feat(frame): a frame says once when it holds ten earlier versions of per-period columns (#242)\n\n* feat(frame): a frame says once when it holds ten earlier versions of per-period columns\n\nA model that writes one per-period column over and over keeps each earlier\nversion whole until the frame is collected, so an audit export can show\nwhat it held. That is the default and stays so, but it costs one full\ncolumn of memory a pass -- about 37 MB at 20,000 policies by 240 periods,\n1.6 GB after 40 rewrites against 244 MB with retention off -- and nothing\nsaid so.\n\nAt ten retained per-period versions the frame now warns once, naming what\nit holds and the three ways to hold less: af.materialize() between passes,\nActuarialFrame(..., retain_superseded=False), and gspio audit export\n--no-retain-superseded. Only per-period columns count. The check runs only\nwhere a definition was just retained, reads the predecessor's type off the\nschema as last cached without resolving it, so the schema cache is left as\nit was, and a frame derived from one that said it does not say it again.\nNo audit file and no default changes.\n\nServes Optimize for the laptop; Audit by default is unchanged.\n\nRefs #240\n\n* fix(frame): a freeze releases the earlier versions it settled, so they stop counting\n\naf.materialize() collects, and the collect takes every retained earlier version off the frame it hands back, so after a freeze none is held. The count kept them, so a model that already froze between passes was told it held versions it had released: 8 versions, a freeze, then 3 more read as ten. The freeze now clears the count. Tests: a freeze between 8 and 3 says nothing, ten more after a freeze say it once, and a freeze after every pass for 40 passes never says it.\n\nRefs #240\n\n* fix(frame): the retained-versions warning comes after the write, and says what collect keeps\n\nA caller that turns GaspatchioWarning into an error got it in the middle of the tenth write: the plan had changed and the write was not yet recorded, so the frame and its history disagreed. The warning is now raised after the write is applied and recorded, outside the write itself. Its text said the memory was held until the frame is collected, but collect() keeps the earlier versions for the audit export; it now says so, and that only materialize() releases them. The method's docstring and the changelog entry say the same.\n\nRefs #240",
+          "timestamp": "2026-12-08T15:38:42+13:00",
+          "tree_id": "8ec55e43043dbcd45a8342e6d9bb32a4d063c4e6",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/b8635647f5da270ac11dccc9fdc44ce4f2fb485c"
+        },
+        "date": 1796698252432,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.579,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.529,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.265,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 30.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 146.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.454,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.49,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.513,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1949.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 190,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.31,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 432.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.5,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.115,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3210.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 568.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.33,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2309.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.39,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.44,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3516.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4095.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 28.348,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3527.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1,
             "unit": "x"
           }
         ]
