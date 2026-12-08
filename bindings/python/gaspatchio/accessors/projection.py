@@ -1896,6 +1896,7 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
             ("cap", cap),
         ):
             _refuse_a_flag_as_an_amount(name, operand)
+            _refuse_a_whole_number_no_double_names(name, operand)
         steps = _ordered_steps(order, multiplier, addend, divisor)
         # The direction is the calculation, so it is never inferred: a 1, a
         # "yes" or a NumPy flag is refused rather than read as one.
@@ -1926,8 +1927,6 @@ class ProjectionColumnAccessor(BaseColumnAccessor):
                 (("reverse", reverse),),
             )
         _refuse_a_written_floor_above_its_cap(floor, cap)
-        for name, bound in (("floor", floor), ("cap", cap), ("divisor", divisor)):
-            _refuse_a_whole_number_no_double_names(name, bound)
         named = list(steps)
         operands = [
             _read_as_a_double(written[step], parent_af, opening=False) for step in steps
@@ -2023,13 +2022,14 @@ _DOUBLE_EXACT_LIMIT = 2**53
 
 
 def _refuse_a_whole_number_no_double_names(name: str, value: object) -> None:
-    """Refuse a whole-number literal bound that no double holds exactly.
+    """Refuse a whole-number literal operand that no double holds exactly.
 
-    The recurrence runs in doubles. A whole number past 2**53 written as a
-    bound would be read as its nearest double -- 2**63 - 1 as 2**63 -- so the
-    line is refused where it is written, as a whole-number column past that
-    range is refused when the plan runs, and as the JAX engine refuses a
-    whole number past 2**53 meeting a double.
+    The recurrence runs in doubles. A whole number past 2**53 written as an
+    opening, multiplier, addend, divisor, floor or cap would be read as its
+    nearest double -- 2**53 + 1 as 2**53 -- so the line is refused where it
+    is written, as a whole-number column past that range is refused when the
+    plan runs, and as the JAX engine refuses a whole number past 2**53
+    meeting a double.
     """
     # A whole number by its value, not by Python's type: a NumPy integer --
     # np.int64, np.uint64 -- is one too, and is read as a double the same way.
@@ -2040,8 +2040,8 @@ def _refuse_a_whole_number_no_double_names(name: str, value: object) -> None:
             f"accumulate({name}={value}): the recurrence runs in doubles, and "
             f"{value} is a whole number outside [-2**53, 2**53], where no "
             "double names every whole number exactly -- it would be read as "
-            f"{float(value)!r}. Write the bound as the decimal you mean, or "
-            "rescale the amounts so it lies inside that range."
+            f"{float(value)!r}. Write it as the float you mean, or bring it in "
+            "as a float column."
         )
         raise ValueError(msg)
 
