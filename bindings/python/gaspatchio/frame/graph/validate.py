@@ -5819,7 +5819,7 @@ def _iso_text_read(frame: pl.DataFrame, columns: Any) -> pl.DataFrame:  # noqa: 
             continue
         texts = frame[name]
         for _ in range(depth):
-            texts = texts.explode()
+            texts = texts.explode(empty_as_null=True)
         unit: Literal["ns", "us"] = "us"
         if leaf == "datetime":
             fractions = texts.str.extract(r"\.(\d+)$").str.len_chars().max()
