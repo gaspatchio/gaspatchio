@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796697786217,
+  "lastUpdate": 1796704883555,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Aggregation Surface Benchmarks": [
@@ -28731,6 +28731,240 @@ window.BENCHMARK_DATA = {
           {
             "name": "L4 Aggregation/100K-spill-peak",
             "value": 637.6,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bbbc39ca566dc66aaeed216990caa547c8679531",
+          "message": "feat(projection): accumulate applies a sheet row's steps in the sheet's own order, with a divide (#239)\n\n* feat(projection): a floor and a cap on accumulate, recorded as projection.accumulate_steps\n\nA reserve zeroized when it turns negative -- a sheet's MAX(0, ...) on every\nrow of a rollback -- and an account value held below a ceiling had no core\nspelling. accumulate's docstring sent a floored rollback to the rollforward\nbuilder run over reversed lists, which takes several lines, holds one floor\nfor every policy, and agrees with the sheet to about 1e-15 rather than bit\nfor bit.\n\naccumulate gains floor= and cap=, each a number, a scalar column or a list\ncolumn. After a period's multiply and add, a state below the floor becomes\nthe floor and one above the cap becomes the cap; the bounded value is what\nthe next period opens with. Both are comparisons, so a NaN step stays NaN, a\nNaN bound leaves the value alone and -0.0 against a floor of 0.0 keeps its\nsign. A null bound loses that period and every later one. A floor above its\ncap is refused at the call for two numbers and when the plan runs for data,\nnaming the columns, the policy and the period.\n\nA call that sets a bound records the new identifier\nprojection.accumulate_steps, with its period as named steps in a `steps`\nattribute (\"multiply add floor\", \"multiply add cap\", \"multiply add floor\ncap\"); one that sets none records projection.accumulate exactly as before,\nso no 1.0.0 record, digest or fingerprint moves. A reader that predates the\nidentifier refuses it by name.\n\nPolars runs a new Rust kernel, accumulate_steps, that applies the named\nsteps in order, each arithmetic step one IEEE operation and each bound a\ncomparison, stepped and never through a closed form. JAX runs the same steps\nin the existing scan, the product held apart before the add reads it and\neach bound a compare and a select, inside the padded-cell guard. Both agree\nto the bit on random jagged books in both directions.\n\nSpec: 11.1.43, the 11.1.11 signature row, the 11.2 tier row, section 9's\nwindow row and a 14.1 entry. Kit: vectors/stepped.json, twelve hand-derived\ncases the reference reader passes, contracts, the rebuilt reader.pyz, index\nand boundary review. JAX: coverage (102 lowered), expectations, the\nagreement ratchet, a padding witness and the accumulate_steps.bounds check.\n\nServes Meet you where you are and Closed-form by default, escalation when\nstate demands it.\n\nRefs #236\n\n* fix(projection): a floor or cap that is not a number gets the recurrence's own refusal\n\nA floor or cap read from a Boolean or text column failed at assignment\nwith KeyError 'floor' (or 'cap'): the table of what each operand holds,\nwhich the type refusal names, had no entry for the two bounds. They now\nhave one, so a Boolean or text bound is refused as a multiplier or addend\nof that type is, naming the bound and the move that makes it a number.\n\nRefs #236\n\n* feat(projection): accumulate applies a sheet row's steps in the sheet's own order, with a divide\n\naccumulate computed one form, state * multiplier + addend. A workbook row in\nanother order -- (V + CF) / (1 + i) * p, or (V * m + a) / d -- had to be\nrefactored into one multiplier and one addend, which rounds differently:\nabout a dozen ulp after 60 steps, and without bound where a multiplier\nexceeds 1 in size. The only bit-for-bit route was to unroll the recursion,\none column per period, at memory that grows with the square of the period\ncount.\n\naccumulate gains divisor= and order=. order names the operations applied to\nthe running value each period, in sequence, each of multiply, add and divide\nat most once; each is one IEEE operation, no fused multiply-add and no\nreciprocal, so the row matches the sheet bit for bit. An operation named\nneeds its operand and an operand given needs its operation, or the call is\nrefused by name; multiplier and addend are optional when order leaves them\nout. Any floor or cap applies after the last operation of the period.\n\nThe record is the stepped identifier this builds on: its `steps` grammar\nwidens to one or more of multiply, add and divide in any order, then the\nbounds. A call in the default order with no divisor and no bound records\nprojection.accumulate exactly as before. The kernel already ran a divide;\nJAX takes it as the guarded division the engine uses elsewhere, padded with\n1 beyond each policy's horizon.\n\nThe docstring's \"Matching a workbook\" paragraph is rewritten: a sheet row in\nanother order is now written with order and matches bit for bit, and the\nunrolled-sweep recipe it described is no longer needed. Spec 11.1.43 states\nthe widened grammar and the order as the sheet's row; the kit gains four\nsheet-order cases and a refusal of a step named twice.\n\nServes Meet you where you are and Sharp knives, no magic.\n\nRefs #238\n\n* test(projection): a divisor that is not a number is refused by name; docstring tests follow the new order\n\nThe divisor joins the recurrence's table of what each operand holds, so a\nBoolean or text divisor is refused as a multiplier of that type is.\n\nThe tests that held the old \"Matching a workbook\" paragraph now hold the\nrewritten one: a row in its own order matches bit for bit, written with\norder= and divisor=, and the warning for a multiplier above 1 in size stays.\nThe two that held the unrolled-sweep recipe go with the recipe, and a test\nruns the divide-first row in its own order against a hand loop to the bit.\n\nRefs #238\n\n* fix(projection): order takes a tuple or list of names, and a type refusal states the order given\n\nTwo review notes on the step order.\n\norder= already accepted a list as well as a tuple, while the docstring and\nthe refusal said tuple. A list of the same names is the same order, so it is\naccepted and now said to be: the annotation is a sequence of names, the\ndocstring reads \"a tuple or a list of names, read the same way\", and the\nrefusal of a bare string or anything else asks for a tuple or list. A test\nholds that a list and a tuple record the same node.\n\nThe refusal for an operand that is not a number opened with the plain\nrecurrence, state[t] = state[t-1] * multiplier[t] + addend[t], whatever order\nthe call gave. It now states the recurrence the call runs, built from its\nsteps: \"(state[t-1] + addend[t]) / divisor[t] * multiplier[t]\", with a sum\nbracketed where a product or quotient reads it and any floor or cap named\nafter the arithmetic. The plain recurrence's refusal keeps its formula.\n\nRefs #238\n\n* fix(projection): accumulate_steps claims on JAX exactly what it runs; comments state the rule, not its number\n\nCI found two faults the local subsets skipped.\n\nThe JAX registration declared operand counts of four or five whatever the\nnode's steps named, so a node whose steps named three operands after the\nopening value read as lowered at five operands and was refused when run.\nA registration can now tie its operand count to an attribute,\narity_from_words: the count admitted is one more than the words of that\nattribute, and accumulate_steps ties it to steps. The stepped recurrence's\nshape domain is the plain recurrence's disjunction -- at least one step or\nbound per period -- which one shape set per position cannot state, so it\njoins that exemption in the preflight sweep and its all-per-policy refusal\nis pinned by its own test.\n\nThree comments and a test docstring cited a decision number. They now state\nthe rule itself: a call that sets no bound records the plain recurrence byte\nfor byte as 1.0.0 wrote it.\n\nRefs #236\n\n* fix(projection): a whole-number floor or cap no double names is refused where it is written\n\nfloor and cap take whole numbers as well as decimals, and the recurrence\nruns in doubles. A whole-number column past 2**53 was already refused by\nboth engines when the plan ran. A literal past it -- 2**63 - 1, say -- was\nnot: Polars read it as its nearest double, 2**63, and answered, while the\nJAX engine refused a whole number past 2**53 meeting a double. Both engines\nnow give one answer: the producer refuses such a literal where it is\nwritten, naming the double it would have become.\n\nTests hold the 64-bit edges, 2**63 - 1 and -2**63, for floor and cap, as a\nliteral and as a column, on both engines, and a bound of exactly 2**53 read\nthe same on both. No integer arithmetic is done on a bound in either engine:\neach is read as a double before any step uses it.\n\nRefs #236\n\n* fix(projection): four review findings on the accumulate bounds\n\nA floor above its cap under reverse=True was reported at the reversed index\nand at the kernel's batch row: period 2 of the policy at book row 1 read as\n\"period 0 of the policy at row 1\" from Polars where the JAX engine said\npolicy 1, period 2. The kernel is now told the direction and names the\nperiod in the policy's own order, and names no row, since the row it could\ncount is its batch's; the error report's policy locator gains the bounds\nrefusal and names the policy by its id and book row. A test holds it on a\nbook split into batches of 1,000 rows, under both collect engines.\n\nA NumPy whole number -- np.int64(2**53 + 1), np.uint64(2**63) -- passed the\nrefusal of a bound no double names, which checked Python's int alone, and\nPolars answered its rounding where the JAX engine refused. The check now\nreads any integral value by its value. Tests cover NumPy floors and caps.\n\nThe accumulate docstring's zeroized-reserve note showed\nMAX(0, (V[t+1] + cf) * v), a different timing from what floor=0.0 with\nmultiplier=v, addend=cf computes. It now states MAX(0, v * V[t+1] + cf).\n\nThe reference reader answered a null opening with nulls before reading the\nbounds, while the kernel refused a floor above its cap. Section 11.1.43\nrefuses that invocation whole, at the first period where both bounds are\npresent and the floor is greater, with no exception for a null opening, so\nthe reader now reads the bounds first; a vector holds it.\n\nRefs #236\n\n* fix(projection): a flag is refused as an operand, and the step grammar's bound is optional\n\ndivisor=False was read as a divisor of nought, since a Python bool is an\nint and the operand checks let a literal number through unexamined;\nfloor=True would have been a floor of one. A Boolean written as any\noperand -- multiplier, addend, divisor, floor or cap -- is now refused\nwhere it is written, as a flag column already is when the formula is\nassigned. Tests cover each operand with True and False.\n\nSection 11.1.43's grammar read as though a bound were mandatory: the\narithmetic \"followed by\" floor, cap or floor cap, every other list outside\nthe entry. That excluded what the producer writes for a reordered call with\nno bound, such as add divide multiply. The bound is now optional in the\ntext, as it already was in the producer, the reader and the JAX engine; a\ntest holds that such a call records its steps alone.\n\nRefs #238\n\n* fix(errors): a policy with no periods is not blamed for another's bounds\n\nThe bounds refusal's policy locator judged per-policy floors and caps on\nevery row, so a policy with no periods -- which the kernel never steps, so\nits bounds are never read -- was named when its own bounds disagreed, ahead\nof the policy the kernel actually refused. The locator now carries the\nrecurrence's step operands beside the bounds and names only a policy with\nperiods. A test holds it with an empty policy ahead of the refused one.\n\nRefs #236\n\n* fix(errors): a refused policy past the report's rows says so, and the plugin wrapper keeps ruff's count\n\nThe error report reads only the first 10,000 rows to find what failed. A\nfloor above its cap at row 271,828 of a 300,000-row book therefore named no\ncalculation and no policy, and did not say the search had stopped short. The\nstepped kernel's refusal is now named past the replay's head by the\noperation that raised it, as a strict read by position already is, and the\nPolicy line says the policy lies past the first rows the report looked at,\nwith the count. A test holds it with the cap lowered so the book stays small.\n\nThe accumulate_steps plugin wrapper took the ruff count over its ceiling, at\n81 against 80: six arguments, and one docstring line past the width. The\nline is rewrapped and the signature carries its reason; the count is 79,\nwith no ceiling raised.\n\nRefs #238\n\n* fix(projection): a Boolean written as accumulate's opening value is refused too\n\nA Boolean literal was already refused as the multiplier, addend, divisor,\nfloor or cap. initial=True was still read as an opening balance of one. It\nis now refused where it is written, in the same words, on every call: the\nplain recurrence's included, which 1.0.0 read multiplier=True or\ninitial=False as 1.0 or 0.0. The JAX engine never meets such a literal,\nsince the producer refuses it before any record is written.\n\nTests cover True and False in each of the six operands, the plain\nrecurrence's three, and that writing 1.0 or 0.0 runs, equal to the bit on\nboth engines. The change log records it under Changed.\n\nRefs #238\n\n* fix(errors): say a refused policy lies past the report's head only on a book longer than it\n\nThe error report took a named calculation with no replay frame beside it as\nproof that the refused policy lay past the first 10,000 rows. That frame is\nmissing whenever the replay reproduces nothing, and on a small book it can\nreproduce nothing for another reason: a filter written after the stepped\nrecurrence leaves the replay a plan in which the failure never runs, and\nthe calculation is then named from the plan alone. On a three-row book the\nreport said the policy lay past row 10,000.\n\nThe hint is now printed only where the book holds more rows than the\nreplay's head, read off each window's baseline and counted no further than\none row past it; otherwise the Policy line is left out and no row is\nclaimed. Tests hold the reproduction on a three-row book under both collect\nengines, the line's gate, and the long book that still gets the hint.\n\nRefs #238",
+          "timestamp": "2026-12-08T17:35:59+13:00",
+          "tree_id": "0f08d4d28462a4c09945ab17ac927e11b8632160",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/bbbc39ca566dc66aaeed216990caa547c8679531"
+        },
+        "date": 1796704881799,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "L4 Aggregation/1K-baseline-wall",
+            "value": 0.377,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-agg-wall",
+            "value": 0.385,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-wall",
+            "value": 0.457,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-throughput",
+            "value": 2652.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-throughput",
+            "value": 2188.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-peak",
+            "value": 82.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-data-mb",
+            "value": 28.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-peak",
+            "value": 44.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-memory-ratio",
+            "value": 1.86,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-speedup",
+            "value": 0.84,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-wall",
+            "value": 0.458,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-throughput",
+            "value": 2183.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-peak",
+            "value": 25.9,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-wall",
+            "value": 2.099,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-agg-wall",
+            "value": 2.136,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-wall",
+            "value": 2.395,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-throughput",
+            "value": 4764.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-throughput",
+            "value": 4175.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-peak",
+            "value": 314.9,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-data-mb",
+            "value": 295,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-peak",
+            "value": 401.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-memory-ratio",
+            "value": 0.78,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-speedup",
+            "value": 0.89,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-wall",
+            "value": 3.483,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-throughput",
+            "value": 2871.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-peak",
+            "value": 110.1,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-wall",
+            "value": 20.46,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-agg-wall",
+            "value": 20.685,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-wall",
+            "value": 22.321,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-throughput",
+            "value": 4887.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-throughput",
+            "value": 4480.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-peak",
+            "value": 3234.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-data-mb",
+            "value": 2916.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-peak",
+            "value": 3691.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-memory-ratio",
+            "value": 0.88,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-speedup",
+            "value": 0.93,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-wall",
+            "value": 33.369,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-throughput",
+            "value": 2996.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-peak",
+            "value": 559.8,
             "unit": "MB"
           }
         ]
