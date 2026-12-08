@@ -23,6 +23,7 @@ import pytest
 
 from gaspatchio import ActuarialFrame
 from gaspatchio._semantic.ir import Call, Col, Lit
+from gaspatchio._warning import SpellingRemovedNextReleaseWarning
 from gaspatchio.frame.graph import GraphExporter
 from gaspatchio.frame.graph.edges import Periods, ReadClaim, claim_over, classify_reads
 from gaspatchio.frame.graph.graph_builder import fold
@@ -233,8 +234,12 @@ def test_a_per_policy_value_has_no_periods_to_keep() -> None:
 
 
 def test_the_escape_spelling_is_pointed_at_the_declared_one() -> None:
+    """It still runs in this release, as 1.0.0 advised, and warns that it ends."""
     af = ActuarialFrame({"x": [[1.0, 2.0]]})
-    with pytest.raises(ValueError, match=r"Drop \.polars_native\(\) from this line"):
+    with pytest.warns(
+        SpellingRemovedNextReleaseWarning,
+        match=r"Drop \.polars_native\(\) from this line",
+    ):
         af.x.polars_native().list.slice(0, 1)
 
 

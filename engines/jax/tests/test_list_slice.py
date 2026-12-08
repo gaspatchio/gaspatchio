@@ -149,3 +149,26 @@ def test_a_filter_on_a_window_keeps_the_same_rows_on_both_engines() -> None:
 
     assert build().collect()["policy_id"].to_list() == [1, 3]
     assert build().collect(engine="jax")["policy_id"].to_list() == [1, 3]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        lambda af: af.x.polars_native().list.head(2),
+        lambda af: af.x.polars_native().list.tail(2),
+        lambda af: af.x.polars_native().list.slice(1, 2),
+    ],
+    ids=["head", "tail", "slice"],
+)
+def test_a_window_written_through_the_escape_is_refused_as_on_1_0_0(
+    line: Callable[[ActuarialFrame], object],
+) -> None:
+    """Polars text, which this engine does not read: 1.0.0's refusal, word for word."""
+    af = ActuarialFrame(_BOOK)
+    with pytest.warns(FutureWarning, match="from the next release it is refused"):
+        af.y = line(af)
+    with pytest.raises(
+        Exception, match=r"This tree is engine_native; supply a core calculation\."
+    ) as refused:
+        af.collect(engine="jax")
+    assert "before any book was read" in str(refused.value)
