@@ -2041,7 +2041,7 @@ def _refuse_a_whole_number_no_double_names(name: str, value: object) -> None:
             f"{value} is a whole number outside [-2**53, 2**53], where no "
             "double names every whole number exactly -- it would be read as "
             f"{float(value)!r}. Write it as the float you mean, or bring it in "
-            "as a column."
+            "as a float column."
         )
         raise ValueError(msg)
 

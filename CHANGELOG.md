@@ -233,7 +233,8 @@
   Polars engine rounded it to the nearest double, so `addend=2**53 + 1` added
   2**53, and the JAX engine refused the same line. 2**53 and -2**53
   themselves are still answered, the same on both engines. Write the value as
-  the float you mean, or bring it in as a column. (#244)
+  the float you mean, or bring it in as a float column: a whole-number
+  column past 2**53 is refused when the plan runs. (#244)
 - An audit file's call carrying an attribute key its operation does not
   define is refused by name -- the operation, the key and its value -- by
   `validate_artifact`, by the Polars engine and by the JAX engine. A reader
