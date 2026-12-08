@@ -27,20 +27,29 @@ _OPERAND = {"multiply": "multiplier", "add": "addend", "divide": "divisor"}
 _COLUMN = {"multiply": "m", "add": "a", "divide": "d"}
 
 
-def _loop(
+def _loop(  # noqa: PLR0913 -- the sheet row, its order and where the floor sits
     initial: float,
     columns: dict[str, list[float]],
     order: tuple[str, ...],
     *,
     reverse: bool,
-    floor: float | None = None,
+    floor: float | list[float] | None = None,
+    floor_before_last_step: bool = False,
 ) -> list[float]:
-    """Return the sheet's row, period by period, in the sheet's own order."""
+    """Return the sheet's row, period by period, in the sheet's own order.
+
+    ``floor_before_last_step`` is the wrong kernel: it holds the value at the
+    floor before the last step instead of after it. A case proves it tells
+    the two apart when this loop gives it another answer.
+    """
     count = len(next(iter(columns.values())))
     periods = range(count - 1, -1, -1) if reverse else range(count)
     state, out = initial, [0.0] * count
     for t in periods:
-        for step in order:
+        bound = floor[t] if isinstance(floor, list) else floor
+        for k, step in enumerate(order):
+            if floor_before_last_step and k == len(order) - 1 and bound is not None:
+                state = max(state, bound)
             value = columns[_COLUMN[step]][t]
             if step == "multiply":
                 state = state * value
@@ -48,8 +57,8 @@ def _loop(
                 state = state + value
             else:
                 state = state / value
-        if floor is not None and state < floor:
-            state = floor
+        if not floor_before_last_step and bound is not None and state < bound:
+            state = bound
         out[t] = state
     return out
 
@@ -100,6 +109,95 @@ def test_the_profit_test_row_is_one_line() -> None:
         floor=0.0,
     )
     assert af.collect()["s"].to_list() == [[0.0, 0.5]]
+
+
+# A floor of 0 cannot tell where the floor sits when the last step scales by a
+# positive number: max(0, y) / d is max(0, y / d). A floor of 1 can.
+_FLOOR_AFTER_THE_SCALING = {
+    # (3 - 9) / 2 = -3, held at 1; (1 + 1) / 2 = 1. Floored before the divide:
+    # max(1, -6) / 2 = 0.5, then max(1, 1.5) / 2 = 0.75.
+    "multiply-add-divide": (
+        ("multiply", "add", "divide"),
+        3.0,
+        {"m": [1.0, 1.0], "a": [-9.0, 1.0], "d": [2.0, 2.0]},
+        [1.0, 1.0],
+        [0.5, 0.75],
+    ),
+    # (1 - 3) / 1 * 0.5 = -1, held at 1; (1 + 3) / 1 * 0.5 = 2. Floored
+    # before the multiply: max(1, -2) * 0.5 = 0.5, then max(1, 3.5) * 0.5 = 1.75.
+    "add-divide-multiply": (
+        ("add", "divide", "multiply"),
+        1.0,
+        {"a": [-3.0, 3.0], "d": [1.0, 1.0], "m": [0.5, 0.5]},
+        [1.0, 2.0],
+        [0.5, 1.75],
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(_FLOOR_AFTER_THE_SCALING))
+def test_a_floor_is_held_after_the_last_step_not_before_it(case: str) -> None:
+    order, initial, columns, after, before = _FLOOR_AFTER_THE_SCALING[case]
+    assert _loop(initial, columns, order, reverse=False, floor=1.0) == after
+    assert (
+        _loop(
+            initial,
+            columns,
+            order,
+            reverse=False,
+            floor=1.0,
+            floor_before_last_step=True,
+        )
+        == before
+    )
+    assert after != before  # the case tells the two kernels apart
+    af = ActuarialFrame({name: [values] for name, values in columns.items()})
+    written = {_OPERAND[step]: af[_COLUMN[step]] for step in order}
+    af.s = af.a.projection.accumulate(
+        initial=initial, order=order, floor=1.0, **written
+    )
+    assert af.collect()["s"].to_list() == [after]
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["forward", "backward"])
+@pytest.mark.parametrize(
+    "order",
+    [("add", "multiply"), ("add", "divide", "multiply"), ("multiply", "add", "divide")],
+    ids="-".join,
+)
+def test_a_floor_that_binds_off_zero_matches_the_sheet_s_loop_to_the_bit(
+    order: tuple[str, ...], *, reverse: bool
+) -> None:
+    rng = random.Random(20261209)  # noqa: S311 -- a reproducible book, not a secret
+    lengths = [rng.randint(1, 60) for _ in range(150)]
+    columns = {
+        "m": [[rng.uniform(0.9, 1.1) for _ in range(n)] for n in lengths],
+        "a": [[rng.uniform(-50.0, 50.0) for _ in range(n)] for n in lengths],
+        "d": [[1.0 + rng.uniform(0.01, 0.08) for _ in range(n)] for n in lengths],
+        "f": [[rng.uniform(40.0, 120.0) for _ in range(n)] for n in lengths],
+    }
+    af = ActuarialFrame({**columns, "i": [100.0] * len(lengths)})
+    written = {_OPERAND[step]: af[_COLUMN[step]] for step in order}
+    af.s = af.a.projection.accumulate(
+        initial=af.i, order=order, reverse=reverse, floor=af.f, **written
+    )
+    got = af.collect()["s"].to_list()
+    told_apart = 0
+    for k, row in enumerate(got):
+        policy = {name: values[k] for name, values in columns.items()}
+        floor = policy.pop("f")
+        want = _loop(100.0, policy, order, reverse=reverse, floor=floor)
+        assert [x.hex() for x in row] == [x.hex() for x in want], k
+        wrong = _loop(
+            100.0,
+            policy,
+            order,
+            reverse=reverse,
+            floor=floor,
+            floor_before_last_step=True,
+        )
+        told_apart += want != wrong
+    assert told_apart > len(got) // 2, told_apart  # the book tells the kernels apart
 
 
 def test_a_divide_is_a_division_and_nought_answers_as_ieee_does() -> None:
