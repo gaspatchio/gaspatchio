@@ -700,8 +700,10 @@ def _running_balance_move(balances: list[str]) -> str:
     machine has run, so the move the other refusals name -- work the
     expression out as a column first -- cannot be made. Arithmetic that
     moves one balance by a share of another is most often probability
-    moving between states, which is a set of per-state accumulations
-    rather than a rollforward, so that is the route named.
+    moving between states, which is a ``StateGraph`` rather than a
+    rollforward, so that is the route named first; one accumulation per
+    state is named after it, only to port a hand-built Kolmogorov sheet cell
+    for cell.
     """
     named = ", ".join(repr(name) for name in balances)
     one = len(balances) == 1
@@ -710,14 +712,17 @@ def _running_balance_move(balances: list[str]) -> str:
         f"the machine itself computes, which {'has' if one else 'have'} no "
         f"column until it has run, so the expression cannot be worked out "
         f"beforehand. If the states hold probabilities moving between them "
-        f"-- multi-state occupancy, such as disability with recovery -- that "
-        f"is not a rollforward: write one projection.accumulate() per state, "
-        f"ordered so each state's inflow reads only states already computed "
-        f"(on a fixed-step axis, af.projection.set(n_periods=..., "
-        f"step_years=...), where the source has no calendar), and with "
-        f"recovery repeat those calls in sweeps until a sweep changes "
-        f"nothing. A balance read on its own -- a ratchet reading the fund "
-        f"-- is a bare pl.col() of it."
+        f"-- multi-state occupancy, such as disability with recovery, or "
+        f"rates keyed on the state or the time spent in it -- that is not a "
+        f"rollforward but a StateGraph (gaspatchio.multistate; gspio tutorial "
+        f"init disability-income works one through). Only to port a "
+        f"hand-built Kolmogorov sheet cell for cell, write one "
+        f"projection.accumulate() per state instead, ordered so each state's "
+        f"inflow reads only states already computed (on a fixed-step axis, "
+        f"af.projection.set(n_periods=..., step_years=...), where the source "
+        f"has no calendar), and with recovery repeat those calls in sweeps "
+        f"until a sweep changes nothing. A balance read on its own -- a "
+        f"ratchet reading the fund -- is a bare pl.col() of it."
     )
 
 

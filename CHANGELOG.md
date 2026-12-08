@@ -56,6 +56,17 @@
 
 **Fixed**
 
+- The refusal for a rollforward op that reads an expression over a running
+  balance, and `gspio grade`'s I2 finding, name `StateGraph`
+  (`gaspatchio.multistate`, worked through by
+  `gspio tutorial init disability-income`) for probability moving between
+  states, with recovery or with rates keyed on the state. They used to
+  route it to one `projection.accumulate()` per state repeated in sweeps,
+  which now stays only for porting a hand-built Kolmogorov sheet cell for
+  cell; a chain of states that never reads back is still one accumulate per
+  state. `StateGraph.probability` now says when a rate moves lives: the rate
+  at period `t` moves the lives in `src` at boundary `t` to `dst` at
+  boundary `t + 1`. No value changes. (#252)
 - `run_aggregated` and `for_each_scenario` with a per-period aggregator
   (`PeriodSum`, `PeriodMean`, `PeriodMedian` and the rest) no longer raise
   Polars' `DeprecationWarning` from inside gaspatchio. Polars 1.42 warns
