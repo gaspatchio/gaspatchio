@@ -56,6 +56,14 @@
 
 **Fixed**
 
+- The JAX engine's refusals name a caught per-period cell by its row: `first
+  at row 2, period 6`, where 1.0.0 said `first at policy 2, period 6`. The
+  number was always the zero-based row of the book the engine ran, not a
+  policy id, so on a book filtered to drop its first policy it named "policy
+  1" for the policy whose id is 3. A per-policy cell was already named as a
+  row; now every check words it the same way, including a state graph's
+  cells and a table read refused on the host. Polars names the book's own
+  policy id beside the row, as before. (#246)
 - A mortality read over a table that answers a missing age with NaN or a
   fill now gives that answer on both engines. The read records the table's
   policy -- `on_missing`, with `fill_value` beside a fill -- where it is not

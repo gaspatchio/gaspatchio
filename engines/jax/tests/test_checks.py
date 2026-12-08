@@ -132,12 +132,12 @@ def test_a_coarse_flag_reads_a_per_policy_operand_where_the_caught_cell_stands()
         (
             [2**62, 1, 1],
             [[1, 4, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]],
-            "policy 0, period 1",
+            "row 0, period 1",
         ),
         (
             [1, 1, 2**62],
             [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 4, 1]],
-            "policy 2, period 2",
+            "row 2, period 2",
         ),
     ],
     ids=["inside the operand's own length", "past it"],
