@@ -208,7 +208,7 @@ see [timing-and-dates.md](timing-and-dates.md).
 ### Off-calendar workbooks: a fixed-step axis
 
 A teaching workbook, a numerical solution of Thiele's or Kolmogorov's equations (multi-state
-occupancy — one `accumulate` per state, [recursive-patterns.md](recursive-patterns.md)
+occupancy — a `StateGraph`, [recursive-patterns.md](recursive-patterns.md)
 Pattern 6), or a continuous-time product discretised for valuation steps *k × h years* and
 has **no dates**: a step column `A` running `0..T` and a time column `B` written `x + A*h`
 or `x + A/12`. Do not fake a calendar for it (2,947 "annual" periods gives `t_years`
