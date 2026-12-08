@@ -189,11 +189,11 @@ Three things about its shape that do bite:
   period), repeat one with
   `.projection.broadcast_to_periods(like=af.projection.year_fractions())`, or derive the
   column from `af.projection.year_fractions()`, which holds one value per period. A column
-  already derived from an axis — a lookup keyed on `af.issue_age + af.month // 12` — has
-  no declared cut: `.polars_native().list.head(n_periods)` drops its final boundary and
-  records the line `engine_native`, so it runs only on Polars, and so does the rollforward
-  that reads it. `n_periods = num_proj_months - 1`; on a **jagged** schedule there is no
-  single count — never cut with a portfolio-wide constant.
+  already derived from an axis — a lookup keyed on `af.issue_age + af.month // 12` — is
+  cut with the declared window: `.list.head(n_periods)` keeps the first `n_periods` values
+  and drops the final boundary. `n_periods = num_proj_months - 1`; on a **jagged** schedule
+  there is no single count — never cut with a portfolio-wide constant; `head` also takes a
+  column of whole numbers, one count per policy (`.list.head(af.n_periods)`).
 - It is **not stamped** at weekly/daily frequency (calendar months cannot honestly
   label those periods) nor on `from_inception` schedules (that axis is policy
   *duration*, not projection time). On those, use `t_years()` as your axis.
@@ -291,9 +291,9 @@ Always look these up with `gspio docs` before using. Here's the landscape:
 | `.projection` | `cumulative_survival()`, `prospective_value()`, `previous_period()`, `next_period()`, `at_period()`, `with_period()`, `accumulate()`, `remaining_sum()` |
 | `.finance` | `to_monthly()`, `compound()`, `discount_factor()`, `present_value()` |
 | `.excel` | `pv()`, `yearfrac()`, `from_excel_serial()` |
-| `.list` | `.sum()`, `.mean()`, `.min()`, `.max()` |
+| `.list` | `.sum()`, `.mean()`, `.min()`, `.max()`, `.head()`, `.tail()`, `.slice()` |
 | (expression) | `.cum_prod()`, `.cum_sum()`, `.round()`, `.clip()` |
-| `.polars_native()` | The escape: Polars methods the vocabulary does not declare, such as `.list.head()`. The line records `engine_native` and runs only on Polars, as does everything reading it — `af.graph.tiers()` names them |
+| `.polars_native()` | The escape: Polars methods the vocabulary does not declare, such as `.dt.year()`. The line records `engine_native` and runs only on Polars, as does everything reading it — `af.graph.tiers()` names them |
 
 **Do not memorize signatures.** Look them up:
 
