@@ -205,17 +205,20 @@ add(
     },
     [[4.0, 2.0]],
 )
-# The profit test's row, MAX(0, (prev * m + a) / d): (3 - 9) / 2 = -3 floored
-# to 0; (0 + 1) / 2 = 0.5.
+# The profit test's row with a floor of 1, MAX(1, (prev * m + a) / d):
+# (3 - 9) / 2 = -3 held at 1; (1 + 1) / 2 = 1. The floor is held after the
+# divide: held before it, the row would read max(1, -6) / 2 = 0.5, then
+# max(1, 0.5 + 1) / 2 = 0.75. A floor of 0 could not tell the two apart,
+# since max(0, y) / d is max(0, y / d) for d > 0.
 add(
     "stepped-order-then-floor",
-    stepped("multiply add divide floor", lit(3.0), col("m"), col("a"), col("d"), lit(0.0)),
+    stepped("multiply add divide floor", lit(3.0), col("m"), col("a"), col("d"), lit(1.0)),
     {
         "m": ("list[f64]", [[1.0, 1.0]]),
         "a": ("list[f64]", [[-9.0, 1.0]]),
         "d": ("list[f64]", [[2.0, 2.0]]),
     },
-    [[0.0, 0.5]],
+    [[1.0, 1.0]],
 )
 add(
     "empty-portfolio-projection.accumulate_steps",
