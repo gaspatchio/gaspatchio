@@ -226,6 +226,14 @@
   it is written. 1.0.0 read `multiplier=True` or `initial=False` as 1.0 or
   0.0, a number nobody wrote; write `1.0` or `0.0` instead, and a flag column
   is still refused when the formula is assigned, as before. (#238)
+- `projection.accumulate` refuses a whole number outside [-2**53, 2**53]
+  written as `initial`, `multiplier` or `addend`, as a Python `int` or a
+  NumPy integer, where it is written, as it already refused one written as
+  `divisor`, `floor` or `cap`. No double holds such a number exactly. 1.0.0's
+  Polars engine rounded it to the nearest double, so `addend=2**53 + 1` added
+  2**53, and the JAX engine refused the same line. 2**53 and -2**53
+  themselves are still answered, the same on both engines. Write the value as
+  the float you mean, or bring it in as a column. (#244)
 - An audit file's call carrying an attribute key its operation does not
   define is refused by name -- the operation, the key and its value -- by
   `validate_artifact`, by the Polars engine and by the JAX engine. A reader
