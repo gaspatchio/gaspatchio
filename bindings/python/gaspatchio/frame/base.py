@@ -4299,6 +4299,10 @@ class ActuarialFrame(_CalculationLogMixin):
         # it.
         frozen = self.collect() if engine is None else self.collect(engine=engine)
         self._set_plan(frozen.lazy())
+        # The freeze released every earlier version the plan was carrying,
+        # so none of them is held any more and none counts toward the
+        # retained-versions warning.
+        self._retained_lists.clear()
         # A boundary marks the one event that defines no column. Appended
         # AFTER the plan swap so its position is the log's own end, then
         # immediately closed over: a boundary sitting inside a window tail

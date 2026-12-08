@@ -94,3 +94,32 @@ def test_the_values_are_what_they_were() -> None:
             af.x = af.x * 2.0
     assert [w for w in caught if _SAID in str(w.message)]
     assert af.collect()["x"].to_list() == [[2048.0, 4096.0]]
+
+
+def _said_with_freezes(plan: list[str]) -> list[str]:
+    """Run ``plan`` ("w" writes over x, "m" freezes) and return what was said."""
+    af = ActuarialFrame({"x": [[1.0, 2.0, 3.0], [4.0]]})
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for step in plan:
+            if step == "m":
+                af = af.materialize()
+            else:
+                af.x = af.x * 1.0001 + 0.5
+    return _about_retention([str(w.message) for w in caught])
+
+
+def test_a_freeze_releases_what_it_settled_so_fewer_are_held() -> None:
+    """8 versions, a freeze, then 3 more: three are held, so nothing is said."""
+    assert _said_with_freezes(["w"] * 9 + ["m"] + ["w"] * 3) == []
+
+
+def test_after_a_freeze_only_what_is_held_counts() -> None:
+    """After a freeze, ten more versions are what is held, and it is said once."""
+    said = _said_with_freezes(["w"] * 9 + ["m"] + ["w"] * 11)
+    assert len(said) == 1
+    assert "holding 10 earlier versions" in said[0]
+
+
+def test_a_freeze_after_every_pass_never_says_it() -> None:
+    assert _said_with_freezes(["w", "m"] * 40) == []
