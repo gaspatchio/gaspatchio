@@ -43,7 +43,7 @@ import keyword
 import math
 import numbers
 import textwrap
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from difflib import get_close_matches
 from typing import TYPE_CHECKING, Final, Literal
@@ -89,7 +89,7 @@ from gaspatchio.frame.lowering.state_graph_spec import (
 from gaspatchio.frame.lowering.value_reads import hidden_reads
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
     from gaspatchio._semantic.ir import AttrValue, OpNode
     from gaspatchio.frame.base import ActuarialFrame
@@ -276,6 +276,8 @@ class StateGraph:
         # Every run a valuation of this declaration filed, so a tree that reads
         # the product's own lives is told apart from one reading another's.
         self._valued: set[tuple[str, str, str]] = set()
+        # The states whose exits g.probabilities_in_order declared, each whole.
+        self._in_order: set[str] = set()
 
     # --- clocks and their values --------------------------------------------------
 
@@ -460,9 +462,161 @@ class StateGraph:
         """
         self._add_edge(src, dst, expr, kind="intensity")
 
-    def _add_edge(self, src: str, dst: str, expr: IntoValue, *, kind: EdgeKind) -> None:
+    def probabilities_in_order(
+        self, src: str, stages: Sequence[Mapping[str, IntoValue]]
+    ) -> None:
+        """Declare every exit from ``src`` as decrements applied one after another.
+
+        When to use: the basis gives each decrement as a probability among the
+        lives the decrements before it leave -- death first, then lapse among
+        the survivors, then inception among the survivors of both. Each stage
+        is a dict of moves to their per-period rates; the stages apply in the
+        order listed, and the moves within one stage are dependent rates, as
+        :meth:`probability` declares them.
+
+        Each move becomes a :meth:`probability` whose rate is the composition
+        written out: its own rate times, for each stage before it, one less
+        that stage's rates summed. So the product records ordinary moves, and
+        a reviewer reads the composition in its rates::
+
+            g.probabilities_in_order(
+                "active", [{"dead": af.q}, {"lapsed": af.w}, {"sick": af.i}]
+            )
+            # declares, in one place:
+            #   active -> dead    q
+            #   active -> lapsed  (1 - q) * w
+            #   active -> sick    (1 - q) * (1 - w) * i
+
+        A stage of several moves shares the survivors of the stages before
+        it: death first, then recovery and worsening competing among the
+        survivors, is ``[{"dead": qx}, {"well": r, "worse": s}]``, which gives
+        ``well`` the rate ``(1 - qx) * r``.
+
+        The exits from ``src`` are declared here whole: a state with an exit
+        declared by :meth:`probability` or :meth:`intensity` is refused, and
+        so is either of those on ``src`` once this has declared it. The order
+        is one of probabilities: annual forces out of one state compete
+        rather than apply in turn (:meth:`intensity`), so a state of forces
+        has no order to declare. Each rate may read ``src``'s clock as a rate
+        declared with :meth:`probability` may.
+
+        Args:
+            src: The state the lives leave.
+            stages: The decrements in the order they apply, each a dict of
+                the states entered to the per-period probability of moving
+                there, among the lives the earlier stages leave.
+
+        """
+        src = self._require_state(src, parameter="src")
+        moves = self._stages_of(src, stages)
+        survivors: IntoValue | None = None
+        for stage in moves:
+            for dst, rate in stage.items():
+                composed = rate if survivors is None else survivors * rate
+                self._add_edge(src, dst, composed, kind="probability", in_order=True)
+            leaving = _summed(list(stage.values()))
+            remaining = 1.0 - leaving
+            survivors = remaining if survivors is None else survivors * remaining
+        self._in_order.add(src)
+
+    def _stages_of(self, src: str, stages: object) -> list[dict[str, IntoValue]]:
+        """Return ``stages`` as checked dicts, or refuse them naming the fix."""
+        call = f"g.probabilities_in_order('{src}', ...)"
+        shape = _order_shape(call)
+        declared = [edge for edge in self.edges if edge.src == src]
+        if src in self._in_order or declared:
+            how = (
+                f"by an earlier g.probabilities_in_order('{src}', ...)"
+                if src in self._in_order
+                else f"with g.{declared[0].kind}('{src}', '{declared[0].dst}', ...)"
+            )
+            msg = (
+                f"{call}: the exits from '{src}' are already declared, {how}. "
+                f"Declare every exit from '{src}' in the one call -- the order "
+                f"is a fact about all of them -- and drop the other declaration."
+            )
+            if declared and declared[0].kind == "intensity":
+                msg += (
+                    f" '{src}' is declared with annual forces, which compete "
+                    f"rather than apply in turn, so it has no order to declare; "
+                    f"keep g.intensity() for it."
+                )
+            raise ValidationError(msg, parameter_name="src", provided_value=src)
+        if isinstance(stages, str | Mapping) or not isinstance(stages, list | tuple):
+            msg = f"{shape}; got {type(stages).__name__}."
+            raise ValidationError(msg, parameter_name="stages", provided_value=stages)
+        if not stages:
+            msg = f"{shape}; got an empty list, which declares no exit."
+            raise ValidationError(msg, parameter_name="stages", provided_value=stages)
+        seen: dict[str, int] = {}
+        return [
+            self._stage_checked(stage, k, seen, src=src, call=call)
+            for k, stage in enumerate(stages, start=1)
+        ]
+
+    def _stage_checked(
+        self,
+        stage: object,
+        k: int,
+        seen: dict[str, int],
+        *,
+        src: str,
+        call: str,
+    ) -> dict[str, IntoValue]:
+        """Return stage ``k`` as a dict of moves, or refuse it naming the fix."""
+        shape = _order_shape(call)
+        if not isinstance(stage, Mapping):
+            msg = f"{shape}; stage {k} is {type(stage).__name__}, not a dict."
+            raise ValidationError(msg, parameter_name="stages", provided_value=stage)
+        if not stage:
+            msg = (
+                f"{shape}; stage {k} is empty. Drop it, or name the moves "
+                f"that apply at that point."
+            )
+            raise ValidationError(msg, parameter_name="stages", provided_value=stage)
+        for dst in stage:
+            if not isinstance(dst, str):
+                msg = (
+                    f"{shape}; stage {k} keys a rate by {dst!r}, where each "
+                    f"key names the state entered."
+                )
+                raise ValidationError(msg, parameter_name="stages", provided_value=dst)
+            self._require_state(dst, parameter="stages")
+            if dst == src:
+                msg = (
+                    f"{call}: stage {k} names '{src}' itself. Staying in "
+                    f"'{src}' is what its exits leave, so it is never "
+                    f"declared: name only the states the lives move to."
+                )
+                raise ValidationError(msg, parameter_name="stages", provided_value=dst)
+            if dst in seen:
+                msg = (
+                    f"{call}: '{dst}' is named in stage {seen[dst]} and again "
+                    f"in stage {k}. One move carries one rate: combine the "
+                    f"causes into one rate in one stage."
+                )
+                raise ValidationError(msg, parameter_name="stages", provided_value=dst)
+            seen[dst] = k
+        return dict(stage)
+
+    def _add_edge(
+        self,
+        src: str,
+        dst: str,
+        expr: IntoValue,
+        *,
+        kind: EdgeKind,
+        in_order: bool = False,
+    ) -> None:
         src = self._require_state(src, parameter="src")
         dst = self._require_state(dst, parameter="dst")
+        if src in self._in_order and not in_order:
+            msg = (
+                f"g.{kind}('{src}', '{dst}', ...): the exits from '{src}' are "
+                f"declared by g.probabilities_in_order('{src}', ...), whole. Add "
+                f"the move to that call, in the stage where it applies."
+            )
+            raise ValidationError(msg, parameter_name="src", provided_value=src)
         if src == dst:
             msg = (
                 f"g.{kind}('{src}', '{src}', ...): staying in '{src}' is what its "
@@ -2188,6 +2342,23 @@ def _a_value_of_type(value: object) -> str:
         return "None"
     name = type(value).__name__
     return f"{'an' if name[:1].lower() in 'aeiou' else 'a'} {name}"
+
+
+def _order_shape(call: str) -> str:
+    """Say what ``g.probabilities_in_order`` takes, for a refusal of its stages."""
+    return (
+        f"{call} takes the decrements in the order they apply, as a list of "
+        f"dicts of the state entered to its rate, such as "
+        f"[{{'dead': af.q}}, {{'lapsed': af.w}}]"
+    )
+
+
+def _summed(rates: list[IntoValue]) -> IntoValue:
+    """Return ``rates`` added left to right: one stage's moves, as they leave."""
+    total = rates[0]
+    for rate in rates[1:]:
+        total = total + rate
+    return total
 
 
 def _as_node(
