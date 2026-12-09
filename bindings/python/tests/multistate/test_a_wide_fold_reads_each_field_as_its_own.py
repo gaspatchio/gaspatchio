@@ -22,6 +22,7 @@ import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame
+from gaspatchio.frame.lowering.state_graph_fold import unnested
 from gaspatchio.multistate import StateGraph
 
 STATES = [f"s{i}" for i in range(24)]
@@ -122,3 +123,43 @@ def test_a_column_named_like_a_field_is_read_as_the_model_s() -> None:
     for rate, lives in zip([0.005, 0.01, 0.015], frame["lives"].to_list(), strict=True):
         assert lives[:3] == pytest.approx([1.0, 1 - rate, (1 - rate) ** 2])
     assert frame.columns[:4] == ["policy_id", "scale", "occ_0", "held_0_0"]
+
+
+def _answer(fields: list[str]) -> pl.DataFrame:
+    return pl.DataFrame({"key": [1, 2]}).with_columns(
+        pl.struct(
+            [pl.lit([float(i)] * 3).alias(name) for i, name in enumerate(fields)]
+        ).alias("answer")
+    )
+
+
+LAYOUT = ["occ_0", "occ_1", "cf_0", "held_0_0", "held_1_0", "v0_0"]
+HIDDEN = [f"__state_graph_x_{name}" for name in LAYOUT]
+
+
+def test_each_field_becomes_its_own_hidden_column() -> None:
+    frame = unnested(
+        _answer(LAYOUT), grouping=["key"], column="answer", fields=LAYOUT, names=HIDDEN
+    )
+    assert frame.columns == ["key", *HIDDEN]
+    for i, name in enumerate(HIDDEN):
+        assert frame[name].to_list() == [[float(i)] * 3] * 2
+
+
+@pytest.mark.parametrize(
+    ("held", "names"),
+    [
+        pytest.param([*LAYOUT[:2], *LAYOUT[3:]], HIDDEN, id="a field missing"),
+        pytest.param(
+            [LAYOUT[0], LAYOUT[2], LAYOUT[1], *LAYOUT[3:]], HIDDEN, id="two swapped"
+        ),
+        pytest.param([*LAYOUT, "v0_1"], HIDDEN, id="a field more"),
+        pytest.param(LAYOUT, HIDDEN[:-1], id="a name short"),
+    ],
+)
+def test_a_struct_not_as_laid_out_is_refused(held: list[str], names: list[str]) -> None:
+    """The rename goes by position, so a struct out of its layout is never renamed."""
+    with pytest.raises(RuntimeError, match="internal invariant violation"):
+        unnested(
+            _answer(held), grouping=["key"], column="answer", fields=LAYOUT, names=names
+        )
