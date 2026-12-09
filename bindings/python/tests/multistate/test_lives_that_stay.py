@@ -416,6 +416,47 @@ def _paid(pattern: dict[str, Any], **member: Any) -> dict[str, Any]:  # noqa: AN
 def test_a_stay_placed_off_its_factor_is_refused(
     payload: dict[str, Any], said: str
 ) -> None:
+    leaving = {"from": "claim", "to": "dead", "probability": op_node_to_json(Lit(0.01))}
+    payload = {"transitions": [leaving], **payload}
     (finding,) = _stay_findings("n", payload)
     assert said in finding.message, finding.message
     assert json.dumps(payload)  # the payload is a document a reader holds
+
+
+def test_a_stay_in_a_state_no_move_leaves_is_refused() -> None:
+    """As a payment while in such a state is: its lives stay to the end."""
+    payload = {
+        "transitions": [
+            {"from": "claim", "to": "dead", "probability": op_node_to_json(Lit(0.01))}
+        ],
+        "payments": [_paid({"op": "stay", "state": "dead"}, while_in="dead")],
+    }
+    (finding,) = _stay_findings("n", payload)
+    assert "reads stay('dead'), but no move leaves 'dead'" in finding.message
+
+
+@pytest.mark.parametrize(
+    "clock_first", [True, False], ids=["clock first", "clock after"]
+)
+def test_the_clock_may_be_declared_after_the_staying_payment(clock_first: bool) -> None:  # noqa: FBT001
+    """A clock declared later checks the payment on the grid, the stay passing."""
+    af = _frame()
+    g = StateGraph("late", states=["claim", "active", "dead"])
+    if clock_first:
+        g.clock("claim")
+    g.probability("claim", "active", af.r)
+    g.probability("claim", "dead", af.q)
+    g.pays(
+        af.amount, while_in="claim", timing="end_of_period", lives="staying", name="x"
+    )
+    if not clock_first:
+        g.clock("claim")
+    af.cash = g.cashflow(af, "x", given="claim", time_in=0)
+    af.lives = g.occupancy(af, state="claim", given="claim", time_in=0)
+    out = af.collect()
+    for q, r, amount, lives, cash in zip(
+        Q, R, AMOUNT, out["lives"].to_list(), out["cash"].to_list(), strict=True
+    ):
+        assert cash[:PERIODS] == pytest.approx(
+            [lives[t] * (1 - r - q) * amount for t in range(PERIODS)], rel=1e-14
+        )

@@ -30,8 +30,15 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def _product(kind: str, *, clocked: bool) -> str:
-    """Return the model's body: claims on probabilities or forces, clocked or not."""
+def _product(kind: str, *, clocked: bool, clock_after: bool = False) -> str:
+    """Return the model's body: claims on probabilities or forces, clocked or not.
+
+    ``clock_after`` declares the clock after the payments, which then reads no
+    clock: the clock's check of the payment on its grid passes the stay.
+    """
+    early = clocked and not clock_after
+    clock = "g.clock('disabled', ultimate_after=6)" if early else "pass"
+    count = "on_claim = g.time_in('disabled').clip(0, 6)" if early else "on_claim = 0"
     return f"""
     af = af.projection.set(
         valuation_date=datetime.date(2026, 1, 1),
@@ -41,8 +48,8 @@ def _product(kind: str, *, clocked: bool) -> str:
     )
     af.attained_age = (af.issue_age + af.month // 12).to_float()
     g = StateGraph("claims", states=["active", "disabled", "dead"])
-    {"g.clock('disabled', ultimate_after=6)" if clocked else "pass"}
-    {"on_claim = g.time_in('disabled').clip(0, 6)" if clocked else "on_claim = 0"}
+    {clock}
+    {count}
     g.{kind}("active", "disabled", 0.01 + af.attained_age * 2e-4)
     g.{kind}("active", "dead", 0.001 + af.attained_age * 3e-5)
     g.{kind}("disabled", "active", 0.3 + 0.02 * on_claim)
@@ -63,6 +70,7 @@ def _product(kind: str, *, clocked: bool) -> str:
         pattern=0.5 + af.attained_age * 0.01,
     )
     g.pays(0.5 * af.monthly_benefit, on=("disabled", "*"), name="leave")
+    {"g.clock('disabled', ultimate_after=6)" if clock_after else "pass"}
     af.stay = g.cashflow(af, "stay", given="active")
     af.stay_patterned = g.cashflow(af, "stay_patterned", given="active")
     af.leave = g.cashflow(af, "leave", given="active")
@@ -78,7 +86,7 @@ PRODUCTS: dict[str, str] = {
     f"{kind}{'_clocked' if clocked else ''}": _product(kind, clocked=clocked)
     for kind in ("probability", "intensity")
     for clocked in (False, True)
-}
+} | {"probability_clock_after": _product("probability", clocked=True, clock_after=True)}
 
 
 @pytest.mark.parametrize("product", list(PRODUCTS))

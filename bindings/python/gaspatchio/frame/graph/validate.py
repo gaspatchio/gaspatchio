@@ -2375,8 +2375,14 @@ def _stay_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]:
     the lives still in the state when the period closes are known only then.
     """
     findings = _stays_off_the_payments(node_id, graph)
+    # A state written as anything but text is the schema layer's finding.
+    left: set[object] = {
+        source
+        for move in _objects(graph.get("transitions"))
+        if isinstance(source := move.get("from"), str)
+    }
     for payment in _objects(graph.get("payments")):
-        found = _a_payment_s_stay(node_id, payment)
+        found = _a_payment_s_stay(node_id, payment, left)
         if found is not None:
             findings.append(found)
     return findings
@@ -2410,8 +2416,14 @@ def _stays_off_the_payments(node_id: str, graph: dict[str, Any]) -> list[Finding
     ]
 
 
-def _a_payment_s_stay(node_id: str, payment: dict[str, Any]) -> Finding | None:
-    """Return a finding for a ``stay`` one payment holds wrongly, or ``None``."""
+def _a_payment_s_stay(
+    node_id: str, payment: dict[str, Any], left: set[object]
+) -> Finding | None:
+    """Return a finding for a ``stay`` one payment holds wrongly, or ``None``.
+
+    ``left`` are the states some move leaves: a stay in any other is refused,
+    as a payment while in a state no move leaves is.
+    """
     pattern = payment.get("pattern")
     if not isinstance(pattern, dict):
         return None
@@ -2439,6 +2451,13 @@ def _a_payment_s_stay(node_id: str, payment: dict[str, Any]) -> Finding | None:
             f"{place} reads stay({placed.get('state')!r}), but the payment is "
             f"made while in {state!r}. A payment pays the lives still in its "
             f"own state (section 17): name {state!r}."
+        )
+    elif state not in left:
+        message = (
+            f"{place} reads stay({state!r}), but no move leaves {state!r}: every "
+            "life in it stays to the end of the projection, and a payment made "
+            "there each period is refused (section 17). A payment on entering "
+            f"{state!r} is made on the moves into it."
         )
     elif payment.get("timing") != "end_of_period":
         message = (

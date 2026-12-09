@@ -2223,7 +2223,8 @@ def _off_one_cell(node: OpNode) -> str | None:
     """Say what ``node`` does that one cell of a grid cannot, or ``None``.
 
     Only what is known to act on one value passes: an operation section 11.1
-    marks so, a column, a constant, a when, and the clock's own values. An
+    marks so, a column, a constant, a when, the clock's own values, and the
+    stay a payment to the lives staying is paid on (a value of the cell). An
     escape hatch's text is opaque, and a node of a kind this test does not
     know is not trusted either; each is refused as reading across periods.
     The fold repeats this test for a rate out of a state with no clock
@@ -2235,7 +2236,7 @@ def _off_one_cell(node: OpNode) -> str | None:
             pass
         case BinOp(op=op) if op in _ONE_VALUE:
             pass
-        case Col() | Lit() | WhenThen() | TimeIn() | AtEntry():
+        case Col() | Lit() | WhenThen() | TimeIn() | AtEntry() | Stay():
             pass
         case Call(name=name):
             what = (

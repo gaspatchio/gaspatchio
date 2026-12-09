@@ -2670,7 +2670,9 @@ def _payment_inputs(  # noqa: PLR0913 -- the layouts and the laying the edges' i
         # Past the rung the fold lays the exits out of the state only where
         # one of their rates is not proved there; a stay read there otherwise
         # lowers them itself.
-        laid_past = all(_pool_unproved(spec, part.state, rates[e]) for e in exits)
+        laid_past = stay is not None and all(
+            _pool_unproved(spec, part.state, rates[e]) for e in exits
+        )
         if unproved:
             checked = lay.pattern_on_cells(part, pasts[part.state], rest)
             unread_past.append(pasts[part.state].unread())
