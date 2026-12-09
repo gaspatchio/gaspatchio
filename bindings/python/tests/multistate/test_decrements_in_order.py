@@ -199,3 +199,53 @@ def test_a_state_declared_in_order_takes_no_other_exit() -> None:
         re.escape("by an earlier g.probabilities_in_order('active', ...)"),
     )
     assert [(e.src, e.dst) for e in g.edges] == [("active", "dead")]
+
+
+@pytest.mark.parametrize("stage", [0, 1, 2])
+def test_a_rate_named_by_its_column_is_refused_as_g_probability_refuses_it(
+    stage: int,
+) -> None:
+    """In any stage, in g.probability's own words, and nothing is declared."""
+    af = _frame()
+    stages: list[dict[str, Any]] = [{"dead": af.q}, {"lapsed": af.w}, {"sick": af.i}]
+    dst = next(iter(stages[stage]))
+    stages[stage] = {dst: "w"}
+    g = StateGraph("named", states=STATES)
+    with pytest.raises(ValidationError) as in_order:
+        g.probabilities_in_order("active", stages)
+    with pytest.raises(ValidationError) as alone:
+        StateGraph("named", states=STATES).probability("active", dst, "w")  # type: ignore[arg-type]
+    assert str(in_order.value) == str(alone.value)
+    assert not g.edges
+
+
+@pytest.mark.parametrize(
+    ("stages", "match"),
+    [
+        pytest.param(
+            [{"dead": 0.01}, {"lapsed": True}],
+            r"the rate on the edge 'active' -> 'lapsed' is True",
+            id="a flag, read before any move",
+        ),
+        pytest.param(
+            "placement",
+            r"time_in\('sick'\)",
+            id="refused as the move is declared",
+        ),
+    ],
+)
+def test_a_call_refused_part_way_declares_nothing(stages: object, match: str) -> None:
+    """All or nothing: the corrected call declares the state afresh."""
+    g = StateGraph("whole", states=STATES)
+    g.clock("sick")
+    if stages == "placement":
+        # Stage 2 reads another state's clock, which g.probability refuses as
+        # its move is declared, after stage 1's move.
+        stages = [{"dead": 0.01}, {"lapsed": 0.05 + g.time_in("sick")}]
+    _refused(lambda: g.probabilities_in_order("active", stages), match)  # type: ignore[arg-type]
+    assert not g.edges
+    g.probabilities_in_order("active", [{"dead": 0.01}, {"lapsed": 0.05}])
+    assert [(e.src, e.dst) for e in g.edges] == [
+        ("active", "dead"),
+        ("active", "lapsed"),
+    ]

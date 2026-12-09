@@ -508,16 +508,46 @@ class StateGraph:
 
         """
         src = self._require_state(src, parameter="src")
-        moves = self._stages_of(src, stages)
-        survivors: IntoValue | None = None
-        for stage in moves:
-            for dst, rate in stage.items():
-                composed = rate if survivors is None else survivors * rate
-                self._add_edge(src, dst, composed, kind="probability", in_order=True)
-            leaving = _summed(list(stage.values()))
-            remaining = 1.0 - leaving
-            survivors = remaining if survivors is None else survivors * remaining
+        moves = [
+            {dst: self._rate_in_order(src, dst, rate) for dst, rate in stage.items()}
+            for stage in self._stages_of(src, stages)
+        ]
+        before = len(self.edges)
+        try:
+            survivors: IntoValue | None = None
+            for stage in moves:
+                for dst, rate in stage.items():
+                    composed = rate if survivors is None else survivors * rate
+                    self._add_edge(
+                        src, dst, composed, kind="probability", in_order=True
+                    )
+                leaving = _summed(list(stage.values()))
+                remaining = 1.0 - leaving
+                survivors = remaining if survivors is None else survivors * remaining
+        except BaseException:
+            # All or nothing: a move refused part-way takes back the ones
+            # before it, so the corrected call declares the state afresh.
+            del self.edges[before:]
+            raise
         self._in_order.add(src)
+
+    def _rate_in_order(self, src: str, dst: str, rate: object) -> IntoValue:
+        """Return a stage's rate as the composition can do arithmetic on.
+
+        A number stays a number, so a rate of numbers composes to the number a
+        modeller would write. Anything else -- a column by name, an expression
+        -- is read as :meth:`probability` reads a rate, and refused here as it
+        would be there, before any move is declared.
+        """
+        if isinstance(rate, numbers.Real) and not isinstance(rate, bool | np.bool_):
+            return float(rate)
+        node = _as_node(
+            rate,
+            role=f"the rate on the edge '{src}' -> '{dst}'",
+            a_list_is_per_period=True,
+            own=frozenset(self._valued),
+        )
+        return deferred(node, None)
 
     def _stages_of(self, src: str, stages: object) -> list[dict[str, IntoValue]]:
         """Return ``stages`` as checked dicts, or refuse them naming the fix."""
