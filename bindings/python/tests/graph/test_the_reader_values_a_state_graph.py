@@ -1755,9 +1755,7 @@ def test_the_reader_values_a_term_held_in_doubles_as_the_producer_does() -> None
     product.probability("active", "dead", 0.01)
     product.pays(1.0, on=("active", "dead"), name="death")
     rising = Curve.from_zero_rates(tenors=[1.0, 5.0, 30.0], rates=[0.03, 0.05, 0.04])
-    frame.start = product.reserve(
-        frame, given="active", discount=rising, payments=["death"]
-    )
+    frame.start = product.reserve(frame, given="active", discount=rising)
     document = json.loads(GraphExporter(frame).export(profile="executable"))
     recipes = [
         {
