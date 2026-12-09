@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796849087775,
+  "lastUpdate": 1796857848370,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -18011,6 +18011,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.21,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "06c1d1b0dbb9e2da37523a9f735c86655a6de20f",
+          "message": "feat(multistate): pay only the lives that stay, and every move out of a state (#262)\n\n* feat(multistate): pay only the lives that stay, and every move out of a state\n\nA payment while in a state is made on the lives in it at the period's\nstart. A benefit paid monthly in arrears to those still on claim had to\nwrite the state's survival into its pattern by hand: one less the exit\nprobabilities, kept in step with the moves by the modeller, and with\nannual forces not writable at all without the period's length.\n\ng.pays(..., lives=\"staying\") pays only the lives still in the state at\nthe period's end. The product records the stay as a new leaf of the\npayment's pattern, stay, the pattern itself or its left factor, defined in\nsection 17: one less each move out of the state's per-period probability,\nsubtracted in the product's order of its moves, a force converted as the\nmoves convert it. The fold reads it off the forces it lays once, so it is\nthe stay the lives are moved on, bit for bit, and a changed rate moves the\npayment with the moves. JAX reads it off its converted rates the same way.\nA reader that predates the leaf refuses a file holding it by name, rather\nthan paying every life that started the period; no existing file or digest\nmoves.\n\non=(src, \"*\") pays every move out of a state, as (\"*\", dst) pays every\nmove into one. The grid shows each cell's stay for a staying stream.\ngspio audit validate refuses a stay anywhere but the factor of an\nend_of_period payment's pattern in its own state.\n\n* fix(multistate): a staying payment survives a later clock, and validate's stay rules\n\nThree findings from review. A clock declared after a lives=\"staying\"\npayment in its state checks the payment on the grid, and the check did not\nknow the stay, so the model was refused; clock first was accepted. The\ngrid check now passes the stay, a value of the cell.\n\ngspio audit validate accepted a stay in the pattern of a payment made\nwhile in a state no move leaves, which the builder refuses as it refuses\nany payment there. It is now refused by validate too.\n\nPast a pooled rung, whether the fold lays the exits out of a state was\nworked out for every payment; only a staying payment reads it, so models\nwithout the feature do not pay for it.",
+          "timestamp": "2026-12-10T11:58:35+13:00",
+          "tree_id": "53fe7cfdfbec4361ae071d3770340b2f1244515c",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/06c1d1b0dbb9e2da37523a9f735c86655a6de20f"
+        },
+        "date": 1796857843908,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.616,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.559,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.22,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 36.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 146,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.347,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.12,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.5,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2000,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 188.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.305,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 433.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.61,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.086,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3240.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 567.1,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.362,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2292.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 818.5,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.41,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.858,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3465.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4235.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 29.785,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3357.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.03,
             "unit": "x"
           }
         ]
