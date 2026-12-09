@@ -1257,15 +1257,14 @@ class _Fold:
         if parts:
             folded = pl.concat(parts)
             self.refusals.refuse_a_pattern_not_finite(folded)
+            # One unnest, the fields renamed to their hidden columns first: a
+            # field read on its own costs Polars time in the struct's width,
+            # so reading each of thousands of fields that way grew with their
+            # square. The hidden names cannot meet a column of the model's.
             answered = folded.select(
                 *self.grouping,
-                *(
-                    pl.col(self.column).struct.field(field.name).alias(name)
-                    for field, name in zip(
-                        self.struct.fields, fold_columns(self.spec), strict=True
-                    )
-                ),
-            )
+                pl.col(self.column).struct.rename_fields(list(fold_columns(self.spec))),
+            ).unnest(self.column)
         else:
             answered = cohorts.select(*self.grouping).with_columns(
                 pl.lit(None, dtype=dtype).alias(name)

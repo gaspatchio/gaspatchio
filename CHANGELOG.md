@@ -56,6 +56,16 @@
 
 **Fixed**
 
+- A `StateGraph` with many states and streams runs in seconds where it took
+  minutes. Each valuation's fold answers one field per state per stream --
+  the lives, the cash, the value at the start and the reserve held in each
+  state -- and each field was then read out on its own, which cost Polars
+  time in the square of their number: a 54-state long-term care model with
+  7,390 fields a valuation spent 73 s of a 74 s in-memory collect there,
+  and 122 s streaming. The fields are now read out together, and the same
+  model collects in about 9 s in-memory and 12 s streaming. Every value is
+  the same to the bit. Declaring such a model is unchanged, and still
+  takes a minute or more. (#258)
 - The refusal for a rollforward op that reads an expression over a running
   balance, and `gspio grade`'s I2 finding, name `StateGraph`
   (`gaspatchio.multistate`, worked through by
