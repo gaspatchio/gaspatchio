@@ -826,6 +826,53 @@ def fold_cells(
     )
 
 
+def unnested(
+    folded: pl.DataFrame,
+    *,
+    grouping: Sequence[str],
+    column: str,
+    fields: Sequence[str],
+    names: Sequence[str],
+) -> pl.DataFrame:
+    """Return ``folded``'s answer struct as one hidden column per field.
+
+    The struct's fields are renamed to their hidden columns and unnested in
+    one step: a field read on its own costs Polars time in the struct's width,
+    so reading each of thousands of fields that way grew with their square.
+    The hidden names cannot meet a column of the model's. A rename goes by
+    position, so the struct must hold exactly ``fields``, in order, before it
+    is renamed.
+
+    Raises:
+        RuntimeError: If the struct's fields are not ``fields`` in order, or
+            ``names`` does not name each of them once.
+
+    """
+    held = [field.name for field in cast("pl.Struct", folded.schema[column]).fields]
+    if held != list(fields) or len(names) != len(fields):
+        missing = [name for name in fields if name not in held]
+        extra = [name for name in held if name not in fields]
+        moved = next(
+            (
+                (at, want, got)
+                for at, (want, got) in enumerate(zip(fields, held, strict=False))
+                if want != got
+            ),
+            None,
+        )
+        msg = (
+            f"internal invariant violation: the fold {column!r} answered "
+            f"{len(held)} fields where its layout has {len(fields)} and names "
+            f"{len(names)} hidden columns (missing {missing[:5]}, unexpected "
+            f"{extra[:5]}, first out of place {moved}). The kernel writes its "
+            f"fields in the order the layout states them."
+        )
+        raise RuntimeError(msg)
+    return folded.select(
+        *grouping, pl.col(column).struct.rename_fields(list(names))
+    ).unnest(column)
+
+
 def _floats(values: object) -> NDArray[np.float64]:
     """Return one list cell of a row as doubles; an empty array for none."""
     if values is None:
@@ -1257,14 +1304,12 @@ class _Fold:
         if parts:
             folded = pl.concat(parts)
             self.refusals.refuse_a_pattern_not_finite(folded)
-            answered = folded.select(
-                *self.grouping,
-                *(
-                    pl.col(self.column).struct.field(field.name).alias(name)
-                    for field, name in zip(
-                        self.struct.fields, fold_columns(self.spec), strict=True
-                    )
-                ),
+            answered = unnested(
+                folded,
+                grouping=self.grouping,
+                column=self.column,
+                fields=[field.name for field in self.struct.fields],
+                names=list(fold_columns(self.spec)),
             )
         else:
             answered = cohorts.select(*self.grouping).with_columns(
