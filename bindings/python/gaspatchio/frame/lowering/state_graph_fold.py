@@ -183,6 +183,12 @@ HORIZON_COLUMN: Final = "num_proj_months"
 # two lookups, at the 45-50 bytes a cell measured for slice 3a. The lists a slice
 # lays its forces and totals in sit beside these cells and are not counted.
 _CELLS_PER_SLICE: Final = 2_000_000
+# A group of fewer cohorts than this evaluates every input in its own slice:
+# sharing an input is worth laying it out only where a second cohort reads it.
+_SHARED_AT_LEAST: Final = 2
+# The most cells one slice of cohorts holds where its group shares inputs:
+# about 160 MB of the lists laid beside each row, at 8 bytes a cell.
+_SHARED_CELLS_PER_SLICE: Final = 20_000_000
 # Where a fold of more cohorts than a quarter of its rows is said to share
 # little: the rate values it evaluated. The fold was measured at about 40 million
 # a second on four cores, so this is about an eighth of a second of folding. A
@@ -1176,10 +1182,19 @@ class _Args:
         return self.written_out[0]
 
     def folding(
-        self, horizon: int | None, *, full: frozenset[int], cells: bool = False
+        self,
+        horizon: int | None,
+        *,
+        full: frozenset[int],
+        cells: bool = False,
+        shared: Mapping[int, str] | None = None,
     ) -> pl.Expr:
-        """Return ``kernel(horizon)`` reading each staged exit from its columns."""
-        return self.staged().kernel(horizon, full=full, cells=cells)
+        """Return ``kernel(horizon)`` reading each staged exit from its columns.
+
+        ``shared`` names, by its place in the kernel's arguments, each input
+        evaluated once for the slice's group and laid as a column of its own.
+        """
+        return self.staged().kernel(horizon, full=full, cells=cells, shared=shared)
 
     def staged(self) -> _Args:
         """Return these inputs with each staged exit read from its columns."""
@@ -1227,6 +1242,7 @@ class _Args:
         full: frozenset[int] = frozenset(),
         cells: bool = False,
         as_written: bool = True,
+        shared: Mapping[int, str] | None = None,
     ) -> pl.Expr:
         """Return the kernel's call over ``horizon`` periods (``None``: any).
 
@@ -1244,9 +1260,19 @@ class _Args:
         """
         if as_written and (self.deferred or self.paid.stays):
             return self.written().kernel(horizon, full=full, cells=cells)
+        args = list(self.arguments(horizon, full))
+        for at, name in (shared or {}).items():
+            args[at] = pl.col(name)
+        kernel = multistate_clock_cells_kernel if cells else multistate_clock_kernel
+        return kernel(tuple(args), self.kwargs_over(full)).alias(self.column)
+
+    def arguments(
+        self, horizon: int | None, full: frozenset[int] = frozenset()
+    ) -> tuple[pl.Expr, ...]:
+        """Return the kernel's arguments over ``horizon``, in its order."""
         grid, past, past_lane = self._over(horizon, full)
         paid_grid, paid_past, paid_past_lane = self.paid.over(horizon, full)
-        args = (
+        return (
             *self.head,
             *grid,
             *self.lane,
@@ -1257,8 +1283,6 @@ class _Args:
             *paid_past,
             *paid_past_lane,
         )
-        kernel = multistate_clock_cells_kernel if cells else multistate_clock_kernel
-        return kernel(args, self.kwargs_over(full)).alias(self.column)
 
     def kwargs_over(self, full: frozenset[int]) -> dict[str, object]:
         """Return the kernel's kwargs, each state of ``full`` sent the full grid."""
@@ -1333,6 +1357,20 @@ class _Discounting:
     checked: pl.Expr
     written: str
     years: float
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class _Shared:
+    """The inputs one group of cohorts evaluated once, and what each slice still lays.
+
+    ``names`` names each shared input's column by its place among the
+    kernel's arguments; ``values`` is the one row holding them; ``stages``
+    are the forces a slice lays for the inputs it still evaluates itself.
+    """
+
+    names: Mapping[int, str]
+    values: pl.DataFrame
+    stages: tuple[_Stage, ...]
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -1420,9 +1458,17 @@ class _Fold:
             columns = self._index_columns(horizon, cells)
             per_row = self._cells_per_row(horizon, cells)
             values += per_row * group.height
-            rows = max(1, _CELLS_PER_SLICE // max(1, per_row))
+            shared = self._shared(group, columns, reading, full)
+            # Each input a slice evaluates costs it about the same whatever
+            # the slice's height, so a slice of shared inputs folds many
+            # cohorts at once: their lists are laid beside each row, which
+            # bounds it by its cells' memory rather than by the evaluation.
+            budget = _CELLS_PER_SLICE if shared is None else _SHARED_CELLS_PER_SLICE
+            rows = max(1, budget // max(1, per_row))
             parts.extend(
-                self._fold(group.slice(start, rows), columns, reading, full)
+                self._fold(
+                    group.slice(start, rows), columns, reading, full, shared=shared
+                )
                 for start in range(0, group.height, rows)
             )
         if parts:
@@ -1717,6 +1763,7 @@ class _Fold:
         *,
         keep: Sequence[pl.Expr] = (),
         cells: bool = False,
+        shared: _Shared | None = None,
     ) -> pl.DataFrame:
         """Fold one slice; a refusal raised on it is said of what raised it.
 
@@ -1735,24 +1782,37 @@ class _Fold:
         and is said alike whichever force was evaluated first.
 
         ``keep`` are read off the slice beside the answer, and ``cells`` asks
-        the fold to answer with its cells (``_Args.kernel``).
+        the fold to answer with its cells (``_Args.kernel``). ``shared`` holds
+        the inputs its group evaluated once (``_shared``), laid beside every
+        row as the same values the row would have evaluated.
         """
         try:
             laid = rows.with_columns(columns)
         except pl.exceptions.PolarsError as error:
             raise self.refusals.of_the_index_lists(error) from None
         try:
-            stages = self.args.stages_read(reading, full=full)
+            stages = (
+                self.args.stages_read(reading, full=full)
+                if shared is None
+                else shared.stages
+            )
             forces = [force for stage in stages for force in stage.forces]
             staged = (
                 laid.with_columns(forces).with_columns(s.total for s in stages)
                 if stages
                 else laid
             )
+            if shared is not None:
+                staged = staged.join(shared.values, how="cross")
             return staged.select(
                 *self.grouping,
                 *keep,
-                self.args.folding(reading, full=full, cells=cells),
+                self.args.folding(
+                    reading,
+                    full=full,
+                    cells=cells,
+                    shared=None if shared is None else shared.names,
+                ),
             )
         except pl.exceptions.PolarsError as error:
             refusals = replace(
@@ -1760,6 +1820,67 @@ class _Fold:
             )
             kernel = self.args.kernel(reading, full=full)
             raise refusals.of_a_slice(laid, kernel, reading, error) from None
+
+    def _shared(
+        self,
+        group: pl.DataFrame,
+        columns: list[pl.Expr],
+        reading: int | None,
+        full: frozenset[int],
+    ) -> _Shared | None:
+        """Evaluate once each input no cohort of ``group`` holds a value of its own for.
+
+        Every column of the frame an input reads is one of the cohorts' keys,
+        so an input reading none that varies within the group -- a claim
+        state's rates where the cohorts differ only in a healthy state's
+        incidence, say -- is the same list for each cohort of the group: the
+        same expression over the same values and the same cells. It is
+        evaluated on the group's first cohort and laid beside every row.
+        ``None`` where nothing is shared, a group holds one cohort, or the
+        evaluation refuses: the group then folds as each slice did, so a
+        refusal is traced and said exactly as before.
+        """
+        if group.height < _SHARED_AT_LEAST:
+            return None
+        varying = {key for key in self.grouping if group.get_column(key).n_unique() > 1}
+        # Two zeros compare equal, so a key holding both is told apart by its
+        # sign alone: the key varies where its sign does, though an input
+        # reads the key and never the sign.
+        varying.update(key for name, key in self.signs if name in varying)
+        standing = self.args.arguments(reading, full)
+        staged = self.args.staged().arguments(reading, full)
+        names = {
+            at: f"{STATE_GRAPH_PREFIX}shared_{at}"
+            for at, read in enumerate(standing)
+            if not varying.intersection(read.meta.root_names())
+        }
+        if not names:
+            return None
+        stages = self.args.stages_read(reading, full=full)
+        try:
+            first = group.head(1).with_columns(columns)
+            if stages:
+                first = first.with_columns(
+                    force for stage in stages for force in stage.forces
+                ).with_columns(stage.total for stage in stages)
+            values = first.select(staged[at].alias(name) for at, name in names.items())
+        except pl.exceptions.PolarsError:
+            return None
+        # A force is laid again for each slice only where an input left to it
+        # reads the force or its total.
+        read = {
+            root
+            for at, expr in enumerate(staged)
+            if at not in names
+            for root in expr.meta.root_names()
+        }
+        kept = tuple(
+            stage
+            for stage in stages
+            if stage.total.meta.output_name() in read
+            or any(force.meta.output_name() in read for force in stage.forces)
+        )
+        return _Shared(names=names, values=values, stages=kept)
 
     def _no_periods(self, rows: pl.DataFrame) -> pl.DataFrame:
         """Answer cohorts that run no period: lists empty, every value at start 0.0.
