@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796778952519,
+  "lastUpdate": 1796784630362,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -17931,6 +17931,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.89,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa958a5e793c6f49975f6bc161ceea9532d7ca0a",
+          "message": "fix(multistate): a reserve of every stream warns when a unit stream on a move is valued with others (#257)\n\n* fix(multistate): a reserve of every stream refuses a stream paid 1 on a move\n\nA stream paid a literal 1 on a move is how a model counts the lives\nmaking it, read back with g.cashflow. g.reserve and g.held_reserve with\nno payments= value every declared stream, so 1.0.0 valued such a count as\nmoney, silently. Both now refuse it, naming the stream and saying to list\nthe money streams in payments= or give the stream its amount. Naming the\nstreams is never refused; a unit stream while in a state, another amount,\nand a column of ones are not caught. Tests that valued a unit stream on a\nmove through the default now name it.\n\nRefs #256\n\n* fix(multistate): warn, never refuse, when a unit stream on a move is valued with others\n\nA stream paid 1 on a move may be a count of the lives making it or a unit\nbenefit; nothing at declaration says which. g.reserve and g.held_reserve\nwith no payments= now value it exactly as before, and warn, once at the\nmodeller's line, when it carries no pattern and is valued with at least\none other stream, naming the payments= lists that say which it is. A sole\nunit stream, an assurance factor, is valued as asked without a word. The\nten tests the refusal changed are back as they are on main.\n\nRefs #256",
+          "timestamp": "2026-12-09T15:42:40+13:00",
+          "tree_id": "e39e631d8ffb71725799403ad146223ef5bbfef0",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/fa958a5e793c6f49975f6bc161ceea9532d7ca0a"
+        },
+        "date": 1796784628771,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.508,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.374,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.184,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 43.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 226.1,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.288,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 6.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 200.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 7,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.447,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2237.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 268.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.089,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 478.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 267,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.67,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.922,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3422.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 658.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 3.825,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2614.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 885.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.31,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 27.998,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3571.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4176.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 24.361,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 4104.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8572.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 0.87,
             "unit": "x"
           }
         ]
