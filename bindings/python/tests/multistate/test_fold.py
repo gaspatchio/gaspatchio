@@ -460,9 +460,9 @@ def test_an_annual_force_on_an_axis_with_no_length_names_the_move_and_the_state(
         "occupancy_clocked": lambda: g.occupancy(af, state="sick"),
         "cashflow": lambda: g.cashflow(af, "s"),
         "held": lambda: g.held_reserve(
-            af, state="active", given="active", discount=0.04
+            af, state="active", given="active", discount=0.04, payments=["s"]
         ),
-        "reserve": lambda: g.reserve(af, given="active", discount=0.04),
+        "reserve": lambda: g.reserve(af, given="active", discount=0.04, payments=["s"]),
     }[door]
     with pytest.raises(
         ValidationError,
@@ -493,7 +493,7 @@ def test_an_annual_force_on_one_edge_names_it_on_a_door_past_occupancy(
     af = _on_axis("weekly")
     read = {
         "cashflow": lambda: g.cashflow(af, "s"),
-        "reserve": lambda: g.reserve(af, given="active", discount=0.04),
+        "reserve": lambda: g.reserve(af, given="active", discount=0.04, payments=["s"]),
     }[door]
     with pytest.raises(
         ValidationError, match=r"the edge 'active' -> 'sick', out of 'active'"
@@ -511,9 +511,9 @@ def test_a_discounted_force_on_a_weekly_axis_is_not_offered_a_probability(
     af = _on_axis("weekly")
     read = {
         "held": lambda: g.held_reserve(
-            af, state="active", given="active", discount=0.04
+            af, state="active", given="active", discount=0.04, payments=["s"]
         ),
-        "reserve": lambda: g.reserve(af, given="active", discount=0.04),
+        "reserve": lambda: g.reserve(af, given="active", discount=0.04, payments=["s"]),
     }[door]
     with pytest.raises(ValidationError, match=r"Schedule\.fixed_step") as refused:
         read()
@@ -539,10 +539,10 @@ def test_following_the_move_values_the_discounted_force() -> None:
     af = ActuarialFrame(pl.DataFrame({"policy_id": [1]})).projection.set(
         n_periods=4, steps_per_year=12
     )
-    af.v = g.reserve(af, given="active", discount=0.04)
+    af.v = g.reserve(af, given="active", discount=0.04, payments=["s"])
     assert af.collect()["v"].to_list() == pytest.approx([hand])
     monthly = _on_axis("monthly")
-    monthly.v = g.reserve(monthly, given="active", discount=0.04)
+    monthly.v = g.reserve(monthly, given="active", discount=0.04, payments=["s"])
     assert monthly.collect()["v"].to_list() == pytest.approx([hand])
 
 
@@ -553,7 +553,7 @@ def test_a_product_with_no_force_on_a_weekly_axis_still_gets_the_discount_refusa
     g.probability("active", "dead", 0.01)
     g.pays(1.0, on=("active", "dead"), name="s")
     with pytest.raises(ValidationError, match="discounts on the length") as refused:
-        g.reserve(_on_axis("weekly"), given="active", discount=0.04)
+        g.reserve(_on_axis("weekly"), given="active", discount=0.04, payments=["s"])
     assert "annual intensit" not in str(refused.value)
 
 

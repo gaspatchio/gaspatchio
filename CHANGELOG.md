@@ -248,6 +248,18 @@
 
 **Changed**
 
+- `StateGraph.reserve` and `StateGraph.held_reserve` with no `payments=` refuse
+  a product that declares a stream paid a literal 1 on a move, such as
+  `g.pays(1.0, on=("disabled", "dead"), name="claims_ended")`. A stream like that
+  is how a model counts the lives making a move, read back with `g.cashflow`, and
+  1.0.0 valued it as money in a reserve of every stream, silently. The refusal
+  names the stream; list the money streams in `payments=`, or give the stream
+  its amount. Naming the streams in `payments=` is never refused, so a model that
+  values a single unit stream on a move on purpose -- the expected present value
+  of 1 per death -- names it there and gets the number it got before. A stream
+  paid 1 while in a state, any other amount, and a column of ones are not caught:
+  only a literal amount says at declaration that it is a count. No number any
+  model produces changes. (#256)
 - A recorded mortality read that states no miss policy is lowered on Polars
   under `raise`, as the JAX engine already reads it, rather than under
   whatever table is registered under that name. No command meets this with

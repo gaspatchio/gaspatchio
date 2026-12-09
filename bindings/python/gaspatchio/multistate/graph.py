@@ -1092,7 +1092,9 @@ class StateGraph:
             given: The state every life starts in; the product's first state
                 when not given.
             payments: The streams to value, by name; every stream the product
-                declares when not given.
+                declares when not given -- refused when one of them is paid
+                a literal 1 on a move, which reads as a count of moves, not
+                money: name the money streams here.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1105,7 +1107,8 @@ class StateGraph:
         Raises:
             ValidationError: If ``state`` is not a state of the product; the
                 product declares no payment or ``payments=`` names one it does
-                not declare, names one twice, or is not a list of names;
+                not declare, names one twice, or is not a list of names, or is
+                not given while a stream is paid a literal 1 on a move;
                 ``discount`` is None, at or below -1, not a finite number, a
                 rate per period, or given on a weekly or daily axis; a
                 stream's amount holds a value per period, a length of time or
@@ -1183,7 +1186,8 @@ class StateGraph:
                 one rate per policy; or a ``Curve``. ``0.0`` values the
                 payments undiscounted.
             payments: The streams to value, by name; every stream the product
-                declares when not given.
+                declares when not given -- refused, as ``g.held_reserve``
+                refuses it, when one of them is paid a literal 1 on a move.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1452,8 +1456,54 @@ class StateGraph:
         """
         self._require_payments(door=door)
         declared = {payment.name: payment for payment in self.payments}
+        if chosen is None:
+            self._refuse_a_count_valued_as_money(door=door)
         names = list(declared) if chosen is None else self._names_chosen(chosen)
         return [declared[name] for name in sorted(names)]
+
+    def _refuse_a_count_valued_as_money(self, *, door: str) -> None:
+        """Refuse a reserve of every stream when one of them reads as a count of moves.
+
+        A stream paid exactly 1 on a move is how a model counts the lives
+        making it -- new claims, recoveries, deaths -- read back with
+        ``g.cashflow``. Valued with every other stream, the count enters the
+        reserve as money and the reserve is silently wrong. Only a literal
+        amount is seen here: a column holding 1.0 for every policy passes.
+        Naming the streams in ``payments=`` says which are money, and is
+        never refused here.
+        """
+        counts = [payment for payment in self.payments if _reads_as_a_count(payment)]
+        if not counts:
+            return
+        named = ", ".join(
+            f"'{payment.name}' (g.{_verb(payment)}(1.0, on=('{payment.on[0]}', "
+            f"'{payment.on[1]}')))"
+            for payment in counts
+            if payment.on is not None
+        )
+        counted = {payment.name for payment in counts}
+        money = sorted(
+            payment.name for payment in self.payments if payment.name not in counted
+        )
+        example = f"payments={money!r}" if money else "payments=[...]"
+        one = len(counts) == 1
+        msg = (
+            f"g.{door}() was given no payments=, so it would value every stream "
+            f"the product declares, and {'stream' if one else 'streams'} {named} "
+            f"{'is' if one else 'are'} paid 1 on a move: "
+            f"{'it reads' if one else 'they read'} as a count of the lives making "
+            f"that move, not as money, and valued as money "
+            f"{'it makes' if one else 'they make'} the reserve wrong. List the "
+            f"money streams in payments=, such as {example}, or give "
+            f"{'the stream' if one else 'each stream'} its amount where "
+            f"g.pays() or g.collects() declares it."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="payments",
+            provided_value=None,
+            valid_options=sorted(payment.name for payment in self.payments),
+        )
 
     def _names_chosen(self, chosen: object) -> list[str]:
         """Return the names ``payments=`` passes, each the product's and each once."""
@@ -1821,6 +1871,19 @@ class StateGraph:
 def _verb(payment: PaymentSpec) -> str:
     """Return the declaring call's name for ``payment``: ``pays`` or ``collects``."""
     return "pays" if payment.sign > 0 else "collects"
+
+
+def _reads_as_a_count(payment: PaymentSpec) -> bool:
+    """Return whether ``payment`` is paid a literal 1 on a move: a count of moves.
+
+    A number passed as an amount is held as a float literal, so ``1`` and
+    ``1.0`` are the one case. A column of ones, or any expression, is not a
+    literal and is not seen.
+    """
+    if payment.on is None or not isinstance(payment.amount, Lit):
+        return False
+    value = payment.amount.value
+    return isinstance(value, float) and value == 1.0
 
 
 def _require_discount(discount: object, *, call: str) -> object:
