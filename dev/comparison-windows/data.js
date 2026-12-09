@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796784902591,
+  "lastUpdate": 1796841314933,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -17658,6 +17658,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "lifelib/100K-peak-memory",
             "value": 8498,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.01,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "21aad395833f35d0d1aeb1b32e08bc77e7c63358",
+          "message": "fix(multistate): read a fold's fields out together, not one at a time (#259)\n\n* fix(multistate): read a fold's fields out together, not one at a time\n\nEach valuation's fold answers one struct field per state per stream: the\nlives, the cash, the value at the start and the reserve held in each\nstate. They were read out with one struct.field() each, which costs\nPolars time in the struct's width, so the read-out grew with the square\nof the field count. A 54-state long-term care model has 7,390 fields a\nvaluation, and spent 73 s of a 74 s in-memory collect there (122 s\nstreaming).\n\nThe fields are renamed to their hidden columns and unnested in one step.\nThe hidden names cannot meet a column of the model's, so a model column\nnamed like a field (occ_0, held_0_0) still folds. The same model now\ncollects in about 9 s in-memory and 12 s streaming, every value the same\nto the bit.\n\nThe test folds a product of 26 states and 48 streams, 1,370 fields, and\nholds each read to the same read of a product declaring that stream\nalone, on both engines.\n\nFor #258\n\n* fix(multistate): refuse a fold answer whose fields are not as laid out\n\nThe fields are renamed by position before they are unnested, and a rename\nby position does not raise when the struct holds a field more, a field\nfewer, or two in another order: it drops, ignores or swaps names. The read\nit replaced went by name and raised. So the struct's field names are now\nheld to the layout's, in order, before the rename, and anything else is an\ninternal invariant violation naming what is missing, unexpected and first\nout of place.\n\nTests hand the read-out a struct with a field missing, two swapped, a field\nmore, and a name short; each is refused.\n\nFor #258",
+          "timestamp": "2026-12-10T07:22:51+13:00",
+          "tree_id": "ab41eec4fbbf7b734f3e2ded80b006fcdde8cfd8",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/21aad395833f35d0d1aeb1b32e08bc77e7c63358"
+        },
+        "date": 1796841310194,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.591,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.518,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.256,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 31.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 146.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.483,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.79,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.685,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1459.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 186.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.686,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 372.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 3.92,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.105,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3220.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 567,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.651,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2150.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.5,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.411,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3519.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4108.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 28.638,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3491.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.8,
             "unit": "MB"
           },
           {
