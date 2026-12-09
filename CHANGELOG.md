@@ -17,6 +17,23 @@
   state with an exit declared another way is refused, and so is another
   exit added to one declared in order. A state of `g.intensity` forces is
   refused, since forces compete rather than apply in turn.
+- A `StateGraph` payment can pay only the lives still in its state at the
+  period's end: `g.pays(af.benefit, while_in="claim", timing="end_of_period",
+  lives="staying", name="benefit")`. Each period it pays the share of the
+  lives that stay -- one less each move out of the state's probability, a
+  force converted as the moves convert it -- the stay the lives are moved on,
+  so a changed rate moves the payment with the moves. Before, a model wrote
+  that survival into the pattern by hand, where a rate changed in one place
+  left it silently out of step, and with forces it could not be written
+  without the period's length. `on=(src, "*")` pays every move out of a
+  state, as `("*", dst)` pays every move into one. The audit record writes
+  the stay as a new leaf of the payment's pattern, `stay` (section 17 of
+  the format), so a reader that predates it refuses such a file by name
+  rather than paying every life that started the period; no existing file
+  or digest moves. `g.grid()` shows each cell's stay beside its rates for
+  such a stream; its `lives` stay the lives at the period's start. Refused:
+  `lives="staying"` on a move, with `timing="beginning_of_period"`, and
+  `on=("*", "*")`.
 - A frame that holds 10 earlier versions of per-period columns says so, once.
   A model that writes one per-period column over and over keeps each earlier
   version whole for as long as the frame is in use (`collect()` keeps them

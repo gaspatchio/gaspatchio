@@ -132,6 +132,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     walk,
@@ -409,8 +410,9 @@ def canonical_bytes(node: OpNode) -> bytes:
     how to encode it fails type checking, rather than silently
     fingerprinting as something else at run time.
 
-    A clock leaf, ``TimeIn`` or ``AtEntry``, is refused: section 12.1 gives
-    neither a tag, because neither stands in a node's own tree (section 17).
+    A state graph's leaf, ``TimeIn``, ``AtEntry`` or ``Stay``, is refused:
+    section 12.1 gives none a tag, because none stands in a node's own tree
+    (section 17).
 
     See also :func:`gaspatchio._identity.canonical_bytes`, the audit
     chain's byte grammar for ``Schedule``/``Curve``/``Table`` canonical
@@ -441,7 +443,7 @@ def canonical_bytes(node: OpNode) -> bytes:
             )
         case State(name=name):
             encoded = _TAG_STATE + _text(name)
-        case TimeIn() | AtEntry():
+        case TimeIn() | AtEntry() | Stay():
             raise ValueError(_a_clock_leaf_in_a_node_tree(node))
         case EngineNative(engine=engine, text=text, deps=deps):
             encoded = (
@@ -455,8 +457,17 @@ def canonical_bytes(node: OpNode) -> bytes:
     return encoded
 
 
-def _a_clock_leaf_in_a_node_tree(leaf: TimeIn | AtEntry) -> str:
+def _a_clock_leaf_in_a_node_tree(leaf: TimeIn | AtEntry | Stay) -> str:
     """Explain that a node's own tree holds a state graph's clock leaf."""
+    if isinstance(leaf, Stay):
+        return (
+            f"A node's own tree holds stay({leaf.state!r}), the share of a state "
+            "graph's lives still in a state at a period's end, and section "
+            "12.1's byte grammar has no tag for it: the leaf stands only in the "
+            "pattern of a payment made while in that state, inside a state_graph "
+            "payload (section 17). Value the stream with g.cashflow() or a "
+            "reserve rather than reading the leaf in a column."
+        )
     spelled = (
         f"time_in({leaf.state!r})"
         if isinstance(leaf, TimeIn)
@@ -1004,7 +1015,7 @@ def formulas_tree(node: OpNode) -> OpNode:
             return WhenThen(
                 formulas_tree(cond), formulas_tree(then), formulas_tree(otherwise)
             )
-        case Col() | Lit() | State() | TimeIn() | AtEntry() | EngineNative():
+        case Col() | Lit() | State() | TimeIn() | AtEntry() | Stay() | EngineNative():
             return node
         case _ as unreachable:
             assert_never(unreachable)

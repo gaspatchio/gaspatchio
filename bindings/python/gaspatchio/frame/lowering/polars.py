@@ -99,6 +99,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
 )
@@ -204,7 +205,7 @@ __all__ = [
 ]
 
 
-def _describe(node: OpNode) -> str:
+def _describe(node: OpNode) -> str:  # noqa: C901 -- a case per node type
     """Name the operation at ``node`` for use in a ``LoweringError`` message.
 
     Covers every node kind, not only the five that can actually raise,
@@ -229,6 +230,8 @@ def _describe(node: OpNode) -> str:
             description = f"the clock leaf time_in({state!r})"
         case AtEntry(name=name):
             description = f"the entry leaf at_entry({name!r})"
+        case Stay(state=state):
+            description = f"the leaf stay({state!r})"
         case EngineNative(engine=engine):
             description = f"engine-native expression (engine={engine!r})"
         case _ as unreachable:
@@ -739,6 +742,18 @@ def lower_binop_operands(
     return left.expr, left.shape, right.expr, right.shape
 
 
+# Why the share of a state's lives that stay is refused wherever it is lowered
+# as a column: the state graph alone moves the lives it is the share of.
+_A_STAY_IS_NO_COLUMN: Final = (
+    "it is the share of a state graph's lives in a state at a period's start "
+    "still in it at the period's end, which the state graph alone knows as it "
+    "moves the lives, and it stands only as the factor of a payment made while "
+    "in that state (section 17). Declare the payment with "
+    'g.pays(..., lives="staying"), and read the stream with g.cashflow() or a '
+    "reserve."
+)
+
+
 # Why a state graph's clock leaf is refused wherever it is lowered as a
 # column: it has a value only cell by cell on a clocked state's grid.
 _A_CLOCK_LEAF_IS_NO_COLUMN: Final = (
@@ -757,7 +772,7 @@ _A_CLOCK_LEAF_IS_NO_COLUMN: Final = (
 def _lower(node: OpNode, ctx: LoweringContext | None) -> _Lowered:
     """Lower one node, carrying its resolved shape alongside the expression."""
     match node:
-        case Col() | TimeIn() | AtEntry() as name:
+        case Col() | TimeIn() | AtEntry() | Stay() as name:
             return _lower_name(name, ctx)
         case Lit(value=value):
             # A whole number is an Int64 wherever it was written, and a
@@ -783,13 +798,19 @@ def _lower(node: OpNode, ctx: LoweringContext | None) -> _Lowered:
             assert_never(unreachable)
 
 
-def _lower_name(node: Col | TimeIn | AtEntry, ctx: LoweringContext | None) -> _Lowered:
+def _lower_name(
+    node: Col | TimeIn | AtEntry | Stay, ctx: LoweringContext | None
+) -> _Lowered:
     """Lower a name a tree reads: a frame column, or a state graph's clock leaf.
 
     Inside a cell layout either may be bound to its value at each cell (see
     ``_bound``). Outside one, a column reads the frame, and a clock leaf, which
     has a value only cell by cell, is refused.
     """
+    if isinstance(node, Stay):
+        # The fold reads a stay off the moves before it lowers a pattern, so
+        # a tree lowered here holds none of its own.
+        raise LoweringError(node, _A_STAY_IS_NO_COLUMN)
     bound = _bound(node.name if isinstance(node, Col) else node, ctx)
     if bound is not None:
         return bound

@@ -170,6 +170,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     walk,
@@ -530,7 +531,7 @@ def _references(node: OpNode) -> Iterator[Reference]:
             yield from _references(cond)
             yield from _references(then)
             yield from _references(otherwise)
-        case Lit() | State() | TimeIn() | AtEntry():
+        case Lit() | State() | TimeIn() | AtEntry() | Stay():
             pass
         case _ as unreachable:
             assert_never(unreachable)

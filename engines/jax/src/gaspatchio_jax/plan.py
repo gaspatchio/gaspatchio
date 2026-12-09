@@ -90,6 +90,7 @@ from gaspatchio.engines.format import (
     Lit,
     SelectionRefusedError,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     apply_selection,
@@ -2687,7 +2688,7 @@ class ExecutionPlan:
             return from_nought(cast("BinOp", node), self._ordinary(node, context))
         return self._ordinary(node, context)
 
-    def _ordinary(  # noqa: PLR0911 -- one arm per member of the closed union
+    def _ordinary(  # noqa: C901, PLR0911 -- one arm per member of the closed union
         self, node: OpNode, context: LoweringContext
     ) -> Value:
         """Return the value one tree stands for, by its ordinary rule."""
@@ -2721,6 +2722,12 @@ class ExecutionPlan:
                 )
             case TimeIn() | AtEntry():
                 return clock_leaf(node, context.cells)
+            case Stay(state=state):  # pragma: no cover -- the fold splits it off
+                raise DomainRefused(
+                    what=f"the share of the lives that stay in {state!r}",
+                    move="read it through the state graph's payment that pays them",
+                    clause="17",
+                )
         assert_never(node)  # pragma: no cover -- the union above is closed
 
     def _in_steps(self, call: Call, steps: Steps, context: LoweringContext) -> Value:

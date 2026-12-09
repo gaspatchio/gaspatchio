@@ -62,6 +62,7 @@ from gaspatchio._semantic.ir import (
     LitSequenceMember,
     OpNode,
     State,
+    Stay,
     TimeIn,
     WhenThen,
 )
@@ -118,6 +119,7 @@ __all__ = [
     "OpNode",
     "SelectionRefusedError",
     "State",
+    "Stay",
     "TimeIn",
     "WhenThen",
     "apply_selection",

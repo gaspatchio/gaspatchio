@@ -99,6 +99,7 @@ from gaspatchio._semantic.ir import (
     Call,
     Col,
     Lit,
+    Stay,
     TimeIn,
     WhenThen,
     col_refs,
@@ -994,6 +995,41 @@ class _Layout:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class _Staying:
+    """A payment's pattern paid on the lives that stay, in one group of inputs.
+
+    ``rest`` is the pattern less its stay, lowered where the group reads it,
+    and ``ones`` the 1.0 the stay starts from there. The stay is read off the
+    moves out of the state, ``exits`` by their index, as the inputs at hand
+    hold them: the forces laid once where the fold reads them, each exit as
+    written where a refusal is traced (``_Args.staged``, ``_Args.written``).
+    ``own`` holds the exits lowered here instead, where the fold lays none in
+    the group -- past a pooled rung every rate out of the state is proved on.
+    """
+
+    rest: pl.Expr
+    ones: pl.Expr
+    exits: tuple[int, ...]
+    own: tuple[pl.Expr, ...] | None = None
+
+    def paid(self, exits: Sequence[pl.Expr]) -> pl.Expr:
+        """Return the pattern: the stay over ``exits`` times the rest of it.
+
+        One less each exit's probability, in the order of the product's
+        moves, as the kernel moves the lives: the same values subtracted in
+        the same order, so the same bits.
+        """
+        share = functools.reduce(
+            lambda left, right: left - right, self.own or exits, self.ones
+        )
+        return (share * self.rest).cast(pl.List(pl.Float64))
+
+    def standing(self, exits: Sequence[pl.Expr]) -> pl.Expr:
+        """Return what stands in for the pattern: the columns it reads, never run."""
+        return pl.struct(self.rest, *(self.own or exits))
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class _PaymentInputs:
     """Each payment's inputs to the kernel, in order, and NaN in their place.
 
@@ -1012,6 +1048,9 @@ class _PaymentInputs:
     unread_past: tuple[pl.Expr, ...]
     first: tuple[int | None, ...]
     sources: tuple[int, ...]
+    # Each pattern paid on the lives that stay, by its group and payment: its
+    # input above is composed from the exits the inputs hold (``composed``).
+    stays: Mapping[tuple[Group, int], _Staying] = field(default_factory=dict)
 
     def over(
         self, horizon: int | None, full: frozenset[int] = frozenset()
@@ -1022,6 +1061,36 @@ class _PaymentInputs:
         checked nowhere past the rung, as that state's rates are not.
         """
         return _groups_over(self, horizon, full)
+
+    def composed(
+        self, exits: Mapping[Group, Sequence[pl.Expr]], *, standing: bool = False
+    ) -> _PaymentInputs:
+        """Return these inputs, each staying pattern composed from ``exits``.
+
+        ``exits`` are the edges' inputs, group by group, in one form: the
+        forces laid once, the exits as written, or what stands in for them;
+        ``standing`` composes what stands in for the patterns too, and keeps
+        them to be composed again.
+        """
+        if not self.stays:
+            return self
+        groups: dict[Group, list[pl.Expr]] = {
+            "grid": list(self.grid),
+            "lane": list(self.lane),
+            "past": list(self.past),
+            "past_lane": list(self.past_lane),
+        }
+        for (group, p), stay in self.stays.items():
+            read = [exits[group][e] for e in stay.exits]
+            groups[group][p] = stay.standing(read) if standing else stay.paid(read)
+        return replace(
+            self,
+            grid=tuple(groups["grid"]),
+            lane=tuple(groups["lane"]),
+            past=tuple(groups["past"]),
+            past_lane=tuple(groups["past_lane"]),
+            stays=self.stays if standing else {},
+        )
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -1097,7 +1166,7 @@ class _Args:
         Lowered in the order ``_build`` read them, and kept, so a slice traced
         twice lowers nothing again.
         """
-        if not self.deferred:
+        if not self.deferred and not self.paid.stays:
             return self
         if not self.written_out:
             groups = self._groups()
@@ -1140,6 +1209,7 @@ class _Args:
             lane=tuple(groups["lane"]),
             past=tuple(groups["past"]),
             past_lane=tuple(groups["past_lane"]),
+            paid=self.paid.composed(groups),
             deferred=deferred,
             written_out=[],
         )
@@ -1172,7 +1242,7 @@ class _Args:
         ``as_written=False`` leaves each deferred exit standing in as the
         forces it reads: a call to read the columns of, never to fold.
         """
-        if as_written and self.deferred:
+        if as_written and (self.deferred or self.paid.stays):
             return self.written().kernel(horizon, full=full, cells=cells)
         grid, past, past_lane = self._over(horizon, full)
         paid_grid, paid_past, paid_past_lane = self.paid.over(horizon, full)
@@ -1214,7 +1284,7 @@ class _Args:
         input sent empty -- no lane, no check -- refuses nothing.
         ``as_written=False`` reads as ``kernel`` does.
         """
-        if as_written and self.deferred:
+        if as_written and (self.deferred or self.paid.stays):
             return self.written().inputs(horizon, full=full)
         grid, past, past_lane = self._over(horizon, full)
         paid_grid, paid_past, paid_past_lane = self.paid.over(horizon, full)
@@ -1774,6 +1844,9 @@ class _Laying:
     as_declared: bool = False
     # Lower for a state no life reaches: what is lowered is never evaluated.
     never_run: bool = False
+    # Each move's per-period probability as written, a force converted, in the
+    # order of ``spec.edges``: what a payment to the lives that stay reads.
+    rates: tuple[OpNode, ...] = ()
     # Where every force out of a state has been checked a number: by the state,
     # where it was read and whether any life reaches it. Shared by the copies
     # ``replace`` makes, so each is checked once wherever it is lowered.
@@ -1831,35 +1904,39 @@ class _Laying:
 
         return self._periods(rate, first, line=line_of(edge), check=check)
 
-    def pattern_on_cells(self, part: KernelPayment, layout: _Layout) -> pl.Expr:
-        """Lower a pattern on the cells of the state it is paid in; 1.0 for none."""
-        pattern = part.payment.pattern
-        if pattern is None:
+    def pattern_on_cells(
+        self, part: KernelPayment, layout: _Layout, tree: OpNode | None
+    ) -> pl.Expr:
+        """Lower a pattern on the cells of the state it is paid in; 1.0 for none.
+
+        ``tree`` is the payment's pattern less any stay it is paid on, which
+        the fold reads off the moves (``_Staying``).
+        """
+        if tree is None:
             return pl.col(layout.column("ones"))
         line = pattern_line(part)
         return self._cells(
-            part.state,
-            pattern,
-            layout,
-            line=line,
-            check=_a_pattern_read(line, pattern),
+            part.state, tree, layout, line=line, check=_a_pattern_read(line, tree)
         )
 
-    def pattern_on_lane(self, part: KernelPayment, *, capped: bool) -> pl.Expr:
+    def pattern_on_lane(
+        self, part: KernelPayment, tree: OpNode | None, *, capped: bool
+    ) -> pl.Expr:
         """Lower a pattern on the seed lane of lives that start where it is paid."""
-        pattern = part.payment.pattern
-        if pattern is None:
+        if tree is None:
             return pl.col(_ONES)
         line = pattern_line(part)
         return self._lane(
             part.state,
-            pattern,
+            tree,
             capped=capped,
             line=line,
-            check=_a_pattern_read(line, pattern),
+            check=_a_pattern_read(line, tree),
         )
 
-    def pattern_per_period(self, part: KernelPayment, first: int) -> pl.Expr:
+    def pattern_per_period(
+        self, part: KernelPayment, tree: OpNode | None, first: int
+    ) -> pl.Expr:
         """Lower a pattern one value per period, read from period ``first`` on.
 
         A payment while in a state with no clock, or on a move, as a rate out of
@@ -1867,15 +1944,23 @@ class _Laying:
         value only at the periods its lives are paid in. A pattern is a number,
         refused by its stream before a cast would read one that is not.
         """
-        pattern = part.payment.pattern
-        if pattern is None:
+        if tree is None:
             return pl.col(_ONES)
         line = pattern_line(part)
-        return self._periods(
-            pattern,
-            first,
-            line=line,
-            check=_a_pattern_read(line, pattern),
+        return self._periods(tree, first, line=line, check=_a_pattern_read(line, tree))
+
+    def exits_written(
+        self, state: str, lower: Callable[..., pl.Expr]
+    ) -> tuple[pl.Expr, ...]:
+        """Return each move out of ``state`` as written, lowered by ``lower``.
+
+        In the order of the product's moves: what a stay past a pooled rung
+        reads where the fold lays no exit there, every rate there proved.
+        """
+        return tuple(
+            lower(edge, rate)
+            for edge, rate in zip(self.spec.edges, self.rates, strict=True)
+            if edge.src == state
         )
 
     def _cells(
@@ -2100,7 +2185,11 @@ def _build(  # noqa: PLR0915 -- each group of each exit, as written or standing 
         index_schema |= layout.schema()
     view_schema = {**dict(schema), **index_schema}
     laying = _Laying(
-        spec=spec, on_frame=on_frame, view=CellFrame.of(view_schema), schema=view_schema
+        spec=spec,
+        on_frame=on_frame,
+        view=CellFrame.of(view_schema),
+        schema=view_schema,
+        rates=rates,
     )
     unread = replace(laying, never_run=True)
     no_check = pl.lit([], dtype=pl.List(pl.Float64))
@@ -2180,7 +2269,7 @@ def _build(  # noqa: PLR0915 -- each group of each exit, as written or standing 
             else no_check
         )
     paid = _payment_inputs(
-        spec, parts, grids=grids, pasts=pasts, laying=laying, first=first
+        spec, parts, grids=grids, pasts=pasts, laying=laying, first=first, rates=rates
     )
     args = _Args(
         head=(
@@ -2203,6 +2292,9 @@ def _build(  # noqa: PLR0915 -- each group of each exit, as written or standing 
         stages=stager.laid_out(),
         deferred=deferred,
     )
+    # A pattern paid on the lives that stay stands in, as an exit does, as the
+    # columns it reads, until a form of the exits is chosen to compose it from.
+    args = replace(args, paid=args.paid.composed(args._groups(), standing=True))  # noqa: SLF001
     by_position, by_patterns, on_cells = _per_period_columns(
         spec, rates, parts, grids=grids, on_frame=on_frame, schema=dict(schema)
     )
@@ -2407,6 +2499,18 @@ class _Stager:
         )
 
 
+def _exit_on_cells(
+    laying: _Laying, layout: _Layout, edge: FoldEdge, rate: OpNode
+) -> pl.Expr:
+    return laying.on_cells(edge, rate, layout)
+
+
+def _exit_on_lane(
+    laying: _Laying, edge: FoldEdge, rate: OpNode, *, capped: bool
+) -> pl.Expr:
+    return laying.on_lane(edge, rate, capped=capped)
+
+
 def _on_cells(laying: _Laying, layout: _Layout, edge: FoldEdge) -> pl.Expr:
     return laying.on_cells(edge, edge.rate, layout)
 
@@ -2508,6 +2612,7 @@ def _payment_inputs(  # noqa: PLR0913 -- the layouts and the laying the edges' i
     pasts: Mapping[str, _Layout],
     laying: _Laying,
     first: Mapping[str, int | None],
+    rates: Sequence[OpNode],
 ) -> _PaymentInputs:
     """Return each payment's inputs to the kernel, its pattern lowered where it is read.
 
@@ -2531,38 +2636,77 @@ def _payment_inputs(  # noqa: PLR0913 -- the layouts and the laying the edges' i
     unread_grid: list[pl.Expr] = []
     unread_past: list[pl.Expr] = []
     firsts: list[int | None] = []
-    for part in parts:
+    stays: dict[tuple[Group, int], _Staying] = {}
+    for p, part in enumerate(parts):
         while_in = part.move is None
         from_the_lane = seeded and part.state == spec.given
         on_lane = while_in and from_the_lane
         reached = 0 if not while_in and from_the_lane else first[part.state]
         lay = laying if reached is not None else replace(laying, never_run=True)
+        stay, rest = staying(part.payment.pattern)
+        exits = tuple(e for e, edge in enumerate(spec.edges) if edge.src == part.state)
         if while_in and part.state in grids:
-            lowered = lay.pattern_on_cells(part, grids[part.state])
+            lowered = lay.pattern_on_cells(part, grids[part.state], rest)
+            ones = pl.col(grids[part.state].column("ones"))
             unread_grid.append(grids[part.state].unread())
         else:
-            lowered = lay.pattern_per_period(part, reached or 0)
+            lowered = lay.pattern_per_period(part, rest, reached or 0)
+            ones = pl.col(_ONES)
             unread_grid.append(_unread(_ONES))
         grid.append(unread_grid[-1] if reached is None else lowered)
-        lane.append(laying.pattern_on_lane(part, capped=True) if on_lane else no_check)
+        if stay is not None and reached is not None:
+            stays["grid", p] = _Staying(lowered, ones, exits)
+        lane.append(
+            laying.pattern_on_lane(part, rest, capped=True) if on_lane else no_check
+        )
+        if stay is not None and on_lane:
+            stays["lane", p] = _Staying(lane[-1], pl.col(_ONES), exits)
         pattern = part.payment.pattern
         unproved = (
             while_in
             and pattern is not None
             and _pool_unproved(spec, part.state, pattern)
         )
+        # Past the rung the fold lays the exits out of the state only where
+        # one of their rates is not proved there; a stay read there otherwise
+        # lowers them itself.
+        laid_past = stay is not None and all(
+            _pool_unproved(spec, part.state, rates[e]) for e in exits
+        )
         if unproved:
-            checked = lay.pattern_on_cells(part, pasts[part.state])
+            checked = lay.pattern_on_cells(part, pasts[part.state], rest)
             unread_past.append(pasts[part.state].unread())
             past.append(unread_past[-1] if reached is None else checked)
+            if stay is not None and reached is not None:
+                stays["past", p] = _Staying(
+                    checked,
+                    pl.col(pasts[part.state].column("ones")),
+                    exits,
+                    None
+                    if laid_past
+                    else lay.exits_written(
+                        part.state, partial(_exit_on_cells, lay, pasts[part.state])
+                    ),
+                )
         else:
             unread_past.append(no_check)
             past.append(no_check)
         past_lane.append(
-            laying.pattern_on_lane(part, capped=False)
+            laying.pattern_on_lane(part, rest, capped=False)
             if on_lane and unproved
             else no_check
         )
+        if stay is not None and on_lane and unproved:
+            stays["past_lane", p] = _Staying(
+                past_lane[-1],
+                pl.col(_ONES),
+                exits,
+                None
+                if laid_past
+                else laying.exits_written(
+                    part.state, partial(_exit_on_lane, laying, capped=False)
+                ),
+            )
         firsts.append(reached)
     return _PaymentInputs(
         parts=tuple(parts),
@@ -2574,6 +2718,7 @@ def _payment_inputs(  # noqa: PLR0913 -- the layouts and the laying the edges' i
         unread_past=tuple(unread_past),
         first=tuple(firsts),
         sources=tuple(index[part.state] for part in parts),
+        stays=stays,
     )
 
 
@@ -2778,8 +2923,33 @@ def _pool_unproved(spec: FoldSpec, state: str, tree: OpNode) -> bool:
     k = spec.clocks.get(state)
     if k is None:
         return False
+    stay, rest = staying(tree)
+    if stay is not None:
+        # The stay is read off the moves out of its state, so it is proved
+        # where each of their rates is, and the pattern where the rest is too.
+        return any(
+            _pool_unproved(spec, state, edge.rate)
+            for edge in spec.edges
+            if edge.src == stay.state
+        ) or (rest is not None and _pool_unproved(spec, state, rest))
     entries = [name for name, (owner, _) in spec.entries.items() if owner == state]
     return not pools_exactly(tree, state=state, ultimate_after=k, entries=entries)
+
+
+def staying(pattern: OpNode | None) -> tuple[Stay | None, OpNode | None]:
+    """Split a pattern into the stay it is paid on and the rest of it.
+
+    Section 17 places the stay as the pattern itself or the left factor of
+    its top multiplication: ``(None, pattern)`` for a pattern with none, and
+    ``(stay, None)`` for a pattern that is the stay alone.
+    """
+    match pattern:
+        case Stay() as stay:
+            return stay, None
+        case BinOp(op="mul", left=Stay() as stay, right=rest):
+            return stay, rest
+        case _:
+            return None, pattern
 
 
 def _acts_on_one_value(tree: OpNode) -> bool:
@@ -2801,7 +2971,7 @@ def _acts_on_one_value(tree: OpNode) -> bool:
                 continue
             case BinOp(op=op) if op in _ONE_VALUE:
                 continue
-            case Col() | Lit() | WhenThen() | TimeIn() | AtEntry():
+            case Col() | Lit() | WhenThen() | TimeIn() | AtEntry() | Stay():
                 continue
             case _:
                 return False
