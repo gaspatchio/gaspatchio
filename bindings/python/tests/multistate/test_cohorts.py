@@ -1770,7 +1770,7 @@ def test_the_forces_laid_once_say_what_the_trees_as_written_say(
 ) -> None:
     """Every double, every refusal whole and the log line, with and without."""
     staged = _what_the_product_says(shape, engine)
-    monkeypatch.setattr(state_graph_fold, "_stages", lambda *_, **__: ())
+    monkeypatch.setattr(state_graph_fold._Stager, "_lay", lambda *_, **__: None)  # noqa: SLF001
 
     assert _what_the_product_says(shape, engine) == staged
 

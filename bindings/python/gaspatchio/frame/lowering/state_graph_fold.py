@@ -84,7 +84,7 @@ from __future__ import annotations
 import functools
 import re
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
@@ -171,6 +171,10 @@ if TYPE_CHECKING:
     from gaspatchio.frame.lowering.state_graph_spec import Quantity
     from gaspatchio.schedule._data import ScheduleData
     from gaspatchio.typing import PolarsDataType
+
+    # A check run where a tree is read: handed what a tree read there is
+    # checked in, the columns that tree reads bound where they are read.
+    type _Check = Callable[[Callable[[OpNode], LoweringContext]], None]
 
 # The boundary count every projection axis stamps: a policy's periods, plus one.
 HORIZON_COLUMN: Final = "num_proj_months"
@@ -1060,9 +1064,12 @@ class _Args:
     laid out alike. ``sources`` is each edge's source state's index.
 
     Each input holds its tree as written, which ``kernel`` and ``inputs``
-    answer with: what the fold's keys, its check of a per-period column's
-    length and its refusals read. ``stages`` lay the forces once, and
-    ``folding`` is the same call reading the exits from them.
+    answer with: what the fold's refusals read. ``stages`` lay the forces
+    once, and ``folding`` is the same call reading the exits from them. An
+    exit a stage reads is lowered as written only when it is asked for: until
+    then ``deferred`` holds how to lower it, by its group and edge, and its
+    input stands in as the forces it reads, which is all the fold's keys and
+    its check of a per-period column's length read (``as_written=False``).
     """
 
     head: tuple[pl.Expr, ...]
@@ -1079,6 +1086,25 @@ class _Args:
     sources: tuple[int, ...]
     column: str
     stages: tuple[_Stage, ...] = ()
+    deferred: Mapping[tuple[Group, int], Callable[[], pl.Expr]] = field(
+        default_factory=dict
+    )
+    written_out: list[_Args] = field(default_factory=list, repr=False)
+
+    def written(self) -> _Args:
+        """Return these inputs with every deferred exit lowered as written, once.
+
+        Lowered in the order ``_build`` read them, and kept, so a slice traced
+        twice lowers nothing again.
+        """
+        if not self.deferred:
+            return self
+        if not self.written_out:
+            groups = self._groups()
+            for (group, e), lower in self.deferred.items():
+                groups[group][e] = lower()
+            self.written_out.append(self._with(groups, deferred={}))
+        return self.written_out[0]
 
     def folding(
         self, horizon: int | None, *, full: frozenset[int], cells: bool = False
@@ -1088,21 +1114,34 @@ class _Args:
 
     def staged(self) -> _Args:
         """Return these inputs with each staged exit read from its columns."""
-        groups: dict[Group, list[pl.Expr]] = {
+        groups = self._groups()
+        for stage in self.stages:
+            for e, converted in stage.exits.items():
+                groups[stage.group][e] = converted
+        return self._with(groups, deferred={})
+
+    def _groups(self) -> dict[Group, list[pl.Expr]]:
+        return {
             "grid": list(self.grid),
             "lane": list(self.lane),
             "past": list(self.past),
             "past_lane": list(self.past_lane),
         }
-        for stage in self.stages:
-            for e, converted in stage.exits.items():
-                groups[stage.group][e] = converted
+
+    def _with(
+        self,
+        groups: Mapping[Group, list[pl.Expr]],
+        *,
+        deferred: Mapping[tuple[Group, int], Callable[[], pl.Expr]],
+    ) -> _Args:
         return replace(
             self,
             grid=tuple(groups["grid"]),
             lane=tuple(groups["lane"]),
             past=tuple(groups["past"]),
             past_lane=tuple(groups["past_lane"]),
+            deferred=deferred,
+            written_out=[],
         )
 
     def stages_read(
@@ -1117,6 +1156,7 @@ class _Args:
         *,
         full: frozenset[int] = frozenset(),
         cells: bool = False,
+        as_written: bool = True,
     ) -> pl.Expr:
         """Return the kernel's call over ``horizon`` periods (``None``: any).
 
@@ -1129,7 +1169,11 @@ class _Args:
         seed lane, the payments' cells, their seed lane, then the same four
         past a pooled rung. ``cells`` asks the same fold to answer with the
         lives and values in each cell it summed, rather than the sums.
+        ``as_written=False`` leaves each deferred exit standing in as the
+        forces it reads: a call to read the columns of, never to fold.
         """
+        if as_written and self.deferred:
+            return self.written().kernel(horizon, full=full, cells=cells)
         grid, past, past_lane = self._over(horizon, full)
         paid_grid, paid_past, paid_past_lane = self.paid.over(horizon, full)
         args = (
@@ -1155,7 +1199,11 @@ class _Args:
         return kwargs
 
     def inputs(
-        self, horizon: int | None, *, full: frozenset[int] = frozenset()
+        self,
+        horizon: int | None,
+        *,
+        full: frozenset[int] = frozenset(),
+        as_written: bool = True,
     ) -> tuple[tuple[FoldEdge | KernelPayment, Group, pl.Expr], ...]:
         """Return each rate's and pattern's inputs as ``kernel(horizon)`` sends them.
 
@@ -1164,7 +1212,10 @@ class _Args:
         the edges' cells or periods, their seed lane, the payments' cells or
         periods, their seed lane, then the same four past a pooled rung. An
         input sent empty -- no lane, no check -- refuses nothing.
+        ``as_written=False`` reads as ``kernel`` does.
         """
+        if as_written and self.deferred:
+            return self.written().inputs(horizon, full=full)
         grid, past, past_lane = self._over(horizon, full)
         paid_grid, paid_past, paid_past_lane = self.paid.over(horizon, full)
         edges, parts = self.edges, self.paid.parts
@@ -1289,16 +1340,19 @@ class _Fold:
             if count is not None:
                 self._refuse_a_discount_out_of_range(group, horizon)
             full = self._never_pooled(group, horizon)
-            kernel = self.args.kernel(reading, full=full)
             if count is not None:
-                self.refusals.refuse_another_length(group, int(count), kernel)
+                self.refusals.refuse_another_length(
+                    group,
+                    int(count),
+                    self.args.kernel(reading, full=full, as_written=False),
+                )
             cells = self._laid_out(horizon, full)
             columns = self._index_columns(horizon, cells)
             per_row = self._cells_per_row(horizon, cells)
             values += per_row * group.height
             rows = max(1, _CELLS_PER_SLICE // max(1, per_row))
             parts.extend(
-                self._fold(group.slice(start, rows), columns, kernel, reading, full)
+                self._fold(group.slice(start, rows), columns, reading, full)
                 for start in range(0, group.height, rows)
             )
         if parts:
@@ -1359,9 +1413,10 @@ class _Fold:
         if count is not None:
             self._refuse_a_discount_out_of_range(row, horizon)
         full = self._never_pooled(row, horizon)
-        kernel = self.args.kernel(reading, full=full)
         if count is not None:
-            self.refusals.refuse_another_length(row, int(count), kernel)
+            self.refusals.refuse_another_length(
+                row, int(count), self.args.kernel(reading, full=full, as_written=False)
+            )
         sent = self.args.staged()
         edges, _, _ = sent._over(reading, full)  # noqa: SLF001 -- the kernel's own groups
         paid, _, _ = sent.paid.over(reading, full)
@@ -1375,7 +1430,6 @@ class _Fold:
         folded = self._fold(
             row,
             self._index_columns(horizon, self._laid_out(horizon, full)),
-            kernel,
             reading,
             full,
             keep=[
@@ -1390,9 +1444,11 @@ class _Fold:
             for name in kept
             if name != "seed"
         }
+        # Read out together, as ``run`` reads its answer: one field at a time
+        # finds each by name among the struct's thousands, all of them.
+        fields = answer.struct.unnest()
         lists |= {
-            field.name: _floats(answer.struct.field(field.name).item())
-            for field in cast("pl.Struct", answer.dtype).fields
+            name: _floats(fields.get_column(name).item()) for name in fields.columns
         }
         seed = folded.get_column(f"{_KEPT}seed").item()
         return FoldCells(
@@ -1586,7 +1642,6 @@ class _Fold:
         self,
         rows: pl.DataFrame,
         columns: list[pl.Expr],
-        kernel: pl.Expr,
         reading: int | None,
         full: frozenset[int],
         *,
@@ -1603,9 +1658,9 @@ class _Fold:
         lists a slice is laid out with are the fold's own, which no model can
         refuse; if they are, the refusal is said of the product alone.
 
-        ``kernel`` is the call as written (``_Args.kernel``); the slice folds on
-        the forces laid once (``_Args.folding``), which give it the same bits.
-        Whatever it refuses is traced on ``kernel`` over the slice as it stood
+        The slice folds on the forces laid once (``_Args.folding``), which give
+        it the same bits as the call as written (``_Args.kernel``). Whatever it
+        refuses is traced on the call as written over the slice as it stood
         before any force was laid, so a refusal reads no column of the fold's
         and is said alike whichever force was evaluated first.
 
@@ -1633,6 +1688,7 @@ class _Fold:
             refusals = replace(
                 self.refusals, inputs=partial(self.args.inputs, full=full)
             )
+            kernel = self.args.kernel(reading, full=full)
             raise refusals.of_a_slice(laid, kernel, reading, error) from None
 
     def _no_periods(self, rows: pl.DataFrame) -> pl.DataFrame:
@@ -1718,6 +1774,12 @@ class _Laying:
     as_declared: bool = False
     # Lower for a state no life reaches: what is lowered is never evaluated.
     never_run: bool = False
+    # Where every force out of a state has been checked a number: by the state,
+    # where it was read and whether any life reaches it. Shared by the copies
+    # ``replace`` makes, so each is checked once wherever it is lowered.
+    checked: set[tuple[str, object, bool]] = field(
+        default_factory=set, compare=False, repr=False
+    )
 
     def on_cells(self, edge: FoldEdge, rate: OpNode, layout: _Layout) -> pl.Expr:
         """Lower ``rate``, ``edge``'s as a probability, on its source's cells."""
@@ -1726,7 +1788,7 @@ class _Laying:
             rate,
             layout,
             line=line_of(edge),
-            check=partial(self._converted_from_a_number, edge),
+            check=self._forces_checked(edge, ("cells", layout.column("ones"))),
         )
 
     def on_lane(self, edge: FoldEdge, rate: OpNode, *, capped: bool) -> pl.Expr:
@@ -1740,7 +1802,7 @@ class _Laying:
             rate,
             capped=capped,
             line=line_of(edge),
-            check=partial(self._converted_from_a_number, edge),
+            check=self._forces_checked(edge, ("lane", capped)),
         )
 
     def per_period(self, edge: FoldEdge, rate: OpNode, first: int) -> pl.Expr:
@@ -1761,10 +1823,11 @@ class _Laying:
         by its edge -- an intensity's with every force beside it, which its
         conversion reads -- before the cast below would read it as one.
         """
+        forces = self._forces_checked(edge, ("periods", first))
 
-        def check(ctx: LoweringContext) -> None:
-            self._a_number(edge, ctx)
-            self._converted_from_a_number(edge, ctx)
+        def check(on: Callable[[OpNode], LoweringContext]) -> None:
+            self._a_number(edge, on(edge.rate))
+            forces(on)
 
         return self._periods(rate, first, line=line_of(edge), check=check)
 
@@ -1822,9 +1885,13 @@ class _Laying:
         layout: _Layout,
         *,
         line: str,
-        check: Callable[[LoweringContext], None],
+        check: _Check,
     ) -> pl.Expr:
-        """Lower ``tree``, read in ``state``, on the cells ``layout`` lays."""
+        """Lower ``tree``, read in ``state``, on the cells ``layout`` lays.
+
+        ``check`` is handed what a tree read in ``state`` is checked in on
+        these cells, the columns that tree reads bound to them.
+        """
         leaves: dict[TimeIn | AtEntry, Bound] = {
             TimeIn(state): Bound(
                 pl.col(layout.column("months")).alias(_count_name(state)), "list"
@@ -1836,14 +1903,20 @@ class _Laying:
         for name, (owner, value) in self.spec.entries.items():
             if owner == state:
                 leaves[AtEntry(name)] = self._at_entry(value, name, entry)
+        period = pl.col(layout.column("period"))
         with said_of(line):
             binding = cell_binding(
-                tree,
-                schema=self.schema,
-                period=pl.col(layout.column("period")),
-                leaves=leaves,
+                tree, schema=self.schema, period=period, leaves=leaves
             )
-            check(self._on(binding))
+            check(
+                lambda read: self._on(
+                    binding
+                    if read is tree
+                    else cell_binding(
+                        read, schema=self.schema, period=period, leaves=leaves
+                    )
+                )
+            )
             return self._lowered(tree, binding, layout.column("ones"), line)
 
     def _lane(
@@ -1853,7 +1926,7 @@ class _Laying:
         *,
         capped: bool,
         line: str,
-        check: Callable[[LoweringContext], None],
+        check: _Check,
     ) -> pl.Expr:
         """Lower ``tree`` on the lane of lives ``time_in`` periods in ``state``."""
         with said_of(line):
@@ -1871,7 +1944,15 @@ class _Laying:
             binding = cell_binding(
                 tree, schema=self.schema, period=pl.col(_PERIODS), leaves=leaves
             )
-            check(self._on(binding))
+            check(
+                lambda read: self._on(
+                    binding
+                    if read is tree
+                    else cell_binding(
+                        read, schema=self.schema, period=pl.col(_PERIODS), leaves=leaves
+                    )
+                )
+            )
             return self._lowered(tree, binding, _ONES, line)
 
     def _periods(
@@ -1880,7 +1961,7 @@ class _Laying:
         first: int,
         *,
         line: str,
-        check: Callable[[LoweringContext], None],
+        check: _Check,
     ) -> pl.Expr:
         """Lower ``tree`` one value per period over T, read from ``first`` on."""
         periods = pl.col(_PERIODS)
@@ -1888,7 +1969,7 @@ class _Laying:
             periods = periods.list.eval(pl.element().clip(lower_bound=first))
         on_frame = replace(self.on_frame, never_run=self.never_run)
         with said_of(line):
-            check(on_frame)
+            check(lambda _read: on_frame)
             if _acts_on_one_value(tree):
                 binding = cell_binding(
                     tree, schema=self.schema, period=periods, leaves={}
@@ -1910,6 +1991,28 @@ class _Laying:
     def _on(self, binding: CellBinding) -> LoweringContext:
         """Return the context a tree is checked in on ``binding``'s cells."""
         return LoweringContext(frame=self.view, cells=binding, never_run=self.never_run)
+
+    def _forces_checked(self, edge: FoldEdge, where: object) -> _Check:
+        """Return the check that every force out of ``edge``'s state is a number.
+
+        Each force is typed where the state's exits are read, ``where``, with
+        the columns their total reads bound -- those the conversion of any of
+        them reads (``_as_probabilities``) -- whichever exit is lowered first.
+        The answer is the same for each exit of the state read there, so it is
+        run once: a state of k exits would otherwise type each force k times.
+        A move that is not an intensity converts nothing, and checks nothing.
+        """
+        if edge.kind != "intensity":
+            return _no_check
+        key = (edge.src, where, self.never_run)
+
+        def check(on: Callable[[OpNode], LoweringContext]) -> None:
+            if key in self.checked:
+                return
+            self._converted_from_a_number(edge, on(_total_of(self.spec, edge.src)))
+            self.checked.add(key)
+
+        return check
 
     def _converted_from_a_number(self, edge: FoldEdge, ctx: LoweringContext) -> None:
         """Refuse an intensity unless every force out of its state is a number.
@@ -1953,7 +2056,9 @@ class _Laying:
         return Bound(expr.alias(_entry_name(name)), "scalar")
 
 
-def _build(spec: FoldSpec, *, on_frame: LoweringContext, schema: pl.Schema) -> _Fold:
+def _build(  # noqa: PLR0915 -- each group of each exit, as written or standing in
+    spec: FoldSpec, *, on_frame: LoweringContext, schema: pl.Schema
+) -> _Fold:
     """Lower every rate and pattern and assemble the kernel's call on the cohorts."""
     index = {state: i for i, state in enumerate(spec.states)}
     seeded = spec.given in spec.clocks
@@ -1999,36 +2104,78 @@ def _build(spec: FoldSpec, *, on_frame: LoweringContext, schema: pl.Schema) -> _
     )
     unread = replace(laying, never_run=True)
     no_check = pl.lit([], dtype=pl.List(pl.Float64))
+    stager = _Stager(
+        spec=spec, rates=rates, laying=laying, grids=grids, pasts=pasts, first=first
+    )
+    deferred: dict[tuple[Group, int], Callable[[], pl.Expr]] = {}
+
+    def as_written(
+        group: Group, e: int, edge: FoldEdge, lower: Callable[[], pl.Expr]
+    ) -> pl.Expr:
+        # An exit its state's stage reads from the forces laid once is never
+        # folded as written: its conversion, which reads every force out of
+        # the state, is lowered only when a refusal is traced on it. Until
+        # then it stands in as the forces it reads, in the order it reads
+        # them, which is all the keys and the checks of a column's length read.
+        # No life reaches the state: the exit is sent NaN and its tree as
+        # written is lowered only for what it refuses, which its forces typed
+        # as doubles already have.
+        if (
+            edge.kind == "intensity"
+            and first[edge.src] is None
+            and stager.unread(edge.src, group) is not None
+        ):
+            return no_check
+        stage = stager.stage(edge.src, group) if edge.kind == "intensity" else None
+        if stage is None or e not in stage.exits:
+            return lower()
+        deferred[group, e] = lower
+        return pl.struct(*stage.forces)
+
     grid: list[pl.Expr] = []
     lane: list[pl.Expr] = []
     past: list[pl.Expr] = []
     past_lane: list[pl.Expr] = []
     unread_grid: list[pl.Expr] = []
     unread_past: list[pl.Expr] = []
-    for edge, rate in zip(spec.edges, rates, strict=True):
+    for e, (edge, rate) in enumerate(zip(spec.edges, rates, strict=True)):
         on_lane = seeded and edge.src == spec.given
         reached = first[edge.src]
         # Every rate is lowered, so one that is not a number is refused by its
         # edge whatever the valuation; one no life reaches is never evaluated.
         lay = laying if reached is not None else unread
         if edge.src in grids:
-            lowered = lay.on_cells(edge, rate, grids[edge.src])
+            lowered = as_written(
+                "grid", e, edge, partial(lay.on_cells, edge, rate, grids[edge.src])
+            )
             unread_grid.append(grids[edge.src].unread())
         else:
-            lowered = lay.per_period(edge, rate, reached or 0)
+            lowered = as_written(
+                "grid", e, edge, partial(lay.per_period, edge, rate, reached or 0)
+            )
             unread_grid.append(_unread(_ONES))
         grid.append(unread_grid[-1] if reached is None else lowered)
-        lane.append(laying.on_lane(edge, rate, capped=True) if on_lane else no_check)
+        lane.append(
+            as_written(
+                "lane", e, edge, partial(laying.on_lane, edge, rate, capped=True)
+            )
+            if on_lane
+            else no_check
+        )
         unproved = _pool_unproved(spec, edge.src, rate)
         if unproved:
-            lowered = lay.on_cells(edge, rate, pasts[edge.src])
+            lowered = as_written(
+                "past", e, edge, partial(lay.on_cells, edge, rate, pasts[edge.src])
+            )
             unread_past.append(pasts[edge.src].unread())
             past.append(unread_past[-1] if reached is None else lowered)
         else:
             unread_past.append(no_check)
             past.append(no_check)
         past_lane.append(
-            laying.on_lane(edge, rate, capped=False)
+            as_written(
+                "past_lane", e, edge, partial(laying.on_lane, edge, rate, capped=False)
+            )
             if on_lane and unproved
             else no_check
         )
@@ -2053,7 +2200,8 @@ def _build(spec: FoldSpec, *, on_frame: LoweringContext, schema: pl.Schema) -> _
         edges=spec.edges,
         sources=tuple(index[edge.src] for edge in spec.edges),
         column=spec.column,
-        stages=_stages(spec, rates, laying=laying, grids=grids, pasts=pasts),
+        stages=stager.laid_out(),
+        deferred=deferred,
     )
     by_position, by_patterns, on_cells = _per_period_columns(
         spec, rates, parts, grids=grids, on_frame=on_frame, schema=dict(schema)
@@ -2061,7 +2209,9 @@ def _build(spec: FoldSpec, *, on_frame: LoweringContext, schema: pl.Schema) -> _
     per_period = by_position | set(by_patterns)
     keys = tuple(
         dict.fromkeys(
-            name for name in args.kernel().meta.root_names() if name not in index_schema
+            name
+            for name in args.kernel(as_written=False).meta.root_names()
+            if name not in index_schema
         )
     )
     signs = tuple(
@@ -2107,7 +2257,7 @@ def _paid_terms(args: _Args, keys: tuple[str, ...]) -> dict[str, tuple[str, ...]
     for expr in args.head:
         by_basis.update(expr.meta.root_names())
     by_pattern: dict[str, list[str]] = {}
-    for source, _group, expr in args.inputs(None):
+    for source, _group, expr in args.inputs(None, as_written=False):
         roots = expr.meta.root_names()
         if not isinstance(source, KernelPayment):
             by_basis.update(roots)
@@ -2123,75 +2273,138 @@ def _paid_terms(args: _Args, keys: tuple[str, ...]) -> dict[str, tuple[str, ...]
     }
 
 
-def _stages(
-    spec: FoldSpec,
-    rates: Sequence[OpNode],
-    *,
-    laying: _Laying,
-    grids: Mapping[str, _Layout],
-    pasts: Mapping[str, _Layout],
-) -> tuple[_Stage, ...]:
-    """Return each state's forces, laid once wherever its exits read them.
+_GROUPS: Final[tuple[Group, ...]] = ("grid", "past", "lane", "past_lane")
+
+
+@dataclass(slots=True, eq=False)
+class _Stager:
+    """Each state's forces, laid once wherever its exits read them.
 
     Group by group, as ``_build`` reads each exit, so a force is evaluated at
-    the cells its exits evaluate it at and at no others. ``rates`` are the
-    exits as written. A state keeps its exits as written, whatever they cost,
-    where a column could not hold the same value (``_stage``), and over periods
-    where one of them reads across periods: such a tree is evaluated on the
-    frame's whole run, a force beside the one that reads across included, where
-    a table that stops at the last age a life is exposed is refused.
+    the cells its exits evaluate it at and at no others. A stage is laid the
+    first time ``_build`` reads an exit of its state in its group, where the
+    exit as written would have been lowered, so whatever lowering a force
+    refuses is refused at the same point. ``rates`` are the exits as written.
+    A state keeps its exits as written, whatever they cost, where a column
+    could not hold the same value (``_stage``), and over periods where one of
+    them reads across periods: such a tree is evaluated on the frame's whole
+    run, a force beside the one that reads across included, where a table
+    that stops at the last age a life is exposed is refused.
     """
-    first = _first_periods(spec)
-    index = {state: i for i, state in enumerate(spec.states)}
-    declared = replace(laying, as_declared=True)
-    stages: list[_Stage] = []
-    for state in spec.states:
+
+    spec: FoldSpec
+    rates: Sequence[OpNode]
+    laying: _Laying
+    grids: Mapping[str, _Layout]
+    pasts: Mapping[str, _Layout]
+    first: Mapping[str, int | None]
+    laid: dict[tuple[str, Group], _Stage | None] = field(default_factory=dict)
+    typed: dict[tuple[str, Group], tuple[pl.Expr, ...] | None] = field(
+        default_factory=dict
+    )
+
+    def stage(self, state: str, group: Group) -> _Stage | None:
+        """Return ``state``'s stage in ``group``, laid the first time it is asked."""
+        key = (state, group)
+        if key not in self.laid:
+            self.laid[key] = self._lay(state, group)
+        return self.laid[key]
+
+    def unread(self, state: str, group: Group) -> tuple[pl.Expr, ...] | None:
+        """Return the forces out of ``state``, no life reaches, typed in ``group``.
+
+        No life reaches the state, so its exits are never evaluated and no stage
+        lays them; each is lowered only to refuse a force that is not a number,
+        whatever the valuation. Each force is lowered as declared where its
+        exits are read, and checked as they are. Where every force is a double,
+        the conversion of any of them is arithmetic over doubles and refuses
+        nothing more, so the exits are not lowered as written until a refusal
+        is traced; ``None`` where one is not, and the exits are lowered as
+        written now.
+        """
+        key = (state, group)
+        if key not in self.typed:
+            self.typed[key] = self._typed(state, group)
+        return self.typed[key]
+
+    def _typed(self, state: str, group: Group) -> tuple[pl.Expr, ...] | None:
         moves = [
             (e, edge, rate)
-            for e, (edge, rate) in enumerate(zip(spec.edges, rates, strict=True))
+            for e, (edge, rate) in enumerate(
+                zip(self.spec.edges, self.rates, strict=True)
+            )
+            if edge.src == state and edge.kind == "intensity"
+        ]
+        if not moves or self.first[state] is not None:
+            return None
+        declared = replace(self.laying, as_declared=True, never_run=True)
+        lowered: Callable[[FoldEdge], pl.Expr]
+        if group == "grid" and state in self.grids:
+            lowered = partial(_on_cells, declared, self.grids[state])
+        elif group == "grid" and all(_acts_on_one_value(rate) for _, _, rate in moves):
+            lowered = partial(_per_period, declared, 0)
+        elif group == "past" and all(
+            _pool_unproved(self.spec, state, rate) for _, _, rate in moves
+        ):
+            lowered = partial(_on_cells, declared, self.pasts[state])
+        else:
+            return None
+        forces = tuple(lowered(edge) for _, edge, _ in moves)
+        typed = LoweringContext(frame=self.laying.view)
+        if not all(
+            (dtype := typed.dtype_of_expr(force)) is not None and _is_a_double(dtype)
+            for force in forces
+        ):
+            return None
+        return forces
+
+    def laid_out(self) -> tuple[_Stage, ...]:
+        """Return every stage, by state, each state's in the kernel's group order."""
+        stages = (
+            self.stage(state, group) for state in self.spec.states for group in _GROUPS
+        )
+        return tuple(stage for stage in stages if stage is not None)
+
+    def _lay(self, state: str, group: Group) -> _Stage | None:
+        spec = self.spec
+        moves = [
+            (e, edge, rate)
+            for e, (edge, rate) in enumerate(zip(spec.edges, self.rates, strict=True))
             if edge.src == state and edge.kind == "intensity"
         ]
         if not moves:
-            continue
-        reached = first[state]
+            return None
+        reached = self.first[state]
         unproved = all(_pool_unproved(spec, state, rate) for _, _, rate in moves)
-        read: list[tuple[Group, Callable[[FoldEdge], pl.Expr], str]] = []
-        if reached is not None and state in grids:
-            layout = grids[state]
-            read.append(
-                (
-                    "grid",
-                    partial(_on_cells, declared, layout),
-                    layout.column("ones"),
-                )
-            )
-        elif reached is not None and all(
-            _acts_on_one_value(rate) for _, _, rate in moves
+        declared = replace(self.laying, as_declared=True)
+        seeded = spec.given in spec.clocks and state == spec.given
+        lowered: Callable[[FoldEdge], pl.Expr]
+        if group == "grid" and reached is not None and state in self.grids:
+            layout = self.grids[state]
+            lowered, ones = partial(_on_cells, declared, layout), layout.column("ones")
+        elif (
+            group == "grid"
+            and reached is not None
+            and all(_acts_on_one_value(rate) for _, _, rate in moves)
         ):
-            read.append(("grid", partial(_per_period, declared, reached), _ONES))
-        if reached is not None and unproved:
-            layout = pasts[state]
-            read.append(
-                ("past", partial(_on_cells, declared, layout), layout.column("ones"))
-            )
-        if spec.given in spec.clocks and state == spec.given:
-            read.append(("lane", partial(_on_lane, declared, capped=True), _ONES))
-            if unproved:
-                read.append(
-                    ("past_lane", partial(_on_lane, declared, capped=False), _ONES)
-                )
-        for group, lowered, ones in read:
-            stage = _stage(
-                group,
-                index[state],
-                reached if group in {"grid", "past"} else None,
-                [(e, edge, lowered(edge)) for e, edge, _ in moves],
-                ones=ones,
-                laying=laying,
-            )
-            if stage is not None:
-                stages.append(stage)
-    return tuple(stages)
+            lowered, ones = partial(_per_period, declared, reached), _ONES
+        elif group == "past" and reached is not None and unproved:
+            layout = self.pasts[state]
+            lowered, ones = partial(_on_cells, declared, layout), layout.column("ones")
+        elif group == "lane" and seeded:
+            lowered, ones = partial(_on_lane, declared, capped=True), _ONES
+        elif group == "past_lane" and seeded and unproved:
+            lowered, ones = partial(_on_lane, declared, capped=False), _ONES
+        else:
+            return None
+        return _stage(
+            group,
+            spec.states.index(state),
+            reached if group in {"grid", "past"} else None,
+            [(e, edge, lowered(edge)) for e, edge, _ in moves],
+            ones=ones,
+            laying=self.laying,
+        )
 
 
 def _on_cells(laying: _Laying, layout: _Layout, edge: FoldEdge) -> pl.Expr:
@@ -2238,7 +2451,10 @@ def _stage(  # noqa: PLR0913 -- where the forces are read, them, and what lowers
     total = f"{STATE_GRAPH_PREFIX}total_{group}_{source}"
     bound = {name: _bound_as(name, dtype) for name, dtype in held.items()}
     across: pl.DataType = _CELLS if _CELLS in held.values() else pl.Float64()
-    frame = CellFrame.of({**laying.schema, **held, total: across})
+    # The total and the exits read the forces' columns and the total alone, so
+    # they are typed against those: a view over the frame's whole schema costs
+    # an empty column for each of its columns, every one of them unread here.
+    frame = CellFrame.of({**held, total: across})
     operands: list[OpNode] = [Col(name) for name in columns]
     laid_total = lower_as_declared(
         functools.reduce(lambda left, right: BinOp("add", left, right), operands),
@@ -2510,13 +2726,27 @@ def _a_number_read(
     refuse_unless_a_rate(line=line, operand=tree, dtype=dtype, kind=kind)
 
 
-def _a_pattern_read(line: str, tree: OpNode) -> Callable[[LoweringContext], None]:
+def _a_pattern_read(line: str, tree: OpNode) -> _Check:
     """Return the check of a pattern: a number, refused in a pattern's own word.
 
     It is run where the pattern is read, before ``lower_on_cells``, whose own
     check would say a rate.
     """
-    return partial(_a_number_read, line=line, tree=tree, kind="pattern")
+
+    def check(on: Callable[[OpNode], LoweringContext]) -> None:
+        _a_number_read(on(tree), line=line, tree=tree, kind="pattern")
+
+    return check
+
+
+def _no_check(_on: Callable[[OpNode], LoweringContext]) -> None:
+    """Check nothing: what a move that is not an intensity converts."""
+
+
+def _total_of(spec: FoldSpec, state: str) -> OpNode:
+    """Return the total force out of ``state``, as ``_as_probabilities`` adds it."""
+    forces = [e.rate for e in spec.edges if e.src == state and e.kind == "intensity"]
+    return functools.reduce(lambda total, force: BinOp("add", total, force), forces)
 
 
 def _states_to_check(

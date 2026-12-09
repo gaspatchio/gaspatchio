@@ -241,17 +241,38 @@ def struct_dtype(spec: FoldSpec) -> pl.Struct:
     held in each state at each boundary (``held_i_k``), and its value at the
     start, one number per policy (``v0_k``).
     """
+    return _struct_of(len(spec.states), len(kernel_payments(spec)))
+
+
+# Each fold's struct by its counts, and each valuation's hidden columns, built
+# once: a product of a few dozen states and streams has thousands of fields,
+# and every read of it asks for them.
+_STRUCTS: dict[tuple[int, int], pl.Struct] = {}
+_COLUMNS: dict[tuple[str, int, int], tuple[tuple[str, PolarsDataType], ...]] = {}
+
+
+def _struct_of(states: int, paid: int) -> pl.Struct:
+    """Return the struct of a fold of ``states`` states and ``paid`` kernel payments.
+
+    It is the counts' alone, so it is built once for each.
+    """
+    held = _STRUCTS.get((states, paid))
+    if held is not None:
+        return held
     lists = pl.List(pl.Float64)
-    states = range(len(spec.states))
-    paid = range(len(kernel_payments(spec)))
-    return pl.Struct(
+    _STRUCTS[states, paid] = pl.Struct(
         [
-            *(pl.Field(f"occ_{i}", lists) for i in states),
-            *(pl.Field(f"cf_{k}", lists) for k in paid),
-            *(pl.Field(f"held_{i}_{k}", lists) for i in states for k in paid),
-            *(pl.Field(f"v0_{k}", pl.Float64) for k in paid),
+            *(pl.Field(f"occ_{i}", lists) for i in range(states)),
+            *(pl.Field(f"cf_{k}", lists) for k in range(paid)),
+            *(
+                pl.Field(f"held_{i}_{k}", lists)
+                for i in range(states)
+                for k in range(paid)
+            ),
+            *(pl.Field(f"v0_{k}", pl.Float64) for k in range(paid)),
         ]
     )
+    return _STRUCTS[states, paid]
 
 
 def stream_fields(
@@ -364,10 +385,20 @@ def fold_columns(spec: FoldSpec) -> dict[str, PolarsDataType]:
     Each is a column of its own, so a plan reading one of them joins that
     one onto every policy, and never the fields no line reads.
     """
-    return {
-        fold_column(spec.column, field.name): field.dtype
-        for field in struct_dtype(spec).fields
-    }
+    return dict(_columns_of(spec.column, len(spec.states), len(kernel_payments(spec))))
+
+
+def _columns_of(
+    valuation: str, states: int, paid: int
+) -> tuple[tuple[str, PolarsDataType], ...]:
+    """Return a valuation's hidden columns and their types, built once for each."""
+    key = (valuation, states, paid)
+    if key not in _COLUMNS:
+        _COLUMNS[key] = tuple(
+            (fold_column(valuation, field.name), field.dtype)
+            for field in _struct_of(states, paid).fields
+        )
+    return _COLUMNS[key]
 
 
 def field_said(spec: FoldSpec, name: str) -> str:

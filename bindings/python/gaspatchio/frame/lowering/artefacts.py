@@ -171,7 +171,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Final
 
-from gaspatchio._shape import register_struct_type
+from gaspatchio._shape import is_struct_type_filed, register_struct_type
 from gaspatchio.frame.lowering.state_graph_spec import (
     STATE_GRAPH_DOORS,
     fold_columns,
@@ -455,8 +455,13 @@ def register_state_graph_fold(spec: FoldSpec, run: tuple[str, str, str]) -> str:
             f"another name, or value them in separate processes."
         )
         raise StateGraphConflictError(msg)
-    for name, dtype in fold_columns(spec).items():
-        register_struct_type(name, dtype)
+    # Filed once for each valuation: a product read hundreds of times would
+    # otherwise file its thousands of columns again on every read. The first
+    # column stands for them all, as they are only ever filed together.
+    columns = fold_columns(spec)
+    if not columns or not is_struct_type_filed(next(iter(columns))):
+        for name, dtype in columns.items():
+            register_struct_type(name, dtype)
     return spec.column
 
 
