@@ -65,6 +65,7 @@ from gaspatchio._semantic.ir import (
     Lit,
     OpNode,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     walk,
@@ -301,7 +302,7 @@ def _tier_reached(node: OpNode) -> OpTier:
             return TIERS.get(op, "opaque")
         case Call(name=name):
             return TIERS.get(name, "opaque")
-        case Col() | Lit() | State() | TimeIn() | AtEntry() | WhenThen():
+        case Col() | Lit() | State() | TimeIn() | AtEntry() | Stay() | WhenThen():
             return "core"
         case _ as unreachable:
             assert_never(unreachable)

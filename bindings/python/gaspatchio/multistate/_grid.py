@@ -52,6 +52,7 @@ from gaspatchio.frame.lowering.state_graph_fold import (
     FoldCells,
     fold_cells,
     product_reads,
+    staying,
 )
 from gaspatchio.frame.lowering.state_graph_spec import (
     PAYMENT_READS,
@@ -474,6 +475,13 @@ class _Decoded:
         self.spec = folded.spec
         self.horizon = folded.horizon or 0
         self.lists = folded.lists
+        # A stream paid only to the lives that stay shows each cell's stay.
+        streams = {term.stream for term in answer.terms}
+        self.shows_stay = any(
+            staying(part.payment.pattern)[0] is not None
+            for part in folded.parts
+            if part.payment.name in streams
+        )
 
     def _beside(self, name: str) -> object:
         """Return the policy's value of a column collected beside the fold."""
@@ -491,6 +499,8 @@ class _Decoded:
         }
         for edge in self.graph.edges:
             columns[f"rate__{edge.src}__{edge.dst}"] = pl.Float64()
+        if self.shows_stay:
+            columns["stay"] = pl.Float64()
         for name in self.graph.entries:
             columns[f"entry__{name}"] = None
         if self.answer.door == _CASHFLOW:
@@ -649,6 +659,8 @@ class _Decoded:
         """
         read = t < self.horizon
         out: dict[str, object] = {}
+        stay = np.full(t.size, np.nan)
+        stay[read] = 1.0
         for e, edge in enumerate(self.spec.edges):
             if edge.src != self.spec.states[s]:
                 continue
@@ -656,6 +668,11 @@ class _Decoded:
             values = np.full(t.size, np.nan)
             values[read] = sent[at[read]]
             out[f"rate__{edge.src}__{edge.dst}"] = pl.Series(values).fill_nan(None)
+            # The share that stays, as the fold moves the lives: one less each
+            # move's probability, in the product's order of its moves.
+            stay[read] = stay[read] - values[read]
+        if self.shows_stay:
+            out["stay"] = pl.Series(stay).fill_nan(None)
         return out
 
     def _cash(

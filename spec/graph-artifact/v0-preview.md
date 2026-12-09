@@ -5684,8 +5684,8 @@ member or an unknown node member validates exactly as it did.
 | state reference | `0x06`, the state name as text |
 | engine-native | `0x07`, the engine name as text, the fragment as text, the counted run of the names it declares it reads |
 
-**`time_in` and `at_entry` have no bytes here.** They stand only inside a state-graph payload's
-trees (§17), and no node's tree may carry one — `gspio audit validate` refuses a document where one
+**`time_in`, `at_entry` and `stay` have no bytes here.** They stand only inside a state-graph
+payload's trees (§17), and no node's tree may carry one — `gspio audit validate` refuses a document where one
 does — so no digest this grammar takes ever meets either. The payload is identified by the
 declaration's own identity, the `fingerprint` §17.1 states, as a compilation's is (§16). The grammar, and with it `fingerprint_algorithm`, is unchanged by them.
 
@@ -10159,6 +10159,14 @@ across a change by a shim that was never written.
   not looked through. No member, value or encoding moved, no digest moves, and the token and
   the corpus of section 12.5 are unchanged; the compare report's grammar is unchanged. GitHub
   #230.
+- `v0-preview.3` — **A payment may pay only the lives that stay** (section 17). The trees of a
+  state graph gain a third leaf, `stay`, the share of a state's lives at the start of a period
+  still in it at its end, standing only as the factor of the pattern of an `end_of_period`
+  payment made while in that state. A model wrote that survival into the pattern by hand
+  before, where a changed rate left it silently out of step with the moves, and with forces it
+  could not be written without the period's length. A reader that predates it meets a node type
+  it does not know and refuses the document by name. No member, value or encoding of an
+  existing tree moves, and no digest of an existing file moves.
 - `v0-preview.3` — **`list.slice` joins the vocabulary** (11.1.42), with its signature in
   11.1.11, its tier in 11.2 and its reads in section 9. A window of a policy's periods had no
   core spelling: a producer refused `list.slice` and pointed at an engine fragment, which left
@@ -11273,6 +11281,21 @@ are *cell-domain trees*, and three rules hold in them and nowhere else:
   and an entry that state declares. A node's own tree never carries either, and nor does any
   tree of the payload that is not a cell-domain tree: those are evaluated per period of the
   projection, where no count exists.
+- **The leaf `stay`**, written `{"op": "stay", "state": s}`, is the share of the lives in state
+  *s* at the start of the period still in *s* at its end: one less each move out of *s*'s
+  per-period probability, subtracted one at a time in the order the payload writes its
+  transitions (by the state left, then the state entered), each probability the move's rate or,
+  for an intensity, the probability this section converts it to. It is the stay the lives are
+  moved on, read where they are: on a clocked state's grid at the cell's count and values at
+  entry, on the seed lane for lives that start there, and out of a state with no clock as a
+  value per period. It stands only in the pattern of a payment made while in *s*
+  (`while_in`: *s*), as the pattern itself or the left operand of the pattern's top
+  multiplication (`{"op": "binop", "kind": "mul", "left": {"op": "stay", "state": s},
+  "right": ...}`), once, and such a payment is `end_of_period`, since the lives still in the
+  state are known only when the period closes. A move's rate, an entry, a payment on moves and a
+  node's own tree never carry it. A producer writes a payment that pays only the lives still in
+  its state at the period's end as `stay` times its pattern, or as `stay` alone where it has no
+  pattern; `gspio audit validate` refuses a `stay` placed any other way, by name.
 - A frame column inside a cell-domain tree is its value at the cell's own period.
 - **Only operations that act on one value may appear** — the rows section 11.1 marks `yes`,
   together with `when_then` (§11.1.28), column references and literals. An operation that reads
@@ -11310,8 +11333,9 @@ state, each period a life is in it, or `on` a list of moves, as a life makes one
 tree multiplying the stream period by period, or null. A stream paid while in a state is paid
 on the lives in the state at the start of the period, whichever its timing: at the start for
 `beginning_of_period`, and at the end — the lives exposed during the period, one period's
-discount later — for `end_of_period`. A stream on a move is paid at the end of the period, on
-the lives that made the move. A pattern on a clocked state is a cell-domain tree, so a benefit
+discount later — for `end_of_period`. A pattern whose factor is `stay` pays only the lives
+still in the state at the period's end, the rest of the pattern on each. A stream on a move is
+paid at the end of the period, on the lives that made the move. A pattern on a clocked state is a cell-domain tree, so a benefit
 that stops at the end of its benefit period reads the clock. **The amount is not in the
 payload**: it is a policy's own column, so one payload is one product for every policy holding
 it, whatever each insures. The line valuing the product is where each stream meets its amount:

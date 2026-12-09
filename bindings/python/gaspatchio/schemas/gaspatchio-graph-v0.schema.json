@@ -1842,7 +1842,7 @@
       ],
       "properties": {
         "op": {
-          "description": "Which kind of node this is. The first seven are the whole vocabulary of a node's own tree; a document naming an eighth there was written against a different one. The last two, time_in and at_entry, stand only inside the trees of a state_graph payload's clocked states (§17), and a node's own tree never carries one.",
+          "description": "Which kind of node this is. The first seven are the whole vocabulary of a node's own tree; a document naming an eighth there was written against a different one. The next two, time_in and at_entry, stand only inside the trees of a state_graph payload's clocked states (§17), and the last, stay, only in the pattern of a payment made while in a state (§17); a node's own tree never carries any of the three.",
           "enum": [
             "col",
             "lit",
@@ -1852,7 +1852,8 @@
             "state",
             "engine_native",
             "time_in",
-            "at_entry"
+            "at_entry",
+            "stay"
           ]
         }
       },
@@ -2118,6 +2119,25 @@
             },
             "name": {
               "description": "The entry, by the name the payload's entries give it.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "title": "lives that stay",
+          "unevaluatedProperties": false,
+          "description": "The share of a state's lives at the start of a period still in it at its end: one less each move out of the state's per-period probability, subtracted in the order the payload writes its transitions, each force converted as §17 converts it (§17). It stands only in the pattern of an end_of_period payment made while in that state, as the pattern itself or the left operand of its top multiplication, once; never in a node's own tree.",
+          "required": [
+            "op",
+            "state"
+          ],
+          "properties": {
+            "op": {
+              "const": "stay"
+            },
+            "state": {
+              "description": "The state the payment is made in, by the name the payload's states give it.",
               "type": "string",
               "minLength": 1
             }

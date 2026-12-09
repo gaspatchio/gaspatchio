@@ -43,6 +43,7 @@ from gaspatchio.engines.format import (
     Col,
     Lit,
     OpNode,
+    Stay,
     TimeIn,
     WhenThen,
     canonical_bytes,
@@ -993,7 +994,7 @@ class _Laying:
         seed = self._seed()
         rates, lane, past, past_lane = self._rates(seed)
         patterns, lane_patterns, past_patterns, past_lane_patterns = self._patterns(
-            seed
+            seed, grid_rates=rates, lane_rates=lane
         )
         return FoldInputs(
             probabilities=rates,
@@ -1268,6 +1269,16 @@ class _Laying:
         clock = self._product.clocks.get(state)
         if clock is None:
             return False
+        stay, rest = staying(tree)
+        if stay is not None:
+            # The stay is read off the moves out of its state: proved where each
+            # of their rates is, and the pattern where the rest is too.
+            trees = self._rate_trees()
+            return any(
+                self._pool_unproved(state, trees[edge])
+                for edge in self._product.edges
+                if edge[0] == stay.state
+            ) or (rest is not None and self._pool_unproved(state, rest))
         entries = [
             str(entry["name"])
             for entry in self._v.payload["entries"]
@@ -1373,8 +1384,60 @@ class _Laying:
 
     # -- A stream's patterns.
 
+    def _rate_trees(self) -> dict[Edge, OpNode]:
+        """Return each move's rate as the payload writes it."""
+        return {
+            (move["from"], move["to"]): payload_tree_from_json(
+                move["intensity" if "intensity" in move else "probability"]
+            )
+            for move in self._v.payload["transitions"]
+        }
+
+    def _share_staying(
+        self,
+        state: str,
+        like: jax.Array,
+        rates: Mapping[Edge, jax.Array],
+    ) -> jax.Array:
+        """Return the share of ``state``'s lives that stay, from its exits' ``rates``.
+
+        One less each exit's probability, subtracted in the product's edge
+        order, as the fold moves the lives (``state_graph_fold._stays``).
+        """
+        share = jnp.ones_like(like)
+        for edge in self._product.edges:
+            if edge[0] == state:
+                share = share - rates[edge]
+        return share
+
+    def _exits_past(
+        self, state: str, seed: jax.Array | None
+    ) -> dict[Edge, jax.Array] | None:
+        """Return the exits out of ``state`` read past its rung, converted, or None.
+
+        On the seed lane when ``seed`` is given, uncapped as the pool check
+        reads it; on the cells past the rung otherwise.
+        """
+        trees = self._rate_trees()
+        forces: dict[Edge, jax.Array] = {}
+        for edge in self._product.edges:
+            if edge[0] != state:
+                continue
+            if seed is None:
+                past = self._past_grid(trees[edge], state)
+                if past is None:
+                    return None
+                forces[edge] = past
+            else:
+                forces[edge] = self._on_lane(trees[edge], state, seed, capped=False)
+        return dict(_converted_of(forces, self._product, self._frame))
+
     def _patterns(
-        self, seed: jax.Array
+        self,
+        seed: jax.Array,
+        *,
+        grid_rates: Mapping[Edge, jax.Array],
+        lane_rates: Mapping[Edge, jax.Array],
     ) -> tuple[
         dict[int, jax.Array],
         dict[int, jax.Array],
@@ -1392,34 +1455,73 @@ class _Laying:
         for p, part in enumerate(self._product.payments):
             stream = streams[part.name]
             said = f"the pattern of the payment {part.name!r}"
-            tree = (
+            written = (
                 None
                 if stream["pattern"] is None
                 else payload_tree_from_json(stream["pattern"])
             )
+            # A payment to the lives that stay is paid the stay times the rest of
+            # its pattern; the rest is read as any pattern is.
+            stay, tree = staying(written)
             if part.move is None:
                 grids[p] = self._densified(
                     self._pattern_on_state(tree, part.state, said), part.state
                 )
             else:
                 grids[p] = self._pattern_on_move(tree, part.state, said)
+            if stay is not None:
+                grids[p] = (
+                    self._share_staying(part.state, grids[p], grid_rates) * grids[p]
+                )
             if part.move is None and self._seeded and part.state == self._v.given:
                 lane[p] = (
                     jnp.ones((self._periods.t.shape[0], self._bucket))
                     if tree is None
                     else self._on_lane(tree, part.state, seed, capped=True)
                 )
+                if stay is not None:
+                    lane[p] = (
+                        self._share_staying(part.state, lane[p], lane_rates) * lane[p]
+                    )
             if (
-                tree is not None
+                written is not None
                 and part.move is None
-                and self._pool_unproved(part.state, tree)
+                and self._pool_unproved(part.state, written)
             ):
-                pasted = self._past_grid(tree, part.state)
+                pasted = self._stayed_past(stay, tree, part.state, None)
                 if pasted is not None:
                     past[p] = pasted
                 if self._seeded and part.state == self._v.given:
-                    past_lane[p] = self._on_lane(tree, part.state, seed, capped=False)
+                    lane_past = self._stayed_past(stay, tree, part.state, seed)
+                    if lane_past is not None:
+                        past_lane[p] = lane_past
         return grids, lane, past, past_lane
+
+    def _stayed_past(
+        self,
+        stay: Stay | None,
+        tree: OpNode | None,
+        state: str,
+        seed: jax.Array | None,
+    ) -> jax.Array | None:
+        """Return a pattern read past its state's rung, the stay times the rest."""
+        rest: jax.Array | None
+        if tree is None:
+            rest = None
+        elif seed is None:
+            rest = self._past_grid(tree, state)
+            if rest is None:
+                return None
+        else:
+            rest = self._on_lane(tree, state, seed, capped=False)
+        if stay is None:
+            return rest
+        exits = self._exits_past(state, seed)
+        if exits is None:
+            return None
+        like = rest if rest is not None else next(iter(exits.values()))
+        share = self._share_staying(state, like, exits)
+        return share if rest is None else share * rest
 
     def _pattern_on_state(
         self, tree: OpNode | None, state: str, said: str
@@ -1576,9 +1678,26 @@ def _acts_on_one_value(tree: OpNode) -> bool:
             stack.extend((node.left, node.right))
         elif isinstance(node, WhenThen):
             stack.extend((node.cond, node.then, node.otherwise))
-        elif not isinstance(node, (Col, Lit, TimeIn, AtEntry)):
+        elif not isinstance(node, (Col, Lit, TimeIn, AtEntry, Stay)):
             return False
     return True
+
+
+def staying(pattern: OpNode | None) -> tuple[Stay | None, OpNode | None]:
+    """Split a pattern into the stay it is paid on and the rest (section 17).
+
+    The stay is the pattern itself or the left factor of its top
+    multiplication: ``(None, pattern)`` for a pattern with none.
+    """
+    if isinstance(pattern, Stay):
+        return pattern, None
+    if (
+        isinstance(pattern, BinOp)
+        and pattern.op == "mul"
+        and isinstance(pattern.left, Stay)
+    ):
+        return pattern.left, pattern.right
+    return None, pattern
 
 
 def _on_the_grid(

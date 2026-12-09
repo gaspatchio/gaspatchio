@@ -380,7 +380,8 @@ def _past(node: OpNode, state: str, k: int, entries: frozenset[str]) -> str:
             return _past_when_then(when_then, state, k, entries)
         case _:
             # A rollforward state or an engine fragment is never in a product's
-            # trees; nothing about one is proved.
+            # trees, and a stay reads the state's moves, which this tree does not
+            # hold: nothing about one is proved here.
             return _VARIES
 
 

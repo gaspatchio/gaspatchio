@@ -213,4 +213,6 @@ def _moves(graph: StateGraph, payment: PaymentSpec) -> list[tuple[str, str]]:
     src, dst = payment.on
     if src == WILDCARD:
         return sorted((edge.src, edge.dst) for edge in graph.edges if edge.dst == dst)
+    if dst == WILDCARD:
+        return sorted((edge.src, edge.dst) for edge in graph.edges if edge.src == src)
     return [(src, dst)]

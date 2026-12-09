@@ -2343,7 +2343,113 @@ def _payload_tree_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]
         *findings,
         *_transition_tree_findings(node_id, graph, clocked, entries),
         *_payment_tree_findings(node_id, graph, clocked, entries),
+        *_stay_findings(node_id, graph),
     ]
+
+
+def _is_stay(node: object) -> bool:
+    return isinstance(node, dict) and node.get("op") == "stay"
+
+
+def _stay_where_written(pattern: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the ``stay`` a pattern holds where section 17 places it, or ``None``.
+
+    The pattern is the leaf itself, or a multiplication whose left operand is
+    the leaf.
+    """
+    if _is_stay(pattern):
+        return pattern
+    if pattern.get("op") == "binop" and pattern.get("kind") == "mul":
+        left = pattern.get("left")
+        if _is_stay(left):
+            return left if isinstance(left, dict) else None
+    return None
+
+
+def _stay_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every ``stay`` a state graph's trees hold wrongly.
+
+    Section 17 places the leaf only in the pattern of a payment made while
+    in the state it names, as the pattern itself or the left operand of its
+    top multiplication, once, and only in a payment made at the period's end:
+    the lives still in the state when the period closes are known only then.
+    """
+    findings = _stays_off_the_payments(node_id, graph)
+    for payment in _objects(graph.get("payments")):
+        found = _a_payment_s_stay(node_id, payment)
+        if found is not None:
+            findings.append(found)
+    return findings
+
+
+def _stays_off_the_payments(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every ``stay`` in a state graph's rates and entries."""
+    elsewhere: list[tuple[str, dict[str, Any]]] = []
+    for move in _objects(graph.get("transitions")):
+        said = f"the rate of the move from {move.get('from')!r} to {move.get('to')!r}"
+        elsewhere.extend(
+            (said, rate)
+            for rate in (move.get("intensity"), move.get("probability"))
+            if isinstance(rate, dict)
+        )
+    for entry in _objects(graph.get("entries")):
+        value = entry.get("expr")
+        if isinstance(value, dict):
+            elsewhere.append((f"the value at entry {entry.get('name')!r}", value))
+    return [
+        _cell_finding(
+            node_id,
+            f"In node {node_id!r}, {place} reads stay({leaf.get('state')!r}). "
+            "The share of a state's lives still in it at a period's end "
+            "stands only in the pattern of a payment made while in that "
+            "state (section 17).",
+        )
+        for place, tree in elsewhere
+        for leaf in _subtrees(tree)
+        if _is_stay(leaf)
+    ]
+
+
+def _a_payment_s_stay(node_id: str, payment: dict[str, Any]) -> Finding | None:
+    """Return a finding for a ``stay`` one payment holds wrongly, or ``None``."""
+    pattern = payment.get("pattern")
+    if not isinstance(pattern, dict):
+        return None
+    stays = [leaf for leaf in _subtrees(pattern) if _is_stay(leaf)]
+    if not stays:
+        return None
+    place = f"In node {node_id!r}, the pattern of the payment {payment.get('name')!r}"
+    placed = _stay_where_written(pattern)
+    state = payment.get("while_in")
+    if placed is None or len(stays) > 1:
+        message = (
+            f"{place} reads stay where section 17 does not place it. The leaf "
+            "is the pattern itself or the left operand of its top "
+            "multiplication, once: the stream is paid the share of the lives "
+            "still in the state, times the rest of the pattern."
+        )
+    elif not isinstance(state, str):
+        message = (
+            f"{place} reads stay({placed.get('state')!r}), but the payment is "
+            "made on a move, and the lives making a move do not stay. The leaf "
+            "stands only in a payment made while in a state (section 17)."
+        )
+    elif placed.get("state") != state:
+        message = (
+            f"{place} reads stay({placed.get('state')!r}), but the payment is "
+            f"made while in {state!r}. A payment pays the lives still in its "
+            f"own state (section 17): name {state!r}."
+        )
+    elif payment.get("timing") != "end_of_period":
+        message = (
+            f"{place} reads stay({state!r}) and is paid at "
+            f"{payment.get('timing')!r}. The lives still in the state are known "
+            "only at the period's end, so such a payment is end_of_period "
+            "(section 17)."
+        )
+    else:
+        return None
+    return _cell_finding(node_id, message)
 
 
 def _entry_tree_findings(
@@ -2490,6 +2596,19 @@ def _state_graph_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
                 )
                 for leaf in _subtrees(tree)
                 if _is_cell_leaf(leaf)
+            )
+            findings.extend(
+                _cell_finding(
+                    node_id,
+                    f"Node {node_id!r} reads stay({leaf.get('state')!r}) in its "
+                    "own operation tree. The share of a state's lives still in "
+                    "it at a period's end stands only in the pattern of a "
+                    "payment made while in that state, inside the state_graph "
+                    "payload (section 17). Value the stream through the state "
+                    "graph's cashflow or reserve instead.",
+                )
+                for leaf in _subtrees(tree)
+                if _is_stay(leaf)
             )
         graph = node.get("state_graph")
         if isinstance(graph, dict):

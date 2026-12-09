@@ -63,6 +63,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     cell_leaves,
@@ -701,6 +702,7 @@ class StateGraph:
         timing: str | None = None,
         name: str | None = None,
         pattern: IntoValue | None = None,
+        lives: str = "starting",
     ) -> None:
         """Declare a payment the product makes, in a state or on a move.
 
@@ -709,21 +711,33 @@ class StateGraph:
         made at the start (``"beginning_of_period"``) or end
         (``"end_of_period"``) of the period -- there is no default.
         ``on=(src, dst)`` for a payment when a life moves (a death benefit
-        on ``("active", "dead")``, or ``("*", "dead")`` from any state); it is
-        made at the end of the period.
+        on ``("active", "dead")``, ``("*", "dead")`` from any state, or
+        ``("claim", "*")`` on every move out of ``claim``); it is made at the
+        end of the period.
 
         A ``while_in=`` payment is made on the lives in the state at the
         start of the period, whatever its timing: those who leave the state
         during the period are paid for it too. ``timing=`` sets only when
-        within the period the cash falls, which is how it is discounted. To
-        pay only those lives still in the state at the period's end, put the
-        state's own survival over the period in ``pattern=``. Its exits are
-        declared all one way: with ``g.probability`` it is one less the sum
-        of the exit probabilities -- one exit at 0.25 a period gives
-        ``pattern=0.75``; with ``g.intensity`` it is ``exp(-h * H)``, ``h``
-        the period in years and ``H`` the total annual force out -- one force
-        of 0.25 on a monthly projection gives ``pattern=math.exp(-0.25 / 12)``,
-        not ``0.75``. Out of a clocked state, write it on the clock.
+        within the period the cash falls, which is how it is discounted.
+
+        To pay only the lives still in the state at the period's end -- a
+        claim paid monthly in arrears to those still on claim -- pass
+        ``lives="staying"`` with ``timing="end_of_period"``. Each period's
+        payment is then made on the share of the lives that stay: one less
+        each move out of the state's probability in that period, a force
+        converted as the moves convert it, the stay the lives are moved on.
+        The product records it as the factor ``stay`` of the pattern, so a
+        changed rate moves the payment with the moves. A month paid in full
+        to those who stay and half to those who leave is two streams::
+
+            g.pays(
+                af.benefit,
+                while_in="claim",
+                timing="end_of_period",
+                lives="staying",
+                name="benefit_stay",
+            )
+            g.pays(0.5 * af.benefit, on=("claim", "*"), name="benefit_leave")
 
         Args:
             amount: One value per policy, such as ``af.monthly_benefit``: the
@@ -740,6 +754,9 @@ class StateGraph:
                 projection:
                 ``when(on_claim < af.benefit_period_months).then(1.0).otherwise(0.0)``.
                 With ``on=`` it is one value per period and reads no clock.
+            lives: ``"starting"`` (the default) pays the lives in the state at
+                the period's start; ``"staying"`` pays only those still in it
+                at its end, with ``while_in=`` and ``timing="end_of_period"``.
 
         """
         self._add_payment(
@@ -751,6 +768,7 @@ class StateGraph:
             timing=timing,
             name=name,
             pattern=pattern,
+            lives=lives,
         )
 
     def collects(  # noqa: PLR0913 -- the keywords of pays(), mirrored
@@ -762,6 +780,7 @@ class StateGraph:
         timing: str | None = None,
         name: str | None = None,
         pattern: IntoValue | None = None,
+        lives: str = "starting",
     ) -> None:
         """Declare an amount the product collects, such as a premium while active.
 
@@ -779,6 +798,7 @@ class StateGraph:
             timing=timing,
             name=name,
             pattern=pattern,
+            lives=lives,
         )
 
     def _add_payment(  # noqa: PLR0913 -- the pays()/collects() keywords, passed on whole
@@ -792,7 +812,9 @@ class StateGraph:
         timing: str | None,
         name: str | None,
         pattern: IntoValue | None,
+        lives: str = "starting",
     ) -> None:
+        _check_lives(lives, verb=verb, on=on, timing=timing)
         if while_in is None and on is None:
             msg = (
                 f"g.{verb}() needs while_in='state' for a payment each period a "
@@ -864,6 +886,10 @@ class StateGraph:
                     self._check_on_the_grid(
                         shape, state=state, where=f"the pattern of {call}"
                     )
+        if lives == _STAYING and state is not None:
+            # The lives that stay, as the factor of the pattern: the product
+            # records it, and the fold reads it off the state's own moves.
+            shape = Stay(state) if shape is None else BinOp("mul", Stay(state), shape)
 
         self.payments.append(
             PaymentSpec(
@@ -905,9 +931,18 @@ class StateGraph:
             )
             raise ValidationError(msg, parameter_name="on", provided_value=on)
         src, dst = on
+        if src == WILDCARD and dst == WILDCARD:
+            msg = (
+                f"g.{verb}(on=('{WILDCARD}', '{WILDCARD}')) names no move: "
+                f"'{WILDCARD}' stands for any state on one side of a move. Name "
+                f"the state entered, on=('{WILDCARD}', 'dead'), or the state left, "
+                f"on=('claim', '{WILDCARD}')."
+            )
+            raise ValidationError(msg, parameter_name="on", provided_value=on)
         if src != WILDCARD:
             src = self._require_state(src, parameter="on")
-        dst = self._require_state(dst, parameter="on")
+        if dst != WILDCARD:
+            dst = self._require_state(dst, parameter="on")
         return (src, dst)
 
     def _refuse_leaves_on_a_move(self, pattern: OpNode, *, call: str) -> None:
@@ -1021,6 +1056,15 @@ class StateGraph:
                     f"g.probability(src, '{dst}', ...), or remove the payment."
                 )
                 raise ValidationError(msg, parameter_name="on", provided_value=src)
+            if dst == WILDCARD:
+                if not any(edge.src == src for edge in self.edges):
+                    msg = (
+                        f"{call} is made when a life leaves '{src}', but no edge "
+                        f"leaves '{src}'. Declare the edges out of '{src}' with "
+                        f"g.probability('{src}', dst, ...), or remove the payment."
+                    )
+                    raise ValidationError(msg, parameter_name="on", provided_value=dst)
+                continue
             if src != WILDCARD and (src, dst) not in declared:
                 msg = (
                     f"{call} is made on the move from '{src}' to '{dst}', but no "
@@ -1454,6 +1498,8 @@ class StateGraph:
         - ``rate__{src}__{dst}``, one per move: the probability the fold
           used in the cell, an intensity converted; null on another state's
           rows and at the last boundary, where nothing moves.
+        - ``stay``, for a ``lives="staying"`` stream: the share of the
+          cell's lives still in its state at the period's end.
         - ``entry__{name}``, one per ``g.at_entry`` value: the value fixed
           when the cell's lives entered (on a pooled rung, the latest
           entry's); null on other states' rows.
@@ -2263,7 +2309,8 @@ def _checked_states(graph: str, states: object) -> tuple[str, ...]:
         if state == WILDCARD:
             msg = (
                 f"StateGraph '{graph}': '{WILDCARD}' is reserved — in "
-                f"on=('{WILDCARD}', dst) it means a move into dst from any state — "
+                f"on=('{WILDCARD}', dst) it means a move into dst from any state, "
+                f"and in on=(src, '{WILDCARD}') a move out of src to any state — "
                 f"so it cannot name a state."
             )
             raise ValidationError(msg, parameter_name="states", provided_value=state)
@@ -2389,6 +2436,47 @@ def _summed(rates: list[IntoValue]) -> IntoValue:
     for rate in rates[1:]:
         total = total + rate
     return total
+
+
+_STARTING: Final = "starting"
+_STAYING: Final = "staying"
+
+
+def _check_lives(lives: object, *, verb: str, on: object, timing: object) -> None:
+    """Refuse a ``lives=`` a payment cannot be made on, naming the fix."""
+    if lives not in (_STARTING, _STAYING):
+        msg = (
+            f"g.{verb}(lives={lives!r}): lives= says which lives in the state are "
+            f"paid -- '{_STARTING}', those in it at the period's start (the "
+            f"default), or '{_STAYING}', only those still in it at its end."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="lives",
+            provided_value=lives,
+            valid_options=[_STARTING, _STAYING],
+        )
+    if lives != _STAYING:
+        return
+    if on is not None:
+        msg = (
+            f"g.{verb}(on=..., lives='{_STAYING}'): a payment on a move is made "
+            f"to the lives making the move, who do not stay. Pay the lives still "
+            f"in a state with while_in='state', lives='{_STAYING}'."
+        )
+        raise ValidationError(msg, parameter_name="lives", provided_value=lives)
+    if timing == "beginning_of_period":
+        msg = (
+            f"g.{verb}(timing='beginning_of_period', lives='{_STAYING}'): the "
+            f"lives still in the state are known only at the period's end, so a "
+            f"payment to them is made then. Pass timing='end_of_period'."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="timing",
+            provided_value=timing,
+            valid_options=["end_of_period"],
+        )
 
 
 def _as_node(

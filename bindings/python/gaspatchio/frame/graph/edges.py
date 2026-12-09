@@ -249,6 +249,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
 )
@@ -951,7 +952,7 @@ def _classify(
             _classify(otherwise, context, found, period, reach)
         case Call() as call:
             _classify_call(call, context, found, period, reach)
-        case Lit() | State() | TimeIn() | AtEntry():
+        case Lit() | State() | TimeIn() | AtEntry() | Stay():
             pass
         case _ as unreachable:
             assert_never(unreachable)

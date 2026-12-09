@@ -7,13 +7,15 @@
 Every formula gaspatchio evaluates -- ``af.claims = af.sum_assured *
 af.pols_death``, a ``when/then/otherwise`` conditional, a rollforward
 state read, an escape-hatch call into one engine's own expression
-language -- reduces to one of the nine node types defined here: ``Col``,
+language -- reduces to one of the ten node types defined here: ``Col``,
 ``Lit``, ``BinOp``, ``Call``, ``WhenThen``, ``State``, ``TimeIn``,
-``AtEntry``, and ``EngineNative``. ``OpNode`` is the closed union of
-exactly those nine; nothing outside this module adds a tenth. ``TimeIn``
-and ``AtEntry`` are values of one cell of a state graph's months-in-state
-grid: they stand inside a state graph's rates and payment patterns, and
-never in a column's own tree.
+``AtEntry``, ``Stay`` and ``EngineNative``. ``OpNode`` is the closed union
+of exactly those ten; nothing outside this module adds an eleventh.
+``TimeIn`` and ``AtEntry`` are values of one cell of a state graph's
+months-in-state grid: they stand inside a state graph's rates and payment
+patterns, and never in a column's own tree. ``Stay`` is the share of a
+state's lives still in it at a period's end, and stands only as the factor
+of a pattern of a payment made while in that state.
 
 This module knows nothing about how a node gets evaluated. It has no
 Polars import and no dependency on the rest of the framework beyond the
@@ -307,6 +309,23 @@ class AtEntry:
     name: str
 
 
+@dataclass(frozen=True)
+class Stay:
+    """The share of the lives in ``state`` at a period's start still in it at its end.
+
+    One less each move out of ``state``'s per-period probability, subtracted
+    in the order the product writes its moves: the stay the lives are moved
+    on, read where the lives are, cell by cell on a clocked state and period
+    by period on one with no clock. It stands only in the pattern of a
+    payment made while in ``state``, as the pattern itself or the left factor
+    of its top multiplication (section 17): a payment made only to the lives
+    still there at the period's end, ``lives="staying"``. Never in a
+    column's own tree.
+    """
+
+    state: str
+
+
 # The engines a fragment of escape-hatch text can be written for. Named
 # rather than spelled inline so that anything annotating a node with the
 # engines it needs -- the calculation graph does -- states the same closed
@@ -328,10 +347,12 @@ class EngineNative:
     deps: tuple[str, ...]
 
 
-# The closed node vocabulary: every OpNode is exactly one of these nine
-# types -- never a subclass of one, and never a tenth kind defined
+# The closed node vocabulary: every OpNode is exactly one of these ten
+# types -- never a subclass of one, and never an eleventh kind defined
 # elsewhere.
-OpNode = Col | Lit | BinOp | Call | WhenThen | State | TimeIn | AtEntry | EngineNative
+OpNode = (
+    Col | Lit | BinOp | Call | WhenThen | State | TimeIn | AtEntry | Stay | EngineNative
+)
 
 
 def walk(node: OpNode) -> Iterator[OpNode]:
@@ -340,12 +361,12 @@ def walk(node: OpNode) -> Iterator[OpNode]:
     The node comes first, then its children in field order: ``BinOp``
     yields ``left`` before ``right``; ``Call`` yields each of ``args``
     in call order; ``WhenThen`` yields ``cond``, then ``then``, then
-    ``otherwise``. ``Col``, ``Lit``, ``State``, ``TimeIn``, ``AtEntry``, and
-    ``EngineNative`` are leaves -- they have no ``OpNode`` children to
-    descend into.
+    ``otherwise``. ``Col``, ``Lit``, ``State``, ``TimeIn``, ``AtEntry``,
+    ``Stay`` and ``EngineNative`` are leaves -- they have no ``OpNode``
+    children to descend into.
 
     The final ``case`` is unreachable for any real ``OpNode``; it exists
-    so that adding a tenth node type to the union without teaching
+    so that adding an eleventh node type to the union without teaching
     this function how to walk it fails mypy/pyright, rather than
     silently under-walking the new node at runtime.
     """
@@ -361,7 +382,7 @@ def walk(node: OpNode) -> Iterator[OpNode]:
             yield from walk(cond)
             yield from walk(then)
             yield from walk(otherwise)
-        case Col() | Lit() | State() | TimeIn() | AtEntry() | EngineNative():
+        case Col() | Lit() | State() | TimeIn() | AtEntry() | Stay() | EngineNative():
             pass
         case _ as unreachable:
             assert_never(unreachable)
