@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796840969473,
+  "lastUpdate": 1796849066657,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -18279,6 +18279,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.95,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3885555ff7a1acf09571922b27a041ad34f25302",
+          "message": "feat(multistate): declare a state's decrements applied in order (#261)\n\n* feat(multistate): declare a state's decrements applied in order\n\nA basis often gives a state's decrements in turn: death first, then lapse\namong the survivors, then inception among the survivors of both. Models\nwrote that composition into each rate by hand, (1 - q) * (1 - w) * i, and\na rate changed in one place had to be changed in every rate after it.\n\ng.probabilities_in_order(state, stages) takes the decrements as a list of\nstages, each a dict of moves to their rates, and declares each move as an\nordinary probability whose rate is the composition written out: a move in\nstage k takes its own rate times, for each earlier stage, one less that\nstage's rates summed. The product records the moves a modeller writes by\nhand, tree for tree and with the same fingerprint, so nothing in the\nformat, the kernel or the JAX engine changes, and a reviewer reads the\norder in the rates.\n\nThe call declares a state's exits whole: a state with an exit declared\nanother way, a second call for the state, and a later g.probability or\ng.intensity on it are refused, naming the fix. A state of forces is\nrefused, since forces compete rather than apply in turn.\n\n* fix(multistate): refuse a decrement order whole, in g.probability's words\n\nTwo ways the call failed badly, found in review. A rate g.probability\nrefuses by name -- a column given as its name, \"w\" -- reached the\ncomposition's arithmetic first and raised a bare TypeError. Each rate is now\nread as g.probability reads a rate before any move is composed, so it is\nrefused in the same words, from any stage.\n\nAnd a call refused part-way left the moves before the refusal on the graph,\nthe state unmarked, so the corrected call was refused as already declared.\nThe call is now all or nothing: a refused move takes back the ones before\nit.",
+          "timestamp": "2026-12-10T09:36:07+13:00",
+          "tree_id": "cfda67ca88d2214f871be4b014309a728b7e1305",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/3885555ff7a1acf09571922b27a041ad34f25302"
+        },
+        "date": 1796849065109,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.508,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.384,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.194,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 41.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 224.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.356,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 199.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.99,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.475,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2105.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 267.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.187,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 457.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 266.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.6,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.945,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3395.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 656.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.041,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2474.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 885.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.37,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.235,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3541.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4217.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 25.496,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3922.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8572,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 0.9,
             "unit": "x"
           }
         ]
