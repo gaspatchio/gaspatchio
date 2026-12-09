@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796785329338,
+  "lastUpdate": 1796842939305,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -13130,6 +13130,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 4635.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "21aad395833f35d0d1aeb1b32e08bc77e7c63358",
+          "message": "fix(multistate): read a fold's fields out together, not one at a time (#259)\n\n* fix(multistate): read a fold's fields out together, not one at a time\n\nEach valuation's fold answers one struct field per state per stream: the\nlives, the cash, the value at the start and the reserve held in each\nstate. They were read out with one struct.field() each, which costs\nPolars time in the struct's width, so the read-out grew with the square\nof the field count. A 54-state long-term care model has 7,390 fields a\nvaluation, and spent 73 s of a 74 s in-memory collect there (122 s\nstreaming).\n\nThe fields are renamed to their hidden columns and unnested in one step.\nThe hidden names cannot meet a column of the model's, so a model column\nnamed like a field (occ_0, held_0_0) still folds. The same model now\ncollects in about 9 s in-memory and 12 s streaming, every value the same\nto the bit.\n\nThe test folds a product of 26 states and 48 streams, 1,370 fields, and\nholds each read to the same read of a product declaring that stream\nalone, on both engines.\n\nFor #258\n\n* fix(multistate): refuse a fold answer whose fields are not as laid out\n\nThe fields are renamed by position before they are unnested, and a rename\nby position does not raise when the struct holds a field more, a field\nfewer, or two in another order: it drops, ignores or swaps names. The read\nit replaced went by name and raised. So the struct's field names are now\nheld to the layout's, in order, before the rename, and anything else is an\ninternal invariant violation naming what is missing, unexpected and first\nout of place.\n\nTests hand the read-out a struct with a field missing, two swapped, a field\nmore, and a name short; each is refused.\n\nFor #258",
+          "timestamp": "2026-12-10T07:22:51+13:00",
+          "tree_id": "ab41eec4fbbf7b734f3e2ded80b006fcdde8cfd8",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/21aad395833f35d0d1aeb1b32e08bc77e7c63358"
+        },
+        "date": 1796842934784,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.75,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 617.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2105.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 41.685,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2032.8,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2398.9,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 1516.401,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2084.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 659.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 28.639,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3287.4,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3491.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 278.627,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 7994,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3589,
             "unit": "scenario-points/sec"
           },
           {
