@@ -248,6 +248,19 @@
 
 **Changed**
 
+- `StateGraph.reserve` and `StateGraph.held_reserve` with no `payments=` warn
+  when a stream paid a literal 1 on a move, with no `pattern=`, is valued with
+  the product's other streams, such as
+  `g.pays(1.0, on=("disabled", "dead"), name="claims_ended")` beside a benefit.
+  A stream like that may be a count of the lives making the move, read back
+  with `g.cashflow`, or a unit benefit; valued with money streams, a count
+  enters the reserve as money, and 1.0.0 said nothing. The warning is a
+  `GaspatchioWarning` at the line that values the product, once per line,
+  and names the stream and the two `payments=` lists that say which it is.
+  Nothing is refused and no value changes. A product whose only stream is the
+  unit stream -- an assurance factor -- is valued as asked without a word, and
+  a stream with a pattern, paid while in a state, of another amount, or a
+  column of ones is not warned of: only a literal amount is seen. (#256)
 - A recorded mortality read that states no miss policy is lowered on Polars
   under `raise`, as the JAX engine already reads it, rather than under
   whatever table is registered under that name. No command meets this with

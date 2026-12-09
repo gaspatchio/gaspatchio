@@ -70,6 +70,7 @@ from gaspatchio._semantic.ir import (
     walk,
 )
 from gaspatchio._semantic.vocabulary import VOCABULARY
+from gaspatchio._warning import warn
 from gaspatchio.column.column_proxy import ColumnProxy
 from gaspatchio.column.condition_expression import ConditionExpression
 from gaspatchio.column.expression_proxy import ExpressionProxy
@@ -1107,7 +1108,10 @@ class StateGraph:
             given: The state every life starts in; the product's first state
                 when not given.
             payments: The streams to value, by name; every stream the product
-                declares when not given.
+                declares when not given. A stream paid a literal 1 on a move,
+                with no pattern, valued with others is warned of: it may be a
+                count of moves or a unit benefit, and naming the streams here
+                says which.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1198,7 +1202,8 @@ class StateGraph:
                 one rate per policy; or a ``Curve``. ``0.0`` values the
                 payments undiscounted.
             payments: The streams to value, by name; every stream the product
-                declares when not given.
+                declares when not given, with the warning
+                ``g.held_reserve`` gives for a stream paid 1 on a move.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1467,8 +1472,56 @@ class StateGraph:
         """
         self._require_payments(door=door)
         declared = {payment.name: payment for payment in self.payments}
+        if chosen is None:
+            self._warn_of_a_unit_stream_valued_with_others(door=door)
         names = list(declared) if chosen is None else self._names_chosen(chosen)
         return [declared[name] for name in sorted(names)]
+
+    def _warn_of_a_unit_stream_valued_with_others(self, *, door: str) -> None:
+        """Warn when a reserve of every stream adds a stream paid 1 on a move to others.
+
+        A stream paid exactly 1 on a move, with no pattern, is either a count
+        of the lives making it -- new claims, deaths from claim, read back
+        with ``g.cashflow`` -- or a unit benefit, the textbook assurance
+        factor. Valued alone it is valued as asked. Valued with the product's
+        other streams, a count would enter the reserve as money, and nothing
+        at declaration says which it is, so the line is told and asked to say
+        so in ``payments=``. Nothing is refused and the value is unchanged.
+        Only a literal amount is seen: a column holding 1.0 for every policy
+        is not.
+        """
+        if len(self.payments) < 2:  # noqa: PLR2004 -- the unit stream and one other
+            return
+        units = [payment for payment in self.payments if _pays_one_on_a_move(payment)]
+        if not units:
+            return
+        named = ", ".join(
+            f"'{payment.name}' (g.{_verb(payment)}(1.0, on=('{payment.on[0]}', "
+            f"'{payment.on[1]}')))"
+            for payment in units
+            if payment.on is not None
+        )
+        unit_names = {payment.name for payment in units}
+        others = sorted(
+            payment.name for payment in self.payments if payment.name not in unit_names
+        )
+        every = sorted(payment.name for payment in self.payments)
+        one = len(units) == 1
+        stream, verb = ("stream", "is") if one else ("streams", "are")
+        if others:
+            counts = "it is a count" if one else "they are counts"
+            choices = f"payments={others!r} if {counts}, "
+        else:
+            choices = ""
+        benefits = "it is a benefit" if one else "they are benefits"
+        message = (
+            f"g.{door}() was given no payments=, so {stream} {named} {verb} "
+            f"valued with the product's other streams. A stream paid 1 on a move "
+            f"may be a count of the lives making it or a unit benefit. Say which "
+            f"by naming the streams to value in payments=: {choices}"
+            f"payments={every!r} if {benefits}."
+        )
+        warn(message)
 
     def _names_chosen(self, chosen: object) -> list[str]:
         """Return the names ``payments=`` passes, each the product's and each once."""
@@ -1836,6 +1889,21 @@ class StateGraph:
 def _verb(payment: PaymentSpec) -> str:
     """Return the declaring call's name for ``payment``: ``pays`` or ``collects``."""
     return "pays" if payment.sign > 0 else "collects"
+
+
+def _pays_one_on_a_move(payment: PaymentSpec) -> bool:
+    """Return whether ``payment`` is paid a literal 1 on a move, with no pattern.
+
+    A number passed as an amount is held as a float literal, so ``1`` and
+    ``1.0`` are the one case. A column of ones, or any expression, is not a
+    literal and is not seen; a pattern says the stream carries its own amount.
+    """
+    if payment.on is None or payment.pattern is not None:
+        return False
+    if not isinstance(payment.amount, Lit):
+        return False
+    value = payment.amount.value
+    return isinstance(value, float) and value == 1.0
 
 
 def _require_discount(discount: object, *, call: str) -> object:
