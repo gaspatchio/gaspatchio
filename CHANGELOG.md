@@ -64,8 +64,21 @@
   7,390 fields a valuation spent 73 s of a 74 s in-memory collect there,
   and 122 s streaming. The fields are now read out together, and the same
   model collects in about 9 s in-memory and 12 s streaming. Every value is
-  the same to the bit. Declaring such a model is unchanged, and still
-  takes a minute or more. (#258)
+  the same to the bit. (#258)
+- Declaring such a `StateGraph` takes seconds where it took minutes: the
+  same long-term care model's reads are assigned in about 8 s, where they
+  took 129 s. An exit declared with `g.intensity` is a probability converted
+  from every force out of its state, so it was lowered once per exit with
+  each force inside it, and each force checked a number once per exit:
+  work in the square of a state's exits. The fold already reads each exit
+  from the forces laid once, so an exit is now written out in full only
+  where a refusal is traced on it, and each state's forces are checked once
+  wherever its exits are read. A product read many times is also compiled
+  once until a line is added to it, and its fields are listed once. Every
+  value is the same to the bit, and every refusal names the same move in
+  the same words. `g.grid()` on such a product reads its cells out
+  together too, where one at a time took about 46 s at 7,390 fields.
+  (#258)
 - The refusal for a rollforward op that reads an expression over a running
   balance, and `gspio grade`'s I2 finding, name `StateGraph`
   (`gaspatchio.multistate`, worked through by

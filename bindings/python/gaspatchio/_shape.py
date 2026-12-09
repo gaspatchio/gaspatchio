@@ -181,6 +181,11 @@ def register_struct_type(name: str, dtype: PolarsDataType) -> None:
     _STRUCT_TYPES.setdefault(name, dtype)
 
 
+def is_struct_type_filed(name: str) -> bool:
+    """Say whether the type of the hidden column ``name`` is filed."""
+    return name in _STRUCT_TYPES
+
+
 def _resolve_expr_output_dtype(
     parent: object | None, expr: pl.Expr
 ) -> pl.DataType | None:

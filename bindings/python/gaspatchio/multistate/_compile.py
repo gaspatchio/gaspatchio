@@ -46,6 +46,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
+from weakref import WeakKeyDictionary
 
 from gaspatchio.frame.graph.fingerprint import state_graph_fingerprint
 from gaspatchio.frame.graph.op_json import op_node_to_json
@@ -78,17 +79,52 @@ class CompiledProduct:
     fingerprint: str
 
 
+# Each declaration's last compile, beside the lines it compiled. Every read of
+# a product compiles it, and a model reading one product hundreds of times
+# would otherwise validate it and write its payload and fingerprint each time.
+_COMPILED: WeakKeyDictionary[StateGraph, tuple[tuple[object, ...], CompiledProduct]] = (
+    WeakKeyDictionary()
+)
+
+
 def compile_product(graph: StateGraph) -> CompiledProduct:
     """Validate ``graph`` and return its product record and fingerprint.
+
+    A declaration compiled before, with no line declared on it since, answers
+    with that compile: the record and the fingerprint are written from its
+    lines alone (``_declared``), and a line declared since is compiled afresh.
 
     Raises:
         ValidationError: Whatever ``graph.validate()`` refuses.
 
     """
+    declared = _declared(graph)
+    held = _COMPILED.get(graph)
+    if held is not None and held[0] == declared:
+        return held[1]
     graph.validate()
     product = _members(graph)
-    return CompiledProduct(
+    compiled = CompiledProduct(
         product=product, fingerprint=state_graph_fingerprint(product)
+    )
+    _COMPILED[graph] = (declared, compiled)
+    return compiled
+
+
+def _declared(graph: StateGraph) -> tuple[object, ...]:
+    """Return every line ``graph`` holds, as what its compile is written from.
+
+    Its name and states, each clock, move, value at entry and payment: each
+    line is an immutable record, so two of these are equal exactly when no
+    line has been declared, or redeclared, between them.
+    """
+    return (
+        graph.name,
+        graph.states,
+        tuple(graph.clocks.items()),
+        tuple(graph.edges),
+        tuple(graph.entries.items()),
+        tuple(graph.payments),
     )
 
 
