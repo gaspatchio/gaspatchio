@@ -4,6 +4,19 @@
 
 **Added**
 
+- `g.probabilities_in_order(state, stages)` declares a state's decrements
+  applied one after another: death first, then lapse among the survivors,
+  then inception among the survivors of both is
+  `g.probabilities_in_order("active", [{"dead": af.q}, {"lapsed": af.w}, {"sick": af.i}])`.
+  A stage of several moves shares the survivors of the stages before it
+  (`[{"dead": qx}, {"well": r, "worse": s}]`). Each move is declared as an
+  ordinary `g.probability` whose rate is the composition written out --
+  `active -> sick` is `(1 - q) * (1 - w) * i` -- so the product records the
+  moves a modeller writes by hand, with the same fingerprint, and a reviewer
+  reads the order in the rates. The call declares a state's exits whole: a
+  state with an exit declared another way is refused, and so is another
+  exit added to one declared in order. A state of `g.intensity` forces is
+  refused, since forces compete rather than apply in turn.
 - A frame that holds 10 earlier versions of per-period columns says so, once.
   A model that writes one per-period column over and over keeps each earlier
   version whole for as long as the frame is in use (`collect()` keeps them
