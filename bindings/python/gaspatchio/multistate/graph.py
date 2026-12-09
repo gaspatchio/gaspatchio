@@ -527,6 +527,19 @@ class StateGraph:
         on ``("active", "dead")``, or ``("*", "dead")`` from any state); it is
         made at the end of the period.
 
+        A ``while_in=`` payment is made on the lives in the state at the
+        start of the period, whatever its timing: those who leave the state
+        during the period are paid for it too. ``timing=`` sets only when
+        within the period the cash falls, which is how it is discounted. To
+        pay only those lives still in the state at the period's end, put the
+        state's own survival over the period in ``pattern=``. Its exits are
+        declared all one way: with ``g.probability`` it is one less the sum
+        of the exit probabilities -- one exit at 0.25 a period gives
+        ``pattern=0.75``; with ``g.intensity`` it is ``exp(-h * H)``, ``h``
+        the period in years and ``H`` the total annual force out -- one force
+        of 0.25 on a monthly projection gives ``pattern=math.exp(-0.25 / 12)``,
+        not ``0.75``. Out of a clocked state, write it on the clock.
+
         Args:
             amount: One value per policy, such as ``af.monthly_benefit``: the
                 line valuing the product multiplies the stream by it.
@@ -568,7 +581,9 @@ class StateGraph:
         """Declare an amount the product collects, such as a premium while active.
 
         When to use: premiums and other income. The arguments are those of
-        ``pays``; the stream enters the value with the opposite sign.
+        ``pays``; the stream enters the value with the opposite sign. A
+        ``while_in=`` amount is collected on the lives in the state at the
+        start of the period, whatever its timing, as ``pays`` describes.
         """
         self._add_payment(
             amount,
