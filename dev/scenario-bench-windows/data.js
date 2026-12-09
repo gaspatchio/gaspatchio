@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796842939305,
+  "lastUpdate": 1796850098524,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -13254,6 +13254,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 3589,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3885555ff7a1acf09571922b27a041ad34f25302",
+          "message": "feat(multistate): declare a state's decrements applied in order (#261)\n\n* feat(multistate): declare a state's decrements applied in order\n\nA basis often gives a state's decrements in turn: death first, then lapse\namong the survivors, then inception among the survivors of both. Models\nwrote that composition into each rate by hand, (1 - q) * (1 - w) * i, and\na rate changed in one place had to be changed in every rate after it.\n\ng.probabilities_in_order(state, stages) takes the decrements as a list of\nstages, each a dict of moves to their rates, and declares each move as an\nordinary probability whose rate is the composition written out: a move in\nstage k takes its own rate times, for each earlier stage, one less that\nstage's rates summed. The product records the moves a modeller writes by\nhand, tree for tree and with the same fingerprint, so nothing in the\nformat, the kernel or the JAX engine changes, and a reviewer reads the\norder in the rates.\n\nThe call declares a state's exits whole: a state with an exit declared\nanother way, a second call for the state, and a later g.probability or\ng.intensity on it are refused, naming the fix. A state of forces is\nrefused, since forces compete rather than apply in turn.\n\n* fix(multistate): refuse a decrement order whole, in g.probability's words\n\nTwo ways the call failed badly, found in review. A rate g.probability\nrefuses by name -- a column given as its name, \"w\" -- reached the\ncomposition's arithmetic first and raised a bare TypeError. Each rate is now\nread as g.probability reads a rate before any move is composed, so it is\nrefused in the same words, from any stage.\n\nAnd a call refused part-way left the moves before the refusal on the graph,\nthe state unmarked, so the corrected call was refused as already declared.\nThe call is now all or nothing: a refused move takes back the ones before\nit.",
+          "timestamp": "2026-12-10T09:36:07+13:00",
+          "tree_id": "cfda67ca88d2214f871be4b014309a728b7e1305",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/3885555ff7a1acf09571922b27a041ad34f25302"
+        },
+        "date": 1796850093518,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.762,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 607,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2099.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 42.379,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2034.1,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2359.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 646.392,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2112.6,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1547,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 28.869,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3270.1,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3464,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 281.881,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 7969.6,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3547.6,
             "unit": "scenario-points/sec"
           },
           {
