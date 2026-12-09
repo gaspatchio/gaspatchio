@@ -99,6 +99,20 @@
 - `projection.set()` said a term of zero "projects no periods". Such a policy
   runs for its start alone -- month 0, and no period after it -- and the
   refusals that mention it now say so.
+- A recorded filter whose condition reads an assumption table -- through
+  `Table.lookup` or `MortalityTable.at` -- is refused when the executable file
+  is written, and by `gspio audit validate --deep` in a file written before
+  (#243). A replay applies the recorded selection to the book before it
+  projects, and the file carries a table only for the calculations that read
+  it, so the file validated as executable and then stopped on its replay
+  with a raw `KeyError` advising the replaying process to build the table.
+  Now the export names the step, its line and the table, and says to filter
+  on the model-point columns the rate is looked up by, mask the cash flows
+  with `when(...)`, or select the model points before the run. The audit
+  file still carries the step. `validate --deep` now also refuses, in the
+  export's words, an executable file whose selection no replay can apply for
+  the two reasons the export already refused: a condition outside the core
+  vocabulary, or one on a column the model calculates.
 - A `StateGraph` with many states and streams runs in seconds where it took
   minutes. Each valuation's fold answers one field per state per stream --
   the lives, the cash, the value at the start and the reserve held in each

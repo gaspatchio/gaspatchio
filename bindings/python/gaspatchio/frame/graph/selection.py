@@ -251,8 +251,9 @@ def selection_no_replay_can_make(
 
     The first step that stands in the way decides: a predicate whose tree is
     not core (an engine's own expression text, or an identifier the
-    vocabulary does not list), or one that reads a column the book does not
-    hold (:func:`book_reads`).
+    vocabulary does not list), one that reads an assumption table
+    (:func:`_table_read`), or one that reads a column the book does not hold
+    (:func:`book_reads`).
     """
     by_id = {str(node["id"]): node for node in nodes if "id" in node}
     for step in steps:
@@ -267,8 +268,43 @@ def selection_no_replay_can_make(
                 '"IF") -- or with comparisons, &, |, ~, is_in and the null tests '
                 "in Polars, or select the model points before the run."
             )
+        table = _table_read(step)
+        if table is not None:
+            return (
+                f"{_named(step)} chooses rows on a rate read from the assumption "
+                f"table {table!r}: a replay of the executable artifact applies "
+                "the recorded selection to the book before it projects, and the "
+                "file carries a table only for the calculations that read it, so "
+                "no replay can apply this condition. Filter on the model-point "
+                "columns the rate is looked up by -- af.filter(af.age >= 41) -- "
+                "or keep the rows and mask the cash flows with when(...), or "
+                "select the model points before the run."
+            )
         try:
             book_reads(step, by_id)
         except SelectionRefusedError as refused:
             return str(refused)
+    return None
+
+
+def _table_read(step: Mapping[str, Any]) -> str | None:
+    """Return the first assumption table the step's tree reads, or None.
+
+    A call that reads a table -- a ``lookup``, a ``mortality.at`` -- names it
+    in its ``table`` attribute; the first one the tree reads is named.
+    """
+    pending: list[object] = [step.get("expr")]
+    while pending:
+        part = pending.pop()
+        if isinstance(part, list):
+            pending.extend(reversed(part))
+            continue
+        if not isinstance(part, dict):
+            continue
+        attrs = part.get("attrs")
+        if part.get("op") == "call" and isinstance(attrs, dict):
+            table = attrs.get("table")
+            if isinstance(table, str):
+                return table
+        pending.extend(reversed([v for k, v in part.items() if k != "attrs"]))
     return None
