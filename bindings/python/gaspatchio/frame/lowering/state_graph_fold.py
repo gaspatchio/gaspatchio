@@ -3096,7 +3096,7 @@ def _groups_over(
 
 
 def start_column(spec: FoldSpec) -> str:
-    """Name the hidden column holding each policy's start, as text, for ``spec``'s fold."""
+    """Name the hidden column holding each policy's start, as text, in ``spec``."""
     return f"{spec.column}_start"
 
 

@@ -922,12 +922,22 @@ class StateGraph:
             raise ValidationError(msg, parameter_name="name", provided_value=name)
         return name
 
+    def _a_move(self) -> tuple[str, str]:
+        """Return a move to write a refusal's example in, in this graph's own states.
+
+        The first move declared, or the first state and the last before any is.
+        """
+        if self.edges:
+            return self.edges[0].src, self.edges[0].dst
+        return self.states[0], self.states[-1]
+
     def _require_move(self, on: object, *, verb: str) -> tuple[str, str]:
+        left, entered = self._a_move()
         if isinstance(on, str) or not isinstance(on, tuple | list) or len(on) != _PAIR:
             msg = (
                 f"g.{verb}(on=...) names one move as a pair of states, such as "
-                f"on=('active', 'dead'), or on=('*', 'dead') for a move into "
-                f"'dead' from any state; got {on!r}."
+                f"on=('{left}', '{entered}'), or on=('{WILDCARD}', '{entered}') "
+                f"for a move into '{entered}' from any state; got {on!r}."
             )
             raise ValidationError(msg, parameter_name="on", provided_value=on)
         src, dst = on
@@ -935,8 +945,8 @@ class StateGraph:
             msg = (
                 f"g.{verb}(on=('{WILDCARD}', '{WILDCARD}')) names no move: "
                 f"'{WILDCARD}' stands for any state on one side of a move. Name "
-                f"the state entered, on=('{WILDCARD}', 'dead'), or the state left, "
-                f"on=('claim', '{WILDCARD}')."
+                f"the state entered, on=('{WILDCARD}', '{entered}'), or the state "
+                f"left, on=('{left}', '{WILDCARD}')."
             )
             raise ValidationError(msg, parameter_name="on", provided_value=on)
         if src != WILDCARD:
@@ -1075,7 +1085,7 @@ class StateGraph:
 
     # --- valuing the product ------------------------------------------------------
 
-    def occupancy(
+    def occupancy(  # noqa: PLR0913 -- the valuation's members, each named
         self,
         af: ActuarialFrame,
         *,
@@ -1133,8 +1143,12 @@ class StateGraph:
             af: The projected frame the product is valued on, holding every
                 column its rates and values at entry read.
             state: The state whose lives the column counts.
-            given: The state every life starts in; the product's first state
-                when not given.
+            given: The state every life starts in -- the product's first
+                state when not given -- or a column naming each policy's
+                start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own; a policy starting in any
+                other state is refused.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there -- months on a monthly projection: a
                 whole-number column, one value per policy, or one whole
@@ -1274,13 +1288,14 @@ class StateGraph:
         )
 
     def _counted_move(self, src: object, dst: object) -> tuple[str, str]:
-        """Return the move ``g.movements`` counts, refusing one the product never makes."""
+        """Return the move ``g.movements`` counts, refusing a move never made."""
         if src == WILDCARD and dst == WILDCARD:
+            left, entered = self._a_move()
             msg = (
                 f"g.movements(af, '{WILDCARD}', '{WILDCARD}') names no move: "
                 f"'{WILDCARD}' stands for any state on one side of a move. Name "
-                f"the state entered, ('{WILDCARD}', 'dead'), or the state left, "
-                f"('claim', '{WILDCARD}')."
+                f"the state entered, ('{WILDCARD}', '{entered}'), or the state "
+                f"left, ('{left}', '{WILDCARD}')."
             )
             raise ValidationError(msg, parameter_name="src", provided_value=src)
         if src != WILDCARD:
@@ -1332,7 +1347,7 @@ class StateGraph:
 
     # --- valuing the product's payments -------------------------------------------
 
-    def cashflow(
+    def cashflow(  # noqa: PLR0913 -- the valuation's members, each named
         self,
         af: ActuarialFrame,
         payment: str,
@@ -1382,8 +1397,12 @@ class StateGraph:
                 column its rates, patterns and amounts read.
             payment: The stream, by the ``name=`` its ``g.pays()`` or
                 ``g.collects()`` gave it.
-            given: The state every life starts in; the product's first state
-                when not given.
+            given: The state every life starts in -- the product's first
+                state when not given -- or a column naming each policy's
+                start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own; a policy starting in any
+                other state is refused.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1494,8 +1513,12 @@ class StateGraph:
             discount: An annual effective rate, such as ``0.04``; a column of
                 one rate per policy; or a ``Curve``. ``0.0`` values the
                 payments undiscounted.
-            given: The state every life starts in; the product's first state
-                when not given.
+            given: The state every life starts in -- the product's first
+                state when not given -- or a column naming each policy's
+                start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own; a policy starting in any
+                other state is refused.
             payments: The streams to value, by name; every stream the product
                 declares when not given. A stream paid a literal 1 on a move,
                 with no pattern, valued with others is warned of: it may be a
@@ -1588,7 +1611,10 @@ class StateGraph:
         Args:
             af: The projected frame the product is valued on, holding every
                 column its rates, patterns and amounts read.
-            given: The state the life starts in.
+            given: The state the life starts in, or a column naming each
+                policy's start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own.
             discount: An annual effective rate, such as ``0.04``; a column of
                 one rate per policy; or a ``Curve``. ``0.0`` values the
                 payments undiscounted.
@@ -1805,7 +1831,7 @@ class StateGraph:
             ],
         )
 
-    def _valuing(
+    def _valuing(  # noqa: PLR0913 -- every member of a valuation, as each door passes it
         self,
         af: ActuarialFrame,
         *,

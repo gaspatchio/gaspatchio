@@ -25,8 +25,8 @@ from __future__ import annotations
 
 import json
 import numbers
-from difflib import get_close_matches
 from dataclasses import dataclass
+from difflib import get_close_matches
 from typing import TYPE_CHECKING, Final, TypeGuard
 
 import numpy as np
@@ -162,7 +162,10 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
         af: A projected frame holding every column the product reads.
         graph: The declared product. It is read now: a line declared on it
             later does not reach this valuation.
-        given: The state the lives start in.
+        given: The state the lives start in, or a column naming each
+            policy's start, read with ``starts``.
+        starts: With a column for ``given``, the states a policy may start
+            in; ``None`` with a state for ``given``.
         time_in: For a clocked ``given``, the periods each life has already
             spent there -- months on a monthly projection, quarters on a
             quarterly one: a whole-number column, one value per policy, or
@@ -174,6 +177,8 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
             the period's length: 0.04 is 4% a year. A Curve is read whole, its
             discount factor at each boundary of the projection. ``None``
             reads no discount.
+        door: The door the valuation is read through, ``"occupancy"`` unless
+            another is named, which a refusal names as the model wrote it.
 
     Returns:
         The fold's layout and the valuation's name, the run the product is
@@ -299,10 +304,11 @@ def _prepare_per_policy(
         missing = []
         if passed.time_in is None:
             missing.append(
-                f"time_in= (the periods each life has already spent in "
-                f"'{clocked[0]}')"
+                f"time_in= (the periods each life has already spent in '{clocked[0]}')"
             )
-        missing += [f"entry={{'{name}': ...}}" for name in names if name not in supplied]
+        missing += [
+            f"entry={{'{name}': ...}}" for name in names if name not in supplied
+        ]
         if missing:
             states = " and ".join(f"'{state}'" for state in clocked)
             has = "has a clock" if len(clocked) == 1 else "have clocks"
@@ -351,7 +357,7 @@ def _prepare_per_policy(
 
 
 def _start_column(graph: StateGraph, passed: _PerPolicy, door: str) -> OpNode:
-    """Return the column naming each policy's start, refusing ``starts=`` without one."""
+    """Return the column naming each policy's start; refuse ``starts=`` without one."""
     if passed.given is None or isinstance(passed.given, str):
         listed = passed.starts if isinstance(passed.starts, list | tuple) else None
         shown = f"starts={list(listed)!r}" if listed is not None else "starts=..."

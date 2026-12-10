@@ -3538,18 +3538,15 @@ def _quantity_said(extraction: dict[str, Any]) -> str | None:
     state, payment = extraction.get("state"), extraction.get("payment")
     within = f" in {state!r}" if isinstance(state, str) else ""
     stream = repr(payment) if isinstance(payment, str) else "a stream"
-    if quantity == "occupancy":
-        return f"the lives{within}"
-    if quantity == "held":
-        return f"the reserve held{within} for {stream}"
-    if quantity == "cashflow":
-        return f"the cash of {stream}"
-    if quantity == "value0":
-        return f"the value at the start of {stream}"
-    if quantity == "movements":
-        move = extraction.get("move")
-        return f"the lives making the move {move!r}"
-    return f"the quantity {quantity!r}"
+    said = {
+        "occupancy": f"the lives{within}",
+        "held": f"the reserve held{within} for {stream}",
+        "cashflow": f"the cash of {stream}",
+        "value0": f"the value at the start of {stream}",
+        "movements": f"the lives making the move {extraction.get('move')!r}",
+    }
+    named = said.get(quantity) if isinstance(quantity, str) else None
+    return named or f"the quantity {quantity!r}"
 
 
 def _a_product_s_extraction_findings(
@@ -3605,9 +3602,7 @@ def _a_product_s_extraction_findings(
             )
         ]
     if quantity == "movements":
-        findings.extend(
-            _a_move_s_findings(move, product, compilation, where, said)
-        )
+        findings.extend(_a_move_s_findings(move, product, compilation, where, said))
         return findings
     if names_a_state and isinstance(declared, list) and state not in declared:
         findings.append(

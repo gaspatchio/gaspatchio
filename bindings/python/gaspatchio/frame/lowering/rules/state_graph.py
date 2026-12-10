@@ -248,11 +248,9 @@ def _starts(node: Call, product: StateGraphProduct) -> FoldStart:
     from a record edited or written by hand.
     """
     door, call = _written_by(node)
-    listed = (
-        node.args[1].value
-        if len(node.args) > 1 and isinstance(node.args[1], Lit)
-        else None
-    )
+    # Sliced, not indexed: a call need not carry a second operand.
+    second = node.args[1:2]
+    listed = second[0].value if second and isinstance(second[0], Lit) else None
     if not isinstance(listed, tuple) or not listed:
         msg = (
             f"{node.name} carries no given, and no list of starts after its first "

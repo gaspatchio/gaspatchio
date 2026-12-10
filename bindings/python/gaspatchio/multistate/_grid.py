@@ -48,11 +48,11 @@ from gaspatchio.frame.lowering.context import LoweringContext
 from gaspatchio.frame.lowering.polars import lower_polars
 from gaspatchio.frame.lowering.rules.state_graph import _run, _valuations
 from gaspatchio.frame.lowering.state_graph_fold import (
-    seed_as_passed,
     HORIZON_COLUMN,
     FoldCells,
     fold_cells,
     product_reads,
+    seed_as_passed,
     staying,
 )
 from gaspatchio.frame.lowering.state_graph_spec import (
