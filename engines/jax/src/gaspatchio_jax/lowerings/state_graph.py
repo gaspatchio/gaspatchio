@@ -603,6 +603,23 @@ def _start_findings(door: Door, product: Product) -> list[Finding]:
     call = door.call
     if not _reads_a_start_column(call):
         given = str(dict(call.attrs).get("given"))
+        written = [
+            arg.value
+            for arg in call.args
+            if isinstance(arg, Lit) and isinstance(arg.value, tuple)
+        ]
+        if written:
+            return [
+                Finding(
+                    door.node_id,
+                    f"this line names given={given!r} and carries the list of "
+                    f"starts {list(written[0])}: a read naming one start carries "
+                    "no list, and one reading each policy's start off a column "
+                    "carries no given, so where its lives start cannot be read",
+                    "export the artifact again from the run that wrote the line",
+                    _LIVES,
+                )
+            ]
         if given in product.states:
             return []
         return [

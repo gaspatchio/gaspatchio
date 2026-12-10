@@ -21,6 +21,7 @@ refused when the line is written.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -32,6 +33,9 @@ import gaspatchio
 from gaspatchio import ActuarialFrame
 from gaspatchio._semantic.ir import Call, Col, Lit
 from gaspatchio.errors import ValidationError
+from gaspatchio.frame.graph import GraphExporter, validate_artifact
+from gaspatchio.frame.graph.op_json import op_node_from_json, op_node_to_json
+from gaspatchio.frame.lowering.rules.state_graph import _valuations
 from gaspatchio.runner import load_model_from_path
 
 if TYPE_CHECKING:
@@ -144,9 +148,7 @@ def test_the_grid_lays_out_the_policy_s_own_start(book: pl.DataFrame) -> None:
     claim = book.filter(pl.col("status") == "disabled").head(1)
     af, g = _product(claim)
     grid = g.grid(af, of="dlr")
-    assert grid.filter(pl.col("from_start"))["state"].unique().to_list() == [
-        "disabled"
-    ]
+    assert grid.filter(pl.col("from_start"))["state"].unique().to_list() == ["disabled"]
 
 
 # --- the record -------------------------------------------------------------
@@ -173,6 +175,93 @@ def test_a_start_column_writes_no_given_attribute_on_any_door(
             assert call.name == identifier
             assert all(key != "given" for key, _ in call.attrs), column
             assert call.args[: len(expected_args)] == expected_args, column
+
+
+def _given_beside_the_list(call: Call) -> Call:
+    return Call(call.name, call.args, (*call.attrs, ("given", "active")))
+
+
+def _a_start_naming_no_state(call: Call) -> Call:
+    return Call(
+        call.name,
+        (call.args[0], Lit(("active", "nowhere")), *call.args[2:]),
+        call.attrs,
+    )
+
+
+def _a_start_listed_twice(call: Call) -> Call:
+    return Call(
+        call.name, (call.args[0], Lit(("active", "active")), *call.args[2:]), call.attrs
+    )
+
+
+def _no_list_of_starts(call: Call) -> Call:
+    return Call(call.name, (call.args[0], *call.args[2:]), call.attrs)
+
+
+HAND_WRITTEN: dict[str, tuple[Callable[[Call], Call], str]] = {
+    "given-beside-the-list": (_given_beside_the_list, "carries the list of starts"),
+    "a-start-naming-no-state": (_a_start_naming_no_state, "not each a state"),
+    "a-start-listed-twice": (_a_start_listed_twice, "not each a state"),
+    "no-list-of-starts": (_no_list_of_starts, "no list of starts"),
+}
+
+
+@pytest.mark.parametrize("edit", sorted(HAND_WRITTEN))
+def test_a_start_written_by_hand_is_refused_when_the_plan_is_laid(
+    book: pl.DataFrame, edit: str
+) -> None:
+    """A sealed record can still carry a start no door writes: the rule refuses it.
+
+    Both forms at once, a list naming no state or one state twice, and no
+    list at all, each refused before any policy is valued from a start the
+    line did not mean.
+    """
+    af = _product(book)[0]
+    written = _calls(af)["on_claim"][0]
+    edited = HAND_WRITTEN[edit][0](written)
+    attrs = dict(edited.attrs)
+    run = (str(attrs["fingerprint"]), str(attrs["schedule"]), str(attrs["bases"]))
+
+    with pytest.raises(ValueError, match=HAND_WRITTEN[edit][1]) as refused:
+        _valuations(edited, run)
+    assert "not written by g.occupancy" in str(refused.value), str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("edit", "said"),
+    [
+        (_given_beside_the_list, "carrying a list of starts"),
+        (_a_start_naming_no_state, "are not each a state of the product it reads"),
+        (_a_start_listed_twice, "are not each a state of the product it reads"),
+        (_no_list_of_starts, "no given and no list of starts"),
+    ],
+    ids=list(HAND_WRITTEN),
+)
+def test_validate_finds_a_start_written_by_hand(
+    book: pl.DataFrame, edit: Callable[[Call], Call], said: str
+) -> None:
+    """The validator reads each read's start off the file, as section 17.1 writes it.
+
+    It holds every read without valuing anything, so a file carrying a start
+    no door writes is refused at validation, not first at a replay.
+    """
+    af, _ = _product(book)
+    document = json.loads(GraphExporter(af).export(af.collect(), profile="executable"))
+    node = next(
+        one
+        for one in document["nodes"]
+        if (one.get("expr") or {}).get("name") == "state_graph.occupancy"
+    )
+    node["expr"] = op_node_to_json(edit(op_node_from_json(node["expr"])))
+    messages = [
+        finding.message
+        for finding in validate_artifact(document).findings
+        if finding.section == "semantic" and finding.severity == "error"
+    ]
+    assert any(said in message and "section 17.1" in message for message in messages), (
+        messages
+    )
 
 
 def test_one_start_for_every_policy_is_recorded_as_before(book: pl.DataFrame) -> None:
@@ -228,7 +317,7 @@ def test_starts_without_a_column_is_refused(book: pl.DataFrame) -> None:
     words = (
         "g.occupancy(starts=['active', 'disabled']) lists the states a policy may "
         "start in, which is read only with given= a column of each policy's "
-        "start. Pass given=af[\"<column>\"], or drop starts= and name one state, "
+        'start. Pass given=af["<column>"], or drop starts= and name one state, '
         "given='active'."
     )
     with pytest.raises(ValidationError, match=re.escape(words)):

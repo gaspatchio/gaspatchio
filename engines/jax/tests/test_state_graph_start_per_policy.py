@@ -334,6 +334,14 @@ def _no_list_of_starts(artifact: dict[str, Any]) -> None:
     del _door_node(artifact)["expr"]["args"][1]
 
 
+def _a_start_listed_twice(artifact: dict[str, Any]) -> None:
+    _door_node(artifact)["expr"]["args"][1]["values"] = ["active", "active"]
+
+
+def _given_beside_a_list(artifact: dict[str, Any]) -> None:
+    _door_node(artifact)["expr"]["attrs"]["given"] = "active"
+
+
 def _a_seed_short(artifact: dict[str, Any]) -> None:
     _door_node(artifact)["expr"]["args"].pop()
 
@@ -345,6 +353,8 @@ def _a_seed_short(artifact: dict[str, Any]) -> None:
         (_every_move, "does not make", "17.3"),
         (_a_start_not_declared, "not each a state", "17.1"),
         (_no_list_of_starts, "no list of starts", "17.1"),
+        (_a_start_listed_twice, "not each a state", "17.1"),
+        (_given_beside_a_list, "carries the list of starts", "17.1"),
         (_a_seed_short, "carries 3 operands", "17.1"),
     ],
     ids=[
@@ -352,6 +362,8 @@ def _a_seed_short(artifact: dict[str, Any]) -> None:
         "a-wildcard-on-both-sides",
         "a-listed-start-not-declared",
         "no-list-of-starts",
+        "a-start-listed-twice",
+        "given-beside-a-list-of-starts",
         "a-seed-short",
     ],
 )

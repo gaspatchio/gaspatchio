@@ -151,6 +151,21 @@ def _valuation(
     """
     product = state_graph_for(*run)
     given = _declared(node, "given", product)
+    listed = [
+        arg.value
+        for arg in node.args
+        if isinstance(arg, Lit) and isinstance(arg.value, tuple)
+    ]
+    if listed:
+        door, call = _written_by(node)
+        msg = (
+            f"{node.name} names given='{given}' and carries the list of starts "
+            f"{list(listed[0])}: a call reading one start carries no list, and "
+            f"one reading each policy's start off a column carries no given "
+            f"(section 17.1), so where its lives start cannot be read. This "
+            f"record was not written by {door}; value the product with {call}."
+        )
+        raise ValueError(msg)
     seeds, discount = _seeds_and_discount(node)
     return _one_start(node, run, given, seeds, discount, start=None, moves=moves)
 

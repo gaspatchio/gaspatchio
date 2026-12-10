@@ -497,7 +497,9 @@ def starts(
     attrs = tree["attrs"]
     if "given" in attrs:
         given = attrs["given"]
-        if given not in product["states"]:
+        # A read naming one start carries no list of starts: one carrying
+        # both does not say where its lives start.
+        if given not in product["states"] or any(map(_is_list_literal, operands)):
             raise DomainRefusal("state-graph-valuation")
         seeds = [evaluate(arg, inputs) for arg in operands]
         _check_seeds(product, given, seeds)
