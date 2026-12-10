@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796938670809,
+  "lastUpdate": 1796939739968,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -19577,6 +19577,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.06,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "43985e739ed43715b267a8d956f52a4e2d5f1558",
+          "message": "perf(multistate): fold each valuation in one branch of the plan, so declaring stays linear (#269)\n\n* perf(multistate): fold each valuation in one branch of the plan, so declaring stays linear\n\nEach valuation of a StateGraph read its cohorts off the frame's plan and\njoined its answer back onto that same plan: two readings of one plan. #267\nheld the plan once at run time, but every reader that walks the plan -- the\nschema each assigned line types it with, among them -- still walked both\nreadings, and each fold doubled what the next one walked. Declaring 16\nvaluations of one product took 0.21 s and each two more about three times\nas long.\n\nThe fold is now one expression over the plan. It reads the columns its\ncohorts are told apart on as one struct, folds each cohort once, and\nanswers the cohorts' answers packed one list per type, beside each row's\ncohort. Each field is then read out of its pack and gathered onto the rows\nin an expression of its own, so the optimiser still keeps only the fields\nsome line reads, and drops a valuation no line reads. Packed, because a\nstruct of a 54-state product's 7,390 fields costs Polars time in its width\nto read each field from, every time it types the plan.\n\nTwo things follow from the fold running inside an expression:\n\n- The in-memory engine raises a refusal from an expression again with the\n  expression written beneath it, by the fold's working columns. The fold\n  remembers what it raised, and the frame's collect, the batch runners and\n  the grid door cut the engine's addition back to the fold's own words,\n  under every error mode, as the streaming engine already raises them.\n- The batch guard reads the plan as Polars writes it. The fold is a module\n  class, so the plan pickles without cloudpickle, and the guard knows the\n  fold and each gathered field by their shape and the valuation they name,\n  where it knew the old map step by its cohorts.\n\nEvery value is the same to the bit, and every refusal's words are the same.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* docs(changelog): the single-branch fold; drop the sign dtype the join schema needed\n\nThe fold no longer states a schema for a cohorts step, so the helper that\ntyped each float key's sign for it has no caller.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* docs(changelog): say which refusals the single-branch fold changes\n\nThe entry said every refusal's words are the same, and two change where a\nvaluation is not read. A refusal inside a valuation no selected line reads\nis no longer raised, since that valuation is not folded. And a JAX collect\nno longer runs the Polars fold first, so it refuses in JAX's words, as an\nEngineRefusal: a horizon a line sets null is refused at that engine_native\nline, before any book is read. This corrects the fold commit's message too.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* docs(changelog): say the single-branch fold costs memory in memory and time declaring\n\nStreaming peaks fall, but on the in-memory engine the 54-state model peaks\n0.4 to 3.1 GB higher, since each valuation's whole answer is held beside the\nplan while its read fields are gathered, and declaring it takes about 1.5 s\nlonger. The entry said neither.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-11T10:47:08+13:00",
+          "tree_id": "f3db9478449ea53cc9048547d0ab272dd355489c",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/43985e739ed43715b267a8d956f52a4e2d5f1558"
+        },
+        "date": 1796939736764,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.336,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.309,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.122,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 65.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 144,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.726,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.95,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.257,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 3891.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 189.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.212,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 825.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.72,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.557,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 6422.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 576.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.526,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3958.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.62,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 14.769,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 6770.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4134.1,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 17.549,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5698.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.19,
             "unit": "x"
           }
         ]
