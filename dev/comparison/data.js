@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796896431858,
+  "lastUpdate": 1796926707241,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -19323,6 +19323,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.12,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3b15d60df8f91d09226b7c6665fa0d2a0f9f4945",
+          "message": "perf(multistate): fold each valuation of a StateGraph once, however many follow it (#267)\n\nmaterialise reads a fold's staged plan twice -- for its cohorts and to join\nits answer back -- and the staged plan holds every fold laid before it.\nNothing held it once, so each earlier fold ran again for every later one:\nwith n valuations of one product the first folded 2**(n-2) times. Five\nreserves at five discounts ran 16 folds, ten ran 512, on either engine.\n\nThe staged plan is cached, so both reads take one evaluation. Every value\nis the same to the bit, and a refusal raised in a fold says the same words.\nA test counts the folds of five valuations and holds each to its value\nalone, on both engines.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-11T07:10:51+13:00",
+          "tree_id": "78ea3052bd816b21e6a62c2a6b8733ef92ee8bb7",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/3b15d60df8f91d09226b7c6665fa0d2a0f9f4945"
+        },
+        "date": 1796926705492,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.494,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.368,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.182,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 44,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 226.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.289,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 6.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 199,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 7.08,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.449,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2227.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 268.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.087,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 479.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 266.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.65,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.882,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3469.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 657.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 3.826,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2613.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 884.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.33,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 27.939,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3579.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4199.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 23.596,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 4238,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8571.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 0.84,
             "unit": "x"
           }
         ]
