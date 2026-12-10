@@ -133,3 +133,53 @@ def test_a_refusal_in_a_shared_rate_is_said_of_the_same_cohort(
     with pytest.raises(pl.exceptions.PolarsError) as alone:
         _valued(_book(), "in-memory", recovery=recovery)
     assert str(shared.value) == str(alone.value)
+
+
+def _a_rate_on_a_key_with_holes(
+    load: list[float | None], monkeypatch: pytest.MonkeyPatch, *, alone: bool
+) -> pl.DataFrame:
+    """Value a book whose load a rate reads, nulls and NaN among its values."""
+    if alone:
+        _alone(monkeypatch)
+    book = pl.DataFrame(
+        {
+            "policy_id": list(range(1, len(load) + 1)),
+            "load": pl.Series(load, dtype=pl.Float64),
+        }
+    )
+    af = ActuarialFrame(book).projection.set(
+        start_date=datetime.date(2025, 1, 31), n_periods=12, frequency="monthly"
+    )
+    g = StateGraph("holes", states=["active", "sick", "dead"])
+    g.clock("sick")
+    incidence = (
+        when(af.load.is_null())
+        .then(0.02)
+        .otherwise(when(af.load.is_nan()).then(0.03).otherwise(0.05 * af.load))
+    )
+    g.intensity("active", "sick", incidence + 0.0 * af.month)
+    g.intensity("active", "dead", 0.01 + 0.0 * af.month)
+    g.intensity("sick", "active", 0.3 / (1 + g.time_in("sick").clip(upper_bound=6)))
+    g.pays(1.0, while_in="sick", timing="end_of_period", name="benefit")
+    af.sick = g.occupancy(af, state="sick")
+    return af.collect().sort("policy_id")
+
+
+@pytest.mark.parametrize(
+    "load",
+    [
+        [None, float("nan"), 1.0, None, float("nan"), 1.0],
+        [None, None, None],
+        [float("nan"), float("nan")],
+    ],
+    ids=["null-nan-and-a-number", "all-null", "all-nan"],
+)
+def test_a_key_holding_nulls_and_nans_is_told_apart_as_the_cohorts_are(
+    load: list[float | None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A null, a NaN and a number are three cohorts, sharing what they agree on."""
+    together = _a_rate_on_a_key_with_holes(load, monkeypatch, alone=False)
+    alone = _a_rate_on_a_key_with_holes(load, monkeypatch, alone=True)
+    assert together.equals(alone)
+    lives = [held[3] for held in together["sick"].to_list()]
+    assert len(set(lives)) == len({"null" if v is None else repr(v) for v in load})
