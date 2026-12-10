@@ -230,8 +230,12 @@ notes = {
         "Every policy's run is laid by its projection, and a book carrying one whose run was not laid is refused rather than answered. Payments, a discount and a reserve are section 17.2's. Weekly and daily axes state no length in years and refuse an annual force. An engine folds a product from its payload, the parent node's reads and the call's attributes, and writes no facet beside them.",
     ),
     "17.2": (
-        "The cash of a benefit paid at the end of each month on claim after a waiting month, and of a lump sum on every move into death from either state; the reserve held in a state for a premium collected at the start of each month active, for a benefit on a clock pooled at a rung its pattern proves, and for claims open at valuation inside and past their benefit period; the value at the start of a lump sum at a rate per policy and of a benefit discounted on a curve taken whole; each discounted read at an annual effective rate otherwise; a book of no policies for each call; a model's whole line, a benefit paid less a premium collected; the same line held and valued where the benefit pays a policy nothing and its amount is missing, NaN or negative; and a stream the product does not declare, a rate per period, a rate of minus one and a missing amount on a stream that pays refused.",
+        "The cash of a benefit paid at the end of each month on claim after a waiting month, and of a lump sum on every move into death from either state; the reserve held in a state for a premium collected at the start of each month active, for a benefit on a clock pooled at a rung its pattern proves, and for claims open at valuation inside and past their benefit period; the value at the start of a lump sum at a rate per policy and of a benefit discounted on a curve taken whole; each discounted read at an annual effective rate otherwise; a stream's cash with each policy's start read off a column, an active life beside a claim open at valuation; a book of no policies for each call; a model's whole line, a benefit paid less a premium collected; the same line held and valued where the benefit pays a policy nothing and its amount is missing, NaN or negative; and a stream the product does not declare, a rate per period, a rate of minus one and a missing amount on a stream that pays refused.",
         "Each call values one stream at an amount of 1: the amounts, the signs and the sum over streams are the reading line's own arithmetic, and an amount holding a value per period is refused by the producer. A mul with one of these calls as an operand reads its amount only where the call does not answer 0, departing from 11.1.25 on that mul alone: an infinite amount there, and a term written over another call, are read by the reader's and the producer's own tests rather than by a published case. A discount is an annual effective rate, one per policy, or a curve taken whole; a rate that differs by period, a rate at or below minus one or not finite, and any discount on a weekly or daily axis are refused by name. Cash and held values sum the lives over a state's cells, and agree within the published comparison rather than to the bit. An engine values a stream from the payload, the parent node's reads and the call, and writes no facet beside them.",
+    ),
+    "17.3": (
+        "A count of every move into death, from either state, held to the lump sum's cash on the same moves at an amount of one.",
+        "A count is the cash of a stream paying 1 at the end of each period on each move it names, with no pattern, so it agrees with that stream's cash within the published comparison and is never discounted: a discount on a count is refused when the line is written, and a reserve never values one. A wildcard stands for every state on one side of a move; a count naming a wildcard on both sides, or a move the product does not declare, is refused. An engine counts moves from the payload, the parent node's reads and the call, and writes no facet beside them.",
     ),
 }
 extra_cases = {
@@ -336,6 +340,11 @@ producer = {
     "17.2": [
         "tests/graph/test_operation_vectors.py",
         "tests/multistate/test_reserve.py",
+        "tests/multistate/test_a_start_per_policy.py",
+    ],
+    "17.3": [
+        "tests/graph/test_operation_vectors.py",
+        "tests/multistate/test_a_start_per_policy.py",
     ],
 }
 # The clauses whose operations section 9 has an edge state a window for: each

@@ -2398,8 +2398,19 @@
             "occupancy",
             "cashflow",
             "held",
-            "value0"
+            "value0",
+            "movements"
           ]
+        },
+        "move": {
+          "description": "Of a declared state graph's movements, the move the column counts, as [from, to]: the expected lives making it in each period, a count and never a stream, so never valued. Each side is a state the product declares in its payload's states, or * for any state on that side, never both; the validator's semantic layer checks both, and that the product declares a move it names. Written with movements and absent with every other quantity.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
         }
       }
     },

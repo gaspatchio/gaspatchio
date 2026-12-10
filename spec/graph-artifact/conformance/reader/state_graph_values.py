@@ -59,17 +59,18 @@ from .state_graph import (
     _axis_years,
     _boundaries,
     _check_columns,
-    _check_seeds,
     _Fold,
     _period_years,
     _product,
-    _start,
+    starts,
 )
 
 _AT_THE_START = "beginning_of_period"
 _CURVE = "curve.discount_factor"
 _HELD = "state_graph.held"
+_MOVEMENTS = "state_graph.movements"
 _STREAM_READS = frozenset({"state_graph.cashflow", _HELD, "state_graph.value0"})
+_ANY_STATE = "*"
 
 
 def reads_a_stream(tree: dict) -> bool:
@@ -114,6 +115,24 @@ def cashflow_value(
 
     Position t holds period t's cash whatever its timing, and T holds 0.0. A
     policy whose projection lays no boundary answers an empty list.
+    """
+    valued = _each_policy(tree, inputs, compilations, evaluate, discounted=False)
+    return Column("list[f64]", [[] if one is None else one.cash for one in valued])
+
+
+def movements_value(
+    tree: dict,
+    inputs: dict[str, Column],
+    compilations: dict,
+    evaluate: Evaluate,
+) -> Column:
+    """Return the expected lives making the counted moves at t = 0..T, per policy.
+
+    Section 17.3: the cash of a stream paying 1 at the end of each period on
+    each move counted, with no pattern -- ``src`` and ``dst`` name the move,
+    ``*`` on one side standing for every state -- so it is that stream's
+    cash, read as a count. T holds 0.0; a policy with no boundary answers an
+    empty list.
     """
     valued = _each_policy(tree, inputs, compilations, evaluate, discounted=False)
     return Column("list[f64]", [[] if one is None else one.cash for one in valued])
@@ -173,12 +192,9 @@ def _each_policy(
     product = _product(tree, compilations)
     _check_columns(product, tree, inputs)
     attrs = tree["attrs"]
-    given = attrs.get("given")
-    if given not in product["states"]:
-        raise DomainRefusal("state-graph-valuation")
     if tree["name"] == _HELD and attrs.get("state") not in product["states"]:
         raise DomainRefusal("state-graph-valuation")
-    stream = _stream(attrs, product)
+    stream = _stream(tree, product)
     operands = list(tree.get("args") or [])
     discount = None
     if discounted:
@@ -189,8 +205,7 @@ def _each_policy(
     years = _axis_years(product["time_axis"])
     if discounted and years is None:
         raise DomainRefusal("state-graph-axis-capability")
-    seeds = [evaluate(arg, inputs) for arg in operands]
-    _check_seeds(product, given, seeds)
+    start_of = starts(tree, product, inputs, evaluate, operands)
     rates = None if discount is None else evaluate(discount, inputs)
     if discount is not None and rates is not None:
         _check_discount_form(discount, rates)
@@ -200,7 +215,7 @@ def _each_policy(
         count = boundaries.values[row]
         if type(count) is not int or count < 0:
             raise DomainRefusal("state-graph-horizon")
-        start = _start(product, given, seeds, row)
+        start = start_of(row)
         if count == 0:
             answer.append(None)
             continue
@@ -219,8 +234,29 @@ def _each_policy(
     return answer
 
 
-def _stream(attrs: dict, product: dict) -> dict:
-    """Return the payment the call values, by the name it carries."""
+def _stream(tree: dict, product: dict) -> dict:
+    """Return the payment the call values: by the name it carries, or a count's.
+
+    A count of moves values a stream of its own, paying 1 on each declared
+    move ``src`` and ``dst`` name, and is refused where they name none.
+    """
+    attrs = tree["attrs"]
+    if tree["name"] == _MOVEMENTS:
+        src, dst = attrs.get("src"), attrs.get("dst")
+        moves = sorted(
+            (move["from"], move["to"])
+            for move in product.get("transitions") or []
+            if src in (_ANY_STATE, move["from"]) and dst in (_ANY_STATE, move["to"])
+        )
+        if (src, dst) == (_ANY_STATE, _ANY_STATE) or not moves:
+            raise DomainRefusal("state-graph-valuation")
+        return {
+            "name": None,
+            "while_in": None,
+            "on": [{"from": one, "to": other} for one, other in moves],
+            "timing": "end_of_period",
+            "pattern": None,
+        }
     name = attrs.get("payment")
     for payment in product.get("payments") or []:
         if payment["name"] == name:

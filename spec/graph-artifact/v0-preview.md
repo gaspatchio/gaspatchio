@@ -2215,6 +2215,7 @@ an extension domain or is not an operation.
 | `state_graph` | `core` | no |
 | `state_graph.cashflow` | `core` | no |
 | `state_graph.held` | `core` | no |
+| `state_graph.movements` | `core` | no |
 | `state_graph.occupancy` | `core` | no |
 | `state_graph.value0` | `core` | no |
 | `str.to_date` | `core` | yes |
@@ -3283,10 +3284,11 @@ from the columns the call names.
 | `sign` | 1 — the value | none |
 | `sqrt` | 1 — the value | none |
 | `state_graph` | **none, always** | `fingerprint` (text) always: the product's own published identity, its logic alone (§17.1); `schedule` (text) always: the `source_sha` of the schedule the projection it is valued on runs on; `bases` (text) always: a digest of the identity of every table, curve, schedule and join its trees read, which the fingerprint masks |
-| `state_graph.cashflow` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always, written even where the line left it to the product's first state; `payment` (text) always: the stream's `name` in the product's `payments` |
-| `state_graph.held` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always; `state` (text) always: the state the reserve is held in; `payment` (text) always |
-| `state_graph.occupancy` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `state` (text) always; `given` (text) always, written even where the line left it to the product's first state |
-| `state_graph.value0` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always; `payment` (text) always |
+| `state_graph.cashflow` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always, written even where the line left it to the product's first state, except on a line reading each policy's start off a column, which never writes it (§17.1); `payment` (text) always: the stream's `name` in the product's `payments` |
+| `state_graph.held` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always but on a start per policy (§17.1); `state` (text) always: the state the reserve is held in; `payment` (text) always |
+| `state_graph.movements` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always but on a start per policy (§17.1); `src` and `dst` (text) always: the move counted, `*` on one side standing for every state (§17.3) |
+| `state_graph.occupancy` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `state` (text) always; `given` (text) always, written even where the line left it to the product's first state, except on a line reading each policy's start off a column, which never writes it (§17.1) |
+| `state_graph.value0` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always but on a start per policy (§17.1); `payment` (text) always |
 | `sum` | 1 — the per-period value | none |
 | `str.to_date` | 1 — the text | `format` (text, nullable) always — null says the producer inferred it and the parse is unreproducible (11.1.7); `strict` (flag) always; `exact` (flag) always |
 | `to_float` | **1 — the value** | none |
@@ -3311,7 +3313,9 @@ two runs, and the pair is what names the run.
 `given` starts some periods into it: the periods each life has already spent there come first,
 then each value `given` fixes on entry, in the order the product's `entries` list them. A life
 starting in a state with no clock has no seed, and the run is empty. The valuation those seeds
-and `given` make is never written beside them as an attribute of its own (§17.1).
+and `given` make is never written beside them as an attribute of its own (§17.1). A line reading
+each policy's start off a column writes no `given`: its run opens with the start column and the
+listed starts as a sequence literal, before the seeds (§17.1, *A start per policy*).
 
 **A payment stream's three reads carry occupancy's run, and two of them the discount after
 it.** `state_graph.cashflow`'s operand run is the valuation's seeds, exactly as
@@ -10199,6 +10203,23 @@ across a change by a shim that was never written.
   under the name. A record written earlier from a NaN or fill base therefore refuses a miss
   where it answered before; exporting it again writes the policy. No member or encoding moved,
   and the token and the corpus of section 12.5 are unchanged. GitHub #228.
+- `v0-preview.3` — **A state graph's reads may start each policy where a column says**
+  (§17.1, *A start per policy*). A book of lives active at valuation beside claims already open
+  was valued twice, once from each start, and a column picked one per policy. A door reading
+  each policy's start off a column now carries the column and the listed starts as its first two
+  operands, a sequence literal second, then the seeds, and never a `given` attribute; a reader
+  that does not read the start operand refuses the file rather than value every policy from one
+  state, and a 1.0.0 reader refuses it for want of `given`. A door naming one start writes what
+  it wrote, so no member, value or encoding of an existing record moved and no digest of an
+  existing file moves. The token and the corpus of section 12.5 are unchanged.
+- `v0-preview.3` — **`state_graph.movements` joins the vocabulary** (§17.3), and `movements`
+  joins `extracts`' quantities with its `move`. The lives making a move were read by declaring a
+  payment of 1 on it, which put a count among the product's money and into every reserve that
+  did not name its streams. The new identifier reads the count without a payment, equal to the
+  bit to that payment's cash. A reader that predates it meets an identifier it does not know and
+  refuses it by name (section 11). No member, value or encoding of an existing identifier moved,
+  no digest of an existing file moves, and the token and the corpus of section 12.5 are
+  unchanged. GitHub #256.
 
 ### 14.2 The change report
 
@@ -11432,6 +11453,23 @@ fixes on entry, in the order `entries` lists them. A life starting in a state wi
 none. The valuation is these members, never written beside them, and every line reading one
 product with one valuation reads one fold.
 
+**A start per policy.** A line may read each policy's start off a column, listing the states a
+policy may start in. A door read with a start column writes no given attribute. Its first
+operand is the start column, its second the literal sequence of the listed starts; the seeds
+follow. A reader that finds no given attribute and does not read the start operand refuses the
+file: it must never value every policy from one state. A 1.0.0 validator does not: it passes
+such a file with only its leaf-fingerprint warning, because validation values nothing. It is
+a 1.0.0 engine that refuses the file, by the given attribute its door requires, before it
+values any policy. The seeds are the periods each life has
+already spent in its clocked start, then each value fixed on entry to any clocked state the list
+names, in the order `entries` lists them; a list naming no clocked state carries none. Each
+listed start is valued as a line naming it as `given` would value it, with the seeds its own
+state takes, and each policy's answer is its own start's. A policy whose start the list does not
+name, or which has none, is refused by name and count when the plan runs, never valued; so is a
+policy starting in a clocked state with no seed. A policy starting in a state with no clock reads
+no seed, whatever its seed columns hold. This applies to `state_graph.occupancy` and to the three
+reads of §17.2 alike.
+
 **The value.** For a policy whose projection lays *T* periods, the call answers *T* + 1 numbers,
 a `list[f64]`: at boundary *t*, the expected number of lives in `state`, from one life in
 `given` at boundary 0 — 1 in `given` there, and 0 in every other state. Over period *t* < *T*
@@ -11619,6 +11657,28 @@ a producer refuses it by the move and the state the model declared. An engine va
 from the payload, the parent node's reads and the call, as occupancy's fold is read; a consumer
 reproduces each value from them too, as the conformance kit's reader does, and an engine that
 does not fold one refuses all three identifiers by name.
+
+### 17.3 `state_graph.movements`
+
+**The lives making a move are a count, read off the product beside its lives.** A line reading
+`state_graph.movements` is an ordinary `computed` node reading the product's node, and its
+`extracts` names that node, the quantity `movements` and the `move` it counts, `[from, to]`. The
+call carries the product's `fingerprint`, `schedule` and `bases`; `src` and `dst`, the states
+the move leaves and enters, either of them `*` for any state on that side and never both; and
+`given` as occupancy carries it, or the start column and the listed starts as its first two
+operands with no `given` attribute, as §17.1's *A start per policy* states, the same first two
+operands and no given attribute. Its seeds are occupancy's. It carries no discount, ever: a count
+is not money and is never valued.
+
+**The value.** For a policy whose projection lays *T* periods, the call answers *T* + 1
+numbers, a `list[f64]`: at position *t* < *T*, the expected number of lives making the move
+during period *t*, from one life in `given` at boundary 0, and 0.0 at position *T*. Out of a
+clocked state it is summed over the periods in the state. `(*, dst)` counts every declared move
+into `dst` and `(src, *)` every declared move out of `src`, each move counted as one and the
+moves summed in the order of their `(from, to)` states. The answer is, to the bit, what
+§17.2's `cashflow` answers for a stream paying 1 on the same move or moves with no pattern; a
+producer need not declare such a stream to read it, and a product's `payments` are untouched.
+A call counting a move the product does not declare is refused by name.
 
 ## Annex A. Solvency II
 

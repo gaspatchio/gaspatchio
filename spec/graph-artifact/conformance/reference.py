@@ -53,6 +53,7 @@ from reader.state_graph import occupancy_value
 from reader.state_graph_values import (
     cashflow_value,
     held_value,
+    movements_value,
     reads_a_stream,
     stream_term,
     value0_value,
@@ -106,6 +107,7 @@ _STATE_GRAPH_VALUES = {
     "state_graph.cashflow": cashflow_value,
     "state_graph.held": held_value,
     "state_graph.value0": value0_value,
+    "state_graph.movements": movements_value,
 }
 
 
