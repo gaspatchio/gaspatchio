@@ -409,7 +409,7 @@ class FoldRefusals:
                 if line.strip()
             )
         named = "" if culprit is None else f"{self._rate(culprit, first)}: "
-        lines = [f"StateGraph '{self.name}': {named}{first}"]
+        lines = [f"StateGraph '{self.name}': {named}{_stopped(first)}"]
         missed = _LOOKUP_MISS.match(first)
         if culprit is not None and missed is not None:
             counts = self._counts_read(culprit, cohort)
@@ -596,11 +596,16 @@ class FoldRefusals:
         ]
         if first.endswith("outside [0, 1]"):
             moves.extend(
-                self._converted(edge)
+                self._converted(edge) if edge.kind == "intensity" else _a_share(edge)
                 for edge in self.spec.edges
-                if edge.kind == "intensity"
-                and f"rate on '{edge.src}' -> '{edge.dst}' at t=" in first
+                if f"rate on '{edge.src}' -> '{edge.dst}' at t=" in first
             )
+        moves.extend(
+            _shared_lives(state)
+            for state in self.spec.states
+            if first.startswith(f"the exits from '{state}' at t=")
+            and ", above 1 (edges " in first
+        )
         return moves
 
     def _converted(self, edge: FoldEdge) -> str:
@@ -808,6 +813,41 @@ def _a_refusal(error: BaseException) -> bool:
     return Path(last.filename).resolve().is_relative_to(_PACKAGE) and (
         last.line or ""
     ).lstrip().startswith("raise")
+
+
+def _stopped(sentence: str) -> str:
+    """Return the fold's own sentence closed with a full stop, where a move follows it.
+
+    A rate outside [0, 1] and exits that sum above 1 are said by the fold
+    with no stop, and a line saying what to write instead follows each. Every
+    other refusal's first line is the engine's own, as it was.
+    """
+    stops = sentence.endswith("outside [0, 1]") or (
+        sentence.startswith("the exits from ") and sentence.endswith("sum to at most 1")
+    )
+    return f"{sentence}." if stops else sentence
+
+
+def _a_share(edge: FoldEdge) -> str:
+    """Say what a probability refused outside [0, 1] is, and the move."""
+    return (
+        f"'{edge.src}' -> '{edge.dst}' is a probability, declared with "
+        f"g.probability(): the share of the lives in '{edge.src}' at the period's "
+        f"start that move to '{edge.dst}' in it, so it lies in [0, 1]. Correct it "
+        f"where it is computed; a rate stated per year rather than per period is "
+        f"a force, declared with g.intensity()."
+    )
+
+
+def _shared_lives(state: str) -> str:
+    """Say the moves for exits from one state whose probabilities sum above 1."""
+    return (
+        f"Correct the probabilities out of '{state}' where they are computed. "
+        f"Where each applies to the lives the ones before it leave, declare them "
+        f"in that order with g.probabilities_in_order('{state}', [...]), which "
+        f"composes them so they cannot sum above 1; where they are annual forces "
+        f"that compete, declare each with g.intensity()."
+    )
 
 
 def _own_words(message: str) -> str:

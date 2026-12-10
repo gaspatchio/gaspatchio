@@ -89,7 +89,13 @@ from gaspatchio.engines.report import EngineRefusal, Refusal, RunReport
 from .horizon import periods_of
 from .lowerings.rollforward import STATE_KIND
 from .plan import ENGINE_NAME, ExecutionPlan, _as_series, _refuses, checked_depth
-from .preflight import NULL_VALUE_CLAUSE, book_move, findings_of, merged_findings
+from .preflight import (
+    NULL_VALUE_CLAUSE,
+    book_move,
+    findings_of,
+    merged_findings,
+    named_by_policy,
+)
 from .typed import INT64_MAX, INT64_MIN, cell_of
 
 if TYPE_CHECKING:
@@ -1215,7 +1221,9 @@ def completed(
             refused.
 
     """
-    found = merged_findings([*folding.host, *folding.findings])
+    found = named_by_policy(
+        merged_findings([*folding.host, *folding.findings]), prepared.inputs.frame
+    )
     refused = [one.refusal() for one in found if one.refuses]
     if refused:
         raise EngineRefusal(RunReport(refusals=tuple(refused), notes=()))

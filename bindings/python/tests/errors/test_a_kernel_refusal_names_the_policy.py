@@ -29,11 +29,9 @@ import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame, when
+from gaspatchio._policy_id import telling_the_policy_id_column
 from gaspatchio.assumptions import Table
-from gaspatchio.errors.policy_locator import (
-    locate_refused_policies,
-    telling_the_policy_id_column,
-)
+from gaspatchio.errors.policy_locator import locate_refused_policies
 
 if TYPE_CHECKING:
     from collections.abc import Callable

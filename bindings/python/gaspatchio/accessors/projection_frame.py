@@ -1043,7 +1043,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
         zero periods and fell out of every total, and on a shared grid it ran
         the whole grid, a horizon nobody stated. Both are refused here, naming
         the column and how many policies, whichever grid follows. A term of
-        zero still projects no periods, and a frame with no rows lays none.
+        zero still runs for its start alone, and a frame with no rows lays none.
         So is a horizon too large to count (GitHub #212): one running past
         the last year a projection can date from ``valuation_date``, which
         panicked inside Polars, or a term in years whose months wrapped a
@@ -1083,7 +1083,8 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             msg = (
                 f"{said} gives every policy a term of {until_value}, and a term "
                 "cannot be negative. Pass the term each policy runs for; a term "
-                "of zero projects no periods."
+                "of zero is accepted, and runs each policy for its start alone: "
+                "month 0, and no period after it."
             )
             raise ValueError(msg)
         if isinstance(until_value, str):
@@ -1094,7 +1095,7 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             stated = pl.lit(until_value, dtype=pl.Int64)
         if until == "maximum_age":
             # Whole years toward zero, as the count reads it (11.1.1): a life
-            # 0.3 of a year past the age is at it, and projects no periods.
+            # 0.3 of a year past the age is at it, and runs for its start alone.
             horizon = (stated - pl.col(issue_age_column)).cast(pl.Int64, strict=False)
             reads = (
                 f"runs each policy from its issue age in {issue_age_column!r} to "
@@ -1107,7 +1108,8 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             fix = (
                 "State each policy's issue age and the age it runs to, and filter "
                 "out the policies already past that age before projection.set(). "
-                "A policy at that age is accepted and projects no periods."
+                "A policy at that age is accepted, and runs for its start alone: "
+                "month 0, and no period after it."
             )
         else:
             # A NaN term, as a pandas book marks a missing one, is a null.
@@ -1119,8 +1121,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             )
             fix = (
                 "Fill each policy's term, or filter out the policies that carry "
-                "none before projection.set(). A term of zero is accepted and "
-                "projects no periods."
+                "none before projection.set(). A term of zero is accepted, and "
+                "runs the policy for its start alone: month 0, and no period "
+                "after it."
             )
         self._refuse_rows_with_no_horizon(
             horizon,
@@ -1224,8 +1227,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             ),
             fix=(
                 "Fill each policy's horizon, or filter out the policies that carry "
-                "none before projection.set(). A horizon of zero is accepted and "
-                "projects no periods."
+                "none before projection.set(). A horizon of zero is accepted, and "
+                "runs the policy for its start alone: month 0, and no period "
+                "after it."
             ),
             bound=self._schedule_horizon_bound(schedule),
         )

@@ -192,6 +192,7 @@ from .preflight import (
     input_mismatch,
     input_missing,
     merged_findings,
+    named_by_policy,
     read_as_i64,
 )
 from .typed import (
@@ -1458,7 +1459,9 @@ class ExecutionPlan:
                 try:
                     host[node_id] = _host_value(record, prepared, prepared.dictionary)
                 except DomainRefused as refused:
-                    refusals.append(domain_refusal(node_id, refused))
+                    refusals.append(
+                        domain_refusal(node_id, refused, book=prepared.frame)
+                    )
             axis = self._stage_axis(prepared, host, refusals, flags)
             widths = self._stage_widths(prepared, host, axis)
             self._stage_keys(prepared, host, axis, refusals)
@@ -1568,7 +1571,7 @@ class ExecutionPlan:
                 with about(node_id), recording():
                     _dispatch(call, context)
             except DomainRefused as refused:
-                refusals.append(domain_refusal(node_id, refused))
+                refusals.append(domain_refusal(node_id, refused, book=prepared.frame))
 
     def _reads_on_arriving_keys(
         self, settled: Mapping[str, Value]
@@ -1761,7 +1764,7 @@ class ExecutionPlan:
                 _keep_absences(values, node_id, context)
                 to_the_horizon(flags, raised, _axes_of(record, values, produced))
             except DomainRefused as refused:
-                refusals.append(domain_refusal(node_id, refused))
+                refusals.append(domain_refusal(node_id, refused, book=prepared.frame))
         return values
 
     def stage_settle(self, prepared: Prepared, rows: np.ndarray) -> Settled:
@@ -1835,7 +1838,11 @@ class ExecutionPlan:
                     _keep_absences(settled, node_id, context)
                     to_the_horizon(flags, raised, _axes_of(record, settled, produced))
                 except DomainRefused as refused:
-                    refusals.append(domain_refusal(node_id, refused))
+                    refusals.append(
+                        domain_refusal(
+                            node_id, refused, book=prepared.inputs.frame, rows=rows
+                        )
+                    )
         if refusals:
             raise EngineRefusal(
                 RunReport(refusals=tuple(refusals), notes=tuple(self.notes))
@@ -2612,11 +2619,14 @@ class ExecutionPlan:
         # The host stage's own findings in front of every batch's: they were
         # knowable first, over the whole book at once, and a reader reads a
         # report in the order things became knowable.
-        found = merged_findings(
-            [
-                *(() if prepared is None else findings_of(prepared.flags)),
-                *streamed.findings,
-            ]
+        found = named_by_policy(
+            merged_findings(
+                [
+                    *(() if prepared is None else findings_of(prepared.flags)),
+                    *streamed.findings,
+                ]
+            ),
+            None if prepared is None else prepared.inputs.frame,
         )
         refusals = [one.refusal() for one in found if one.refuses]
         if refusals:
