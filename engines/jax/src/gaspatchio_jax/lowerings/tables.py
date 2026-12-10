@@ -797,4 +797,5 @@ def _in_group(refused: DomainRefused, group: Group) -> DomainRefused:
         refused.clause,
         group=group,
         count=refused.count,
+        row=refused.row,
     )
