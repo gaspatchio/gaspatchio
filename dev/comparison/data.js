@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796857493294,
+  "lastUpdate": 1796866988387,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -18627,6 +18627,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.88,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "13e3d7db54b9c06271b0c265b2d6d997aeb2a573",
+          "message": "perf(frame): type a fold's reads once, and keep the filtered schema (#263)\n\n* perf(frame): type a fold's reads once, and keep the filtered schema\n\nDeclaring the 54-state model spent most of its time typing expressions\nthat read the fold's hidden struct columns: they missed the dtype cache\n(their roots were not in the frame's schema) and fell back to a probe\nover the whole plan. The roots are now typed from the schema or the\nregistered struct types, so those reads are cached and probed on a\nminimal frame. The frame's filtered schema is kept until the plan or\nits hidden set changes, rather than rebuilt on every read.\n\nDeclare on the 54-state book, 24 policies: 7.97 s to 7.13 s. Outputs\nare bit-identical; no API or audit-format change.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* fix(frame): hand each schema read a copy of the kept schema\n\nThe kept schema was handed out itself, so a caller that changed what it\nread (s = af.schema; s[\"ghost\"] = pl.Float64()) changed every later read\nof the frame. Each read now gets a copy; the filtering stays kept.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-10T14:37:35+13:00",
+          "tree_id": "88b4e24bb4486c511323f5b52c334a3c47b89a42",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/13e3d7db54b9c06271b0c265b2d6d997aeb2a573"
+        },
+        "date": 1796866986014,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.314,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.229,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.103,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 77.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 227.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.679,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 196.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.59,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.225,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 4444.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 269.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.141,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 876.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 263,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 5.07,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.38,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 7246.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 664.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.133,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 4688.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 881.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.55,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 13.208,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 7571.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4199.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 15.11,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 6618.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8568,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.14,
             "unit": "x"
           }
         ]
