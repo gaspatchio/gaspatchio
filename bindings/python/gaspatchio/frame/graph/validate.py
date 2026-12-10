@@ -155,6 +155,7 @@ from .graph_models import (
 )
 from .op_json import op_node_from_json
 from .rollforward_ir import compilation_disagreements, schedule_disagreements
+from .selection import selection_no_replay_can_make
 from .tiers import _KINDS_THAT_COMPUTE, tier_of
 from .trace_generator import _minimal_clean
 
@@ -681,6 +682,7 @@ def validate_artifact(
     ]
     if deep:
         findings += _identity_findings(document)
+        findings += _replay_findings(document)
     # Handing over the book is the request to check it: a caller who passed
     # the in-force file and not ``deep`` was told ``ok`` over the wrong book.
     if book is not None:
@@ -1753,6 +1755,56 @@ def _masked_selection(
             return None
         masked.append(_merkle(local, [folded[read] for read in reads]))
     return masked
+
+
+def _replay_findings(document: dict[str, Any]) -> list[Finding]:
+    """Return a refusal where an executable file records a selection no replay applies.
+
+    A replay applies the recorded selection to the book itself before it
+    projects (:func:`~.selection.selection_no_replay_can_make`), so a file
+    whose selection reads what no replay can -- an assumption table, a
+    condition outside the core vocabulary, a column the model calculated --
+    validates and then does not run. The export refuses to write one; a file
+    written before it did is refused here, in the export's words. An audit
+    file is not replayed, so it is not asked.
+    """
+    if document.get("profile") == _PROFILE_AUDIT:
+        return []
+    steps = _selection_steps(document)
+    if not steps:
+        return []
+    nodes = _objects(document.get("nodes"))
+    if not all(_read_as_published(one) for one in (*steps, *nodes)):
+        # A step or a node whose members are not the shapes section 7 states is
+        # reported by the schema layer and the selection's own findings; the
+        # replay is asked only of a document it can read.
+        return []
+    cannot = selection_no_replay_can_make(steps, nodes)
+    if cannot is None:
+        return []
+    return [
+        Finding(section="semantic", severity="error", where=_SELECTION, message=cannot)
+    ]
+
+
+def _read_as_published(record: dict[str, Any]) -> bool:
+    """Return whether a step's or a node's members the replay reads hold their shapes.
+
+    ``reads`` is a list of ids, ``id`` and ``tier`` text where present, ``expr`` a
+    tree or absent: what the replay walks to ask whether it could apply a step.
+    """
+    reads = record.get("reads")
+    if reads is not None and (
+        not isinstance(reads, list) or not all(isinstance(one, str) for one in reads)
+    ):
+        return False
+    if any(
+        record.get(key) is not None and not isinstance(record.get(key), str)
+        for key in ("id", "tier", "column", "kind", "provenance")
+    ):
+        return False
+    expr = record.get("expr")
+    return expr is None or isinstance(expr, dict)
 
 
 def _selection_findings(document: dict[str, Any], known: set[str]) -> list[Finding]:

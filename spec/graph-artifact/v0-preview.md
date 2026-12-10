@@ -995,7 +995,11 @@ would be. **A step that reads a column the model calculates is refused from the 
 profile by this edition.** Its place between the calculations is recorded — its reads bind to
 the definitions live when it was taken — but a replay that applies the selection to the book
 before it projects has no value for that column yet, and this edition states no replay that
-interleaves the two.
+interleaves the two. **So is a step whose tree reads an assumption table** — a `lookup` or a
+`mortality.at` call: the document carries a table's rows for the nodes that read it, and a
+replay that makes the selection before it projects has no table to read the step's rate from.
+A reader asked to check a document deeply refuses an `executable` document carrying any step
+this paragraph refuses, in the producer's words.
 
 A step may read a compiled rollforward's state as a node may. Its tree carries the
 `rollforward.*` call (section 16), and its `reads` name the compilation's node, never the column
