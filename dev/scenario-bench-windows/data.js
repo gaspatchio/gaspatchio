@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796894405870,
+  "lastUpdate": 1796897452426,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -13874,6 +13874,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 4663.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b0d9f41e67c43e8c4757ff97af048ce0e7d44bdc",
+          "message": "fix(graph): refuse a recorded filter that reads an assumption table when written (#266)\n\n* fix(graph): refuse a recorded filter that reads an assumption table when written\n\nA replay applies the recorded selection to the book before it projects,\nand the file carries a table only for the calculations that read it. A\nfilter on a looked-up rate (Table.lookup, MortalityTable.at) therefore\nexported, validated as executable, and stopped on its replay with a raw\nKeyError advising the replaying process to build the table, which a\nreplay of a file cannot do.\n\nselection_no_replay_can_make() now lists a step whose tree reads a\ntable, so the executable export refuses it by name, with the move.\nvalidate --deep holds an executable file's selection to the same check,\nso a file written before the export refused is refused in the same\nwords. The audit profile still carries the step. No format change.\n\nFixes #243.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* fix(graph): validation answers a malformed reads with findings, not a crash\n\nDeep validation asked the replay check of every executable document, and that\ncheck walks each step's reads; a `reads` that is a number raised TypeError\nfrom `validate_artifact(deep=True)`. The replay is now asked only of a document\nwhose steps and nodes hold their published shapes, and the schema layer\nreports the rest. The same document also crashed the ordinary semantic pass in\n`book_columns`, which iterated a node's `reads`; that walk now reads past a\nmalformed one. Three malformed documents are pinned.\n\nFor #243\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-10T22:48:40+13:00",
+          "tree_id": "193090a6e25451322fbb8caa21a23d2512950313",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/b0d9f41e67c43e8c4757ff97af048ce0e7d44bdc"
+        },
+        "date": 1796897447828,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.354,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 592.5,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2296.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 35.384,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2051.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2826.1,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 562.103,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2148.6,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1779,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 24.789,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3279.7,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 4034,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 242.783,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8223.1,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 4118.9,
             "unit": "scenario-points/sec"
           },
           {
