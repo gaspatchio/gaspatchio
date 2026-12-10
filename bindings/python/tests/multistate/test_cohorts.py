@@ -246,10 +246,10 @@ def test_the_count_never_reaches_the_frame() -> None:
     assert COHORT_COUNT.startswith(state_graph_fold.STATE_GRAPH_PREFIX)
 
 
-# --- the batch guard reads the distinct cohorts as the fold's own ------------------
+# --- the batch guard reads the fold and its fields as each policy's own ------------
 
 
-def _the_fold_s_step(af: ActuarialFrame) -> dict[str, Any]:
+def _written(af: ActuarialFrame) -> dict[str, Any]:
     """Return the plan as Polars writes it."""
     plan = af._df  # noqa: SLF001 -- the plan the batch guard reads
     assert plan is not None
@@ -261,71 +261,87 @@ def _the_fold_s_step(af: ActuarialFrame) -> dict[str, Any]:
     return written
 
 
-def _map_steps(node: object) -> Iterator[dict[str, Any]]:
+def _expressions(node: object) -> Iterator[dict[str, Any]]:
+    """Yield every expression a ``with_columns`` step of the plan writes."""
     if isinstance(node, dict):
         for kind, body in node.items():
-            if kind == "MapFunction" and isinstance(body, dict):
-                yield body
-            yield from _map_steps(body)
+            if kind == "HStack" and isinstance(body, dict):
+                yield from body["exprs"]
+            yield from _expressions(body)
     elif isinstance(node, list):
         for child in node:
-            yield from _map_steps(child)
+            yield from _expressions(child)
 
 
-def _the_fold_s_steps(af: ActuarialFrame) -> list[dict[str, Any]]:
-    is_the_fold = _across_rows._a_state_graph_s_fold  # noqa: SLF001
-    return [step for step in _map_steps(_the_fold_s_step(af)) if is_the_fold(step)]
+def _the_fold_s(af: ActuarialFrame) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Return the fold's expression and those that gather its fields onto the rows."""
+    own = [e for e in _expressions(_written(af)) if _across_rows._the_fold_s_own(e)]  # noqa: SLF001
+    (fold,) = [e for e in own if "AnonymousFunction" in e["Alias"][0]]
+    return fold, [e for e in own if e is not fold]
 
 
-def test_the_batch_guard_reads_the_height_beside_the_cohorts() -> None:
+def test_the_batch_guard_reads_the_fold_and_its_fields_as_each_policy_s_own() -> None:
     af = valued(book(3), keyed=False)
-    (step,) = _the_fold_s_steps(af)
-    read = step["input"]["Distinct"]["input"]["Select"]["expr"]
+    fold, fields = _the_fold_s(af)
 
-    assert read[-1] == {"Alias": ["Len", COHORT_COUNT]}
+    valuation = fold["Alias"][1]
+    spec, _ = artefacts._STATE_GRAPH_FOLDS[valuation]  # noqa: SLF001
+    assert valuation not in af.columns
+    assert [field["Alias"][1] for field in fields] == list(
+        state_graph_fold.fold_columns(spec)
+    )
     assert _across_rows._read_the_plan(af._df) is None  # noqa: SLF001
 
 
 @pytest.mark.parametrize(
     "change",
     [
-        "another_column",
-        "no_height",
-        "a_narrower_subset",
-        "no_subset",
-        "another_keep",
-        "no_order",
-        "a_group_by",
+        "the_fold_named_as_no_valuation",
+        "the_fold_reading_a_calculation",
+        "the_fold_reading_two_structs",
+        "a_field_named_as_another_valuation",
+        "a_field_read_from_no_pack",
+        "a_field_gathered_by_another_field",
+        "a_field_gathered_to_one_value",
+        "a_field_taken_from_a_column",
     ],
 )
-def test_a_step_shaped_almost_like_the_fold_s_is_not_read_as_it(change: str) -> None:
+def test_an_expression_shaped_almost_like_the_fold_s_is_not_read_as_it(
+    change: str,
+) -> None:
     af = valued(book(3), keyed=False)
-    (step,) = _the_fold_s_steps(af)
-    distinct = step["input"]["Distinct"]
-    select = distinct["input"]["Select"]
-    if change == "another_column":
-        select["expr"].append({"Alias": [{"Column": "inception"}, "x"]})
-    elif change == "no_height":
-        select["expr"].pop()
-    elif change == "a_narrower_subset":
-        distinct["options"]["subset"] = distinct["options"]["subset"][:1]
-    elif change == "no_subset":
-        distinct["options"]["subset"] = None
-    elif change == "another_keep":
-        distinct["options"]["keep_strategy"] = "Last"
-    elif change == "no_order":
-        distinct["options"]["maintain_order"] = False
+    fold, (field, *_) = _the_fold_s(af)
+    function = fold["Alias"][0]["AnonymousFunction"]
+    gather = field["Alias"][0]["Gather"]
+    if change == "the_fold_named_as_no_valuation":
+        fold["Alias"][1] = "__state_graph_0123456789abcdef_01234567"
+        changed = fold
+    elif change == "the_fold_reading_a_calculation":
+        struct = function["input"][0]["Function"]["input"]
+        struct[0] = {"Alias": [struct[0], "x"]}
+        changed = fold
+    elif change == "the_fold_reading_two_structs":
+        function["input"] = function["input"] * 2
+        changed = fold
+    elif change == "a_field_named_as_another_valuation":
+        field["Alias"][1] = "__state_graph_0123456789abcdef_01234567_occ_0"
+        changed = field
+    elif change == "a_field_read_from_no_pack":
+        read = gather["expr"]["Function"]["input"][0]["Function"]["function"]
+        read["StructExpr"]["FieldByName"] = "__state_graph_count"
+        changed = field
+    elif change == "a_field_gathered_by_another_field":
+        idx = gather["idx"]["Function"]["function"]
+        idx["StructExpr"]["FieldByName"] = "__state_graph_pack_0"
+        changed = field
+    elif change == "a_field_gathered_to_one_value":
+        gather["returns_scalar"] = True
+        changed = field
     else:
-        keys = distinct["options"]["subset"]
-        step["input"] = {
-            "GroupBy": {
-                "input": select["input"],
-                "keys": keys,
-                "aggs": [{"Alias": ["Len", COHORT_COUNT]}],
-            }
-        }
+        gather["expr"]["Function"]["input"][0] = {"Column": "inception"}
+        changed = field
 
-    assert not _across_rows._a_state_graph_s_fold(step)  # noqa: SLF001
+    assert not _across_rows._the_fold_s_own(changed)  # noqa: SLF001
 
 
 # --- the height the fold says is the plan's -----------------------------------------

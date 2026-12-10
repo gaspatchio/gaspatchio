@@ -8,7 +8,7 @@
 claim already open at valuation, the frame's projection and the columns the
 product reads -- files the product under its run, and lays the valuation out
 for the fold. ``fold`` is ``prepare`` with the frame's plan folded: the plan
-with every column the fold writes joined on, one row per policy.
+with every column the fold writes on it, one row per policy.
 
 The run is the product's fingerprint, the projection's schedule and a digest
 of the identity of every table, curve, schedule and join the product's trees

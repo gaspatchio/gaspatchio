@@ -27,6 +27,7 @@ import keyword
 import math
 import re
 import traceback
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -848,6 +849,57 @@ def _shared_lives(state: str) -> str:
         f"composes them so they cannot sum above 1; where they are annual forces "
         f"that compete, declare each with g.intensity()."
     )
+
+
+# What the fold last raised, as it said it. The fold runs inside an expression
+# of the plan, and the in-memory engine raises an error from one again with
+# the expression it failed in written beneath: here, the fold's struct of the
+# columns it reads, by their working names. The frame cuts that back to the
+# fold's own words (``in_the_fold_s_words``); the streaming engine raises the
+# fold's error as it was.
+_SAID: Final[deque[str]] = deque(maxlen=32)
+
+
+@contextmanager
+def said_by_the_fold() -> Iterator[None]:
+    """Remember the words of whatever the fold raises, as it raised them."""
+    try:
+        yield
+    except Exception as error:
+        _SAID.append(str(error))
+        raise
+
+
+def in_the_fold_s_words(error: BaseException) -> None:
+    """Cut the expression the engine wrote beneath a refusal the fold raised.
+
+    Only an error whose message is one the fold raised, with nothing after it
+    but the engine's heading and the expression beneath it, is cut; any other
+    is left as it is.
+    """
+    if len(error.args) != 1 or not isinstance(error.args[0], str):
+        return
+    text = error.args[0]
+    for said in reversed(_SAID):
+        if text == said or not text.startswith(said):
+            continue
+        if text[len(said) :].lstrip().startswith(_POLARS_CONTEXT):
+            error.args = (said,)
+            return
+
+
+@contextmanager
+def folds_in_their_own_words() -> Iterator[None]:
+    """Collect a plan holding folds, a refusal one raises in its own words.
+
+    For a collect outside the frame's own, which says a fold's refusal so
+    already: a door that folds a row of the frame's plan.
+    """
+    try:
+        yield
+    except Exception as error:
+        in_the_fold_s_words(error)
+        raise
 
 
 def _own_words(message: str) -> str:

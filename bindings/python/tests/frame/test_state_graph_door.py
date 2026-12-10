@@ -21,9 +21,10 @@ import datetime
 import json
 import re
 import sys
+import warnings
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import polars as pl
 import polars.selectors as cs
@@ -36,7 +37,6 @@ from gaspatchio.frame.graph import GraphExporter, validate_artifact
 from gaspatchio.frame.lowering import artefacts, state_graph_fold, value_reads
 from gaspatchio.frame.lowering.state_graph_fold import occupancy_column, stream_expr
 from gaspatchio.frame.lowering.state_graph_spec import (
-    COHORT_COUNT,
     STATE_GRAPH_PREFIX,
     fold_column,
     fold_columns,
@@ -53,7 +53,7 @@ from tests.multistate.test_dlr_declaration import declare
 from tests.multistate.test_fold_plan import TOL, gap
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from gaspatchio.assumptions import Table
     from gaspatchio.column.expression_proxy import ExpressionProxy
@@ -1028,16 +1028,16 @@ def test_a_later_line_reading_the_valuation_again_lays_nothing(
 # --- one hidden column per field of the fold --------------------------------------
 
 
-def test_a_line_reading_one_state_joins_only_that_state_s_column(
+def test_a_line_reading_one_state_gathers_only_that_state_s_column(
     af: ActuarialFrame, tables: dict[str, Table], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The join carries onto every policy only the column a line reads.
+    """Only the column a line reads is gathered onto every policy.
 
-    One struct of every field joined onto each policy cost a reserve's dozen
+    One struct of every field put onto each policy cost a reserve's dozen
     fields four times what the one a line read costs (100,000 policies over
-    480 months: 15.7 s against 3.6 s). Each field is a column of its own, so
-    the optimiser keeps, above the fold's step, its keys and the one column
-    read, and the join gathers nothing else.
+    480 months: 15.7 s against 3.6 s). Each field is gathered onto the rows
+    in an expression of its own, so the optimiser keeps the one a line reads,
+    and the fold reads only its keys.
     """
     keys: list[tuple[str, ...]] = []
     build = state_graph_fold._build  # noqa: SLF001 -- the fold the plan builds
@@ -1046,7 +1046,7 @@ def test_a_line_reading_one_state_joins_only_that_state_s_column(
         spec: FoldSpec, *, on_frame: LoweringContext, schema: pl.Schema
     ) -> state_graph_fold._Fold:
         laid = build(spec, on_frame=on_frame, schema=schema)
-        keys.append(laid.keys)
+        keys.append(laid.grouping)
         return laid
 
     monkeypatch.setattr(state_graph_fold, "_build", recording)
@@ -1055,74 +1055,86 @@ def test_a_line_reading_one_state_joins_only_that_state_s_column(
     assert plan is not None
 
     (read_on,) = keys
-    lines = plan.select("policy_id", "on_claim").explain().splitlines()
-    step = next(at for at, line in enumerate(lines) if "OPAQUE_PYTHON" in line)
-    assert re.match(rf"\s*simple π {len(read_on) + 1}/", lines[step - 1]), lines
+    explained = plan.select("policy_id", "on_claim").explain()
+    assert explained.count(".gather(") == 1, explained
+    (fold,) = [line for line in explained.splitlines() if "python_udf()" in line]
+    assert re.findall(r'col\("([^"]+)"\)', fold) == list(read_on), fold
 
 
-def _same(cohorts: pl.DataFrame) -> pl.DataFrame:
-    """Hand the cohorts back: a stand-in for a step over them."""
-    return cohorts
+def _handed_back(columns: list[pl.Series]) -> pl.Series:
+    """Hand the struct back: a stand-in for a function over it."""
+    return columns[0]
 
 
-def _step_over_cohorts(schema: dict[str, pl.DataType]) -> pl.LazyFrame:
-    """Map the distinct values of ``k`` to ``schema``, as the fold's step does."""
-    cohorts = (
-        pl.LazyFrame({"k": [1, 2]})
-        .select("k", pl.len().alias(COHORT_COUNT))
-        .unique(subset=["k"], maintain_order=True)
+def _function_named(name: str) -> pl.LazyFrame:
+    """Write a function of one struct of columns under ``name``, as the fold is."""
+    return pl.LazyFrame({"k": [1, 2]}).with_columns(
+        pl.map_batches(
+            [pl.struct("k")], _handed_back, return_dtype=pl.Struct({"k": pl.Int64})
+        ).alias(name)
     )
-    return cohorts.map_batches(_same, schema=schema, streamable=False)
 
 
-def test_the_batch_guard_knows_the_fold_s_step_by_the_columns_it_writes(
+def test_the_batch_guard_knows_the_fold_by_the_valuation_it_names(
     af: ActuarialFrame, tables: dict[str, Table]
 ) -> None:
-    """The fold's step writes its keys, then a filed valuation's columns.
+    """The fold is a function of one struct, named as a valuation filed here.
 
-    The guard exempts that shape, and reads any other map step -- one writing
-    a valuation no line here filed, one writing a struct where the columns
-    should be, one whose keys are not what the cohorts were chosen on -- as
-    the step across rows it may be.
+    The guard exempts that shape, and reads any other function -- one named
+    as a valuation no line here filed, or as a column -- as the read across
+    rows it may be.
     """
     af.on_claim = read(af, declare(af, tables), state="disabled")
     (valuation,) = af._state_graph_runs  # noqa: SLF001
-    written = fold_columns(artefacts.state_graph_fold_for(valuation))
-    fold_step = _step_over_cohorts({"k": pl.Int64, **written})
-    assert _across_rows._read_the_plan(fold_step) is None  # noqa: SLF001
+    assert _across_rows._read_the_plan(af._df) is None  # noqa: SLF001
+    assert _across_rows._read_the_plan(_function_named(valuation)) is None  # noqa: SLF001
 
-    unfiled = {
-        name.replace(valuation, "__state_graph_ffffffffffffffff_ffffffff"): dtype
-        for name, dtype in written.items()
-    }
-    struct = pl.Struct([pl.Field(name, dtype) for name, dtype in written.items()])
-    for schema in (
-        {"k": pl.Int64, **unfiled},
-        {"k": pl.Int64, valuation: struct},
-        {"j": pl.Int64, **written},
-    ):
-        step = _step_over_cohorts(schema)
-        assert _across_rows._read_the_plan(step) is not None, list(schema)  # noqa: SLF001
+    for name in ("__state_graph_ffffffffffffffff_ffffffff", "k2"):
+        assert _across_rows._read_the_plan(_function_named(name)) is not None, name  # noqa: SLF001
 
 
-def test_the_batch_guard_takes_one_step_writing_several_valuations_of_one_run() -> None:
-    """One product's valuations can come from one step; two products' cannot."""
+def test_the_batch_guard_takes_each_product_s_fold_and_only_its_own_fields() -> None:
+    """Two products' valuations fold apart, each gathered from its own answer."""
     af, g = _three_states()
     af.x = g.occupancy(af, state="active")
     af.y = g.occupancy(af, state="disabled", given="disabled")
     other = StateGraph("other", states=["active", "dead"])
     other.probability("active", "dead", af.death)
     af.z = other.occupancy(af, state="active")
-    (first, second, another) = (
-        fold_columns(artefacts.state_graph_fold_for(valuation))
-        for valuation in af._state_graph_runs  # noqa: SLF001
+    plan = af._df  # noqa: SLF001 -- the plan the batch guard reads
+    assert plan is not None
+    assert _across_rows._read_the_plan(plan) is None  # noqa: SLF001
+
+    (first, _, another) = af._state_graph_runs  # noqa: SLF001
+    ours, theirs = (
+        list(fold_columns(artefacts.state_graph_fold_for(valuation)))
+        for valuation in (first, another)
     )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        written = json.loads(
+            _across_rows._without_tables(plan.serialize(format="json"))  # noqa: SLF001
+        )
+    (field,) = (
+        expression
+        for expression in _expressions(written)
+        if expression.get("Alias", [None, None])[1] == ours[0]
+    )
+    assert _across_rows._the_fold_s_own(field)  # noqa: SLF001
+    field["Alias"][1] = theirs[0]
+    assert not _across_rows._the_fold_s_own(field)  # noqa: SLF001
 
-    one_run = _step_over_cohorts({"k": pl.Int64, **first, **second})
-    two_runs = _step_over_cohorts({"k": pl.Int64, **first, **another})
 
-    assert _across_rows._read_the_plan(one_run) is None  # noqa: SLF001
-    assert _across_rows._read_the_plan(two_runs) is not None  # noqa: SLF001
+def _expressions(node: object) -> Iterator[dict[str, Any]]:
+    """Yield every expression a ``with_columns`` step of a written plan writes."""
+    if isinstance(node, dict):
+        for kind, body in node.items():
+            if kind == "HStack" and isinstance(body, dict):
+                yield from body["exprs"]
+            yield from _expressions(body)
+    elif isinstance(node, list):
+        for child in node:
+            yield from _expressions(child)
 
 
 # --- a read with no name of its own is refused at the frame's doors ----------------

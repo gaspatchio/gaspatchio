@@ -32,10 +32,12 @@ from gaspatchio.frame.lowering.state_graph_fold import (
     materialise,
     occupancy_column,
 )
+from gaspatchio.frame.lowering.state_graph_refusal import in_the_fold_s_words
 from gaspatchio.frame.lowering.state_graph_spec import fold_columns
 from gaspatchio.multistate import StateGraph
 from gaspatchio.multistate._fold import fold
 from tests.multistate import ip_basis
+from tests.multistate.collected import collected
 from tests.multistate.ip_book import ip_tables, policies, projected
 from tests.multistate.ip_models import ip_ref_model
 from tests.multistate.referee import RefModel, solve
@@ -190,7 +192,12 @@ def test_the_plan_is_lazy_and_types_each_column_it_writes(
     schema = plan.collect_schema()
     assert {name: schema[name] for name in fold_columns(spec)} == fold_columns(spec)
     assert COLUMN not in schema
-    assert "OPAQUE_PYTHON" in plan.explain()
+    # One branch: the fold is one expression over the plan, and nothing is
+    # joined back onto a second reading of it.
+    explained = plan.explain()
+    assert explained.count("python_udf()") == 1, explained
+    assert "JOIN" not in explained, explained
+    assert "CACHE" not in explained, explained
 
 
 @pytest.mark.parametrize("engine", ["in-memory", "streaming"])
@@ -433,7 +440,7 @@ def test_a_null_a_rate_reads_is_refused_when_the_plan_runs_naming_the_edge() -> 
     g.probability("active", "dead", af.load * 0.01)
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert "'active' -> 'dead'" in message, message
     assert "null for one policy" in message, message
@@ -487,7 +494,7 @@ def test_a_negative_force_its_sibling_cancels_is_refused_naming_its_edge(
     spec = spec_of(g, period_years=1 / 12, **seeds)  # type: ignore[arg-type]
     plan = materialise(af._df, frame=af, spec=spec)  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert f"the rate on '{src}' -> 'lapsed' at t=" in message, message
     assert "multistate_clock" not in message, message
@@ -680,7 +687,7 @@ def test_a_pool_its_lane_rates_do_not_stand_for_is_refused_naming_the_lane(
     af = open_claims(30)
     plan = materialise(af._df, frame=af, spec=on_claim_spec(af, tables))  # noqa: SLF001
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert "on the seed lane" in message, message
     assert "'disabled' -> 'off_claim'" in message, message
@@ -1054,7 +1061,7 @@ def test_an_error_polars_raises_in_the_fold_names_the_product() -> None:
     g.probability("active", "dead", af.nested)
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(pl.exceptions.InvalidOperationError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert message.startswith(
         "StateGraph 'nested': the rate on 'active' -> 'dead': "
@@ -1072,13 +1079,79 @@ def test_a_list_too_short_for_the_projection_is_refused_in_the_models_words(
     g.probability("active", "dead", af.short)
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(pl.exceptions.ShapeError) as caught:
-        plan.collect(engine=engine)
+        collected(plan, engine=engine)
     message = str(caught.value)
     assert message.startswith("StateGraph 'shortlist': af.short holds 5 values"), (
         message
     )
     assert "121 boundaries" in message, message
     assert "__" not in message, message
+
+
+@pytest.mark.parametrize("mode", ["enhanced", "off"])
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+def test_a_refusal_the_fold_raises_reaches_the_model_in_the_fold_s_words(
+    engine: str, mode: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The frame's collect says what the fold raised, and nothing beneath it.
+
+    The fold runs inside an expression of the plan, and the in-memory engine
+    raises an error from one again with the expression written beneath it, by
+    the fold's working columns. The frame cuts that back under every error
+    mode, as the streaming engine raises it.
+    """
+    monkeypatch.setenv("AF_ERROR_MODE", mode)
+    af = projected(policies([55], short=[[0.01] * 5]))
+    g = StateGraph("shortlist", states=["active", "dead"])
+    g.probability("active", "dead", af.short)
+    af.lives = g.occupancy(af, state="active")
+    alone = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
+    with pytest.raises(pl.exceptions.ShapeError) as said:
+        collected(alone, engine="streaming")
+    with pytest.raises(pl.exceptions.ShapeError) as caught:
+        af.collect(engine=engine)
+    assert str(caught.value) == str(said.value)
+    assert "This error occurred" not in str(caught.value), str(caught.value)
+
+
+def test_an_error_the_fold_did_not_raise_keeps_what_the_engine_wrote() -> None:
+    """Only the fold's own words are cut back; any other error is left whole."""
+    written = "something else\n\nThis error occurred in the following expression:\n\tx"
+    error = pl.exceptions.ComputeError(written)
+    in_the_fold_s_words(error)
+    assert str(error) == written
+
+
+def test_each_valuation_is_one_expression_the_plan_holds_once(
+    tables: dict[str, Table],
+) -> None:
+    """Six valuations, six folds: no fold is laid beside a second reading of the plan.
+
+    A fold joined back onto the plan it read its cohorts from read that plan
+    twice, so each fold doubled the plan the next one read, and typing it --
+    as each line assigned does -- grew as 2**n.
+    """
+    af = projected(policies([55, 60]))
+    g = declare(af, tables)
+    for at in range(6):
+        setattr(af, f"v{at}", g.reserve(af, given="active", discount=0.01 * (at + 1)))
+    plan = af._df  # noqa: SLF001 -- the frame's plan
+    assert plan is not None
+    written = plan.explain(optimized=False)
+    assert written.count("python_udf()") == 6, written
+    assert "JOIN" not in written, written
+
+
+def test_a_valuation_no_line_reads_is_not_folded(tables: dict[str, Table]) -> None:
+    """A selection above the folds keeps only the fold whose columns it reads."""
+    af = projected(policies([55, 60]))
+    g = declare(af, tables)
+    af.kept = g.reserve(af, given="active", discount=0.01)
+    af.dropped = g.reserve(af, given="active", discount=0.02)
+    plan = af._df  # noqa: SLF001 -- the frame's plan
+    assert plan is not None
+    explained = plan.select("policy_id", "kept").explain()
+    assert explained.count("python_udf()") == 1, explained
 
 
 def test_nothing_is_collected_while_the_plan_is_built(
@@ -1164,7 +1237,7 @@ def test_one_policy_a_rate_cannot_read_is_found_among_its_horizon_by_its_values(
     def refused() -> str:
         plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
         with pytest.raises(ComputeError) as caught:
-            plan.collect()
+            collected(plan)
         return str(caught.value)
 
     whole = refused()
@@ -1197,7 +1270,7 @@ def test_another_plugins_refusal_in_a_rate_names_the_rate_and_the_policies() -> 
     )
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert message.splitlines()[0] == (
         "StateGraph 'capped': the rate on 'disabled' -> 'dead': the upper bound of a "
@@ -1227,7 +1300,7 @@ def test_a_table_on_the_clock_that_stops_short_on_the_lane_offers_the_cap() -> N
     spec = spec_of(g, given="disabled", time_in=Col("months_on_claim"))
     plan = materialise(af._df, frame=af, spec=spec)  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert message.startswith(
         "StateGraph 'open': the rate on 'disabled' -> 'dead' on the seed lane: Lookup "
@@ -1278,7 +1351,7 @@ def test_a_value_at_entry_a_lookup_misses_is_named_as_the_model_passed_it(
     spec = spec_of(g, **seeds)  # type: ignore[arg-type]
     plan = materialise(af._df, frame=af, spec=spec)  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     key = (
         "the value at entry 'age_at_claim'"
@@ -1325,7 +1398,7 @@ def test_a_refusal_in_a_force_is_said_of_its_force_or_of_the_forces_together(
     g.intensity("disabled", "lapsed", lapse)
     plan = materialise(af._df, frame=af, spec=spec_of(g, period_years=1 / 12))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     named = (
         "the rate on 'disabled' -> 'lapsed'"
@@ -1357,7 +1430,7 @@ def test_a_count_at_valuation_no_life_starts_from_names_time_in_and_its_state(
     spec = spec_of(g, given="disabled", time_in=Col("months_on_claim"))
     plan = materialise(af._df, frame=af, spec=spec)  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     value = "missing" if months is None else str(months)
     assert message.startswith(
@@ -1412,7 +1485,7 @@ def test_a_rate_refused_two_ways_names_a_policy_refused_the_way_it_says(
         )
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     first, held = message.splitlines()[0], message.splitlines()[-1]
     if "is null for one policy" in first and where == "kernel":
@@ -1540,7 +1613,7 @@ def test_policies_told_apart_only_per_period_are_said_to_be_among_those_named() 
     g.probability("active", "dead", af.y * 1.0)
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(ComputeError) as caught:
-        plan.collect()
+        collected(plan)
     held = str(caught.value).splitlines()[-1]
     assert held.startswith("The policies it refuses are among those holding"), held
     assert "af.y" in held, held
@@ -1569,7 +1642,7 @@ def test_a_slice_that_cannot_be_laid_out_is_said_of_the_product(
     monkeypatch.setattr(state_graph_fold._Fold, "_index_columns", broken)  # noqa: SLF001
     plan = materialise(af._df, frame=af, spec=spec_of(g))  # noqa: SLF001 -- the frame's plan
     with pytest.raises(pl.exceptions.InvalidOperationError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert message.startswith("StateGraph 'unlaid': "), message
     assert "This error occurred" not in message, message
@@ -1972,10 +2045,9 @@ def test_one_rate_reads_a_list_reduced_and_another_period_by_period() -> None:
 
 def _lives_of(af: ActuarialFrame, g: StateGraph, state: str) -> list[float]:
     folded = fold(af, g)
-    out = folded.plan.select(
-        "policy_id",
-        pl.col(folded.occupancy(state)).alias("v"),
-    ).collect()
+    out = collected(
+        folded.plan.select("policy_id", pl.col(folded.occupancy(state)).alias("v"))
+    )
     assert_each_policy_once(out)
     (lives,) = out["v"].to_list()
     return lives

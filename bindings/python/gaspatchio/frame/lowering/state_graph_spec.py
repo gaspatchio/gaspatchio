@@ -78,6 +78,26 @@ STATE_GRAPH_PREFIX: Final = "__state_graph_"
 # the fold starts with, and never reaches the frame: the fold reads it and
 # answers without it.
 COHORT_COUNT: Final = "__state_graph_count"
+# The fields of a fold's answer as it leaves the fold, before each is gathered
+# onto the rows: the cohort each row is of, by its place among the cohorts
+# answered, and the fields of one type packed as one list (``answer_pack``).
+ANSWER_COHORT: Final = "__state_graph_cohort"
+
+
+_ANSWER_PACK: Final = f"{STATE_GRAPH_PREFIX}pack_"
+
+
+def answer_pack(at: int) -> str:
+    """Name the field of a fold's answer that packs the fields of its ``at``-th type."""
+    return f"{_ANSWER_PACK}{at}"
+
+
+def is_answer_pack(name: str) -> bool:
+    """Return whether ``name`` is a field of a fold's answer that packs one type."""
+    at = name.removeprefix(_ANSWER_PACK)
+    return at != name and at.isdecimal()
+
+
 # How many hex characters of the run's and the valuation's digests a
 # valuation's name keeps.
 RUN_HEX: Final = 16

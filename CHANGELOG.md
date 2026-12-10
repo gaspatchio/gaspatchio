@@ -138,6 +138,33 @@
   collect in 0.3 s where they took 1.5 s; the 54-state long-term care model,
   three valuations, in 42 s where it took 58 at 8 policies. Every value, and
   every refusal's words, is the same. (#258)
+- Declaring many valuations of one `StateGraph` takes a fraction of a second
+  where it took minutes: 28 reserves of one product are assigned in 0.26 s,
+  where they took 553 s. Each valuation's fold read its cohorts off the plan
+  and joined its answer back onto the same plan, so the plan was read twice,
+  and each fold doubled what typing the plan -- as every assigned line does --
+  walked. The fold is now one expression over the plan, which reads the
+  columns its cohorts are told apart on, and each field of its answer is
+  gathered onto the policies in an expression of its own. A selection still
+  reads from the source only the columns its lines need, and folds no
+  valuation it does not read. The 54-state long-term care model's 10,000
+  policies peak at 6.7 GB streaming where they took 9.6 GB, in the same
+  time. On the in-memory engine the same model peaks higher, by 0.4 to
+  3.1 GB on its rows -- 1,000 policies in 100 cells take 6.7 GB where they
+  took 3.6 -- because each valuation's whole answer is held beside the
+  plan while the fields a line reads are gathered from it; and declaring
+  it takes about 1.5 s longer, 7.6 s where it took 6.1. Every value is the
+  same to the bit, and a refusal a fold raises keeps
+  its words. Two refusals change where a valuation is not read. A refusal
+  inside a valuation no selected line reads -- a probability of 1.2 in a
+  product whose reserve the selection leaves out -- is no longer raised,
+  since that valuation is not folded; it was raised before because every
+  fold ran. And `collect(engine="jax")` no longer runs the Polars fold first,
+  so a model the JAX engine refuses is refused in JAX's words, as an
+  `EngineRefusal`, where the Polars fold's `ComputeError` came first: a
+  probability outside [0, 1] and exits summing above 1 still name the cause
+  and the policy, and a horizon a line sets null is refused at that line,
+  which JAX does not run (`engine_native`), before any book is read. (#258)
 - Declaring such a `StateGraph` takes seconds where it took minutes: the
   same long-term care model's reads are assigned in about 8 s, where they
   took 129 s. An exit declared with `g.intensity` is a probability converted

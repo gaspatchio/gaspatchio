@@ -1165,6 +1165,16 @@ def _handle_frame_error(frame: ActuarialFrame, e: Exception) -> None:
     rewrote the first line would be enhancing under the one setting that says
     not to.
     """
+    from gaspatchio.frame.lowering.state_graph_refusal import (  # noqa: PLC0415 — import cycle
+        in_the_fold_s_words,
+    )
+
+    # A state graph's fold refuses in its own words. It runs inside an
+    # expression of the plan, and the in-memory engine writes that expression
+    # beneath -- the fold's working columns, which the model never wrote. That
+    # is cut under every error mode: it is the frame's own step, not the
+    # model's, and the streaming engine raises the fold's words as they are.
+    in_the_fold_s_words(e)
     try:
         return _diagnose_frame_error(frame, e)
     except BaseException as raised:
