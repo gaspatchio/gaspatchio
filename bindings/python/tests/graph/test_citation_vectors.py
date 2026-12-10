@@ -23,6 +23,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parents[4]
 _KIT = _ROOT / "bindings/python/gaspatchio/schemas/conformance"
 _CITATIONS = _KIT / "citations.json"
@@ -118,3 +120,41 @@ def test_the_reader_refuses_a_cited_corpus_that_was_edited(tmp_path: Path) -> No
     assert json.loads(result.stdout)["failures"]["cited document"] == [
         "document_digest"
     ]
+
+
+@pytest.mark.parametrize(
+    "cites",
+    [
+        "../corpus.json",
+        "elsewhere/corpus.json",
+        "/corpus.json",
+        "elsewhere\\corpus.json",
+        "C:corpus.json",
+        "..",
+        "",
+        None,
+    ],
+)
+@pytest.mark.parametrize("packaged", [False, True])
+def test_the_reader_reads_only_a_cited_document_named_beside_the_bundle(
+    tmp_path: Path,
+    cites: str | None,
+    packaged: bool,  # noqa: FBT001 -- a parametrized case, not a caller's flag
+) -> None:
+    directory = shutil.copytree(_KIT, tmp_path / "kit" / "conformance")
+    shutil.copy(directory / "corpus.json", tmp_path / "kit" / "corpus.json")
+    (directory / "elsewhere").mkdir()
+    shutil.copy(directory / "corpus.json", directory / "elsewhere" / "corpus.json")
+    bundle = json.loads(_CITATIONS.read_text())
+    bundle["cites"] = cites
+    (directory / "citations.json").write_text(json.dumps(bundle))
+    reader = (
+        [str(directory / "reader.pyz"), "--citation"] if packaged else [str(_READER)]
+    )
+
+    result = _run(*reader, str(directory / "citations.json"))
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "`cites` must be the bare name of a file beside the bundle" in result.stderr
+    assert "Traceback" not in result.stderr

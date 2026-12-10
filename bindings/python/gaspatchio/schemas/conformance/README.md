@@ -43,6 +43,11 @@ has no finding, and one citing another export of the same model — one
 fingerprint, another seal — has a `document_digest` finding. The seal is
 recorded and never compared; the two reports' verdicts are the same.
 
+A citation bundle names the document it cites in `cites`, and the reader opens
+it from the bundle's own directory: `cites` is the bare name of a file there.
+A bundle whose `cites` is a path, relative or absolute, is refused with a
+message saying so, and no other file is opened.
+
 `boundary-review.json` records the clause review, linking selected boundaries
 and exclusions to cases and producer tests. Every bounded value identifier
 has an empty-portfolio check; this review is not exhaustive cross-product
