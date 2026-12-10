@@ -114,7 +114,7 @@
   a raw `KeyError` advising the replaying process to build the table. Now the
   export names the step, its line and the table, and says to filter on the
   model-point columns the rate is looked up by -- the ones that table's read
-  takes, such as `af.age` -- mask the cash flows with `when(...)`, or select
+  takes, such as `af["age"]`, when each key is a column as written -- mask the cash flows with `when(...)`, or select
   the model points before the run. The JAX engine, replaying such a file, says
   to choose the rows before the model runs, where it said to export the file
   again, which the export now refuses. The audit file still carries the step.

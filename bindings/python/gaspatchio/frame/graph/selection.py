@@ -18,7 +18,6 @@ row, so the two refuse the same steps in the same words.
 
 from __future__ import annotations
 
-import keyword
 from typing import TYPE_CHECKING, Any, Final
 
 from .graph_models import NodeType, Provenance
@@ -315,26 +314,35 @@ def _table_read(step: Mapping[str, Any]) -> tuple[str, list[str]] | None:
     return None
 
 
-def _columns_read(tree: object) -> list[str]:
-    """Return the columns a tree written as the file writes it reads, once each."""
+def _columns_read(args: object) -> list[str]:
+    """Return the columns a table read is keyed on, when each key is one as written.
+
+    A key the model calculated -- ``af.issue_age + 1`` -- is not a column the
+    model points can be filtered on as it stands, and naming the column inside
+    it would hide the calculation. So the move names keys only when every key
+    is a plain column or a value written in place, and none when any is not.
+    """
+    keys = args if isinstance(args, list) else [args]
     found: list[str] = []
-    pending: list[object] = [tree]
-    while pending:
-        part = pending.pop()
-        if isinstance(part, list):
-            pending.extend(reversed(part))
+    for key in keys:
+        if not isinstance(key, dict):
+            return []
+        if key.get("op") == "lit":
             continue
-        if not isinstance(part, dict):
-            continue
-        name = part.get("name")
-        if part.get("op") == "col" and isinstance(name, str) and name not in found:
+        name = key.get("name")
+        if key.get("op") != "col" or not isinstance(name, str):
+            return []
+        if name not in found:
             found.append(name)
-            continue
-        pending.extend(reversed([v for k, v in part.items() if k != "attrs"]))
     return found
 
 
 def _as_written(column: str) -> str:
-    """Return a column as a model reads it: ``af.age``, or ``af["Issue Age"]``."""
-    readable = column.isidentifier() and not keyword.iskeyword(column)
-    return f"af.{column}" if readable else f"af[{column!r}]"
+    """Return a column as a model reads it whatever its name: ``af["age"]``.
+
+    Brackets, because they always read the column: a dot does not, for a
+    name the frame keeps for itself -- an accessor such as ``date``, a method
+    such as ``product``, or an underscore name -- and which names those are
+    is the frame's to say, not the file's.
+    """
+    return f"af[{column!r}]"
