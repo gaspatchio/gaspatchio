@@ -148,8 +148,13 @@
   gathered onto the policies in an expression of its own. A selection still
   reads from the source only the columns its lines need, and folds no
   valuation it does not read. The 54-state long-term care model's 10,000
-  policies peak at 6.7 GB streaming where they took 10.1 GB, in the same
-  time. Every value is the same to the bit, and a refusal a fold raises keeps
+  policies peak at 6.7 GB streaming where they took 9.6 GB, in the same
+  time. On the in-memory engine the same model peaks higher, by 0.4 to
+  3.1 GB on its rows -- 1,000 policies in 100 cells take 6.7 GB where they
+  took 3.6 -- because each valuation's whole answer is held beside the
+  plan while the fields a line reads are gathered from it; and declaring
+  it takes about 1.5 s longer, 7.6 s where it took 6.1. Every value is the
+  same to the bit, and a refusal a fold raises keeps
   its words. Two refusals change where a valuation is not read. A refusal
   inside a valuation no selected line reads -- a probability of 1.2 in a
   product whose reserve the selection leaves out -- is no longer raised,
