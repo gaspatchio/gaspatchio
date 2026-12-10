@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796926861640,
+  "lastUpdate": 1796936936177,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -19055,6 +19055,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.1,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a4a07026f6d51bcd1a615220fcf4602c5a984277",
+          "message": "fix(conformance): the citation reader opens a cited document only beside its bundle (#268)\n\n* fix(conformance): the citation reader opens a cited document only beside its bundle\n\nA citation bundle names the document it cites, and the reader joined that\nname to the bundle's directory and opened whatever the result was. So the\ncontent of a bundle chose which file was read: a relative path left the\ndirectory and an absolute one ignored it. The published citations.json\nnames corpus.json, a file beside it, and that is the only meaning the\nfield was written to have.\n\nThe reader now holds `cites` to that meaning: the bare name of a file in\nthe bundle's own directory, read as a name on POSIX and on Windows alike.\nAnything else is refused with a message that names the value and the\nfix, before any other file is opened. It does not strip the path and\ncarry on: a bundle that names a path is saying something the reader does\nnot understand, and guessing which file it meant is the reader's error to\navoid.\n\nServes \"sharp knives, no magic\" (strict about the meaning inferred from\na field). Strains none: no published bundle changes its reading.\n\n* fix(conformance): hold the cited path to the bundle's directory a second way\n\nThe rule is unchanged: `cites` is the bare name of a file beside the\nbundle. After the name passes, the path it forms is now normalized and\nchecked to lie in the bundle's directory before it is opened, so the\nrule is stated on the path as well as on the name. Nothing the name test\naccepts is refused by the second test.\n\nA name holding a NUL joins the refused set. It passed the name test and\nfailed inside the read with a traceback; it cannot name a file, and it\nnow gets the message the other refusals get.\n\n* fix(conformance): take the bundle's directory as the system resolves it\n\nThe second check, added one commit back, formed the bundle's directory by\ncollapsing its path as text. A bundle reached through a directory link\nfollowed by `..` is in the directory the link points into, one level up;\ncollapsed as text, `link/..` is the link's own parent. The reader then\nopened a same-named file in that other directory. The first commit of\nthis change did not do that: it opened `bundle.parent / cites` and let\nthe system resolve it.\n\nThe directory is now the one the system resolves. The cited name is still\njoined as written, so a link beside the bundle is followed as before: it\nis the reader's own file system, not the bundle's content.\n\nTwo tests: a bundle reached through a link and `..`, with an edited\ncorpus of the same name waiting where the text reading would look; and a\ncorpus linked in beside the bundle.",
+          "timestamp": "2026-12-11T10:00:20+13:00",
+          "tree_id": "f6a14950698e1f93ba6ed3eaf5aa8b78c6ad8de6",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/a4a07026f6d51bcd1a615220fcf4602c5a984277"
+        },
+        "date": 1796936932952,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.363,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.303,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.149,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 53.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 144.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.835,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 9.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.6,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.287,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 3484.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 190.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.362,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 734.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.75,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.667,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 5998.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 583.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.65,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3773.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.59,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 15.097,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 6623.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4187.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 17.747,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5634.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.18,
             "unit": "x"
           }
         ]
