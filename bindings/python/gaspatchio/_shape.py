@@ -18,12 +18,14 @@ reads `shape` and `kind` as properties on proxies, never re-derives them.
 from __future__ import annotations
 
 import hashlib
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 import polars as pl
 from loguru import logger
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from gaspatchio.typing import PolarsDataType
 
 Shape = Literal["scalar", "list", "unknown"]
@@ -214,21 +216,42 @@ def _resolve_expr_output_dtype(
     return dtype
 
 
+def _root_dtypes(
+    schema: Mapping[str, pl.DataType], expr: pl.Expr
+) -> tuple[tuple[str, pl.DataType], ...] | None:
+    """Return each column ``expr`` reads with its type, or ``None`` if one is unknown.
+
+    A column the parent's schema holds has that type. A hidden column a read
+    of a state graph's fold adds when it is assigned has its filed type
+    (``register_struct_type``), which the plan would give it as a null of
+    that type: the same answer, without resolving the frame's whole plan,
+    which holds thousands of such columns once a few products are valued.
+    """
+    roots = dict.fromkeys(expr.meta.root_names())
+    typed: list[tuple[str, pl.DataType]] = []
+    for name in roots:
+        dtype = schema.get(name) if name in schema else _STRUCT_TYPES.get(name)
+        if dtype is None:
+            return None
+        typed.append((name, cast("pl.DataType", dtype)))
+    return tuple(typed)
+
+
 def _dtype_cache_key(parent: object | None, expr: pl.Expr) -> _DtypeKey | None:
     """Return the key one expression's dtype is kept under, or ``None`` to probe."""
     schema = getattr(parent, "_schema", None)
     if schema is None or vars(parent).get("_schema_unresolved", False):
         return None
     try:
-        roots = dict.fromkeys(expr.meta.root_names())
-        if any(name not in schema for name in roots):
+        typed = _root_dtypes(schema, expr)
+        if typed is None:
             return None
         serialized = expr.meta.serialize(format="binary")
     except Exception as error:  # noqa: BLE001 -- unkeyable is probed, as before
         logger.trace("Dtype cache key unavailable; probing: {}", error)
         return None
     digest = hashlib.blake2b(serialized, digest_size=16).digest()
-    return digest, tuple((name, schema[name]) for name in roots)
+    return digest, typed
 
 
 def _probe_expr_output_dtype(
@@ -264,7 +287,9 @@ def _probe_expr_output_dtype(
     unresolved = bool(vars(parent).get("_schema_unresolved", False))
     if schema is not None and (len(schema) >= _MINIMAL_PROBE_MIN_COLS or unresolved):
         try:
-            key = tuple((name, schema[name]) for name in expr.meta.root_names())
+            key = _root_dtypes(schema, expr)
+            if key is None:
+                raise KeyError(expr.meta.root_names())  # noqa: TRY301 -- the full plan types it
             frame = _MINIMAL_FRAME_CACHE.get(key)
             if frame is None:
                 frame = pl.LazyFrame(schema=dict(key))
