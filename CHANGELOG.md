@@ -165,6 +165,12 @@
   probability outside [0, 1] and exits summing above 1 still name the cause
   and the policy, and a horizon a line sets null is refused at that line,
   which JAX does not run (`engine_native`), before any book is read. (#258)
+- The same long-term care model declares in 3.9 s where it took 7.6. Typing
+  a line tries a frame of only the columns it reads, then the frame's whole
+  plan; a line reading `pl.field()` outside a struct is refused on both, and
+  once a few state graphs are folded on the frame the whole plan is the
+  longest thing a declaration walks. That refusal now answers at once, with
+  the same answer. A model that makes no such probe declares as it did. (#258)
 - Declaring such a `StateGraph` takes seconds where it took minutes: the
   same long-term care model's reads are assigned in about 8 s, where they
   took 129 s. An exit declared with `g.intensity` is a probability converted
