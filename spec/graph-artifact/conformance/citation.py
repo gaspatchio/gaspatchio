@@ -19,6 +19,7 @@ Run: python -I citation.py path/to/citations.json
 from __future__ import annotations
 
 import json
+import os.path
 import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -71,17 +72,25 @@ def cited_path(bundle_path: Path, cites: object) -> Path:
     bare = (
         isinstance(cites, str)
         and cites not in {"", ".", ".."}
+        and "\x00" not in cites
         and PurePosixPath(cites).name == cites
         and PureWindowsPath(cites).name == cites
     )
+    message = (
+        "`cites` must be the bare name of a file beside the bundle, "
+        f"and this bundle has {cites!r}. Put the cited document in the "
+        "bundle's own directory and name it there without a path."
+    )
     if not bare:
-        message = (
-            "`cites` must be the bare name of a file beside the bundle, "
-            f"and this bundle has {cites!r}. Put the cited document in the "
-            "bundle's own directory and name it there without a path."
-        )
         raise SystemExit(message)
-    return bundle_path.parent / str(cites)
+    # The same rule held a second way, on the path itself rather than on the
+    # name: once normalized, what will be opened lies in the bundle's directory.
+    # os.path, not pathlib, because the test is a prefix test on normalized text.
+    directory = os.path.normpath(os.path.abspath(bundle_path.parent))  # noqa: PTH100
+    cited = os.path.normpath(os.path.join(directory, str(cites)))  # noqa: PTH118
+    if not cited.startswith(directory.rstrip(os.sep) + os.sep):
+        raise SystemExit(message)
+    return Path(cited)
 
 
 def main() -> None:

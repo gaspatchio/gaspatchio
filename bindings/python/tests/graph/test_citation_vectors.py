@@ -131,7 +131,9 @@ def test_the_reader_refuses_a_cited_corpus_that_was_edited(tmp_path: Path) -> No
         "elsewhere\\corpus.json",
         "C:corpus.json",
         "..",
+        ".",
         "",
+        "corpus.json\x00",
         None,
     ],
 )
