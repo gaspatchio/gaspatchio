@@ -149,7 +149,17 @@
   reads from the source only the columns its lines need, and folds no
   valuation it does not read. The 54-state long-term care model's 10,000
   policies peak at 6.7 GB streaming where they took 10.1 GB, in the same
-  time. Every value, and every refusal's words, is the same. (#258)
+  time. Every value is the same to the bit, and a refusal a fold raises keeps
+  its words. Two refusals change where a valuation is not read. A refusal
+  inside a valuation no selected line reads -- a probability of 1.2 in a
+  product whose reserve the selection leaves out -- is no longer raised,
+  since that valuation is not folded; it was raised before because every
+  fold ran. And `collect(engine="jax")` no longer runs the Polars fold first,
+  so a model the JAX engine refuses is refused in JAX's words, as an
+  `EngineRefusal`, where the Polars fold's `ComputeError` came first: a
+  probability outside [0, 1] and exits summing above 1 still name the cause
+  and the policy, and a horizon a line sets null is refused at that line,
+  which JAX does not run (`engine_native`), before any book is read. (#258)
 - Declaring such a `StateGraph` takes seconds where it took minutes: the
   same long-term care model's reads are assigned in about 8 s, where they
   took 129 s. An exit declared with `g.intensity` is a probability converted
