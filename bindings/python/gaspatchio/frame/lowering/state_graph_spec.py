@@ -44,12 +44,21 @@ STATE_GRAPH_DOORS: Final[Mapping[str, str]] = MappingProxyType(
         "state_graph.cashflow": "cashflow",
         "state_graph.held": "held_reserve",
         "state_graph.value0": "reserve",
+        "state_graph.movements": "movements",
     }
 )
-# The calls reading one payment stream: the lives read none.
+# The calls reading one payment stream: the lives and the moves read none.
 PAYMENT_READS: Final[frozenset[str]] = frozenset(STATE_GRAPH_DOORS) - {
-    "state_graph.occupancy"
+    "state_graph.occupancy",
+    "state_graph.movements",
 }
+# The stream a count of moves is read as inside its own fold: one life paid 1
+# on each move counted, never a stream of the product and never valued. Its
+# cash is the lives making those moves in each period, exactly as a payment of
+# 1.0 on them read by ``g.cashflow`` answers.
+MOVEMENTS_PAYMENT: Final = "__state_graph_movements"
+# Any state, on one side of a move a count or a payment names.
+WILDCARD: Final = "*"
 # The two of them that carry the discount as their last operand, after the
 # seeds. The lives and the cash read none.
 DISCOUNTED_READS: Final[frozenset[str]] = frozenset(
@@ -62,6 +71,7 @@ DOOR_CALLS: Final[Mapping[str, str]] = MappingProxyType(
         "cashflow": "g.cashflow(af, payment, given=...)",
         "held_reserve": "g.held_reserve(af, state=..., discount=..., given=...)",
         "reserve": "g.reserve(af, given=..., discount=...)",
+        "movements": "g.movements(af, src, dst, given=...)",
     }
 )
 
@@ -98,6 +108,9 @@ def is_answer_pack(name: str) -> bool:
     return at != name and at.isdecimal()
 
 
+# How many policies a cohort holds, beside it, when each policy's start is read
+# off a column: a start the line does not list is refused with its count.
+COHORT_POLICIES: Final = "__state_graph_policies"
 # How many hex characters of the run's and the valuation's digests a
 # valuation's name keeps.
 RUN_HEX: Final = 16
@@ -170,6 +183,21 @@ class FoldDiscount:
 
 
 @dataclass(frozen=True, slots=True)
+class FoldStart:
+    """Where each policy starts, read off a column: the valuation of one listed start.
+
+    ``column`` is the tree naming each policy's start, and ``starts`` the
+    states the line lists, in the order it wrote them. A fold laid out from it
+    values the policies starting in its ``given`` alone: every other policy
+    runs no period in it, and the line reads each policy's answer from the
+    fold of its own start.
+    """
+
+    column: OpNode
+    starts: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class FoldSpec:
     """One valuation of one product, as the fold reads it.
 
@@ -183,7 +211,9 @@ class FoldSpec:
     column of its own under that name (:func:`fold_column`). ``payments`` are
     the product's, in its payload's order, and every fold of a product sends
     all of them, whatever it is read for. ``discount`` is the valuation's:
-    ``None`` folds every period back at a factor of one.
+    ``None`` folds every period back at a factor of one. ``start`` is set when
+    each policy's start is read off a column: this fold then values the
+    policies starting in ``given`` alone (:class:`FoldStart`).
     """
 
     name: str
@@ -198,6 +228,7 @@ class FoldSpec:
     column: str
     payments: tuple[FoldPayment, ...] = ()
     discount: FoldDiscount | None = None
+    start: FoldStart | None = None
 
 
 @dataclass(frozen=True, slots=True)

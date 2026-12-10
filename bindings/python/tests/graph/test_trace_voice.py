@@ -442,6 +442,7 @@ def _a_model_valuing_a_state_graph() -> ActuarialFrame:
     frame.benefit_paid = g.cashflow(frame, "benefit")
     frame.dlr = g.held_reserve(frame, state="disabled", discount=0.04)
     frame.value_at_start = g.reserve(frame, given="active", discount=0.04)
+    frame.inceptions = g.movements(frame, "active", "disabled")
     return frame
 
 
@@ -779,6 +780,9 @@ _EXPECTED: dict[str, str] = {
     ),
     "state_graph.held": (
         "the reserve held in disabled at each boundary of the projection for the stream benefit at a unit amount, every life starting in active, discounted and folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501
+    ),
+    "state_graph.movements": (
+        "the expected lives moving from active to disabled in each period of the projection, every life starting in active, folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501
     ),
     "state_graph.occupancy": (
         "the expected lives in disabled at each boundary of the projection, every life starting in active, folded through StateGraph 'income_protection' (sha256:<digest>)"  # noqa: E501

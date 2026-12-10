@@ -66,23 +66,20 @@ def model(af: ActuarialFrame) -> tuple[ActuarialFrame, StateGraph]:
     )
     g.validate()
 
-    seeds = {"time_in": af.months_on_claim, "entry": {"age_at_claim": af.age_at_claim}}
-    is_open = af.status == "disabled"
-    af.active = when(is_open).then(0.0).otherwise(g.occupancy(af, state="active"))
-    af.on_claim_new = g.occupancy(af, state="disabled")
-    af.on_claim_open = g.occupancy(af, state="disabled", given="disabled", **seeds)
-    af.on_claim = when(is_open).then(af.on_claim_open).otherwise(af.on_claim_new)
-    af.benefit_new = g.cashflow(af, "benefit")
-    af.benefit_open = g.cashflow(af, "benefit", given="disabled", **seeds)
-    af.benefit_outgo = when(is_open).then(af.benefit_open).otherwise(af.benefit_new)
-    af.premium_income = when(is_open).then(0.0).otherwise(-g.cashflow(af, "premium"))
-    af.dlr_new = g.held_reserve(af, state="disabled", discount=ANNUAL_DISCOUNT)
-    af.dlr_open = g.held_reserve(
-        af, state="disabled", given="disabled", discount=ANNUAL_DISCOUNT, **seeds
-    )
-    af.dlr = when(is_open).then(af.dlr_open).otherwise(af.dlr_new)
-    af.alr_new = g.held_reserve(af, state="active", discount=ANNUAL_DISCOUNT)
-    af.alr = when(is_open).then(0.0).otherwise(af.alr_new)
+    # Each policy starts where its status says: active, or on a claim already
+    # open at valuation, at its own months on claim and age at claim.
+    start = {
+        "given": af.status,
+        "starts": ["active", "disabled"],
+        "time_in": af.months_on_claim,
+        "entry": {"age_at_claim": af.age_at_claim},
+    }
+    af.active = g.occupancy(af, state="active", **start)
+    af.on_claim = g.occupancy(af, state="disabled", **start)
+    af.benefit_outgo = g.cashflow(af, "benefit", **start)
+    af.premium_income = -g.cashflow(af, "premium", **start)
+    af.dlr = g.held_reserve(af, state="disabled", discount=ANNUAL_DISCOUNT, **start)
+    af.alr = g.held_reserve(af, state="active", discount=ANNUAL_DISCOUNT, **start)
     return af, g
 
 

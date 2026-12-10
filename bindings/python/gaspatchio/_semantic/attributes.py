@@ -156,6 +156,9 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "state_graph.held": frozenset(
         {"bases", "fingerprint", "given", "payment", "schedule", "state"}
     ),
+    "state_graph.movements": frozenset(
+        {"bases", "dst", "fingerprint", "given", "schedule", "src"}
+    ),
     "state_graph.occupancy": frozenset(
         {"bases", "fingerprint", "given", "schedule", "state"}
     ),

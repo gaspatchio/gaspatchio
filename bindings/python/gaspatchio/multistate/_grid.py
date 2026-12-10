@@ -46,8 +46,9 @@ from gaspatchio.frame.lowering.artefacts import state_graph_for
 from gaspatchio.frame.lowering.columns import column_reference
 from gaspatchio.frame.lowering.context import LoweringContext
 from gaspatchio.frame.lowering.polars import lower_polars
-from gaspatchio.frame.lowering.rules.state_graph import _run, _valuation
+from gaspatchio.frame.lowering.rules.state_graph import _run, _valuations
 from gaspatchio.frame.lowering.state_graph_fold import (
+    seed_as_passed,
     HORIZON_COLUMN,
     FoldCells,
     fold_cells,
@@ -142,7 +143,7 @@ def _cells_behind(graph: StateGraph, af: ActuarialFrame, of: str) -> pl.DataFram
         _refuse_rows(of, rows)
     answer, at = _answer_named(graph, af, of)
     run = _run(answer.call)
-    spec = _valuation(answer.call, run)
+    spec = _own_valuation(plan, answer.call, run, af)
     _refuse_inputs_gone(plan, answer, spec, run)
     _refuse_inputs_moved(af, answer, at, spec, run)
     on_frame = LoweringContext(frame=af)
@@ -157,6 +158,44 @@ def _cells_behind(graph: StateGraph, af: ActuarialFrame, of: str) -> pl.DataFram
     grid = _Decoded(graph, folded, answer).table()
     _tie_out(graph, grid, folded, answer)
     return grid
+
+
+def _own_valuation(
+    plan: pl.LazyFrame, call: Call, run: tuple[str, str, str], af: ActuarialFrame
+) -> FoldSpec:
+    """Return the fold behind the one policy's answer: of its own start.
+
+    A call naming ``given`` reads one fold. A call reading each policy's start
+    off a column reads one fold per start it lists, and the policy's answer
+    is its own start's, so its cells are that fold's. A start the call does
+    not list, or none, is refused as the plan refuses it when it runs.
+    """
+    folds = _valuations(call, run)
+    first = folds[0]
+    if first.start is None:
+        return first
+    start = (
+        plan.select(lower_polars(first.start.column, LoweringContext(frame=af)))
+        .collect()
+        .item()
+    )
+    for spec in folds:
+        if spec.given == start:
+            return spec
+    listed = ", ".join(f"'{state}'" for state in first.start.starts)
+    if start is None:
+        msg = (
+            f"1 policy has no start in "
+            f"{seed_as_passed('given=', first.start.column)}: every policy starts "
+            f"in one of starts=[{listed}]. Fill the column, or filter those "
+            f"policies out first."
+        )
+    else:
+        msg = (
+            f"starts=[{listed}] does not list {start!r}, which 1 policy starts "
+            f"in: list it in starts=, or correct the book."
+        )
+    raise ValidationError(msg, parameter_name="of", provided_value=start)
 
 
 # --- what of= names ---------------------------------------------------------------

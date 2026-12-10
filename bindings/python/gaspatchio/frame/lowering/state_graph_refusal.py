@@ -30,6 +30,7 @@ import traceback
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
+from difflib import get_close_matches
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal
 
@@ -37,7 +38,11 @@ import polars as pl
 
 from gaspatchio._dtypes import I64_MAX
 from gaspatchio._semantic.ir import Call, TimeIn, walk
-from gaspatchio.frame.lowering.state_graph_spec import KernelPayment, kernel_payments
+from gaspatchio.frame.lowering.state_graph_spec import (
+    COHORT_POLICIES,
+    KernelPayment,
+    kernel_payments,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -161,11 +166,100 @@ class FoldRefusals:
     lane_months: pl.Expr
     seeds: tuple[Seed, ...]
     read_on_cells: frozenset[str] = frozenset()
+    # How the line passed each policy's start, ``given=af["start"]``, when it
+    # reads the start off a column (``None`` otherwise).
+    start_written: str | None = None
 
     @property
     def name(self) -> str:
         """Return the product's name, as every refusal opens with it."""
         return self.spec.name
+
+    def own_start(
+        self, cohorts: pl.DataFrame, column: str
+    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+        """Return the cohorts starting in this fold's state, and the rest.
+
+        A fold of one listed start values the policies starting there; every
+        other policy is valued by the fold of its own start. So a policy with
+        no start, one naming no state of the product, or one starting in a
+        state the line does not list, would be valued by no fold: each is
+        refused with how many policies it holds. So is a policy starting in a
+        clocked state with no seed: it has no periods in the state, or no value
+        fixed on entry, to start from. A policy starting in a state with no
+        clock is not read for seeds, which it does not take.
+        """
+        start = self.spec.start
+        if start is None:
+            return cohorts, cohorts.clear()
+        counts = (
+            cohorts.group_by(column, maintain_order=True)
+            .agg(pl.col(COHORT_POLICIES).sum())
+            .rows()
+        )
+        listed = ", ".join(f"'{state}'" for state in start.starts)
+        missing = sum(int(n) for value, n in counts if value is None)
+        if missing:
+            msg = (
+                f"{_policies(missing)} no start in {self.start_written}: every "
+                f"policy starts in one of starts=[{listed}]. Fill the column, or "
+                f"filter those policies out first."
+            )
+            raise pl.exceptions.ComputeError(msg)
+        unknown = [(v, int(n)) for v, n in counts if v not in self.spec.states]
+        if unknown:
+            value, n = unknown[0]
+            near = get_close_matches(value, self.spec.states, n=1, cutoff=0.6)
+            hint = f" — did you mean '{near[0]}'?" if near else "."
+            known = ", ".join(f"'{state}'" for state in self.spec.states)
+            msg = (
+                f"{_policies(n, verb=('start', 'starts'))} in '{value}', which is "
+                f"no state of StateGraph '{self.name}'{hint} Its states are "
+                f"{known}. Fix the spelling, or add the state to states=[...] "
+                f"where the graph is created."
+            )
+            raise pl.exceptions.ComputeError(msg)
+        held = dict(counts)
+        unlisted = [
+            (state, int(held[state]))
+            for state in self.spec.states
+            if state in held and state not in start.starts
+        ]
+        if len(unlisted) == 1:
+            state, n = unlisted[0]
+            msg = (
+                f"starts=[{listed}] does not list '{state}', which "
+                f"{_policies(n, verb=('start', 'starts'))} in: list it in starts=, "
+                f"or correct the book."
+            )
+            raise pl.exceptions.ComputeError(msg)
+        if unlisted:
+            named = [f"'{state}' ({_policies(n, verb=None)})" for state, n in unlisted]
+            msg = (
+                f"starts=[{listed}] does not list {', '.join(named[:-1])} or "
+                f"{named[-1]}: list them in starts=, or correct the book."
+            )
+            raise pl.exceptions.ComputeError(msg)
+        given = self.spec.given
+        mine = cohorts.filter(pl.col(column) == given)
+        for seed in self.seeds:
+            if seed.column not in mine.columns:
+                continue
+            n = int(mine.filter(pl.col(seed.column).is_null())[COHORT_POLICIES].sum())
+            if not n:
+                continue
+            what = (
+                f"time_in= (the periods already spent in '{given}')"
+                if seed.periods
+                else f"entry= '{seed.entry}' (fixed on entry to '{given}')"
+            )
+            msg = (
+                f"{_policies(n, verb=None)} starting in '{given}' "
+                f"{'have' if n > 1 else 'has'} no {what}: a policy starting in a "
+                f"clocked state needs one. Fill the column for those policies."
+            )
+            raise pl.exceptions.ComputeError(msg)
+        return mine, cohorts.filter(pl.col(column) != given)
 
     def refuse_a_seed_out_of_range(self, rows: pl.DataFrame, count: int | None) -> None:
         """Refuse a seed no life can start from, naming it as the model passed it.
@@ -1151,3 +1245,15 @@ def _shown(value: object) -> str:
         first, second, last = (_shown(one) for one in (value[0], value[1], value[-1]))
         return f"[{first}, {second}, ..., {last}] ({len(value)} values)"
     return str(value)
+
+
+def _policies(n: int, *, verb: tuple[str, str] | None = ("have", "has")) -> str:
+    """Count policies as a refusal says it: ``3 policies have``, ``1 policy has``.
+
+    ``verb`` is the plural and singular of the verb that follows, or ``None``
+    for the count alone.
+    """
+    noun = "policy" if n == 1 else "policies"
+    if verb is None:
+        return f"{n} {noun}"
+    return f"{n} {noun} {verb[1] if n == 1 else verb[0]}"

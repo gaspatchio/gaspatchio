@@ -4,6 +4,25 @@
 
 **Added**
 
+- A `StateGraph` can start each policy where its own status says:
+  `g.occupancy(af, "sick", given=af["status"], starts=["active", "sick"], time_in=af.months_on_claim)`.
+  Every door takes it -- `g.occupancy`, `g.cashflow`, `g.held_reserve`,
+  `g.reserve` and `g.movements` -- and each listed start is valued on its
+  own, each policy answered from the start its column names. `starts=` lists
+  the states a policy may start in, so a policy starting anywhere else, a
+  null start, and a policy starting in a clocked state with no `time_in=` or
+  value at entry are refused with the count of policies, and nothing is
+  valued. The audit record writes the column and the listed starts as the
+  door's first two operands and no `given` attribute (section 17.1); a 1.0.0
+  validator passes such a file with its leaf-fingerprint warning, and a 1.0.0
+  engine refuses it before it values any policy. (#258)
+- `g.movements(af, "active", "sick")` counts the expected lives making a move
+  in each period -- new claims, or with `("*", "dead")` every death. It is the
+  cash of a stream paying 1 at the period's end on the moves it names, by
+  construction, and is never valued: it takes no `discount=`. A reserve given
+  no `payments=` that values a stream paid 1 on a move with other streams now
+  says to read the count with `g.movements` instead. A new core identifier,
+  `state_graph.movements`, which a 1.0.0 reader refuses. (#258)
 - `g.probabilities_in_order(state, stages)` declares a state's decrements
   applied one after another: death first, then lapse among the survivors,
   then inception among the survivors of both is

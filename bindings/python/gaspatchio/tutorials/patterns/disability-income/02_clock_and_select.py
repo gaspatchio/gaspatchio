@@ -22,10 +22,11 @@ New in this step:
   clips months on claim to its last row; the ``when`` still picks ultimate
   from ``SELECT_MONTHS`` on.
 - The four claims open at valuation start in ``disabled`` at their own months
-  on claim and age at claim (``given=``, ``time_in=``, ``entry=``). A line
-  values one starting state, so each answer is read twice -- ``_new`` for a
-  policy active at valuation, ``_open`` for an open claim -- and ``status``
-  picks between them.
+  on claim and age at claim; every other policy starts ``active``. ``given=``
+  reads each policy's start off its ``status`` column, ``starts=`` lists the
+  states a policy may start in -- each is valued on its own, and a status the
+  list leaves out is refused by name -- and ``time_in=`` and ``entry=`` seed
+  the policies starting on claim. A policy starting ``active`` takes no seed.
 
     gspio run 02_clock_and_select.py model_points.parquet --policies 21
 """
@@ -69,12 +70,16 @@ def model(af: ActuarialFrame) -> tuple[ActuarialFrame, StateGraph]:
     )
     g.validate()
 
-    seeds = {"time_in": af.months_on_claim, "entry": {"age_at_claim": af.age_at_claim}}
-    is_open = af.status == "disabled"
-    af.active = when(is_open).then(0.0).otherwise(g.occupancy(af, state="active"))
-    af.on_claim_new = g.occupancy(af, state="disabled")
-    af.on_claim_open = g.occupancy(af, state="disabled", given="disabled", **seeds)
-    af.on_claim = when(is_open).then(af.on_claim_open).otherwise(af.on_claim_new)
+    # Each policy starts where its status says: active, or on a claim already
+    # open at valuation, at its own months on claim and age at claim.
+    start = {
+        "given": af.status,
+        "starts": ["active", "disabled"],
+        "time_in": af.months_on_claim,
+        "entry": {"age_at_claim": af.age_at_claim},
+    }
+    af.active = g.occupancy(af, state="active", **start)
+    af.on_claim = g.occupancy(af, state="disabled", **start)
     return af, g
 
 

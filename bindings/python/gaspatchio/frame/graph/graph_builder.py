@@ -2333,11 +2333,22 @@ class CalcGraph:
         ``reads`` is: a formula naming one balance twice materialised one
         balance.
         """
-        found: dict[tuple[NodeId, str | None, str | None, str | None], Extraction] = {}
+        found: dict[tuple[object, ...], Extraction] = {}
         for reference in _references(node):
             if not isinstance(reference, Call):
                 continue
             quantity = STATE_GRAPH_QUANTITIES.get(reference.name)
+            if quantity == "movements":
+                product = self._state_graphs[_state_graph_run_of(reference)]
+                move = (
+                    _string_attr(reference, "src"),
+                    _string_attr(reference, "dst"),
+                )
+                found.setdefault(
+                    (product, quantity, move),
+                    Extraction(compilation=product, quantity=quantity, move=move),
+                )
+                continue
             if quantity is not None:
                 product = self._state_graphs[_state_graph_run_of(reference)]
                 state = (

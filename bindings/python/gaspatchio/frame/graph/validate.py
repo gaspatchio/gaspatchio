@@ -3498,6 +3498,7 @@ _QUANTITY_SHAPES: Final[dict[str, tuple[bool, bool]]] = {
     "cashflow": (False, True),
     "held": (True, True),
     "value0": (False, True),
+    "movements": (False, False),
 }
 # The rule each quantity's shape follows, as a refusal says it.
 _QUANTITY_RULES: Final[dict[str, str]] = {
@@ -3516,6 +3517,10 @@ _QUANTITY_RULES: Final[dict[str, str]] = {
     "value0": (
         "a stream's value at the start is the product's whole, struck in no "
         "one state: value0 names a stream and no state"
+    ),
+    "movements": (
+        "the lives making a move are counted, and no stream's: movements names "
+        "its move and neither a state nor a stream"
     ),
 }
 
@@ -3541,6 +3546,9 @@ def _quantity_said(extraction: dict[str, Any]) -> str | None:
         return f"the cash of {stream}"
     if quantity == "value0":
         return f"the value at the start of {stream}"
+    if quantity == "movements":
+        move = extraction.get("move")
+        return f"the lives making the move {move!r}"
     return f"the quantity {quantity!r}"
 
 
@@ -3584,6 +3592,23 @@ def _a_product_s_extraction_findings(
     findings: list[Finding] = []
     said = _quantity_said(extraction) or ""
     declared = product.get("states")
+    move = extraction.get("move")
+    if (quantity == "movements") != (move is not None):
+        return [
+            _semantic_finding(
+                where,
+                f"This column states that it holds {said or 'a quantity'} of the "
+                f"state graph {compilation!r}, and a move is named with movements "
+                f"and with no other quantity: movements counts the lives making "
+                f"one move, written [from, to]. Export the model again rather "
+                f"than editing the record here.",
+            )
+        ]
+    if quantity == "movements":
+        findings.extend(
+            _a_move_s_findings(move, product, compilation, where, said)
+        )
+        return findings
     if names_a_state and isinstance(declared, list) and state not in declared:
         findings.append(
             _semantic_finding(
@@ -3610,6 +3635,51 @@ def _a_product_s_extraction_findings(
             )
         )
     return findings
+
+
+def _a_move_s_findings(
+    move: object,
+    product: dict[str, Any],
+    compilation: str,
+    where: str,
+    said: str,
+) -> list[Finding]:
+    """Hold a counted move to the product: its states declared, the move made."""
+    states = _strings(product.get("states") or [])
+    moves = [
+        (one.get("from"), one.get("to"))
+        for one in product.get("transitions") or []
+        if isinstance(one, dict)
+    ]
+    if (
+        not isinstance(move, list | tuple)
+        or len(move) != 2  # noqa: PLR2004 -- a move's two sides
+        or move[0] == move[1] == "*"
+        or any(side != "*" and side not in states for side in move)
+    ):
+        known = ", ".join(repr(state) for state in states)
+        return [
+            _semantic_finding(
+                where,
+                f"This column states that it holds {said} of the state graph "
+                f"{compilation!r}. A counted move is [from, to], each a state the "
+                f"product declares ({known}) or '*' for any state on that side, "
+                f"never both. Export the model again rather than editing the "
+                f"record here.",
+            )
+        ]
+    src, dst = move
+    if any(src in ("*", one) and dst in ("*", two) for one, two in moves):
+        return []
+    return [
+        _semantic_finding(
+            where,
+            f"This column states that it holds {said} of the state graph "
+            f"{compilation!r}, and the product declares no such move among its "
+            f"transitions. Export the model again rather than editing the record "
+            f"here.",
+        )
+    ]
 
 
 def _extracts_what_it_does_not_read(
