@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796868620684,
+  "lastUpdate": 1796891642462,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -13626,6 +13626,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 4139,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "72266fc8a3043c4dc80b2d53723df17aced98671",
+          "message": "perf(multistate): evaluate an input once for the cohorts that cannot tell it apart (#264)\n\n* perf(multistate): evaluate an input once for the cohorts that cannot tell it apart\n\nA book of rating cells differs cell by cell only in what a few rates read\n(a load on the healthy lives' incidence, say). Every other fold input reads\nno column that varies between the cohorts of one term, so it is the same\nlist for each of them; the fold evaluated it again for every cohort. On the\n54-state model that was 2,302 of 2,347 inputs, about 7 s a further cell.\n\nWithin a term group, an input whose columns hold no value that varies\nbetween its cohorts -- a key varying where its sign of zero does, though\nthe input reads the key alone -- is evaluated once on the group's first\ncohort and laid beside every row, and a slice of such a group folds many\ncohorts at once. Where the evaluation refuses, the group folds as before,\nso a refusal is traced and said exactly as it was, of the same cohort.\n\nOutputs are bit-identical on in-memory and streaming.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* test(multistate): nulls and NaN in a key decide sharing as they decide cohorts\n\nA key holding a null, a NaN and a number is three cohorts, and a rate that\nreads it folds each on its own rate whether its inputs are shared or not;\nan all-null or all-NaN key is one cohort and shares as one.\n\nFor #258.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* fix(multistate): bound a shared slice by its cells, and refold a refusal unshared\n\nReview on #264 found two things. The shared slice budget was taken for every\ngroup with a shared input, however small its share; it is now taken only when\nthe shared cells are at least half a row's cells, and sized by both budgets.\nA refusal raised while sharing could name a different cohort depending on\nwhere slices fell; the group is now refolded unshared at the default budget,\nso the refusal names the same cohort main names.\n\nSign columns now mark their key as varying, so +0.0 and -0.0 are not shared.\nTests cover a book with two terms and keys of four types, a refusal while\nsharing, and a rate reading last period that reads its own row alone.\n\nFor #258\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-10T21:17:02+13:00",
+          "tree_id": "a12fe22194ce27f086bee1bd1fb3cfbb6281da65",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/72266fc8a3043c4dc80b2d53723df17aced98671"
+        },
+        "date": 1796891638848,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 2.504,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 610.2,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 3994.3,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 23.599,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2062.1,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 4237.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 349.934,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2194.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 2857.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 14.57,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3362.7,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 6863.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 144.109,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8396.2,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 6939.2,
             "unit": "scenario-points/sec"
           },
           {
