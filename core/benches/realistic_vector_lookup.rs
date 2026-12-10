@@ -12,10 +12,11 @@
 ///
 /// Tables used: mortality_select (3 keys), lapse_rates (2 keys), surrender_charges (2 keys),
 ///              risk_free_rates (3 keys) — loaded from the actual L4 fixture parquets.
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use gaspatchio_core_lib::assumptions::table::{AssumptionTable, StorageMode};
 use polars::prelude::*;
 use std::fs::File;
+use std::hint::black_box;
 use std::path::Path;
 
 // ---------------------------------------------------------------------------

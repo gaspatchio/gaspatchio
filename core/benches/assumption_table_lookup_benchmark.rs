@@ -2,11 +2,12 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use gaspatchio_core_lib::assumptions::table::{AssumptionTable, StorageMode};
 use polars::prelude::*;
 use polars_core::utils::concat_df;
 use std::fs::File;
+use std::hint::black_box;
 use std::path::Path;
 
 #[path = "common/mod.rs"]

@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use gaspatchio_core_lib::polars_functions::vector::{fill_series, FillSeriesKwargs}; // Adjust path if necessary
 use polars::prelude::*;
+use std::hint::black_box;
 use std::iter;
 
 fn create_length_series(name: &str, size: usize) -> Series {

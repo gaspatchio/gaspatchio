@@ -2,9 +2,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use gaspatchio_core_lib::polars_functions::accumulate;
 use polars::prelude::*;
+use std::hint::black_box;
 
 /// Benchmark 1: Scale by number of policies (rows), fixed 240-month projection.
 /// Tests how the kernel scales with portfolio size.

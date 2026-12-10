@@ -51,7 +51,7 @@ smallvec = "1.15.0"
 chrono = "0.4"
 # SHA-256 for the content grammar's digest, fed as the bytes are encoded. The
 # version the lock already carries for polars-plan, so no new crate arrives.
-sha2 = "0.11.3"
+sha2 = "0.10.9"
 # Pinned to force fresh resolves past the ethnum 1.5.0 transmute bug
 # (E0512 on newer rustc). 1.5.2 ships the fix. ethnum is otherwise
 # transitive via polars.

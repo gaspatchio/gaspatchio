@@ -5,9 +5,10 @@
 // ABOUTME: Criterion benchmarks for list_conditional plugin
 // ABOUTME: Measures performance of element-wise conditional operations across various row counts
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use gaspatchio_core_lib::polars_functions::{list_conditional, ConditionalKwargs};
 use polars::prelude::*;
+use std::hint::black_box;
 
 fn bench_list_conditional_eq(c: &mut Criterion) {
     let mut group = c.benchmark_group("list_conditional_eq");
