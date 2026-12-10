@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796891598212,
+  "lastUpdate": 1796894504050,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks": [
@@ -14084,6 +14084,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 6191.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f3e5caa90d49f8bb1e337b92b51af9a06fcecdd",
+          "message": "fix(refusals): JAX names the policy as Polars does; three fold refusals say the fix (#265)\n\n* fix(refusals): JAX names the policy as Polars does; three fold refusals say the fix\n\nRuled for 1.1.0 (the refusal-wording tidy):\n\n- JAX names the first policy a refusal caught by the book's identifier and\n  its row, as Polars does: \"policy_id=P4 (row 3)\". The column is chosen by\n  one rule both engines and the runner read (gaspatchio/_policy_id.py):\n  --policy-id-column where told, else policy_id, policy_number, ... A book\n  with no such column is named by its rows as before. A refusal met while\n  settling a batch named the row within its batch; it now names the book's.\n- A rate outside [0, 1] and exits summing above 1 end their sentence and say\n  what to write: a probability is a share of the state's lives in the\n  period; exits applied in turn are declared with g.probabilities_in_order.\n- \"projects no periods\" for a zero term said nothing true: such a policy runs\n  for month 0 alone, and is now said so.\n\nMessage text only; no values, no format change.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* docs(changelog): the refusal-wording tidy\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* fix(jax): an arriving lookup key past the interval names its policy\n\n`_outside_the_interval` sets the row it met the key at, but the read passed\nthe refusal through `_in_group`, which built a new DomainRefused without it,\nso the report still said a bare row. The group now keeps the row, and the\nrefusal names `policy_id=P4 (row 3)` as every other refused key does.\n\nFor #258\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-10T22:00:38+13:00",
+          "tree_id": "8dd39a7402a6ffef2b17d2e977e6dda805e1c0cd",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/6f3e5caa90d49f8bb1e337b92b51af9a06fcecdd"
+        },
+        "date": 1796894501355,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.453,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 604.2,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2245.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 39.154,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2271.5,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2554,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 597.493,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2493.7,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1673.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 27.818,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3561.5,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3594.9,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 270.223,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 9485.1,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3700.6,
             "unit": "scenario-points/sec"
           },
           {
