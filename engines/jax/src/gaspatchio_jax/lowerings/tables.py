@@ -680,6 +680,7 @@ def _refuse_a_miss(  # noqa: PLR0913, PLR0917 -- one argument per thing a miss i
             continue
         first = int(found[0])
         where = spelled_position(first, caught.shape)
+        row = first // caught.shape[1] if caught.ndim > 1 else first
         written = ", ".join(
             f"{axis.name}={_spelled(ctx, key, first)}"
             for axis, key in zip(storage.axes, keys, strict=True)
@@ -693,6 +694,7 @@ def _refuse_a_miss(  # noqa: PLR0913, PLR0917 -- one argument per thing a miss i
             clause=miss.clause,
             group=miss.group,
             count=int(found.size),
+            row=row,
         )
 
 
@@ -742,7 +744,8 @@ def _an_absent_arriving_column(
     raise DomainRefused(
         what=(
             f"{found} rows of this join match a right-side row whose "
-            f"{column!r} carries no value -- the first at row {first} -- and "
+            f"{column!r} carries no value -- the first at "
+            f"{spelled_position(first, empty.shape)} -- and "
             "this engine holds no absent value for a column of that type"
         ),
         move=(
@@ -752,6 +755,7 @@ def _an_absent_arriving_column(
         clause=miss.clause,
         group=miss.group,
         count=found,
+        row=first // empty.shape[1] if empty.ndim > 1 else first,
     )
 
 
@@ -793,4 +797,5 @@ def _in_group(refused: DomainRefused, group: Group) -> DomainRefused:
         refused.clause,
         group=group,
         count=refused.count,
+        row=refused.row,
     )

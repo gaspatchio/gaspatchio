@@ -29,14 +29,13 @@ error worse: anything it cannot evaluate leaves the line out.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import polars as pl
 from loguru import logger
 
+from gaspatchio._policy_id import policy_id_column
 from gaspatchio._semantic.ir import BinOp, Call, WhenThen
 from gaspatchio.errors.boundary import POLARS_LIST_LENGTH_LINE
 
@@ -80,25 +79,6 @@ _ROLLFORWARD_CALLS = frozenset(
 
 # The column the row index is written to for the pass, chosen not to collide.
 _ROW = "__gaspatchio_policy_row"
-
-_TOLD_ID_COLUMN: ContextVar[str | None] = ContextVar(
-    "gaspatchio_told_policy_id_column", default=None
-)
-
-
-@contextmanager
-def telling_the_policy_id_column(name: str | None) -> Iterator[None]:
-    """Name the run's policy-id column for any refusal raised inside the block.
-
-    The runner wraps a model run in this with the ``--policy-id-column`` it
-    was given, so a refusal names the policy by the column the user named.
-    ``None`` leaves the identifier names the runner reads as the default.
-    """
-    token = _TOLD_ID_COLUMN.set(name)
-    try:
-        yield
-    finally:
-        _TOLD_ID_COLUMN.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -532,22 +512,8 @@ def _policy_id_column(frame: pl.DataFrame) -> str | None:
     """Resolve the column that names each policy, as the runner resolves it.
 
     The column the run was told (``--policy-id-column``) where the frame
-    carries it, else the first of the identifier names the runner reads,
-    matched without regard to case.
-    A per-period column names no policy and is passed over; nothing found is
-    ``None``, and the policy is then named by its row alone.
+    carries it, else the first of the identifier names the runner reads
+    (:func:`gaspatchio._policy_id.policy_id_column`). ``None`` names the
+    policy by its row alone.
     """
-    from gaspatchio.runner import _ID_COLUMN_CANDIDATES  # noqa: PLC0415 -- import cycle
-
-    by_lower = {
-        name.lower(): name
-        for name, dtype in frame.schema.items()
-        if not isinstance(dtype, (pl.List, pl.Array, pl.Struct))
-    }
-    told = _TOLD_ID_COLUMN.get()
-    candidates = ((told,) if told is not None else ()) + _ID_COLUMN_CANDIDATES
-    for candidate in candidates:
-        name = by_lower.get(candidate.lower())
-        if name is not None:
-            return name
-    return None
+    return policy_id_column(frame.schema)

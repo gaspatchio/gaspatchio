@@ -86,6 +86,19 @@
 
 **Fixed**
 
+- The JAX engine names the first policy a refusal caught as Polars does, by
+  the book's identifier and its row: `policy_id=P4 (row 3)`, where it said
+  `row 3`. Both engines and the runner choose the column by one rule
+  (`--policy-id-column`, else `policy_id`, `policy_number`, ...), and a book
+  with no such column is named by its rows. A refusal met while settling a
+  later batch named the row within that batch; it names the book's row.
+- A `StateGraph` rate outside [0, 1], and exits from one state summing above
+  1, end their sentence and say what to write: a probability is the share of
+  the state's lives that move in the period, and exits applied one after
+  another are declared with `g.probabilities_in_order`.
+- `projection.set()` said a term of zero "projects no periods". Such a policy
+  runs for its start alone -- month 0, and no period after it -- and the
+  refusals that mention it now say so.
 - A `StateGraph` with many states and streams runs in seconds where it took
   minutes. Each valuation's fold answers one field per state per stream --
   the lives, the cash, the value at the start and the reserve held in each

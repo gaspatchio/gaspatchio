@@ -46,6 +46,7 @@ with the schema identifier, and the changelog records it.
 from __future__ import annotations
 
 from gaspatchio._identity import SHA256_PREFIX
+from gaspatchio._policy_id import policy_named
 from gaspatchio._semantic.attributes import (
     ATTRIBUTE_KEYS,
     undefined_attribute_message,
@@ -138,6 +139,7 @@ __all__ = [
     "local_fingerprint",
     "op_node_from_json",
     "payload_tree_from_json",
+    "policy_named",
     "pools_exactly",
     "selection_local",
     "selection_section",

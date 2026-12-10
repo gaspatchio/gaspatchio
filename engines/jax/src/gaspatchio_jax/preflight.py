@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any, Final
 import numpy as np
 import polars as pl
 
+from gaspatchio.engines.format import policy_named
 from gaspatchio.engines.report import Refusal
 
 from .checks import CHECKS, spelled_position
@@ -158,7 +159,13 @@ def input_missing(node_id: str, column: str) -> Refusal:
     )
 
 
-def domain_refusal(node_id: str, refused: Exception) -> Refusal:
+def domain_refusal(
+    node_id: str,
+    refused: Exception,
+    *,
+    book: pl.DataFrame | None = None,
+    rows: np.ndarray | None = None,
+) -> Refusal:
     """Return the refusal one domain refusal met while lowering stands for.
 
     The ``tree`` group by default: what was met is ordinarily a fact about
@@ -171,8 +178,21 @@ def domain_refusal(node_id: str, refused: Exception) -> Refusal:
     book it was knowable before anything was compiled, which is the inputs
     group, and where a calculation produced one it was not, which is
     completion. The lowering knows which and the report says which.
+
+    A refusal met over the book's values names the first row it caught; with
+    ``book`` handed in, that row is named by its policy as Polars names it --
+    ``policy_id=P002 (row 1)`` -- and by its row of the book: ``rows`` maps
+    the rows of a batch it was met over to the book's.
     """
     what = getattr(refused, "what", str(refused))
+    row = getattr(refused, "row", None)
+    if book is not None and isinstance(row, int):
+        in_the_book = row if rows is None else int(rows[row])
+        what = what.replace(
+            f"the first at row {row}",
+            f"the first at {policy_named(book, in_the_book)}",
+            1,
+        )
     move = getattr(refused, "move", "run this model on Polars")
     clause = getattr(refused, "clause", None)
     return Refusal(
@@ -691,6 +711,33 @@ def merged_findings(found: Sequence[Finding]) -> tuple[Finding, ...]:
             at=earliest.at,
         )
     return tuple(held.values())
+
+
+def named_by_policy(
+    found: Sequence[Finding], book: pl.DataFrame | None
+) -> tuple[Finding, ...]:
+    """Return ``found`` with each first cell's row named by its policy, as Polars does.
+
+    ``row 2, period 6`` is said ``policy_id=3 (row 2), period 6`` where the
+    book carries the column that names each policy
+    (:func:`gaspatchio.engines.format.policy_named`); the row stays beside it,
+    and a book with no such column is named by its rows as before. ``book``
+    is the book the rows count in: the policies the run values, after any
+    recorded selection.
+    """
+    if book is None:
+        return tuple(found)
+    named: list[Finding] = []
+    for one in found:
+        row = one.at[0]
+        said = f"row {row}"
+        if one.first == said or one.first.startswith(f"{said},"):
+            named.append(
+                replace(one, first=policy_named(book, row) + one.first[len(said) :])
+            )
+            continue
+        named.append(one)
+    return tuple(named)
 
 
 def completion_refusals(flags: FlagBook) -> list[Refusal]:

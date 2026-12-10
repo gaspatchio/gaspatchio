@@ -905,6 +905,7 @@ def _outside_the_interval(axis: Axis, numbers: jax.Array, *, on_the_host: bool) 
     first = int(jnp.argmax(outside.reshape(-1)))
     where = spelled_position(first, numbers.shape)
     raise DomainRefused(
+        row=first // numbers.shape[1] if numbers.ndim > 1 else first,
         what=(
             f"{caught} of the keys read on {axis.name!r} are outside the "
             f"interval this clause states a matching over -- the first at "
