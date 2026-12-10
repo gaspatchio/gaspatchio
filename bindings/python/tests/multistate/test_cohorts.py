@@ -1882,11 +1882,17 @@ def test_a_force_is_counted_as_a_rate_and_slices_on_the_cells_alone(
     slices: list[int] = []
     fold = state_graph_fold._Fold._fold  # noqa: SLF001 -- the slice, counted
 
-    def counted(self: Any, rows: pl.DataFrame, *rest: Any) -> pl.DataFrame:  # noqa: ANN401
+    def counted(
+        self: Any,  # noqa: ANN401
+        rows: pl.DataFrame,
+        *rest: Any,  # noqa: ANN401
+        **told: Any,  # noqa: ANN401
+    ) -> pl.DataFrame:
         slices.append(rows.height)
-        return fold(self, rows, *rest)
+        return fold(self, rows, *rest, **told)
 
     monkeypatch.setattr(state_graph_fold, "_CELLS_PER_SLICE", 1_000)
+    monkeypatch.setattr(state_graph_fold, "_SHARED_CELLS_PER_SLICE", 1_000)
     monkeypatch.setattr(state_graph_fold._Fold, "_fold", counted)  # noqa: SLF001
     af.lives = g.occupancy(af, state="s")
     af.collect()
