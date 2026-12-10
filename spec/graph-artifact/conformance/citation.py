@@ -84,9 +84,12 @@ def cited_path(bundle_path: Path, cites: object) -> Path:
     if not bare:
         raise SystemExit(message)
     # The same rule held a second way, on the path itself rather than on the
-    # name: once normalized, what will be opened lies in the bundle's directory.
+    # name: what will be opened lies in the bundle's directory. That directory
+    # is the one the system resolves, links first and `..` after, never the
+    # bundle's path collapsed as text, which can name another directory. The
+    # name itself is joined as written, so a link beside the bundle is followed.
     # os.path, not pathlib, because the test is a prefix test on normalized text.
-    directory = os.path.normpath(os.path.abspath(bundle_path.parent))  # noqa: PTH100
+    directory = os.path.realpath(bundle_path.parent)
     cited = os.path.normpath(os.path.join(directory, str(cites)))  # noqa: PTH118
     if not cited.startswith(directory.rstrip(os.sep) + os.sep):
         raise SystemExit(message)
