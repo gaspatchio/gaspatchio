@@ -2728,8 +2728,9 @@ def _start_operand_findings(
         name = call.get("name")
         if call.get("op") != "call" or name not in STATE_GRAPH_EXTRACTIONS:
             continue
-        attrs = call.get("attrs") if isinstance(call.get("attrs"), dict) else {}
-        args = call.get("args") if isinstance(call.get("args"), list) else []
+        held_attrs, held_args = call.get("attrs"), call.get("args")
+        attrs: dict[str, Any] = held_attrs if isinstance(held_attrs, dict) else {}
+        args: list[Any] = held_args if isinstance(held_args, list) else []
         said = _start_operands_said(node_id, str(name), attrs, args, states_of)
         if said is not None:
             yield _semantic_finding(node_id, said)

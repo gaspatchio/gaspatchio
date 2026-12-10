@@ -135,7 +135,7 @@ from .checks import (
 )
 from .domains import check_inputs
 from .horizon import BUCKETS, Horizon, bucket_of, periods_of, trim
-from .interning import Dictionary
+from .interning import ABSENT_DAY, Dictionary
 from .lowerings import LOWERINGS, SIZINGS, STEPS, load, refused_by_name
 from .lowerings.curves import (
     CURVE_READS,
@@ -1372,7 +1372,11 @@ class ExecutionPlan:
             stated = requirement.dtype
             if missing and (column in amount_only or column in seed_only):
                 gapped.add(column)
-                if stated not in ("f64", "str"):
+                if stated == "date":
+                    # A date has no NaN: its gap is the absent day, which only
+                    # a seed's read takes, and refuses.
+                    carried = carried.to_physical().fill_null(ABSENT_DAY).cast(pl.Date)
+                elif stated not in ("f64", "str"):
                     # A gap in an amount or a seed travels as a NaN, whatever
                     # number the book holds it in: an integer or a flag has no
                     # NaN. A text gap is the absent code.

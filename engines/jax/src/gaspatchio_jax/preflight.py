@@ -142,8 +142,8 @@ _TYPES_CLAUSE: Final = "10"
 # the clause that bounds a whole number converted to a double.
 _AMOUNT_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "bool"})
 # What a start or a seed read per policy's own start carries its gaps in: text
-# as the absent code, a number as a NaN (section 17.1).
-_SEED_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "str"})
+# as the absent code, a number as a NaN, a date as the absent day (section 17.1).
+_SEED_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "str", "date"})
 _DOUBLE_RANGE_CLAUSE: Final = "11.1.25"
 
 

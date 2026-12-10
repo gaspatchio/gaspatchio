@@ -1043,7 +1043,10 @@ def undiscounted(spec: FoldSpec, run: tuple[str, str, str]) -> FoldSpec:
 
     The same product, the same lives starting where they start with the same
     seeds, folded back at a factor of one. It is laid out as a call reading it
-    lays it out (``fold_spec``), so it is filed and named as that call's.
+    lays it out (``fold_spec``), so it is filed and named as that call's. A
+    valuation of one listed start keeps its start: its fold values only the
+    policies starting there, so it answers that start's call, never a call
+    starting every policy in one state.
     """
     return fold_spec(
         state_graph_for(*run),
@@ -1051,6 +1054,7 @@ def undiscounted(spec: FoldSpec, run: tuple[str, str, str]) -> FoldSpec:
         given=spec.given,
         time_in=spec.time_in,
         seed_entries=spec.seed_entries,
+        start=spec.start,
     )
 
 

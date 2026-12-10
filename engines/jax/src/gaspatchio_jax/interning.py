@@ -33,7 +33,7 @@ from typing import Final
 import numpy as np
 import polars as pl
 
-__all__ = ["ABSENT", "Dictionary"]
+__all__ = ["ABSENT", "ABSENT_DAY", "Dictionary"]
 
 # The code a key that is not there takes. No string is ever minted onto it,
 # so a lookup keyed on it matches no row and is a miss, which is what section
@@ -41,6 +41,10 @@ __all__ = ["ABSENT", "Dictionary"]
 # identifier that is null on the plans with no schedule travel into the trace
 # rather than refuse at the door.
 ABSENT: Final[int] = -1
+# The day a date that is not there takes, where a column only a seed reads may
+# carry a gap (section 17.1): the first day a date's 32 bits can hold, which no
+# book's date is. Only a seed's read takes it for a gap, and it refuses it.
+ABSENT_DAY: Final[int] = -(2**31)
 
 
 @dataclass(slots=True)

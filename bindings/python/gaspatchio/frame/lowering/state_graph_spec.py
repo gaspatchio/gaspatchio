@@ -381,10 +381,16 @@ def _no_payment_named(spec: FoldSpec, payment: str) -> str:
 
 
 def seed_reads(spec: FoldSpec) -> tuple[str, ...]:
-    """Return the columns one valuation's seeds read, ``time_in`` first."""
+    """Return the columns one valuation's seeds read, ``time_in`` first.
+
+    A valuation of one listed start also reads the column naming each
+    policy's start: it values only the policies that column starts there, so
+    a start column written again moves the valuation as a seed would.
+    """
     seeds = [
         *([] if spec.time_in is None else [spec.time_in]),
         *spec.seed_entries.values(),
+        *([] if spec.start is None else [spec.start.column]),
     ]
     return tuple(dict.fromkeys(name for tree in seeds for name in col_refs(tree)))
 

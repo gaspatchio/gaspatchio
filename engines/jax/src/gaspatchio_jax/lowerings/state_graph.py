@@ -66,7 +66,7 @@ from gaspatchio_jax.cells import (
 )
 from gaspatchio_jax.checks import FlagBook, current_book, flag, to_the_horizon
 from gaspatchio_jax.horizon import Horizon, widen
-from gaspatchio_jax.interning import ABSENT
+from gaspatchio_jax.interning import ABSENT, ABSENT_DAY
 from gaspatchio_jax.lowerings import LOWERINGS, SIZINGS, register
 from gaspatchio_jax.state_graph_fold import (
     CHECKS as FOLD_CHECKS,
@@ -1333,7 +1333,16 @@ def _seed_read(tree: OpNode, ctx: LoweringContext) -> tuple[Value, jax.Array]:
     number's gap in a double, and is read back as a whole number here.
     """
     value = ctx.lower(tree)
-    if value.shape == "list" or value.carrier != "f64":
+    if value.shape == "list":
+        return value, jnp.zeros(value.array.shape[:1], dtype=bool)
+    if value.carrier == "code":
+        # A text seed's gap arrives as the absent code, never a value, and is
+        # refused as a missing seed on a policy whose own start reads it.
+        return value, value.array == ABSENT
+    if value.carrier == "date":
+        # So does a date's, as the absent day.
+        return value, value.array == ABSENT_DAY
+    if value.carrier != "f64":
         return value, jnp.zeros(value.array.shape[:1], dtype=bool)
     missing = jnp.isnan(value.array)
     stated = ctx.node.read_dtypes.get(tree.name, "") if isinstance(tree, Col) else ""
