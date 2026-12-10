@@ -69,6 +69,7 @@ from gaspatchio.multistate._fold import Folded, Prepared, fold, prepare
 from gaspatchio.multistate.graph import _off_one_cell
 from gaspatchio.scenarios import with_scenarios
 from tests.multistate import ip_basis
+from tests.multistate.collected import collected
 from tests.multistate.ip_book import VALUATION, ip_tables, policies, projected
 from tests.multistate.ip_models import ip_ref_model
 from tests.multistate.referee import RefModel, solve
@@ -807,7 +808,7 @@ def test_a_per_period_column_built_for_another_projection_is_refused(
     g, valuation = stale_q_product(af, where)
     plan = fold(af, g, **valuation).plan
     with pytest.raises(pl.exceptions.ShapeError) as caught:
-        plan.collect()
+        collected(plan)
     message = str(caught.value)
     assert message.startswith("StateGraph 'stale': af.attained_age holds 25 values"), (
         message
@@ -1128,7 +1129,7 @@ def test_a_seed_no_life_can_start_from_is_refused_by_its_argument(
     af = projected(policies([55, 60], months_on_claim=months, age_at_claim=ages))
     plan = fold(af, declare(af, tables), **claims(af)).plan
     with pytest.raises(pl.exceptions.ComputeError, match=said) as refused:
-        plan.collect()
+        collected(plan)
     assert "__" not in str(refused.value)
 
 
@@ -1156,7 +1157,7 @@ def test_a_negative_time_in_a_lookup_reads_is_refused_by_the_seed_not_the_lookup
     g.probability("disabled", "dead", by_month.lookup(m=g.time_in("disabled")))
     plan = fold(af, g, given="disabled", time_in=af.months_on_claim).plan
     with pytest.raises(pl.exceptions.ComputeError) as refused:
-        plan.collect()
+        collected(plan)
     message = str(refused.value)
     assert message.startswith(
         "StateGraph 'open': time_in=af.months_on_claim is -2 for one or more policies"

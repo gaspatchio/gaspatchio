@@ -103,8 +103,10 @@ from gaspatchio.frame._row_operations import _rebuilt, _row_operations, _walk
 from gaspatchio.frame.lowering.artefacts import state_graph_named_by
 from gaspatchio.frame.lowering.ingress import NATIVE_REFS
 from gaspatchio.frame.lowering.state_graph_spec import (
-    COHORT_COUNT,
+    ANSWER_COHORT,
+    is_answer_pack,
     is_state_graph_column,
+    valuation_of,
 )
 from gaspatchio.frame.plan_writes import root_table, scanned_tables
 
@@ -986,12 +988,6 @@ def _steps_across_rows(node: object) -> Iterator[str]:
     ((kind, body),) = node.items()
     if not isinstance(body, dict):
         return
-    if kind == "MapFunction" and _a_state_graph_s_fold(body):
-        # The frame's own fold of one valuation: each cohort of policies is
-        # folded from its own values and joined back onto its own rows. Its
-        # input is the cohorts of the plan the join beside it already holds,
-        # which is read there.
-        return
     whole = _what_the_step_does(kind, body)
     if whole is not None:
         yield whole
@@ -999,7 +995,7 @@ def _steps_across_rows(node: object) -> Iterator[str]:
     for name in _EXPRESSION_FIELDS.get(kind, ()):
         held = body.get(name)
         for expression in held if isinstance(held, list) else [held]:
-            if expression is not None:
+            if expression is not None and not _the_fold_s_own(expression):
                 yield from _expression_across_rows(expression)
     # A plan Polars has already resolved once keeps what was written under
     # ``dsl``, beside the resolution, and that is what is read.
@@ -1007,52 +1003,102 @@ def _steps_across_rows(node: object) -> Iterator[str]:
         yield from _steps_across_rows(body.get(name))
 
 
-def _a_state_graph_s_fold(body: dict[str, object]) -> bool:
-    """Return whether a map step is the fold of a state graph's valuation.
+def _the_fold_s_own(expression: object) -> bool:
+    """Return whether an expression is a state graph's fold, or one field of its answer.
 
-    The fold groups the policies on everything it reads, folds each group
-    once, and joins the answer back by those values. So each policy's lives
-    are its own whatever batch it is in: a step that keeps each policy on
-    its own rows, though Polars writes it as a Python function this reader
-    cannot read.
+    The fold hands the columns it reads, as one struct, to a function that
+    folds each cohort of policies once -- the rows that agree on every one of
+    those columns -- and says which cohort each row is of; each field of the
+    answer is then gathered onto the rows by that cohort. So each policy's
+    lives are its own whatever batch it is in, though Polars writes the
+    function as one this reader cannot read, and a gather as a read across
+    rows.
 
-    It is told apart by its shape, which only the fold's own step has. It
-    maps the cohorts -- the distinct values of exactly the columns it reads,
-    selected from the plan beside the plan's height and nothing else -- to
-    those same columns and then, last, one or more columns only a fold writes:
-    under a prefix every door a model's column comes through refuses, each of
-    a valuation filed in this process, all of one product's run. A step laid
-    above the fold carries those columns among the plan's too, but it does not
-    read the cohorts, so it is read as any other step is.
+    Each is told apart by its shape, which only the fold's own expressions
+    have, under a name every door a model's column comes through refuses and
+    a valuation filed in this process holds: the fold, a function of one
+    struct of columns, named as the valuation; a field, a value of one of the
+    fold's packs gathered by the fold's cohorts, named as a field of the same
+    valuation.
     """
-    function = body.get("function")
-    opaque = function.get("OpaquePython") if isinstance(function, dict) else None
-    schema = opaque.get("schema") if isinstance(opaque, dict) else None
-    fields = schema.get("fields") if isinstance(schema, dict) else None
-    if not isinstance(fields, dict) or not fields:
+    alias = expression.get("Alias") if isinstance(expression, dict) else None
+    if not isinstance(alias, list) or len(alias) != 2:  # noqa: PLR2004 -- [expr, name]
         return False
-    names = [str(name) for name in fields]
-    first = next(
-        (at for at, name in enumerate(names) if is_state_graph_column(name)), None
-    )
-    if first is None:
+    written, name = alias
+    if not isinstance(name, str):
         return False
-    keys, written = names[:first], names[first:]
-    runs = {state_graph_named_by(name) for name in written}
-    if not all(map(is_state_graph_column, written)) or None in runs or len(runs) != 1:
-        return False
-    distinct = _written(body.get("input"), "Distinct")
-    select = _written(distinct.get("input"), "Select") if distinct else None
-    if distinct is None or select is None:
-        return False
-    options = distinct.get("options")
-    read = [{"Column": key} for key in keys]
+    if state_graph_named_by(name) is not None and not is_state_graph_column(name):
+        return _a_fold_of(written)
+    valuation = valuation_of(name)
     return (
-        isinstance(options, dict)
-        and options.get("subset") == read
-        and options.get("keep_strategy") == "Any"
-        and options.get("maintain_order") is True
-        and select.get("expr") == [*read, {"Alias": ["Len", COHORT_COUNT]}]
+        valuation is not None
+        and state_graph_named_by(valuation) is not None
+        and _a_field_of(written, valuation)
+    )
+
+
+def _a_fold_of(written: object) -> bool:
+    """Return whether ``written`` is a function of one struct of columns."""
+    function = written.get("AnonymousFunction") if isinstance(written, dict) else None
+    inputs = function.get("input") if isinstance(function, dict) else None
+    if not isinstance(inputs, list) or len(inputs) != 1:
+        return False
+    struct = inputs[0].get("Function") if isinstance(inputs[0], dict) else None
+    columns = struct.get("input") if isinstance(struct, dict) else None
+    return (
+        isinstance(struct, dict)
+        and struct.get("function") == "AsStruct"
+        and isinstance(columns, list)
+        and bool(columns)
+        and all(_a_column(column) for column in columns)
+    )
+
+
+def _a_field_of(written: object, valuation: str) -> bool:
+    """Return whether ``written`` gathers a field of ``valuation``'s answer."""
+    gather = written.get("Gather") if isinstance(written, dict) else None
+    if not isinstance(gather, dict):
+        return False
+    got = gather.get("expr")
+    get = got.get("Function") if isinstance(got, dict) else None
+    inputs = get.get("input") if isinstance(get, dict) else None
+    if (
+        not isinstance(get, dict)
+        or get.get("function") != {"ListExpr": {"Get": False}}
+        or not isinstance(inputs, list)
+        or len(inputs) != 2  # noqa: PLR2004 -- the pack and the place in it
+        or not isinstance(inputs[1], dict)
+        or set(inputs[1]) != {"Literal"}
+    ):
+        return False
+    pack = _field_of(inputs[0], valuation)
+    return (
+        pack is not None
+        and is_answer_pack(pack)
+        and _field_of(gather.get("idx"), valuation) == ANSWER_COHORT
+        and gather.get("returns_scalar") is False
+        and gather.get("null_on_oob") is False
+    )
+
+
+def _field_of(written: object, column: str) -> str | None:
+    """Return the field ``written`` reads of the struct in ``column``, or None."""
+    function = written.get("Function") if isinstance(written, dict) else None
+    inputs = function.get("input") if isinstance(function, dict) else None
+    reads = function.get("function") if isinstance(function, dict) else None
+    struct = reads.get("StructExpr") if isinstance(reads, dict) else None
+    field = struct.get("FieldByName") if isinstance(struct, dict) else None
+    if inputs != [{"Column": column}] or not isinstance(field, str):
+        return None
+    return field
+
+
+def _a_column(written: object) -> bool:
+    """Return whether ``written`` is a column read as it stands."""
+    return (
+        isinstance(written, dict)
+        and set(written) == {"Column"}
+        and isinstance(written["Column"], str)
     )
 
 

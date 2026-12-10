@@ -11,9 +11,9 @@ because two policies equal on all of them, down to the sign of a zero, fold
 alike: the grouping is exact by construction, and a finer one than needed is
 slower, never wrong. For each
 cohort it evaluates every rate on its source state's cells (``cell_domain``),
-runs the kernel (``core/src/polars_functions/multistate_clock.rs``), and joins
-each field of its answer back onto every policy of the cohort, in the frame's
-own row order, as a hidden column of its own: a plan joins only the fields its
+runs the kernel (``core/src/polars_functions/multistate_clock.rs``), and gathers
+each field of its answer onto every policy of the cohort, in the frame's own
+row order, as a hidden column of its own: a plan gathers only the fields its
 lines read.
 
 A rate on the full periods-in-state grid holds ``T(T+1)/2`` numbers per policy,
@@ -132,10 +132,12 @@ from gaspatchio.frame.lowering.polars import lower_mask, lower_polars
 from gaspatchio.frame.lowering.state_graph_refusal import (
     FoldRefusals,
     Seed,
+    folds_in_their_own_words,
     line_of,
     pattern_line,
     refuse_a_factor_out_of_range,
     refuse_a_rate_out_of_range,
+    said_by_the_fold,
     said_of,
 )
 from gaspatchio.frame.lowering.state_graph_refusal import (
@@ -145,6 +147,7 @@ from gaspatchio.frame.lowering.state_graph_refusal import (
     _spelled as _as_written,
 )
 from gaspatchio.frame.lowering.state_graph_spec import (
+    ANSWER_COHORT,
     COHORT_COUNT,
     RUN_HEX,
     STATE_GRAPH_PREFIX,
@@ -154,6 +157,7 @@ from gaspatchio.frame.lowering.state_graph_spec import (
     FoldSpec,
     KernelPayment,
     StateGraphProduct,
+    answer_pack,
     fold_column,
     fold_columns,
     kernel_payments,
@@ -672,14 +676,16 @@ def materialise(
     spec: FoldSpec,
     axes: tuple[str, ...] = (),
 ) -> pl.LazyFrame:
-    """Return ``plan`` with every column the fold writes joined on, one row per policy.
+    """Return ``plan`` with every column the fold writes on it, one row per policy.
 
-    The cohorts are folded in one batching step that keeps the optimiser's
-    predicate, projection and slice pushdown, because each cohort's fold
-    depends on no other row. Each field of the fold's answer comes back as
-    a hidden column of its own (``fold_columns``), so the join carries onto
-    every policy only the fields some line reads: a reserve's dozen fields
-    cost what the one a line reads costs.
+    The cohorts are folded in one expression over the plan, which reads the
+    columns the cohorts are told apart on and nothing else, so the optimiser
+    reads from the source only the columns the plan's lines need. Each field
+    of the fold's answer is gathered onto the rows as a hidden column of its
+    own (``fold_columns``), so only the fields some line reads are gathered:
+    a reserve's dozen fields cost what the one a line reads costs, and a
+    valuation no line reads is not folded. A filter written after the fold
+    stays after it: the fold values the whole plan, and says so.
 
     The edges are folded in the order the product's fingerprint writes them,
     by their ``(from, to)`` states, not the order they were declared in: the
@@ -697,41 +703,128 @@ def materialise(
             them over, because lowering sits below scenarios.
 
     Returns:
-        ``plan`` with ``fold_columns(spec)`` joined on, in the frame's row
+        ``plan`` with ``fold_columns(spec)`` on it, in the frame's row
         order. Nothing is collected: the cohorts are folded when the plan runs.
 
     """
     laid = _staged(plan, frame=frame, spec=spec)
-    # The staged plan is read twice -- once for the cohorts, once for the
-    # join -- and it holds every fold laid before this one. Held once, each
-    # fold runs once; read twice, every fold below would run again for each
-    # fold above it, the first of n valuations 2**(n-2) times.
-    staged, schema = laid.plan.cache(), laid.schema
     fold = replace(laid.fold, axes=axes)
-    # Each cohort once, beside the plan's height, so the fold can say what it
-    # valued. Distinct rows, because each cohort is folded from the values it
-    # hands over: the streaming group_by returns its keys decoded from their
-    # row encoding, which writes -0.0 as 0.0, and a rate can tell the two apart.
-    cohorts = staged.select(*fold.grouping, pl.len().alias(COHORT_COUNT)).unique(
-        subset=list(fold.grouping), maintain_order=True
+    folding = _Folding.of(fold)
+    # One expression over the plan, not a second branch of it joined back: a
+    # plan read twice is a plan its every reader walks twice, and each fold
+    # laid on it doubles what the next one walks. The fold reads the columns
+    # it is told apart on, as one struct, and answers its cohorts and each
+    # row's cohort (``_Folding``).
+    held = pl.map_batches(
+        [pl.struct(*fold.grouping)],
+        folding,
+        return_dtype=folding.dtype(),
+        is_elementwise=False,
+    ).alias(fold.column)
+    # Each field is read out of its pack and gathered onto the rows by their
+    # cohort in an expression of its own, so the optimiser drops every one no
+    # line reads: a reserve's thousands of fields cost what the one a line
+    # reads costs, and a valuation no line reads is not folded at all.
+    cohort = pl.col(fold.column).struct.field(ANSWER_COHORT)
+    laid_on = laid.plan.with_columns(held).with_columns(
+        pl.col(fold.column)
+        .struct.field(answer_pack(at))
+        .list.get(within)
+        .gather(cohort)
+        .alias(name)
+        for name, (at, within) in folding.places().items()
     )
-    folded = cohorts.map_batches(
-        fold.run,
-        schema={
-            **{key: schema[key] for key in fold.keys},
-            **{name: _sign_dtype(schema[key]) for name, key in fold.signs},
-            **fold_columns(fold.spec),
-        },
-        streamable=False,
-    )
-    joined = staged.join(
-        folded,
-        on=list(fold.grouping),
-        how="left",
-        nulls_equal=True,
-        maintain_order="left",
-    )
-    return joined.drop(list(laid.working)) if laid.working else joined
+    return laid_on.drop(fold.column, *laid.working)
+
+
+@dataclass(frozen=True, slots=True)
+class _Folding:
+    """Fold each cohort among a plan's rows once, and say which is each row's.
+
+    Called with the columns the fold is told apart on, as one struct, it
+    answers a struct with one row per row it was handed. Each cohort's
+    answer is packed into its first rows, one row a cohort and the rest
+    null: the fields of one type as one list (``packs``), so the struct
+    holds a field per type, not one per field of the answer. ``ANSWER_COHORT``
+    holds each row's cohort, by its place among them. ``materialise`` reads
+    each field out of its pack and gathers it onto the rows, so a field no
+    line reads is never gathered.
+
+    Packed, because a struct of the answer's every field -- thousands, for a
+    product of many states -- costs Polars time in its width to read each
+    field from, every time it types the plan.
+
+    A module's class, not a closure, so Polars can write the plan out with
+    the standard library's pickle: the batch guard reads a plan that way.
+    """
+
+    fold: _Fold
+    # The fields of the answer, one tuple of names per type, in their order.
+    packs: tuple[tuple[str, ...], ...]
+
+    @classmethod
+    def of(cls, fold: _Fold) -> _Folding:
+        """Pack the fields ``fold`` answers by their type, in their order."""
+        by_type: dict[PolarsDataType, list[str]] = {}
+        for name, dtype in fold_columns(fold.spec).items():
+            by_type.setdefault(dtype, []).append(name)
+        return cls(fold, tuple(tuple(names) for names in by_type.values()))
+
+    def dtype(self) -> pl.Struct:
+        """Return the type of the struct the fold answers: its packs, then cohorts."""
+        types = fold_columns(self.fold.spec)
+        return pl.Struct(
+            {
+                **{
+                    answer_pack(at): pl.List(types[names[0]])
+                    for at, names in enumerate(self.packs)
+                },
+                ANSWER_COHORT: pl.get_index_type(),
+            }
+        )
+
+    def places(self) -> dict[str, tuple[int, int]]:
+        """Return each field's pack and its place in it, in the answer's order."""
+        places = {
+            name: (at, within)
+            for at, names in enumerate(self.packs)
+            for within, name in enumerate(names)
+        }
+        return {name: places[name] for name in fold_columns(self.fold.spec)}
+
+    def __call__(self, struct: Sequence[pl.Series]) -> pl.Series:
+        """Return the cohorts' answers, packed, beside each row's cohort."""
+        (keys,) = struct
+        rows = keys.struct.unnest()
+        grouping = list(self.fold.grouping)
+        # Each cohort once, beside the plan's height, so the fold can say what
+        # it valued. Distinct rows, because each cohort is folded from the
+        # values it hands over: the streaming group_by returns its keys decoded
+        # from their row encoding, which writes -0.0 as 0.0, and a rate can
+        # tell the two apart.
+        cohorts = rows.select(*grouping, pl.len().alias(COHORT_COUNT)).unique(
+            subset=grouping, maintain_order=True
+        )
+        with said_by_the_fold():
+            answered = self.fold.run(cohorts)
+        at = rows.select(grouping).join(
+            answered.select(grouping).with_row_index(ANSWER_COHORT),
+            on=grouping,
+            how="left",
+            nulls_equal=True,
+            maintain_order="left",
+        )
+        # Each field a list of one value, so a field that is itself a list
+        # stays one value of the pack, and a null stays null.
+        packed = answered.select(
+            pl.concat_list(pl.col(names).repeat_by(1)).alias(answer_pack(at))
+            for at, names in enumerate(self.packs)
+        )
+        return (
+            pl.concat([packed, packed.clear(rows.height - packed.height)])
+            .with_columns(at.get_column(ANSWER_COHORT))
+            .to_struct(keys.name)
+        )
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -831,10 +924,12 @@ def fold_cells(
     """
     laid = _staged(plan, frame=frame, spec=spec)
     names = {name: f"{_KEPT}beside_{i}" for i, name in enumerate(beside)}
-    row = laid.plan.select(
-        *laid.fold.grouping,
-        *(expr.alias(names[name]) for name, expr in beside.items()),
-    ).collect()
+    # The plan holds every fold laid on the frame before this one.
+    with folds_in_their_own_words():
+        row = laid.plan.select(
+            *laid.fold.grouping,
+            *(expr.alias(names[name]) for name, expr in beside.items()),
+        ).collect()
     cells = laid.fold.cells(row, list(names.values()))
     return replace(
         cells, beside=cells.beside.rename(dict(zip(names.values(), names, strict=True)))
@@ -1394,7 +1489,7 @@ class _Fold:
     args: _Args
     keys: tuple[str, ...]
     # A sign beside each float key, by the hidden column it is staged in: the
-    # cohorts are told apart and joined on the keys and these together, and
+    # cohorts are told apart and gathered on the keys and these together, and
     # the fold reads the keys alone.
     signs: tuple[tuple[str, str], ...]
     layouts: tuple[_Layout, ...]
@@ -1409,7 +1504,7 @@ class _Fold:
 
     @property
     def grouping(self) -> tuple[str, ...]:
-        """Return what the cohorts are told apart and joined on: keys, then signs."""
+        """Return what the cohorts are told apart on: keys, then signs."""
         return (*self.keys, *(name for name, _ in self.signs))
 
     def run(self, cohorts: pl.DataFrame) -> pl.DataFrame:
