@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796926619072,
+  "lastUpdate": 1796937041185,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Aggregation Surface Benchmarks": [
@@ -32709,6 +32709,240 @@ window.BENCHMARK_DATA = {
           {
             "name": "L4 Aggregation/100K-spill-peak",
             "value": 794.7,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a4a07026f6d51bcd1a615220fcf4602c5a984277",
+          "message": "fix(conformance): the citation reader opens a cited document only beside its bundle (#268)\n\n* fix(conformance): the citation reader opens a cited document only beside its bundle\n\nA citation bundle names the document it cites, and the reader joined that\nname to the bundle's directory and opened whatever the result was. So the\ncontent of a bundle chose which file was read: a relative path left the\ndirectory and an absolute one ignored it. The published citations.json\nnames corpus.json, a file beside it, and that is the only meaning the\nfield was written to have.\n\nThe reader now holds `cites` to that meaning: the bare name of a file in\nthe bundle's own directory, read as a name on POSIX and on Windows alike.\nAnything else is refused with a message that names the value and the\nfix, before any other file is opened. It does not strip the path and\ncarry on: a bundle that names a path is saying something the reader does\nnot understand, and guessing which file it meant is the reader's error to\navoid.\n\nServes \"sharp knives, no magic\" (strict about the meaning inferred from\na field). Strains none: no published bundle changes its reading.\n\n* fix(conformance): hold the cited path to the bundle's directory a second way\n\nThe rule is unchanged: `cites` is the bare name of a file beside the\nbundle. After the name passes, the path it forms is now normalized and\nchecked to lie in the bundle's directory before it is opened, so the\nrule is stated on the path as well as on the name. Nothing the name test\naccepts is refused by the second test.\n\nA name holding a NUL joins the refused set. It passed the name test and\nfailed inside the read with a traceback; it cannot name a file, and it\nnow gets the message the other refusals get.\n\n* fix(conformance): take the bundle's directory as the system resolves it\n\nThe second check, added one commit back, formed the bundle's directory by\ncollapsing its path as text. A bundle reached through a directory link\nfollowed by `..` is in the directory the link points into, one level up;\ncollapsed as text, `link/..` is the link's own parent. The reader then\nopened a same-named file in that other directory. The first commit of\nthis change did not do that: it opened `bundle.parent / cites` and let\nthe system resolve it.\n\nThe directory is now the one the system resolves. The cited name is still\njoined as written, so a link beside the bundle is followed as before: it\nis the reader's own file system, not the bundle's content.\n\nTwo tests: a bundle reached through a link and `..`, with an edited\ncorpus of the same name waiting where the text reading would look; and a\ncorpus linked in beside the bundle.",
+          "timestamp": "2026-12-11T10:00:20+13:00",
+          "tree_id": "f6a14950698e1f93ba6ed3eaf5aa8b78c6ad8de6",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/a4a07026f6d51bcd1a615220fcf4602c5a984277"
+        },
+        "date": 1796937038966,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "L4 Aggregation/1K-baseline-wall",
+            "value": 0.435,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-agg-wall",
+            "value": 0.442,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-wall",
+            "value": 0.504,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-throughput",
+            "value": 2298.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-throughput",
+            "value": 1984.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-peak",
+            "value": 83.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-data-mb",
+            "value": 28.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-peak",
+            "value": 43.1,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-memory-ratio",
+            "value": 1.93,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-speedup",
+            "value": 0.88,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-wall",
+            "value": 0.541,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-throughput",
+            "value": 1848.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-peak",
+            "value": 28.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-wall",
+            "value": 2.685,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-agg-wall",
+            "value": 2.713,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-wall",
+            "value": 3.087,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-throughput",
+            "value": 3724.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-throughput",
+            "value": 3239.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-peak",
+            "value": 322,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-data-mb",
+            "value": 295,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-peak",
+            "value": 408.6,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-memory-ratio",
+            "value": 0.79,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-speedup",
+            "value": 0.88,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-wall",
+            "value": 3.792,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-throughput",
+            "value": 2637.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-peak",
+            "value": 126,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-wall",
+            "value": 26.09,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-agg-wall",
+            "value": 26.252,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-wall",
+            "value": 27.736,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-throughput",
+            "value": 3832.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-throughput",
+            "value": 3605.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-peak",
+            "value": 3130.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-data-mb",
+            "value": 2916.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-peak",
+            "value": 3602.9,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-memory-ratio",
+            "value": 0.87,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-speedup",
+            "value": 0.95,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-wall",
+            "value": 36.261,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-throughput",
+            "value": 2757.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-peak",
+            "value": 522.2,
             "unit": "MB"
           }
         ]
