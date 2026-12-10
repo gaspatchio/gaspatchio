@@ -1365,12 +1365,16 @@ class _Shared:
 
     ``names`` names each shared input's column by its place among the
     kernel's arguments; ``values`` is the one row holding them; ``stages``
-    are the forces a slice lays for the inputs it still evaluates itself.
+    are the forces a slice lays for the inputs it still evaluates itself;
+    ``cells`` counts the values ``values`` holds.
     """
 
     names: Mapping[int, str]
     values: pl.DataFrame
     stages: tuple[_Stage, ...]
+    # The values the shared inputs hold for one row: a list's length, a
+    # scalar's one.
+    cells: int
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -1458,19 +1462,7 @@ class _Fold:
             columns = self._index_columns(horizon, cells)
             per_row = self._cells_per_row(horizon, cells)
             values += per_row * group.height
-            shared = self._shared(group, columns, reading, full)
-            # Each input a slice evaluates costs it about the same whatever
-            # the slice's height, so a slice of shared inputs folds many
-            # cohorts at once: their lists are laid beside each row, which
-            # bounds it by its cells' memory rather than by the evaluation.
-            budget = _CELLS_PER_SLICE if shared is None else _SHARED_CELLS_PER_SLICE
-            rows = max(1, budget // max(1, per_row))
-            parts.extend(
-                self._fold(
-                    group.slice(start, rows), columns, reading, full, shared=shared
-                )
-                for start in range(0, group.height, rows)
-            )
+            parts.extend(self._fold_group(group, columns, reading, full, per_row))
         if parts:
             folded = pl.concat(parts)
             self.refusals.refuse_a_pattern_not_finite(folded)
@@ -1821,6 +1813,56 @@ class _Fold:
             kernel = self.args.kernel(reading, full=full)
             raise refusals.of_a_slice(laid, kernel, reading, error) from None
 
+    def _fold_group(
+        self,
+        group: pl.DataFrame,
+        columns: list[pl.Expr],
+        reading: int | None,
+        full: frozenset[int],
+        per_row: int,
+    ) -> list[pl.DataFrame]:
+        """Fold one term's cohorts a slice at a time, sharing what none tells apart.
+
+        A slice holds ``_CELLS_PER_SLICE`` cells, as it always has. Where the
+        inputs shared (``_shared``) are at least half of a row's cells, each
+        input a slice still evaluates costs it about the same whatever the
+        slice's height, so a slice holds up to ``_SHARED_CELLS_PER_SLICE``
+        cells, and no more than ``_CELLS_PER_SLICE`` of the cells it still
+        evaluates.
+
+        **A refusal is said as it was without sharing.** Larger slices would
+        move which input and which cohort a refusal met first, so a group
+        whose shared fold refuses is folded again as it was -- unshared, a
+        slice of ``_CELLS_PER_SLICE`` at a time -- and that fold's refusal is
+        the one raised: the same words, of the same cohort.
+        """
+        shared = self._shared(group, columns, reading, full)
+        if shared is not None:
+            unshared = max(1, per_row - shared.cells)
+            rows = max(1, _CELLS_PER_SLICE // max(1, per_row))
+            if 2 * shared.cells >= per_row:
+                rows = max(
+                    rows,
+                    min(
+                        _SHARED_CELLS_PER_SLICE // max(1, per_row),
+                        _CELLS_PER_SLICE // unshared,
+                    ),
+                )
+            try:
+                return [
+                    self._fold(
+                        group.slice(start, rows), columns, reading, full, shared=shared
+                    )
+                    for start in range(0, group.height, rows)
+                ]
+            except pl.exceptions.PolarsError:
+                pass
+        rows = max(1, _CELLS_PER_SLICE // max(1, per_row))
+        return [
+            self._fold(group.slice(start, rows), columns, reading, full)
+            for start in range(0, group.height, rows)
+        ]
+
     def _shared(
         self,
         group: pl.DataFrame,
@@ -1842,17 +1884,26 @@ class _Fold:
         """
         if group.height < _SHARED_AT_LEAST:
             return None
-        varying = {key for key in self.grouping if group.get_column(key).n_unique() > 1}
+        try:
+            varying = {
+                key for key in self.grouping if group.get_column(key).n_unique() > 1
+            }
+        except pl.exceptions.PolarsError:
+            return None
         # Two zeros compare equal, so a key holding both is told apart by its
         # sign alone: the key varies where its sign does, though an input
         # reads the key and never the sign.
         varying.update(key for name, key in self.signs if name in varying)
         standing = self.args.arguments(reading, full)
         staged = self.args.staged().arguments(reading, full)
+        # The head -- the horizon, the seeds, the ones -- is a few values a
+        # row, cheap to evaluate in every slice: what is worth sharing is the
+        # rates and patterns after it.
+        head = len(self.args.head)
         names = {
             at: f"{STATE_GRAPH_PREFIX}shared_{at}"
             for at, read in enumerate(standing)
-            if not varying.intersection(read.meta.root_names())
+            if at >= head and not varying.intersection(read.meta.root_names())
         }
         if not names:
             return None
@@ -1866,6 +1917,10 @@ class _Fold:
             values = first.select(staged[at].alias(name) for at, name in names.items())
         except pl.exceptions.PolarsError:
             return None
+        cells = sum(
+            len(value) if isinstance(value, (list, pl.Series)) else 1
+            for value in values.row(0)
+        )
         # A force is laid again for each slice only where an input left to it
         # reads the force or its total.
         read = {
@@ -1880,7 +1935,7 @@ class _Fold:
             if stage.total.meta.output_name() in read
             or any(force.meta.output_name() in read for force in stage.forces)
         )
-        return _Shared(names=names, values=values, stages=kept)
+        return _Shared(names=names, values=values, stages=kept, cells=cells)
 
     def _no_periods(self, rows: pl.DataFrame) -> pl.DataFrame:
         """Answer cohorts that run no period: lists empty, every value at start 0.0.

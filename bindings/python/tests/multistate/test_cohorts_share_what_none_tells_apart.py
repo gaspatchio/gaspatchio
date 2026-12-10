@@ -183,3 +183,141 @@ def test_a_key_holding_nulls_and_nans_is_told_apart_as_the_cohorts_are(
     assert together.equals(alone)
     lives = [held[3] for held in together["sick"].to_list()]
     assert len(set(lives)) == len({"null" if v is None else repr(v) for v in load})
+
+
+def _a_mixed_book(*, missing_class: bool = False) -> pl.DataFrame:
+    """Two terms, keys of four types; the load varies in the second term only."""
+    rows = 24
+    return pl.DataFrame(
+        {
+            "policy_id": list(range(1, rows + 1)),
+            "term": [1] * 8 + [2] * 16,
+            "load": [1.0] * 8 + [1.0 + 0.1 * (i % 4) for i in range(16)],
+            "cls": ["A", "B"] * 12
+            if not missing_class
+            else ["A", "B"] * 11 + ["A", "Z"],
+            "level": [i % 3 for i in range(rows)],
+            "smoker": [i % 5 == 0 for i in range(rows)],
+            "age": [40.0 + (i % 6) for i in range(rows)],
+            "months": [i % 4 for i in range(rows)],
+            "rate": [0.03 + 0.005 * (i % 2) for i in range(rows)],
+        }
+    )
+
+
+def _a_mixed_model(
+    book: pl.DataFrame, engine: str, monkeypatch: pytest.MonkeyPatch, *, alone: bool
+) -> pl.DataFrame:
+    """Value ``book`` on cohorts that differ in every way a key can."""
+    if alone:
+        _alone(monkeypatch)
+    classes = Table(
+        name="classes_for_shared_inputs",
+        source=pl.DataFrame({"cls": ["A", "B"], "scale": [1.0, 1.25]}),
+        dimensions={"cls": "cls"},
+        value="scale",
+    )
+    af = ActuarialFrame(book).projection.set(
+        valuation_date=datetime.date(2025, 1, 1),
+        until="term_years",
+        until_value="term",
+        frequency="monthly",
+    )
+    af.attained = af.age + af.month / 12
+    g = StateGraph("mixed", states=["active", "sick", "dead"])
+    # The full grid: a rate read at entry differs by when the life entered.
+    g.clock("sick")
+    on_claim = g.time_in("sick").clip(upper_bound=6)
+    age_at_claim = g.at_entry("sick", af.attained, name="age_at_claim")
+    g.intensity(
+        "active",
+        "sick",
+        0.02 * af.load * classes.lookup(cls=af["cls"])
+        + 0.001 * af.level
+        + when(af.smoker).then(0.002).otherwise(0.0),
+    )
+    g.intensity("active", "dead", 0.01 + 0.0 * af.month)
+    g.intensity(
+        "sick", "active", 0.3 / (1 + on_claim) / (1 + (age_at_claim - 40) / 100)
+    )
+    g.intensity("sick", "dead", 0.05 + 0.0 * af.month)
+    g.pays(1.0, while_in="sick", timing="end_of_period", name="benefit")
+    af.healthy_lives = g.occupancy(af, state="sick")
+    af.open_claims = g.reserve(
+        af,
+        given="sick",
+        time_in=af.months,
+        entry={"age_at_claim": af.age},
+        discount=af.rate,
+    )
+    return af.collect(engine=engine).sort("policy_id")
+
+
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+def test_two_terms_many_slices_seeds_and_a_discount_fold_as_each_alone(
+    engine: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keys of every type, a seed, a value at entry and a per-policy discount."""
+    seen: list[int] = []
+    shared = state_graph_fold._Fold._shared  # noqa: SLF001
+
+    def counted(self: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        out = shared(self, *args, **kwargs)
+        seen.append(0 if out is None else len(out.names))
+        return out
+
+    monkeypatch.setattr(state_graph_fold._Fold, "_shared", counted)  # noqa: SLF001
+    # More cohorts than one slice holds, whichever budget a group takes.
+    monkeypatch.setattr(state_graph_fold, "_CELLS_PER_SLICE", 400)
+    monkeypatch.setattr(state_graph_fold, "_SHARED_CELLS_PER_SLICE", 800)
+    together = _a_mixed_model(_a_mixed_book(), engine, monkeypatch, alone=False)
+    assert any(seen), "no input was shared"
+    alone = _a_mixed_model(_a_mixed_book(), engine, monkeypatch, alone=True)
+    assert together.equals(alone)
+
+
+def test_a_refusal_met_while_sharing_is_said_as_it_was(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A class the table does not carry, in a later slice: the same words, cohort."""
+    monkeypatch.setattr(state_graph_fold, "_CELLS_PER_SLICE", 400)
+    monkeypatch.setattr(state_graph_fold, "_SHARED_CELLS_PER_SLICE", 800)
+    book = _a_mixed_book(missing_class=True)
+    with pytest.raises(pl.exceptions.PolarsError) as shared:
+        _a_mixed_model(book, "in-memory", monkeypatch, alone=False)
+    with pytest.raises(pl.exceptions.PolarsError) as alone:
+        _a_mixed_model(book, "in-memory", monkeypatch, alone=True)
+    assert "'Z'" in str(shared.value), shared.value
+    assert str(shared.value) == str(alone.value)
+
+
+def test_a_rate_reading_across_periods_is_its_row_s_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rate that reads last period's value reads its own row's periods alone.
+
+    Every input is lowered on one row -- a policy's lists over its own cells
+    and periods -- so the value on a group's first cohort is the value on any
+    slice of it, as it is on any slice the fold has always cut. A shared rate
+    that reads across periods is pinned to fold as each cohort alone.
+    """
+
+    def valued(*, alone: bool) -> pl.DataFrame:
+        if alone:
+            _alone(monkeypatch)
+        af = ActuarialFrame(_book()).projection.set(
+            start_date=datetime.date(2025, 1, 31), n_periods=24, frequency="monthly"
+        )
+        af.trend = 1.0 + 0.01 * af.month
+        af.trend_before = af.trend.projection.previous_period(fill_value=1.0)
+        g = StateGraph("across", states=["active", "sick", "dead"])
+        g.clock("sick")
+        g.intensity("active", "sick", 0.05 * af.load)
+        g.intensity("active", "dead", 0.01 * af.trend_before)
+        g.intensity("sick", "active", 0.3 / (1 + g.time_in("sick").clip(upper_bound=6)))
+        g.intensity("sick", "dead", 0.02 * af.trend_before)
+        af.sick = g.occupancy(af, state="sick")
+        return af.collect().sort("policy_id")
+
+    together = valued(alone=False)
+    assert together.equals(valued(alone=True))
