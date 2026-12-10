@@ -108,6 +108,16 @@
   and 122 s streaming. The fields are now read out together, and the same
   model collects in about 9 s in-memory and 12 s streaming. Every value is
   the same to the bit. (#258)
+- A model valuing one `StateGraph` several ways -- reserves at several
+  discounts, or lives starting in several states -- folds each valuation
+  once. Each fold reads the plan the folds before it laid twice, once for
+  its cohorts and once to join its answer back, and nothing held that plan
+  once, so every earlier fold ran again for each later one: the first of
+  five valuations ran 8 times and of ten 256, 512 fold runs where 10 do.
+  A plan is now read once for both. Five valuations of 10,000 policies
+  collect in 0.3 s where they took 1.5 s; the 54-state long-term care model,
+  three valuations, in 42 s where it took 58 at 8 policies. Every value, and
+  every refusal's words, is the same. (#258)
 - Declaring such a `StateGraph` takes seconds where it took minutes: the
   same long-term care model's reads are assigned in about 8 s, where they
   took 129 s. An exit declared with `g.intensity` is a probability converted
