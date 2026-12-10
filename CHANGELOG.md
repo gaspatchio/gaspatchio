@@ -110,15 +110,18 @@
   is written, and by `gspio audit validate --deep` in a file written before
   (#243). A replay applies the recorded selection to the book before it
   projects, and the file carries a table only for the calculations that read
-  it, so the file validated as executable and then stopped on its replay
-  with a raw `KeyError` advising the replaying process to build the table.
-  Now the export names the step, its line and the table, and says to filter
-  on the model-point columns the rate is looked up by, mask the cash flows
-  with `when(...)`, or select the model points before the run. The audit
-  file still carries the step. `validate --deep` now also refuses, in the
-  export's words, an executable file whose selection no replay can apply for
-  the two reasons the export already refused: a condition outside the core
-  vocabulary, or one on a column the model calculates.
+  it, so the file validated as executable and then stopped on its replay with
+  a raw `KeyError` advising the replaying process to build the table. Now the
+  export names the step, its line and the table, and says to filter on the
+  model-point columns the rate is looked up by -- the ones that table's read
+  takes, such as `af.age` -- mask the cash flows with `when(...)`, or select
+  the model points before the run. The JAX engine, replaying such a file, says
+  to choose the rows before the model runs, where it said to export the file
+  again, which the export now refuses. The audit file still carries the step.
+  `validate --deep` now also refuses, in the export's words, an executable
+  file whose selection no replay can apply for the two reasons the export
+  already refused: a condition outside the core vocabulary, or one on a column
+  the model calculates.
 - A `StateGraph` with many states and streams runs in seconds where it took
   minutes. Each valuation's fold answers one field per state per stream --
   the lives, the cash, the value at the start and the reserve held in each

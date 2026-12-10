@@ -33,9 +33,9 @@ _BOOK = pl.DataFrame(
 _RATES = pl.DataFrame({"age": [40, 41, 42], "qx": [0.01, 0.02, 0.03]})
 
 _MOVE = (
-    "Filter on the model-point columns the rate is looked up by -- "
-    "af.filter(af.age >= 41) -- or keep the rows and mask the cash flows with "
-    "when(...), or select the model points before the run."
+    "Filter on the model-point columns the rate is looked up by -- af.age -- "
+    "or keep the rows and mask the cash flows with when(...), or select the "
+    "model points before the run."
 )
 
 
@@ -136,3 +136,23 @@ def test_a_malformed_document_is_reported_by_deep_validation_not_raised(
         document["nodes"][0]["reads"] = value
     deep = validate_artifact(document, deep=True)
     assert not deep.ok
+
+
+def test_the_move_names_the_columns_this_table_is_looked_up_by() -> None:
+    """The move names the table's own keys, never a column the book may lack."""
+    book = pl.DataFrame({"policy_id": [1, 2], "band": ["A", "B"], "sa": [1.0, 2.0]})
+    rates = Table(
+        name="rates_by_band_for_a_filter_266",
+        source=pl.DataFrame({"band": ["A", "B"], "qx": [0.01, 0.02]}),
+        dimensions={"band": "band"},
+        value="qx",
+    )
+    af = ActuarialFrame(book)
+    af = af.filter(rates.lookup(band=af["band"]) > 0.015)
+    af.claim = af.sa * 2.0
+
+    with pytest.raises(ValueError, match="no replay can apply") as refused:
+        GraphExporter(af).export(profile="executable")  # type: ignore[arg-type]
+    said = str(refused.value)
+    assert "looked up by -- af.band -- or keep the rows" in said, said
+    assert "age" not in said, said

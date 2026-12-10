@@ -69,6 +69,21 @@ __all__ = [
 EXECUTABLE: Final = "executable"
 
 
+# Where validation finds a recorded selection no replay can apply, and the
+# move for it. The export refuses such a selection itself, so exporting again
+# is not a move there: the rows are chosen before the model runs instead.
+_SELECTION: Final = "/selection"
+_SELECTION_MOVE: Final = (
+    "choose the rows before the model runs -- filter the model points, then "
+    "run and export the model on them -- since the export refuses this "
+    "selection as written"
+)
+_EXPORT_MOVE: Final = (
+    "export the artifact again from the model that wrote it, so the document "
+    "and its digests agree"
+)
+
+
 def document_refusals(
     document: Mapping[str, Any], inspection: ExecutionInspection
 ) -> list[Refusal]:
@@ -79,10 +94,7 @@ def document_refusals(
             where=finding.where,
             count=None,
             what=finding.message,
-            move=(
-                "export the artifact again from the model that wrote it, so "
-                "the document and its digests agree"
-            ),
+            move=_SELECTION_MOVE if finding.where == _SELECTION else _EXPORT_MOVE,
             clause=finding.section,
         )
         for finding in inspection.validation.findings

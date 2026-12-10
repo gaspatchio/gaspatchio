@@ -18,6 +18,7 @@ row, so the two refuse the same steps in the same words.
 
 from __future__ import annotations
 
+import keyword
 from typing import TYPE_CHECKING, Any, Final
 
 from .graph_models import NodeType, Provenance
@@ -268,17 +269,19 @@ def selection_no_replay_can_make(
                 '"IF") -- or with comparisons, &, |, ~, is_in and the null tests '
                 "in Polars, or select the model points before the run."
             )
-        table = _table_read(step)
-        if table is not None:
+        read = _table_read(step)
+        if read is not None:
+            table, keys = read
+            on = f" -- {' and '.join(map(_as_written, keys))} --" if keys else ","
             return (
                 f"{_named(step)} chooses rows on a rate read from the assumption "
                 f"table {table!r}: a replay of the executable artifact applies "
                 "the recorded selection to the book before it projects, and the "
                 "file carries a table only for the calculations that read it, so "
                 "no replay can apply this condition. Filter on the model-point "
-                "columns the rate is looked up by -- af.filter(af.age >= 41) -- "
-                "or keep the rows and mask the cash flows with when(...), or "
-                "select the model points before the run."
+                f"columns the rate is looked up by{on} or keep the rows and mask "
+                "the cash flows with when(...), or select the model points before "
+                "the run."
             )
         try:
             book_reads(step, by_id)
@@ -287,11 +290,13 @@ def selection_no_replay_can_make(
     return None
 
 
-def _table_read(step: Mapping[str, Any]) -> str | None:
-    """Return the first assumption table the step's tree reads, or None.
+def _table_read(step: Mapping[str, Any]) -> tuple[str, list[str]] | None:
+    """Return the first assumption table the step's tree reads and its keys, or None.
 
     A call that reads a table -- a ``lookup``, a ``mortality.at`` -- names it
-    in its ``table`` attribute; the first one the tree reads is named.
+    in its ``table`` attribute; the first one the tree reads is named, beside
+    the columns its operands read, in their order: the columns the rate is
+    looked up by.
     """
     pending: list[object] = [step.get("expr")]
     while pending:
@@ -305,6 +310,31 @@ def _table_read(step: Mapping[str, Any]) -> str | None:
         if part.get("op") == "call" and isinstance(attrs, dict):
             table = attrs.get("table")
             if isinstance(table, str):
-                return table
+                return table, _columns_read(part.get("args"))
         pending.extend(reversed([v for k, v in part.items() if k != "attrs"]))
     return None
+
+
+def _columns_read(tree: object) -> list[str]:
+    """Return the columns a tree written as the file writes it reads, once each."""
+    found: list[str] = []
+    pending: list[object] = [tree]
+    while pending:
+        part = pending.pop()
+        if isinstance(part, list):
+            pending.extend(reversed(part))
+            continue
+        if not isinstance(part, dict):
+            continue
+        name = part.get("name")
+        if part.get("op") == "col" and isinstance(name, str) and name not in found:
+            found.append(name)
+            continue
+        pending.extend(reversed([v for k, v in part.items() if k != "attrs"]))
+    return found
+
+
+def _as_written(column: str) -> str:
+    """Return a column as a model reads it: ``af.age``, or ``af["Issue Age"]``."""
+    readable = column.isidentifier() and not keyword.iskeyword(column)
+    return f"af.{column}" if readable else f"af[{column!r}]"
