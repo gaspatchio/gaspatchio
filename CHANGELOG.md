@@ -86,6 +86,12 @@
 
 **Fixed**
 
+- The conformance kit's citation reader (`reader.pyz --citation`) opens the
+  document a bundle cites only from the bundle's own directory. `cites` is the
+  bare name of a file there; a bundle whose `cites` is a path, relative or
+  absolute, was followed wherever it led and is now refused with a message
+  naming the value and the fix, before any other file is opened. The published
+  `citations.json` already names `corpus.json` this way and reads as before.
 - The JAX engine names the first policy a refusal caught as Polars does, by
   the book's identifier and its row: `policy_id=P4 (row 3)`, where it said
   `row 3`. Both engines and the runner choose the column by one rule
