@@ -432,6 +432,34 @@ CHECKS: Final[dict[str, Check]] = dict(
             "count of periods",
         ),
         _check(
+            "state_graph.start_missing",
+            "17.1",
+            "a policy with no start: every policy starts in one of the states "
+            "the line lists in starts=",
+            "fill the column, or filter those policies out first",
+        ),
+        _check(
+            "state_graph.start_unknown",
+            "17.1",
+            "a policy starting in a state the product does not declare",
+            "fix the spelling, or add the state to states=[...] where the graph "
+            "is created",
+        ),
+        _check(
+            "state_graph.start_unlisted",
+            "17.1",
+            "a policy starting in a state the line's starts= does not list",
+            "list it in starts=, or correct the book",
+        ),
+        _check(
+            "state_graph.start_seed",
+            "17.1",
+            "a policy starting in a clocked state with no seed: a policy "
+            "starting in a clocked state needs the periods it has already spent "
+            "there, and each value fixed on entry to it",
+            "fill the column for those policies",
+        ),
+        _check(
             "state_graph.length",
             "17",
             "a per-period column of another length than the boundaries its "

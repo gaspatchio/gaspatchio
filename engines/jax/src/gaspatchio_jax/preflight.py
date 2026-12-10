@@ -141,6 +141,9 @@ _TYPES_CLAUSE: Final = "10"
 # The numeric types whose gaps section 17.2 lets an amount carry as a NaN, and
 # the clause that bounds a whole number converted to a double.
 _AMOUNT_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "bool"})
+# What a start or a seed read per policy's own start carries its gaps in: text
+# as the absent code, a number as a NaN (section 17.1).
+_SEED_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "str"})
 _DOUBLE_RANGE_CLAUSE: Final = "11.1.25"
 
 
@@ -234,6 +237,7 @@ def input_mismatch(
     *,
     keys_only: bool = False,
     amount_only: bool = False,
+    seed_only: bool = False,
 ) -> Refusal | None:
     """Return what is wrong with one arriving column, or None if nothing is.
 
@@ -270,6 +274,12 @@ def input_mismatch(
     missing = _absent_cells(series)
     if not missing:
         return None
+    if seed_only and stated in _SEED_CARRIED:
+        # A start or a seed of a valuation starting each policy in its own
+        # state (section 17.1): a policy whose start takes no seed reads none,
+        # so a gap is carried -- text as the absent code, a number as a NaN --
+        # and refused by name on a policy whose own start reads it.
+        return _an_integer_past_double(series) if stated == "i64" else None
     return _a_gap_refused(series, stated, missing, keys_only, amount_only)
 
 

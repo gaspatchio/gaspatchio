@@ -136,6 +136,7 @@
     "sqrt": 0.0,
     "state_graph.cashflow": 0.0,
     "state_graph.held": 0.0,
+    "state_graph.movements": 0.0,
     "state_graph.occupancy": 0.0,
     "state_graph.value0": 0.0,
     "sub": 0.0,

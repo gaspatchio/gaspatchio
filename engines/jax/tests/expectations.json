@@ -999,6 +999,9 @@
     "list-slice-negative-length": "domain-refusal-matched",
     "list-slice-decimal-offset": "domain-refusal-matched",
     "list-slice-per-policy-operand": "domain-refusal-matched",
-    "stepped-floor-above-cap-under-a-null-opening": "domain-refusal-mismatched"
+    "stepped-floor-above-cap-under-a-null-opening": "domain-refusal-mismatched",
+    "state_graph-movements-every-move-into-death-counted": "value-pass",
+    "empty-portfolio-state_graph.movements": "value-pass",
+    "state_graph-cashflow-each-policy-starting-where-its-status-says": "value-pass"
   }
 }

@@ -588,6 +588,7 @@ _STATE_GRAPH_DOORS: Final[frozenset[str]] = frozenset(
         "state_graph.cashflow",
         "state_graph.held",
         "state_graph.value0",
+        "state_graph.movements",
     }
 )
 _ID_DIGITS: Final = 12

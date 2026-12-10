@@ -594,25 +594,31 @@
     {
       "identifier": "state_graph.cashflow",
       "status": "lowered",
-      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
       "clause": "17.2"
     },
     {
       "identifier": "state_graph.held",
       "status": "lowered",
-      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; payment stated; state stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
       "clause": "17.2"
+    },
+    {
+      "identifier": "state_graph.movements",
+      "status": "lowered",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; src stated; dst stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "clause": "17.3"
     },
     {
       "identifier": "state_graph.occupancy",
       "status": "lowered",
-      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; state stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
       "clause": "17.1"
     },
     {
       "identifier": "state_graph.value0",
       "status": "lowered",
-      "condition": "answering one value per policy; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+      "condition": "answering one value per policy; answering a floating-point value; fingerprint stated; schedule stated; bases stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
       "clause": "17.2"
     },
     {
@@ -653,7 +659,7 @@
     }
   ],
   "counts": {
-    "lowered": 103,
+    "lowered": 104,
     "refused": 3,
     "lowered-off-trace": 2
   }
