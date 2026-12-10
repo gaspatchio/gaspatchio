@@ -3363,13 +3363,6 @@ def _holds_floats(dtype: PolarsDataType) -> bool:
     return dtype.is_float()
 
 
-def _sign_dtype(dtype: PolarsDataType) -> PolarsDataType:
-    """Return the type of a float key's sign: a Boolean as deep as its values."""
-    if isinstance(dtype, pl.List):
-        return pl.List(_sign_dtype(dtype.inner))
-    return pl.Boolean
-
-
 def _sign_of(values: pl.Expr, dtype: PolarsDataType) -> pl.Expr:
     """Return where a float key's zero is negative: what grouping on values loses.
 

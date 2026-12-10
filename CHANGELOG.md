@@ -138,6 +138,18 @@
   collect in 0.3 s where they took 1.5 s; the 54-state long-term care model,
   three valuations, in 42 s where it took 58 at 8 policies. Every value, and
   every refusal's words, is the same. (#258)
+- Declaring many valuations of one `StateGraph` takes a fraction of a second
+  where it took minutes: 28 reserves of one product are assigned in 0.26 s,
+  where they took 553 s. Each valuation's fold read its cohorts off the plan
+  and joined its answer back onto the same plan, so the plan was read twice,
+  and each fold doubled what typing the plan -- as every assigned line does --
+  walked. The fold is now one expression over the plan, which reads the
+  columns its cohorts are told apart on, and each field of its answer is
+  gathered onto the policies in an expression of its own. A selection still
+  reads from the source only the columns its lines need, and folds no
+  valuation it does not read. The 54-state long-term care model's 10,000
+  policies peak at 6.7 GB streaming where they took 10.1 GB, in the same
+  time. Every value, and every refusal's words, is the same. (#258)
 - Declaring such a `StateGraph` takes seconds where it took minutes: the
   same long-term care model's reads are assigned in about 8 s, where they
   took 129 s. An exit declared with `g.intensity` is a probability converted
