@@ -112,3 +112,27 @@ def test_a_filter_on_the_book_s_own_columns_still_exports() -> None:
     document = _document(lambda af: af.filter(af.age >= 41), "executable")
     assert document["selection"][0]["reads"] == ["age"]
     assert validate_artifact(document, deep=True).ok
+
+
+@pytest.mark.parametrize(
+    ("where", "value"),
+    [("step", 5), ("step", [5]), ("node", 5)],
+    ids=["step-reads-a-number", "step-reads-a-number-id", "node-reads-a-number"],
+)
+def test_a_malformed_document_is_reported_by_deep_validation_not_raised(
+    where: str, value: object
+) -> None:
+    """A core selection beside ``reads`` that is not a list of ids returns findings.
+
+    The replay check walks a step's reads and a renamed column's reads back to
+    the book; a document whose members are not the shapes section 7 states is
+    reported by the schema layer, and deep validation answers instead of
+    raising.
+    """
+    document = _document(lambda af: af.filter(af.age >= 41), "executable")
+    if where == "step":
+        document["selection"][0]["reads"] = value
+    else:
+        document["nodes"][0]["reads"] = value
+    deep = validate_artifact(document, deep=True)
+    assert not deep.ok

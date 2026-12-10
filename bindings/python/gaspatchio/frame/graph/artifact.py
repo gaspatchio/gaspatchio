@@ -976,6 +976,18 @@ def _first_sentence(refused: Exception) -> str:
     return line if end < 0 else line[: end + 1]
 
 
+def _ids_read(record: Mapping[str, Any]) -> list[str]:
+    """Return the ids a node or a step reads, as a list of text, or none.
+
+    A ``reads`` that is not a list of ids is the schema layer's to report; a
+    walk over the document reads past it rather than failing on it.
+    """
+    reads = record.get("reads")
+    if not isinstance(reads, list):
+        return []
+    return [read for read in reads if isinstance(read, str)]
+
+
 def book_columns(
     nodes: Iterable[Mapping[str, Any]],
     selection: Iterable[Mapping[str, Any]] | None = None,
@@ -1019,14 +1031,14 @@ def book_columns(
         node_id for node_id, node in by_id.items() if node.get("in_final_schema")
     ]
     for step in selection or ():
-        pending.extend(str(read) for read in step.get("reads") or ())
+        pending.extend(_ids_read(step))
     reached: set[str] = set()
     while pending:
         node_id = pending.pop()
         if node_id in reached or node_id not in by_id:
             continue
         reached.add(node_id)
-        pending.extend(str(read) for read in by_id[node_id].get("reads") or ())
+        pending.extend(_ids_read(by_id[node_id]))
     return tuple(
         sorted(
             {

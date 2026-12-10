@@ -1773,12 +1773,38 @@ def _replay_findings(document: dict[str, Any]) -> list[Finding]:
     steps = _selection_steps(document)
     if not steps:
         return []
-    cannot = selection_no_replay_can_make(steps, _objects(document.get("nodes")))
+    nodes = _objects(document.get("nodes"))
+    if not all(_read_as_published(one) for one in (*steps, *nodes)):
+        # A step or a node whose members are not the shapes section 7 states is
+        # reported by the schema layer and the selection's own findings; the
+        # replay is asked only of a document it can read.
+        return []
+    cannot = selection_no_replay_can_make(steps, nodes)
     if cannot is None:
         return []
     return [
         Finding(section="semantic", severity="error", where=_SELECTION, message=cannot)
     ]
+
+
+def _read_as_published(record: dict[str, Any]) -> bool:
+    """Return whether a step's or a node's members the replay reads hold their shapes.
+
+    ``reads`` is a list of ids, ``id`` and ``tier`` text where present, ``expr`` a
+    tree or absent: what the replay walks to ask whether it could apply a step.
+    """
+    reads = record.get("reads")
+    if reads is not None and (
+        not isinstance(reads, list) or not all(isinstance(one, str) for one in reads)
+    ):
+        return False
+    if any(
+        record.get(key) is not None and not isinstance(record.get(key), str)
+        for key in ("id", "tier", "column", "kind", "provenance")
+    ):
+        return False
+    expr = record.get("expr")
+    return expr is None or isinstance(expr, dict)
 
 
 def _selection_findings(document: dict[str, Any], known: set[str]) -> list[Finding]:
