@@ -299,6 +299,8 @@ def _probe_expr_output_dtype(
                     _MINIMAL_FRAME_CACHE[key] = frame
             return frame.select(expr.alias("_t")).collect_schema().get("_t")
         except Exception as error:  # noqa: BLE001
+            if _typed_on_no_plan(error):
+                return None
             logger.trace(
                 "Schema-only dtype probe failed; using the full plan: {}", error
             )
@@ -307,6 +309,23 @@ def _probe_expr_output_dtype(
         return probed.select(expr.alias("_t")).collect_schema().get("_t")
     except Exception:  # noqa: BLE001
         return None
+
+
+# What Polars says of a struct field read with no struct around it. That is a
+# fact of the expression, never of the columns it is typed against.
+_NO_STRUCT_AROUND = "called outside of struct context"
+
+
+def _typed_on_no_plan(error: Exception) -> bool:
+    """Say whether ``error`` refuses the expression whatever plan types it.
+
+    ``pl.field()`` read outside a struct is refused on the minimal frame and,
+    in the same words, on the whole plan, so resolving the whole plan -- a
+    long walk once a few state graphs are folded on it -- learns nothing.
+    """
+    return isinstance(
+        error, pl.exceptions.InvalidOperationError
+    ) and _NO_STRUCT_AROUND in str(error)
 
 
 def _with_unmaterialised_structs(
