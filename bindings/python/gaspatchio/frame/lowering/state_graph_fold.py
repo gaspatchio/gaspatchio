@@ -702,7 +702,11 @@ def materialise(
 
     """
     laid = _staged(plan, frame=frame, spec=spec)
-    staged, schema = laid.plan, laid.schema
+    # The staged plan is read twice -- once for the cohorts, once for the
+    # join -- and it holds every fold laid before this one. Held once, each
+    # fold runs once; read twice, every fold below would run again for each
+    # fold above it, the first of n valuations 2**(n-2) times.
+    staged, schema = laid.plan.cache(), laid.schema
     fold = replace(laid.fold, axes=axes)
     # Each cohort once, beside the plan's height, so the fold can say what it
     # valued. Distinct rows, because each cohort is folded from the values it

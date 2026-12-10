@@ -228,6 +228,44 @@ def test_folding_a_slice_at_a_time_gives_what_the_whole_cohort_frame_gives(
     assert lives(af, spec, engine="streaming") == whole
 
 
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+def test_each_valuation_of_a_product_folds_once_however_many_follow_it(
+    tables: dict[str, Table], engine: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Five valuations of one product, each folded once, each as it is alone.
+
+    Each fold reads the plan the folds before it laid and joins its answer
+    back onto that plan, so the plan is read twice; were it not held once,
+    every fold would run again for each fold after it -- the first of five,
+    eight times.
+    """
+    discounts = (0.01, 0.02, 0.03, 0.04, 0.05)
+    seen: list[str] = []
+    run = state_graph_fold._Fold.run  # noqa: SLF001 -- counting the folds it runs
+
+    def counting(self: state_graph_fold._Fold, cohorts: pl.DataFrame) -> pl.DataFrame:
+        seen.append(self.spec.column)
+        return run(self, cohorts)
+
+    # Before the lines are written: each plan holds the fold it runs.
+    monkeypatch.setattr(state_graph_fold._Fold, "run", counting)  # noqa: SLF001
+    af = projected(policies([55, 60]))
+    g = declare(af, tables)
+    for at, discount in enumerate(discounts):
+        setattr(af, f"value_{at}", g.reserve(af, given="active", discount=discount))
+    together = af.collect(engine=engine)
+    assert len(seen) == len(discounts), seen
+    assert len(set(seen)) == len(discounts)
+    for at, discount in enumerate(discounts):
+        alone = projected(policies([55, 60]))
+        alone.value = declare(alone, tables).reserve(
+            alone, given="active", discount=discount
+        )
+        assert together[f"value_{at}"].equals(
+            alone.collect(engine=engine)["value"].alias(f"value_{at}")
+        ), discount
+
+
 def loaded_ref(age: int, load: float) -> RefModel:
     """Build the referee for one policy of ``loaded``: incidence scaled by ``load``."""
 
