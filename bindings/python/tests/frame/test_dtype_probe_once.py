@@ -79,3 +79,24 @@ def test_schema_resolutions_grow_with_chain_length_not_double(
     ]
     steps = [later - earlier for earlier, later in itertools.pairwise(counts)]
     assert steps[-1] <= steps[0], f"resolutions per depth 1-4: {counts}"
+
+
+def test_a_field_read_outside_a_struct_is_not_typed_on_the_whole_plan(
+    schema_calls: list[int],
+) -> None:
+    """``pl.field()`` with no struct around it is refused on any plan it is typed on.
+
+    The minimal frame refuses it, and the whole plan would refuse it in the
+    same words, so the whole plan is not resolved to learn that again: once a
+    few state graphs are folded on a frame, that resolution is its longest
+    walk. The answer is the one the whole plan gave, no type.
+    """
+    columns = {f"c{i}": [float(i)] for i in range(_PAD_COLUMNS + 4)}
+    af = ActuarialFrame(pl.DataFrame(columns))
+    _ = af._schema  # noqa: SLF001 -- typed once, before the probe is counted
+    schema_calls[0] = 0
+
+    dtype = _shape._probe_expr_output_dtype(af, pl.field("c0") + 1.0)  # noqa: SLF001
+
+    assert dtype is None
+    assert schema_calls[0] == 1
