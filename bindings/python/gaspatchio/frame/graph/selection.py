@@ -268,17 +268,19 @@ def selection_no_replay_can_make(
                 '"IF") -- or with comparisons, &, |, ~, is_in and the null tests '
                 "in Polars, or select the model points before the run."
             )
-        table = _table_read(step)
-        if table is not None:
+        read = _table_read(step)
+        if read is not None:
+            table, keys = read
+            on = f" -- {' and '.join(map(_as_written, keys))} --" if keys else ","
             return (
                 f"{_named(step)} chooses rows on a rate read from the assumption "
                 f"table {table!r}: a replay of the executable artifact applies "
                 "the recorded selection to the book before it projects, and the "
                 "file carries a table only for the calculations that read it, so "
                 "no replay can apply this condition. Filter on the model-point "
-                "columns the rate is looked up by -- af.filter(af.age >= 41) -- "
-                "or keep the rows and mask the cash flows with when(...), or "
-                "select the model points before the run."
+                f"columns the rate is looked up by{on} or keep the rows and mask "
+                "the cash flows with when(...), or select the model points before "
+                "the run."
             )
         try:
             book_reads(step, by_id)
@@ -287,11 +289,13 @@ def selection_no_replay_can_make(
     return None
 
 
-def _table_read(step: Mapping[str, Any]) -> str | None:
-    """Return the first assumption table the step's tree reads, or None.
+def _table_read(step: Mapping[str, Any]) -> tuple[str, list[str]] | None:
+    """Return the first assumption table the step's tree reads and its keys, or None.
 
     A call that reads a table -- a ``lookup``, a ``mortality.at`` -- names it
-    in its ``table`` attribute; the first one the tree reads is named.
+    in its ``table`` attribute; the first one the tree reads is named, beside
+    the columns its operands read, in their order: the columns the rate is
+    looked up by.
     """
     pending: list[object] = [step.get("expr")]
     while pending:
@@ -305,6 +309,40 @@ def _table_read(step: Mapping[str, Any]) -> str | None:
         if part.get("op") == "call" and isinstance(attrs, dict):
             table = attrs.get("table")
             if isinstance(table, str):
-                return table
+                return table, _columns_read(part.get("args"))
         pending.extend(reversed([v for k, v in part.items() if k != "attrs"]))
     return None
+
+
+def _columns_read(args: object) -> list[str]:
+    """Return the columns a table read is keyed on, when each key is one as written.
+
+    A key the model calculated -- ``af.issue_age + 1`` -- is not a column the
+    model points can be filtered on as it stands, and naming the column inside
+    it would hide the calculation. So the move names keys only when every key
+    is a plain column or a value written in place, and none when any is not.
+    """
+    keys = args if isinstance(args, list) else [args]
+    found: list[str] = []
+    for key in keys:
+        if not isinstance(key, dict):
+            return []
+        if key.get("op") == "lit":
+            continue
+        name = key.get("name")
+        if key.get("op") != "col" or not isinstance(name, str):
+            return []
+        if name not in found:
+            found.append(name)
+    return found
+
+
+def _as_written(column: str) -> str:
+    """Return a column as a model reads it whatever its name: ``af["age"]``.
+
+    Brackets, because they always read the column: a dot does not, for a
+    name the frame keeps for itself -- an accessor such as ``date``, a method
+    such as ``product``, or an underscore name -- and which names those are
+    is the frame's to say, not the file's.
+    """
+    return f"af[{column!r}]"
