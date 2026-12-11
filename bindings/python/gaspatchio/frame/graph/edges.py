@@ -532,7 +532,9 @@ _JOIN_ON: Final[str] = "on"
 # for one. Every node argument of either is a key -- the table's identity,
 # its miss policy and the mortality convention all travel as typed
 # attributes, which are not nodes and are not read here.
-_KEYED_READS: Final[frozenset[str]] = frozenset({"lookup", "mortality.at"})
+_KEYED_READS: Final[frozenset[str]] = frozenset(
+    {"lookup", "lookup.interpolated", "mortality.at"}
+)
 
 # The attribute `projection.at_period` states its distance in. It is the
 # one the executable profile's operation tree serialises, which is why the

@@ -929,6 +929,31 @@
       ]
     },
     {
+      "clause": "11.1.44",
+      "identifiers": [
+        "lookup.interpolated"
+      ],
+      "reviewed_boundaries": "A key between pivots and on each pivot, the end pivots under linear, past each end under flat and linear, a miss past the ends under nan, fill and raise, a per-period key with a jagged and an empty list, and the refusal of a table whose pivots differ between combinations of the other keys.",
+      "limits": "A NaN key, an infinite key under each extrapolate, a miss between pivots named by the key as written, and an integer key on a table of whole-number ages are held by producer tests, not by published cases, since a bundle carries no infinity and a key's naming is a message rather than a value.",
+      "case_ids": [
+        "empty-portfolio-lookup.interpolated",
+        "interpolated-between-pivots",
+        "interpolated-on-each-pivot",
+        "interpolated-on-the-end-pivots-under-linear",
+        "interpolated-past-each-end-a-miss-under-fill",
+        "interpolated-past-each-end-a-miss-under-nan",
+        "interpolated-past-each-end-a-miss-under-raise",
+        "interpolated-past-each-end-flat",
+        "interpolated-past-each-end-linear",
+        "interpolated-per-period-key",
+        "interpolated-uneven-pivots-refused"
+      ],
+      "producer_tests": [
+        "tests/graph/test_operation_vectors.py",
+        "tests/assumptions/test_an_interpolated_lookup_reads_between_pivots.py"
+      ]
+    },
+    {
       "clause": "11.1.24",
       "identifiers": [
         "lookup"

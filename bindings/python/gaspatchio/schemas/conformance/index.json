@@ -7,15 +7,15 @@
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
     "integrity-mutation": 14,
-    "portable-domain-refusal": 149,
+    "portable-domain-refusal": 151,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 808
+    "value": 817
   },
-  "producer_checks": 924,
+  "producer_checks": 935,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "615098613c1e3e775e221ff934f1484c628ab4fc9c3a8de22b560e78ae08c640"
+    "sha256": "476d7066c305b70ab59a3fc40acd2e76913f8e36627e4dd697d4fd0d92c00205"
   },
   "bundles": [
     {
@@ -67,6 +67,11 @@
       "path": "../vectors/integrity.json",
       "sha256": "11766ef4b487e6a1a197bbe1dfb16152ddb47cde25fd69fec3e1f95530cf775c",
       "cases": 8
+    },
+    {
+      "path": "../vectors/interpolated.json",
+      "sha256": "a700a6128899b7a918e2bdc00828e89cebbc38e9740760c412f0ee6dc1086293",
+      "cases": 11
     },
     {
       "path": "../vectors/list-dates.json",
@@ -3888,6 +3893,69 @@
           "bundle": "lookup.json",
           "id": "lookup-negative-zero-answer-sign-is-zero",
           "kind": "value"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "lookup.interpolated",
+      "clause": "11.1.44",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-between-pivots",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-on-each-pivot",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-on-the-end-pivots-under-linear",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-flat",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-linear",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-a-miss-under-nan",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-a-miss-under-fill",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-a-miss-under-raise",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-per-period-key",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "empty-portfolio-lookup.interpolated",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-uneven-pivots-refused",
+          "kind": "portable-domain-refusal"
         }
       ],
       "structural_examples": []

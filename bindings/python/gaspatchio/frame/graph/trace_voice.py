@@ -133,6 +133,11 @@ _PHRASES: Final[dict[str, dict[Any, str]]] = {
         "nan": "a key the base does not carry giving NaN",
         "fill": "a key the base does not carry taking the fill value",
     },
+    "extrapolate": {
+        None: "a miss past its pivots",
+        "flat": "held flat past its pivots",
+        "linear": "carried on its end lines past its pivots",
+    },
     "timing": {
         "beginning_of_period": "each period's cashflow falling at its start",
         "end_of_period": "each period's cashflow falling at its end",

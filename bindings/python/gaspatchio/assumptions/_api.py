@@ -860,6 +860,51 @@ class Table(TableData):
         └───────────┴─────────────┴────────────────┘
         ```
 
+        **Scalar Example: Interpolated incidence**
+
+        A table published at five-year ages, read at any age between them: the
+        rate is the straight line between the two pivots either side, a key on a
+        pivot reads its stored rate exactly, and ``extrapolate="flat"`` holds the
+        last pivot's rate past the table (without it, 47 would be a miss).
+
+        ```python
+        from gaspatchio.assumptions import Table
+        from gaspatchio import ActuarialFrame
+        import polars as pl
+
+        # Disability incidence by age, published at five-year pivots
+        incidence = Table(
+            name="di_incidence",
+            source=pl.DataFrame(
+                {"age": [30, 35, 40, 45], "incidence": [0.010, 0.015, 0.025, 0.040]}
+            ),
+            dimensions={"age": "age"},
+            value="incidence",
+        )
+
+        af = ActuarialFrame(
+            {"policy_id": ["P001", "P002", "P003"], "age": [32.5, 40.0, 47.0]}
+        )
+
+        # Read between the pivots; hold the last pivot's rate past the table
+        af.incidence = incidence.lookup(age=af.age, interpolate="age", extrapolate="flat")
+
+        print(af.collect())
+        ```
+
+        ```text
+        shape: (3, 3)
+        ┌───────────┬──────┬───────────┐
+        │ policy_id ┆ age  ┆ incidence │
+        │ ---       ┆ ---  ┆ ---       │
+        │ str       ┆ f64  ┆ f64       │
+        ╞═══════════╪══════╪═══════════╡
+        │ P001      ┆ 32.5 ┆ 0.0125    │
+        │ P002      ┆ 40.0 ┆ 0.025     │
+        │ P003      ┆ 47.0 ┆ 0.04      │
+        └───────────┴──────┴───────────┘
+        ```
+
         **Vector Example: Multi-Dimensional Lapse Lookup**
 
         ```python

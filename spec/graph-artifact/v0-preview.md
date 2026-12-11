@@ -2175,6 +2175,7 @@ an extension domain or is not an operation.
 | `log10` | `core` | yes |
 | `log1p` | `core` | yes |
 | `lookup` | `core` | yes |
+| `lookup.interpolated` | `core` | no |
 | `max` | `core` | no |
 | `mean` | `core` | no |
 | `min` | `core` | no |
@@ -3246,6 +3247,7 @@ from the columns the call names.
 | `log10` | 1 — the value | none |
 | `log1p` | 1 — the value | none |
 | `lookup` | **one per key column of the processed table, in that table's own key-column order** — which is the payload's `columns` order with the `value` column removed, never its `dimensions`, which is a set of names rather than a sequence (11.1.24), and never the order the call's keywords were written — each a column reference, or a literal where a bare dimension value was written; inside a section 17 cell-domain tree a key may instead be any tree section 17 admits there, since a cell's months in state and its values at entry are not columns the frame holds | `table` (text) always; `table_fingerprint` (text) always; `on_missing` (text) always: `raise`, `nan` or `fill`; `fill_value` (decimal, nullable) always — null under `raise` and `nan`, which makes a null here the ordinary case |
+| `lookup.interpolated` | **as `lookup` above**, one per key column of the processed table, in that table's key-column order (11.1.44) | `table` (text) always; `table_fingerprint` (text) always; `on_missing` (text) always; `fill_value` (decimal, nullable) always — each as on `lookup`; `interpolate` (text) always: the processed key column read between its pivots; `extrapolate` (text, nullable) always: `flat` or `linear`, or null, which makes a key past the first or last pivot a miss under `on_missing` |
 | `max` | 1 — the per-period value | none |
 | `mean` | 1 — the per-period value | none |
 | `min` | 1 — the per-period value | none |
@@ -5243,6 +5245,51 @@ No step may be replaced by a closed form: the recurrence is stepped period by pe
 zero multiplier is an ordinary value. Non-finite literals, mismatched list lengths within a
 policy, non-Float64 forms and a null outer list are outside this entry, as they are outside
 11.1.20.
+
+#### 11.1.44 `lookup.interpolated`
+
+`lookup.interpolated` reads one answer from a processed table **between its
+pivots on one key**, the other keys read exactly. Its operands, their binding to
+the key columns by position, the table's identity and the miss policy are
+§11.1.24's, word for word; the clause below says only what is different. It is
+its own identifier, rather than further attributes on `lookup`, so that a
+consumer which does not know it refuses the node by name instead of reading the
+table exactly and answering a different number.
+
+**The interpolated key.** `interpolate` names one key column of the processed
+table. Its cells are numbers (`i64` or `f64`); a document naming a text key
+column is refused. The **pivots** are that column's distinct values, in
+ascending order, and there are at least two. They are the same under every
+combination of the other key columns' values; a document whose table holds
+different pivots under different combinations is refused, since one line per
+combination would then be drawn through different points without the model
+saying so.
+
+**The answer.** Write the pivots `p[0] < … < p[n-1]` and the query's
+interpolated key `x`, read as an `f64`. The segment is
+`i = clip(search_sorted(p, x, side="right") - 1, 0, n - 2)`, its ends
+`lo = p[i]` and `hi = p[i+1]`, and its weight `w = (x - lo) / (hi - lo)`.
+`v_lo` and `v_hi` are §11.1.24's exact answers at the query's keys with the
+interpolated key replaced by `lo` and by `hi`. The answer is
+`v_lo + w * (v_hi - v_lo)`. **A key equal to a pivot answers that pivot's stored
+value exactly**, the last pivot included: there the weight is zero and the read
+is the exact one.
+
+**Past the ends.** `extrapolate` says what a key below `p[0]` or above `p[n-1]`
+reads. Null: the exact read at `x` as written, which misses, so the answer is
+§11.1.24's miss under `on_missing`. `flat`: the end pivot's value. `linear`: the
+formula above on the end segment, with `w` outside `[0, 1]`. An infinite key is
+a miss under null and the end pivot's value under `flat`, and **is refused under
+`linear`**, whose answer there would be infinite.
+
+**What a miss names.** A miss — the other keys' combination absent from the
+table, or a key past the ends under a null `extrapolate` — is a miss of the
+query as written: a consumer that reports one under `raise` names the
+interpolated key the query carried (`32.5`), never the pivot an exact read was
+handed (`30`). A null key is a miss, as in §11.1.24. **A NaN key is refused**: it
+lies between no two pivots and past neither end, so no line answers it.
+
+A per-period key is read period by period, each element by the rule above.
 
 ### 11.2 Tiers
 

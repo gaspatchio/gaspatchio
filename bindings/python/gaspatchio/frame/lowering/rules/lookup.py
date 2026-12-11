@@ -30,7 +30,8 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from typing import TYPE_CHECKING, Final
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Final, cast
 
 import polars as pl
 
@@ -38,7 +39,9 @@ from gaspatchio._semantic.ir import AtEntry, Col, Lit, TimeIn
 from gaspatchio.assumptions._data import _declared_text_columns
 from gaspatchio.assumptions._dimensions import DataDimension
 from gaspatchio.frame.lowering._polars.once import ANSWER_AS_WRITTEN
+from gaspatchio.frame.lowering._polars.plugins import list_conditional
 from gaspatchio.frame.lowering.artefacts import table_named, table_schema
+from gaspatchio.frame.lowering.lookup import pivots_of
 from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
 from gaspatchio.frame.lowering.rules import _SPEC_PATH, _counted, _listed
 
@@ -481,10 +484,26 @@ def _lower_lookup(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     execution -- the single largest performance decision in the lookup
     path, so it is stated here rather than left implicit.
     """
-    from polars.plugins import register_plugin_function  # noqa: PLC0415
+    read = _prepared(node, ctx)
+    return _exact_read(read, read.keys, read.on_missing, read.fill_value)
 
-    from gaspatchio.frame.lowering._polars.plugins import _get_lib  # noqa: PLC0415
 
+@dataclass(frozen=True, slots=True)
+class _Read:
+    """One exact read, checked and keyed as the kernel takes it."""
+
+    table: TableData
+    name: str
+    fingerprint: str
+    key_columns: list[str]
+    value_column: str
+    keys: list[pl.Expr]
+    on_missing: str
+    fill_value: float | None
+
+
+def _prepared(node: Call, ctx: LoweringContext | None) -> _Read:
+    """Check an exact lookup node and lower its keys in the table's own kinds."""
     _refuse_malformed_attribute_set(node)
     attrs = dict(node.attrs)
     name = _identity_text("table", attrs["table"])
@@ -528,18 +547,247 @@ def _lower_lookup(node: Call, ctx: LoweringContext | None) -> pl.Expr:
             _named_for_a_miss(table, column, expr)
             for column, expr in zip(key_columns, key_exprs, strict=True)
         ]
+    return _Read(
+        table=table,
+        name=name,
+        fingerprint=fingerprint,
+        key_columns=list(key_columns),
+        value_column=value_column,
+        keys=key_exprs,
+        on_missing=str(attrs["on_missing"]),
+        fill_value=attrs["fill_value"],
+    )
+
+
+def _exact_read(
+    read: _Read, keys: list[pl.Expr], on_missing: str, fill_value: float | None
+) -> pl.Expr:
+    """Call the Rust kernel once: one exact read of ``read``'s table at ``keys``."""
+    from polars.plugins import register_plugin_function  # noqa: PLC0415
+
+    from gaspatchio.frame.lowering._polars.plugins import _get_lib  # noqa: PLC0415
 
     return register_plugin_function(
         plugin_path=_get_lib(),
         function_name="lookup_by_table_and_hash",
-        args=key_exprs,
+        args=keys,
         kwargs={
-            "table_name": attrs["table"],
-            "table_fingerprint": fingerprint,
-            "key_columns": key_columns,
-            "value_column": value_column,
-            "on_missing": attrs["on_missing"],
-            "fill_value": attrs["fill_value"],
+            "table_name": read.name,
+            "table_fingerprint": read.fingerprint,
+            "key_columns": read.key_columns,
+            "value_column": read.value_column,
+            "on_missing": on_missing,
+            "fill_value": fill_value,
         },
         is_elementwise=True,
     )
+
+
+_EXTRAPOLATIONS: Final = (None, "flat", "linear")
+
+
+@register_lowering("lookup.interpolated")
+def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Expr:
+    """Read a rate between a table's pivots on one numeric key (11.1.44).
+
+    Two exact reads of the same kernel, at the pivot below the key and the
+    pivot above it, joined by the straight line between them. Everything that
+    decides those pivots and the line's weight depends on the key alone, so it
+    is computed per element -- per policy, or per period of a list key --
+    before either read. A key on a pivot carries weight zero and reads that
+    pivot's stored value exactly; a key past the ends reads as ``extrapolate``
+    says, or is handed to the kernel as written, where it misses under the
+    read's own ``on_missing``. Under ``"raise"`` a miss is reported by one
+    more read, at the key as the model wrote it, so the refusal names 32.5
+    and not the pivot 30.
+    """
+    attrs = dict(node.attrs)
+    column, extrapolate = _interpolation_of(node, attrs)
+    exact = replace(
+        node,
+        name="lookup",
+        attrs=tuple(pair for pair in node.attrs if pair[0] in _REQUIRED_ATTRS),
+    )
+    read = _prepared(exact, ctx)
+    if column not in read.key_columns:
+        msg = (
+            f"lookup.interpolated names interpolate={column!r}, which is not a "
+            f"key column of the processed table {read.name!r} "
+            f"({_listed(read.key_columns)}). {_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    k = read.key_columns.index(column)
+    pivots = [float(p) for p in pivots_of(read.table, column).to_list()]
+    held = read.table._df.schema[column] if read.table._df is not None else pl.Float64()  # noqa: SLF001 - shared table data contract
+    written = read.keys[k]
+    key_name = written.meta.output_name(raise_if_undetermined=False) or column
+    is_list = ctx is not None and isinstance(ctx.dtype_of_expr(written), pl.List)
+
+    def each(convert: Callable[[pl.Expr], pl.Expr]) -> pl.Expr:
+        return x.list.eval(convert(pl.element())) if is_list else convert(x)
+
+    x = _per_element(written, ctx, lambda one: one.cast(pl.Float64))
+    x = _refuse_unreadable_keys(x, key_name, read.name, extrapolate, is_list=is_list)
+    lo = each(lambda e: _ends(e, pivots, extrapolate)[0])
+    hi = each(lambda e: _ends(e, pivots, extrapolate)[1])
+    weight = each(lambda e: _weight(e, *_ends(e, pivots, extrapolate)))
+
+    def keyed(at: pl.Expr) -> list[pl.Expr]:
+        held_at = at if held == pl.Float64 else each_of(at, lambda e: e.cast(held))
+        return [*read.keys[:k], held_at.alias(key_name), *read.keys[k + 1 :]]
+
+    def each_of(value: pl.Expr, convert: Callable[[pl.Expr], pl.Expr]) -> pl.Expr:
+        return value.list.eval(convert(pl.element())) if is_list else convert(value)
+
+    silent = (
+        ("nan", None)
+        if read.on_missing == "raise"
+        else (read.on_missing, read.fill_value)
+    )
+    v_lo = _exact_read(read, keyed(lo), *silent)
+    v_hi = _exact_read(read, keyed(hi), *silent)
+    answer = v_lo + weight * (v_hi - v_lo)
+    if read.on_missing != "raise":
+        return answer
+    # A row the two reads missed is read once more at its key as written, so
+    # the kernel's refusal names the key the model wrote; a row they found is
+    # read at its lower pivot, which is there. Its value is not used.
+    probe = (
+        list_conditional(answer, answer, lo, x, "eq")
+        if is_list
+        else pl.when(answer.is_nan() | answer.is_null()).then(x).otherwise(lo)
+    )
+    check = _exact_read(read, keyed(probe), "raise", None)
+    return answer + check * 0.0
+
+
+_INTERPOLATED_SIGNATURE: Final = (
+    "The lookup.interpolated row of the signature schedule in §11.1.11, and "
+    f"§11.1.44, of {_SPEC_PATH} state what an interpolated read carries."
+)
+
+
+def _interpolation_of(
+    node: Call, attrs: dict[str, AttrValue]
+) -> tuple[str, str | None]:
+    """Return the key column and the extrapolation an interpolated read records."""
+    written = Counter(key for key, _ in node.attrs)
+    expected = {*_REQUIRED_ATTRS, "interpolate", "extrapolate"}
+    if set(written) != expected or any(times > 1 for times in written.values()):
+        msg = (
+            f"lookup.interpolated carries {_listed(sorted(written))}, and it "
+            f"carries {_listed(sorted(expected))}, once each. "
+            f"{_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    column, extrapolate = attrs["interpolate"], attrs["extrapolate"]
+    if not isinstance(column, str) or not column:
+        msg = (
+            f"lookup.interpolated carries interpolate={column!r}: it is the "
+            f"name of the key column read between pivots, as text. "
+            f"{_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    if extrapolate not in _EXTRAPOLATIONS:
+        msg = (
+            f"lookup.interpolated carries extrapolate={extrapolate!r}: it is "
+            "'flat', 'linear' or null, a miss past the pivots. "
+            f"{_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    return column, extrapolate
+
+
+def _ends(
+    e: pl.Expr, pivots: list[float], extrapolate: str | None
+) -> tuple[pl.Expr, pl.Expr]:
+    """Return the pivot below and the pivot above one key.
+
+    The segment is the last one starting at or below the key, clipped to the
+    first and last segments: ``clip(search_sorted(p, x, "right") - 1, 0,
+    n - 2)``, written as a ``cut`` of the key on the inner pivots. A key on
+    the last pivot takes that pivot at both ends, so its weight is zero and
+    it reads the stored value. Past the ends: the key itself at both ends
+    (``None``, so the kernel misses at it), the end pivot at both
+    (``"flat"``), or the end segment (``"linear"``).
+    """
+    first, last = pivots[0], pivots[-1]
+    segment = e.cut(pivots[1:-1], left_closed=True).to_physical()
+    n = len(pivots) - 1
+    lo = segment.replace_strict(list(range(n)), pivots[:-1], return_dtype=pl.Float64)
+    hi = segment.replace_strict(list(range(n)), pivots[1:], return_dtype=pl.Float64)
+    on_last = e == last
+    lo = pl.when(on_last).then(pl.lit(last)).otherwise(lo)
+    hi = pl.when(on_last).then(pl.lit(last)).otherwise(hi)
+    below, above = e < first, e > last
+    if extrapolate is None:
+        lo = pl.when(below | above).then(e).otherwise(lo)
+        hi = pl.when(below | above).then(e).otherwise(hi)
+    elif extrapolate == "flat":
+        lo = (
+            pl.when(below)
+            .then(pl.lit(first))
+            .when(above)
+            .then(pl.lit(last))
+            .otherwise(lo)
+        )
+        hi = (
+            pl.when(below)
+            .then(pl.lit(first))
+            .when(above)
+            .then(pl.lit(last))
+            .otherwise(hi)
+        )
+    return lo, hi
+
+
+def _weight(e: pl.Expr, lo: pl.Expr, hi: pl.Expr) -> pl.Expr:
+    """Return how far a key lies from its lower pivot to its upper, zero at a pivot."""
+    return (
+        pl.when(lo == hi)
+        .then(pl.lit(0.0))
+        .otherwise((e - lo) / (hi - lo))
+        .fill_null(0.0)
+    )
+
+
+def _refuse_unreadable_keys(
+    x: pl.Expr, key_name: str, table: str, extrapolate: str | None, *, is_list: bool
+) -> pl.Expr:
+    """Pass the key through, refusing a NaN, and an infinity under ``"linear"``.
+
+    A NaN key lies between no two pivots and past neither end, so no line
+    answers it; an infinite key carried on an end segment's line is an
+    infinite rate. Both are refused when the frame collects, by the key and
+    the count, since the batch a check sees cannot say which frame rows they
+    are.
+    """
+
+    def check(batch: pl.Series) -> pl.Series:
+        values = batch.explode() if is_list else batch
+        nans = int(values.is_nan().sum())
+        if nans:
+            msg = (
+                f"The interpolated read of the table {table!r} was handed "
+                f"{_counted(nans, 'NaN key')} in {key_name!r}: a NaN lies "
+                "between no two pivots and past neither end, so no line answers "
+                f"it (§11.1.44). Filter the frame on {key_name!r} being NaN to "
+                "find those rows, and give them a key, or drop them."
+            )
+            raise ValueError(msg)
+        if extrapolate == "linear":
+            infinite = int(values.is_infinite().sum())
+            if infinite:
+                msg = (
+                    f"The interpolated read of the table {table!r} was handed "
+                    f"{_counted(infinite, 'infinite key')} in {key_name!r} under "
+                    'extrapolate="linear": an end segment carried on to an '
+                    "infinite key is an infinite rate (§11.1.44). Read it with "
+                    'extrapolate="flat", which holds the end pivot\'s value, or '
+                    "without extrapolate=, which makes it a miss."
+                )
+                raise ValueError(msg)
+        return batch
+
+    dtype = pl.List(pl.Float64) if is_list else pl.Float64()
+    return x.map_batches(check, return_dtype=dtype, is_elementwise=True)
