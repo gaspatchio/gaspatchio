@@ -42,7 +42,7 @@ def test_the_counts_are_what_this_engine_claims_of_the_whole_vocabulary() -> Non
     beside the edit to the manifest, rather than as a number nobody read.
     """
     assert coverage.manifest()["counts"] == {
-        "lowered": 104,
+        "lowered": 105,
         "lowered-off-trace": 2,
         "refused": 3,
     }

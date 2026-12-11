@@ -143,7 +143,8 @@
     "sum": 0.0,
     "to_float": 0.0,
     "to_integer": 0.0,
-    "when_then": 0.0
+    "when_then": 0.0,
+    "lookup.interpolated": 0.0
   },
   "_reference_precision": {
     "rollforward-structural-floor-that-never-bites": {

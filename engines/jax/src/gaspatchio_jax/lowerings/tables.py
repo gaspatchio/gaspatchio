@@ -45,10 +45,11 @@ from typing import TYPE_CHECKING, Any, Final
 
 import jax.numpy as jnp
 import numpy as np
+from jax import lax
 
 from gaspatchio.engines.format import join_key_sides
 from gaspatchio_jax.capability import Capability
-from gaspatchio_jax.checks import flag, spelled_position
+from gaspatchio_jax.checks import CHECKS, flag, spelled_position
 from gaspatchio_jax.horizon import Horizon, aligned
 from gaspatchio_jax.interning import ABSENT
 from gaspatchio_jax.lowerings import register
@@ -62,6 +63,8 @@ from gaspatchio_jax.tables import (
 from gaspatchio_jax.typed import DomainRefused, Value, require_carrier
 
 if TYPE_CHECKING:
+    import jax
+
     from gaspatchio.engines.format import Call
     from gaspatchio.engines.report import Group
     from gaspatchio_jax.plan import LoweringContext
@@ -425,7 +428,9 @@ def _names_are_the_bases(
 
 # The three reads that select a row, and so can be answered before anything
 # is compiled when every key of them came with the book.
-KEYED_READS: Final[frozenset[str]] = frozenset({"lookup", "mortality.at", "join"})
+KEYED_READS: Final[frozenset[str]] = frozenset(
+    {"lookup", "lookup.interpolated", "mortality.at", "join"}
+)
 
 
 def keys_all_arrived(call: Call, ctx: LoweringContext) -> bool:
@@ -799,3 +804,268 @@ def _in_group(refused: DomainRefused, group: Group) -> DomainRefused:
         count=refused.count,
         row=refused.row,
     )
+
+
+_INTERPOLATED: Final = "11.1.44"
+_EXTRAPOLATIONS: Final[tuple[str, ...]] = ("flat", "linear")
+
+
+@register(
+    Capability(
+        identifier="lookup.interpolated",
+        carriers=(KEY_CARRIERS,),
+        attrs={"on_missing": _POLICIES, "extrapolate": _EXTRAPOLATIONS},
+        attrs_required=("table", "table_fingerprint", "on_missing", "interpolate"),
+        checks=(
+            "lookup.miss_raise",
+            "lookup.blank_answer",
+            "lookup.key_range",
+            "lookup.interpolated_nan_key",
+            "lookup.interpolated_infinite_key",
+        ),
+        note=(
+            "two reads of the basis, at the pivot below the key and the pivot "
+            "above it, on the one key column the read names; the pivots are "
+            "that column's distinct values and must be the same under every "
+            "combination of the other keys"
+        ),
+        clause=_INTERPOLATED,
+    )
+)
+def _lookup_interpolated(call: Call, ctx: LoweringContext) -> Value:
+    """Return the straight line between the two pivots either side of each key.
+
+    The pivots, the segment and the weight depend on the key alone; the two
+    reads are 11.1.24's, through ``_selected``. A key on a pivot weighs zero
+    and reads the stored value. Under a miss policy of raise a missed row is
+    read once more at the key as written, so the refusal names 32.5 rather
+    than the pivot 30.
+    """
+    attrs = dict(call.attrs)
+    name, fingerprint = str(attrs["table"]), str(attrs["table_fingerprint"])
+    extrapolate = attrs.get("extrapolate")
+    storage = _basis_of(
+        ctx,
+        "table",
+        name,
+        fingerprint,
+        Basis(name=f"the basis {name!r}", clause=_INTERPOLATED),
+    )
+    keys = [
+        require_carrier(
+            ctx.lower(argument), KEY_CARRIERS, "lookup.interpolated", _INTERPOLATED
+        )
+        for argument in call.args
+    ]
+    column = str(attrs["interpolate"])
+    names = [axis.name for axis in storage.axes]
+    if column not in names:
+        raise DomainRefused(
+            what=(
+                f"this read interpolates on {column!r}, which is not a key "
+                f"column of the basis {name!r} ({', '.join(names)})"
+            ),
+            move="export the artifact again from the model that wrote the read",
+            clause=_INTERPOLATED,
+        )
+    k = names.index(column)
+    if keys[k].carrier == "code":
+        raise DomainRefused(
+            what=f"this read interpolates on {column!r}, which holds text",
+            move="interpolate on a numeric key column, and read this one exactly",
+            clause=_INTERPOLATED,
+        )
+    pivots = _pivots(ctx.assumption("table", name, fingerprint), column, name)
+    group: Group = "inputs" if _every_key_arrived(call, ctx) else "completion"
+    x = keys[k].array.astype(jnp.float64)
+    _refuse_unreadable(ctx, x, keys[k], column, extrapolate, group)
+    p = jnp.asarray(pivots, dtype=jnp.float64)
+    first, last = pivots[0], pivots[-1]
+    segment = jnp.clip(jnp.searchsorted(p, x, side="right") - 1, 0, len(pivots) - 2)
+    lo, hi = p[segment], p[segment + 1]
+    on_last = x == last
+    lo, hi = jnp.where(on_last, last, lo), jnp.where(on_last, last, hi)
+    below, above = x < first, x > last
+    past = below | above
+    if extrapolate == "flat":
+        end = jnp.where(below, first, last)
+        lo, hi = jnp.where(past, end, lo), jnp.where(past, end, hi)
+    elif extrapolate is None:
+        # Read at a pivot that is there, and state the miss below: the
+        # kernel refuses a key that is not finite as out of range, and an
+        # infinite key past the ends is a miss here.
+        lo, hi = jnp.where(past, first, lo), jnp.where(past, first, hi)
+    weight = jnp.where(lo == hi, 0.0, (x - lo) / jnp.where(lo == hi, 1.0, hi - lo))
+    quiet = Miss(_NAN, None, group, _INTERPOLATED)
+
+    def at(pivot: jax.Array) -> list[Value]:
+        held = Value(pivot, "f64", keys[k].shape, keys[k].dtype, keys[k].horizon)
+        return [*keys[:k], held, *keys[k + 1 :]]
+
+    v_lo = _selected(ctx, storage, at(lo), quiet, answers_f64=True)
+    v_hi = _selected(ctx, storage, at(hi), quiet, answers_f64=True)
+    # The product rounds on its own before the sum, as 11.1.44 writes the
+    # formula and as Polars and the reference reader compute it: left to
+    # itself XLA contracts the two into one fused multiply-add, which rounds
+    # once and lands one unit in the last place away.
+    answer = v_lo.array + _rounded_alone(weight * (v_hi.array - v_lo.array))
+    missed = jnp.isnan(answer)
+    if extrapolate is None:
+        missed = missed | past
+    policy = str(attrs["on_missing"])
+    if policy == _RAISE:
+        if extrapolate is None:
+            _refuse_infinite_misses(ctx, x, keys[k], column, past, group)
+        probe = jnp.where(missed & jnp.isfinite(x), x, lo)
+        _selected(
+            ctx,
+            storage,
+            at(probe),
+            Miss(_RAISE, None, group, _INTERPOLATED),
+            answers_f64=True,
+        )
+    missing = _missing_value(
+        "f64", Miss(policy, attrs.get("fill_value"), group, _INTERPOLATED)
+    )
+    return Value(
+        jnp.where(missed, missing, answer),
+        v_lo.carrier,
+        v_lo.shape,
+        v_lo.dtype,
+        v_lo.horizon,
+    )
+
+
+def _pivots(payload: dict[str, Any], column: str, name: str) -> list[float]:
+    """Return a basis's pivots on one key column, the same under every other key.
+
+    Raises:
+        DomainRefused: If the column has one pivot, or the pivots differ
+            between combinations of the other keys.
+
+    """
+    columns = [str(written["name"]) for written in payload["columns"]]
+    keys = [c for c in columns if c != payload.get("value")]
+    k, others = columns.index(column), [columns.index(c) for c in keys if c != column]
+    under: dict[tuple[object, ...], set[float]] = {}
+    for row in payload["rows"]:
+        under.setdefault(tuple(row[i] for i in others), set()).add(float(row[k]))
+    pivots = sorted(set().union(*under.values()))
+    if len(pivots) < 2:  # noqa: PLR2004 - a line needs two ends
+        raise DomainRefused(
+            what=f"the basis {name!r} has one pivot on {column!r}",
+            move="read it exactly, without interpolate=",
+            clause=_INTERPOLATED,
+        )
+    uneven = [held for held, values in under.items() if sorted(values) != pivots]
+    if uneven:
+        shown = ", ".join(
+            "("
+            + ", ".join(
+                f"{keys_of}={value!r}"
+                for keys_of, value in zip(
+                    [c for c in keys if c != column], held, strict=True
+                )
+            )
+            + ")"
+            for held in uneven[:5]
+        )
+        raise DomainRefused(
+            what=(
+                f"an interpolated read of the basis {name!r} on {column!r} needs "
+                f"the same pivots under every combination of its other keys, and "
+                f"{len(uneven)} combinations hold others: {shown}"
+            ),
+            move="give every combination the same pivots, or read the basis exactly",
+            clause=_INTERPOLATED,
+        )
+    return pivots
+
+
+def _refuse_unreadable(  # noqa: PLR0913, PLR0917 -- one argument per thing the key is
+    ctx: LoweringContext,
+    x: jax.Array,
+    key: Value,
+    column: str,
+    extrapolate: object,
+    group: Group,
+) -> None:
+    """Refuse a NaN key, and an infinite one under ``extrapolate="linear"``.
+
+    Raises:
+        DomainRefused: If a key that arrived with the book is one of them.
+
+    """
+    inside = key.horizon.active if key.horizon is not None else jnp.ones(x.shape, bool)
+    rows = [("lookup.interpolated_nan_key", jnp.isnan(x) & inside)]
+    if extrapolate == "linear":
+        rows.append(("lookup.interpolated_infinite_key", jnp.isinf(x) & inside))
+    for check, mask in rows:
+        if group != "inputs" or not ctx.on_the_host:
+            flag(check, mask)
+            continue
+        held = np.asarray(mask)
+        found = np.flatnonzero(held.reshape(-1))
+        if not found.size:
+            continue
+        first = int(found[0])
+        written = CHECKS[check]
+        raise DomainRefused(
+            what=(
+                f"{found.size} of the keys in {column!r} are {written.what} -- the "
+                f"first at {spelled_position(first, held.shape)}"
+            ),
+            move=written.move,
+            clause=_INTERPOLATED,
+            group=group,
+            count=int(found.size),
+            row=first // held.shape[1] if held.ndim > 1 else first,
+        )
+
+
+def _refuse_infinite_misses(  # noqa: PLR0913, PLR0917 -- one argument per thing the key is
+    ctx: LoweringContext,
+    x: jax.Array,
+    key: Value,
+    column: str,
+    past: jax.Array,
+    group: Group,
+) -> None:
+    """Refuse an infinite key past the ends under raise, as the miss it is.
+
+    The kernel refuses a key that is not finite as out of its range, so the
+    miss is stated here, naming the key as written.
+
+    Raises:
+        DomainRefused: If a key that arrived with the book is infinite.
+
+    """
+    inside = key.horizon.active if key.horizon is not None else jnp.ones(x.shape, bool)
+    mask = jnp.isinf(x) & past & inside
+    if group != "inputs" or not ctx.on_the_host:
+        flag("lookup.miss_raise", mask)
+        return
+    held = np.asarray(mask)
+    found = np.flatnonzero(held.reshape(-1))
+    if not found.size:
+        return
+    first = int(found[0])
+    raise DomainRefused(
+        what=(
+            f"{found.size} of the keys this read was given {_NO_ROW[0]} "
+            f"(lookup.miss_raise) -- the first at "
+            f"{spelled_position(first, held.shape)}, which is "
+            f"({column}={float(np.asarray(x).reshape(-1)[first])})"
+        ),
+        move=_NO_ROW[1],
+        clause=_INTERPOLATED,
+        group=group,
+        count=int(found.size),
+        row=first // held.shape[1] if held.ndim > 1 else first,
+    )
+
+
+def _rounded_alone(product: jax.Array) -> jax.Array:
+    """Return ``product`` rounded to a double before anything adds to it."""
+    held: jax.Array = lax.optimization_barrier(product)  # type: ignore[no-untyped-call]
+    return held

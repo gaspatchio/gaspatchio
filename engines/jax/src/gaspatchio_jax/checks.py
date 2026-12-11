@@ -260,6 +260,21 @@ CHECKS: Final[dict[str, Check]] = dict(
             "extend the base, or state a miss policy the model means",
         ),
         _check(
+            "lookup.interpolated_nan_key",
+            "11.1.44",
+            "a NaN key on the column an interpolated read reads between its "
+            "pivots, which lies between no two pivots and past neither end",
+            "give the policies a key, or drop them",
+        ),
+        _check(
+            "lookup.interpolated_infinite_key",
+            "11.1.44",
+            'an infinite key under extrapolate="linear", whose end segment '
+            "carried on to it is an infinite rate",
+            'read it with extrapolate="flat", which holds the end pivot\'s '
+            "value, or without extrapolate=, which makes it a miss",
+        ),
+        _check(
             "lookup.key_range",
             "11.1.24",
             "a key read on a numeric column of the basis that is not a number "

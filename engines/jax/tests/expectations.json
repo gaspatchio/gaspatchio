@@ -1002,6 +1002,17 @@
     "stepped-floor-above-cap-under-a-null-opening": "domain-refusal-mismatched",
     "state_graph-movements-every-move-into-death-counted": "value-pass",
     "empty-portfolio-state_graph.movements": "value-pass",
-    "state_graph-cashflow-each-policy-starting-where-its-status-says": "value-pass"
+    "state_graph-cashflow-each-policy-starting-where-its-status-says": "value-pass",
+    "interpolated-between-pivots": "value-pass",
+    "interpolated-on-each-pivot": "value-pass",
+    "interpolated-on-the-end-pivots-under-linear": "value-pass",
+    "interpolated-past-each-end-flat": "value-pass",
+    "interpolated-past-each-end-linear": "value-pass",
+    "interpolated-past-each-end-a-miss-under-nan": "value-pass",
+    "interpolated-past-each-end-a-miss-under-fill": "value-pass",
+    "interpolated-past-each-end-a-miss-under-raise": "domain-refusal-matched",
+    "interpolated-per-period-key": "value-pass",
+    "empty-portfolio-lookup.interpolated": "value-pass",
+    "interpolated-uneven-pivots-refused": "domain-refusal-matched"
   }
 }
