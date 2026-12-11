@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796958181500,
+  "lastUpdate": 1796966612609,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -19925,6 +19925,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.23,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "65bc4fe715a704e99c418d62d5dda196b79dc15a",
+          "message": "chore(ci): name the setup-uv version the twine-check step runs (#276)\n\nThe release job's setup-uv step pins 36300bab (v10.4.2) but its trailing\ncomment still said v7: the #270 bump rewrote the pin and left the comment,\nbecause the comment carried a note after the version. The release SBOM now\nrecords each action by that comment, so it listed setup-uv v7 where v10.4.2\nruns. The note moves to its own line, so the trailing comment is the bare\nversion, as on every other pinned step, and the next bump rewrites it.\n\nNo pin changes.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-11T18:13:43+13:00",
+          "tree_id": "90301b354475427f584d08261e77afcf6b886c07",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/65bc4fe715a704e99c418d62d5dda196b79dc15a"
+        },
+        "date": 1796966595235,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.449,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.384,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.16,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 50,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 143.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.967,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 8.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.04,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.376,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2659.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 191.5,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.659,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 602.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.41,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.36,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 4237.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 573.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 3.305,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3025.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.4,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 22.134,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 4517.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4157.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 23.205,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 4309.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8496.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.05,
             "unit": "x"
           }
         ]
