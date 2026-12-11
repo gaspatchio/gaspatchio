@@ -58,7 +58,8 @@ _ONE_VALUE_CALLS = frozenset(
     excel.eomonth excel.from_excel_serial excel.pv excel.round excel.yearfrac
     exp fill_nan fill_null finance.compound finance.discount
     finance.present_value finance.to_monthly floor is_finite is_in is_infinite
-    is_nan is_not_nan is_not_null is_null log log10 log1p lookup mortality.at
+    is_nan is_not_nan is_not_null is_null log log10 log1p lookup
+    lookup.interpolated mortality.at
     norm_cdf not_ replace round round_sig_figs sign sqrt str.to_date to_float
     to_integer to_text""".split()
 )

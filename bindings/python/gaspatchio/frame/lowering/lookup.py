@@ -114,6 +114,12 @@ def lookup_node(
     )
 
 
+# The two reads of an assumption table by its keys: the exact read (11.1.24)
+# and the read between pivots (11.1.44). Both carry the table's name and
+# fingerprint and take one operand per key column, so wherever a key on the
+# cells is written as a number, or a refusal names the table a rate reads,
+# the two are treated alike.
+TABLE_READS: frozenset[str] = frozenset({"lookup", "lookup.interpolated"})
 # What an interpolated read does past its first or last pivot, when asked.
 EXTRAPOLATIONS: tuple[str, ...] = ("flat", "linear")
 # How many differing combinations an uneven-pivots refusal lists.
@@ -539,7 +545,7 @@ def _each_lookup_keyed(
         )
     elif isinstance(tree, Call):
         args = tuple(_each_lookup_keyed(arg, keys) for arg in tree.args)
-        if tree.name == "lookup" and any(cell_leaves(arg) for arg in args):
+        if tree.name in TABLE_READS and any(cell_leaves(arg) for arg in args):
             args = keys(tree, args)
         rebuilt = Call(tree.name, args, tree.attrs)
     else:

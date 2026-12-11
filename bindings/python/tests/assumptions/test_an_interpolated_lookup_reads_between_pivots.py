@@ -178,3 +178,23 @@ def test_streaming_and_in_memory_agree() -> None:
         age=af.age, sex=af["sex"], interpolate="age", extrapolate="linear"
     )
     assert af.collect(engine="streaming").equals(af.collect(engine="in-memory"))
+
+
+def test_a_flag_key_on_the_exact_dimension_reads_as_its_number() -> None:
+    table = Table(
+        name="inc_by_smoker",
+        source=pl.DataFrame(
+            {
+                "age": [30, 35] * 2,
+                "smoker": [0, 0, 1, 1],
+                "rate": [0.010, 0.020, 0.015, 0.030],
+            }
+        ),
+        dimensions={"age": "age", "smoker": "smoker"},
+        value="rate",
+    )
+    af = ActuarialFrame(pl.DataFrame({"age": [32.5, 32.5], "cigs": [0, 10]}))
+    af.rate = table.lookup(age=af.age, smoker=af.cigs > 0, interpolate="age")
+    got = af.collect()["rate"].to_list()
+    assert abs(got[0] - 0.015) < 1e-15
+    assert abs(got[1] - 0.0225) < 1e-15

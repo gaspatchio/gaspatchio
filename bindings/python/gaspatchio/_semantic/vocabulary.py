@@ -523,6 +523,7 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "one value per row interpolated on {interpolate} in the {table} base at "
         "{operands}, {on_missing}, {extrapolate}",
         None,
+        one_value=True,
     ),
     # Three of the four folds that reduce a policy's own periods to one
     # number; "sum", the present value that adds a whole discounted

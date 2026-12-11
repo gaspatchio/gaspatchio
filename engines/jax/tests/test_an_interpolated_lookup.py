@@ -106,3 +106,35 @@ def test_an_infinite_key() -> None:
     with pytest.raises(Exception, match="infinite") as err:
         _frame(_inc("jax_inc_inf_linear"), [inf], ["F"], "linear").collect(engine="jax")
     assert 'extrapolate="flat"' in str(err.value)
+
+
+def test_a_state_graph_rate_between_pivots_agrees_with_polars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Section 17's cells carry the read on JAX as on Polars, value for value."""
+    import datetime
+
+    from gaspatchio import _shape
+    from gaspatchio.frame.lowering import artefacts
+    from gaspatchio.multistate import StateGraph
+
+    for held in ("_STATE_GRAPHS", "_STATE_GRAPH_FOLDS"):
+        monkeypatch.setattr(artefacts, held, dict(getattr(artefacts, held)))
+    monkeypatch.setattr(_shape, "_STRUCT_TYPES", dict(_shape._STRUCT_TYPES))  # noqa: SLF001
+    table = Table(
+        name="jax_sg_recovery",
+        source=pl.DataFrame({"dur": [0, 6, 12, 24], "r": [0.30, 0.20, 0.10, 0.05]}),
+        dimensions={"dur": "dur"},
+        value="r",
+    )
+    af = ActuarialFrame(
+        pl.DataFrame({"policy_id": [1, 2], "q": [0.01, 0.02]})
+    ).projection.set(
+        start_date=datetime.date(2025, 1, 31), n_periods=18, frequency="monthly"
+    )
+    g = StateGraph("jax_sg_recovery", states=["sick", "active", "dead"])
+    g.clock("sick")
+    rate = table.lookup(dur=g.time_in("sick"), interpolate="dur", extrapolate="flat")
+    g.probabilities_in_order("sick", [{"dead": af.q}, {"active": rate}])
+    af.back = g.occupancy(af, state="active", given="sick", time_in=0)
+    assert af.collect(engine="jax")["back"].to_list() == af.collect()["back"].to_list()

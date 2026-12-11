@@ -2175,7 +2175,7 @@ an extension domain or is not an operation.
 | `log10` | `core` | yes |
 | `log1p` | `core` | yes |
 | `lookup` | `core` | yes |
-| `lookup.interpolated` | `core` | no |
+| `lookup.interpolated` | `core` | yes |
 | `max` | `core` | no |
 | `mean` | `core` | no |
 | `min` | `core` | no |
