@@ -1163,7 +1163,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7 — so syft can read Cargo.lock / pyproject at the tag
         with:
           lfs: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951   # v7 — provides `uvx` for `twine check`
+      # Provides `uvx` for `twine check`.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951   # v10.4.2
         with:
           version: ${{ env.SETUP_UV_VERSION }}
           checksum: ${{ env.SETUP_UV_SHA256 }}
