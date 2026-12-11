@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796939739968,
+  "lastUpdate": 1796958181500,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -19751,6 +19751,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.19,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "957a0311c2f6dd3ba68f855cad792b495b4ed2ac",
+          "message": "fix(graph): name the table's own keys, and a move that works, for a filter on a table rate (#274)\n\n* fix(graph): name the table's own keys, and a move that works, for a filter on a table rate\n\nThe export's refusal of a filter on a table rate always suggested\naf.filter(af.age >= 41), whatever the table was looked up by, naming a column\nthe model may not have. It now names the columns that table's read takes --\naf.age for a table keyed on age, af.band for one keyed on band -- and no\nexample threshold.\n\nThe JAX engine, replaying a file written before that refusal, said to export\nthe file again, which the export now refuses. For a selection no replay can\napply it says to choose the rows before the model runs instead. The refusals\nthemselves, and when they are raised, are unchanged, as is the phrase\n\"chooses rows on a rate read from the assumption table\".\n\nFor #243.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* fix(graph): name a table read's keys in brackets, and only when each is a column as written\n\nTwo points from review of the refusal's move:\n\n- A key column the frame keeps a name for -- an accessor such as `date`,\n  a method, an underscore name -- was advised as `af.date`, which reads the\n  accessor, not the column. Which names those are is the frame's to say,\n  and the graph package does not import the frame, so the move names every\n  key in brackets, which always read the column: `af[\"age\"]`.\n- A calculated key -- `af.issue_age + 1` -- was named by the column inside\n  it, hiding the calculation. The move names keys only when every key is a\n  plain column or a value written in place; otherwise the sentence keeps\n  its form without the dashed clause.\n\nThe phrase the corpus matches on is unchanged.\n\nFor #243.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-11T15:54:48+13:00",
+          "tree_id": "0346ddfa4d70f43c1c9f72c9dde6ef1ef47ae55a",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/957a0311c2f6dd3ba68f855cad792b495b4ed2ac"
+        },
+        "date": 1796958178678,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.344,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.348,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.123,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 65,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 142.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.73,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 11,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 5.93,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.28,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 3571.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 192.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.23,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 813,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 204.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.39,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.587,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 6301.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 575.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.521,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3966.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.59,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 14.437,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 6926.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4122.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 17.775,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5625.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.23,
             "unit": "x"
           }
         ]
