@@ -324,23 +324,25 @@ See also: Level 3 base model Section 9 (expenses) for a working example.
 
 ---
 
-## 20. Table.lookup() is exact-match
+## 20. Table.lookup() is exact unless you ask it to interpolate
 
-**Wrong**: Creating a Table with breakpoint ages [25, 30, 35, 40] and expecting interpolation.
+**Wrong**: Creating a Table with breakpoint ages [25, 30, 35, 40] and reading age 27 with a plain `lookup()`, expecting interpolation.
 
-**Right**: Table.lookup() requires exact key matches. Generate full-range tables (every integer age).
+**Right**: A plain `lookup()` requires exact key matches. To read between breakpoints, say so on the read with `interpolate=` naming the one numeric key; the other keys stay exact.
 
 ```python
-# BAD: sparse table with gaps
+# BAD: sparse table read exactly
 mort_data = pl.DataFrame({"age": [25, 30, 35], "qx": [0.001, 0.002, 0.004]})
-# lookup(age=27) will FAIL — no exact match
+mort = Table(name="mort", source=mort_data, dimensions={"age": "age"}, value="qx")
+af.qx = mort.lookup(age=af.age)                      # age=27 is a MISS
 
-# GOOD: full integer-age table
-ages = list(range(20, 100))
-mort_data = pl.DataFrame({"age": ages, "qx": [compute_qx(a) for a in ages]})
+# GOOD: read between the breakpoints, linearly
+af.qx = mort.lookup(age=af.age, interpolate="age")   # age=27 -> 0.0014
+# Past 25 or 35 it is still a miss; hold the end rate or carry the line on:
+af.qx = mort.lookup(age=af.age, interpolate="age", extrapolate="flat")
 ```
 
-If you need interpolation, pre-compute the interpolated values and include them in the table.
+The breakpoints must be the same under every combination of the other keys (each sex, each smoker class). If the published basis is meant to be read at whole ages only, keep the full-range table and read it exactly.
 
 ---
 

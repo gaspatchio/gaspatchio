@@ -131,8 +131,8 @@ class Table(TableData):
             on_missing: What a lookup miss does - "raise" (default) errors at
                 collect() naming the table and the first missing keys; "nan"
                 returns NaN for missing keys (the pre-0.6 behaviour); a number
-                fills missing keys with that constant. Lookups are exact-match,
-                so a miss usually means a data or key-mapping defect. Note that
+                fills missing keys with that constant. Lookups are exact unless
+                ``interpolate=`` names a key, so a miss usually means a data or key-mapping defect. Note that
                 when/then/otherwise evaluates both branches, so a lookup guarded
                 by a condition still runs on the excluded rows - declare those
                 expected misses with on_missing="nan" on the lookup.
