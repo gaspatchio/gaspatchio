@@ -839,7 +839,15 @@ EXPR_RETURNING_DEF_ALLOWLIST: Final[dict[str, frozenset[str]]] = {
     "functions/conditional.py": frozenset({"otherwise", "then", "when"}),
     "mortality/_mortality_table.py": frozenset({"at"}),
     "multistate/graph.py": frozenset(
-        {"at_entry", "cashflow", "held_reserve", "occupancy", "reserve", "time_in"}
+        {
+            "at_entry",
+            "cashflow",
+            "held_reserve",
+            "movements",
+            "occupancy",
+            "reserve",
+            "time_in",
+        }
     ),
     "rollforward/_compiled.py": frozenset({"expr_for", "increment_for", "plugin_expr"}),
     "rollforward/_passes.py": frozenset({"lower"}),
@@ -1043,7 +1051,10 @@ ALLOWLIST_CEILINGS: Final[dict[str, int]] = {
     # proxy whose tree multiplies each stream's state_graph.cashflow,
     # state_graph.held or state_graph.value0 call by the stream's amount. None
     # lowers anything itself: each call's own lowering reads the fold.
-    "EXPR_RETURNING_DEF_ALLOWLIST": 122,
+    # 123: multistate/graph.py::movements -- the expected lives making a move,
+    # returned as an expression proxy carrying its state_graph.movements call.
+    # It lowers nothing itself: the call's own lowering reads the count's fold.
+    "EXPR_RETURNING_DEF_ALLOWLIST": 123,
 }
 
 

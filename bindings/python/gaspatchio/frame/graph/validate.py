@@ -101,6 +101,7 @@ filesystem error naming somebody's pasted document as a filename.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import itertools
 import json
@@ -132,6 +133,7 @@ from .artifact import (
     document_digest_of,
 )
 from .assumptions import _NAME_DIGITS, ArtefactKind
+from .edges import STATE_GRAPH_EXTRACTIONS
 from .fingerprint import (
     HANDED_OVER_FORMULAS_LOCAL,
     HEX_WIDTH,
@@ -2647,12 +2649,14 @@ def _state_graph_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
     operations section 11.1 marks as acting on one value.
     """
     findings: list[Finding] = []
+    states_of = _states_by_product(nodes)
     for node in nodes:
         node_id = node.get("id")
         if not isinstance(node_id, str):
             continue
         tree = node.get("expr")
         if isinstance(tree, dict):
+            findings.extend(_start_operand_findings(node_id, tree, states_of))
             findings.extend(
                 _cell_finding(
                     node_id,
@@ -2685,6 +2689,105 @@ def _state_graph_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
         if isinstance(graph, dict):
             findings.extend(_payload_tree_findings(node_id, graph))
     return findings
+
+
+def _states_by_product(nodes: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Return each state graph's states, by the fingerprint a read names it by.
+
+    The fingerprint its own call states, where it has one, and the one its
+    payload takes, where that can be taken: a payload that takes none is
+    refused by its identity check, not here.
+    """
+    states_of: dict[str, list[str]] = {}
+    for node in nodes:
+        product = node.get("state_graph")
+        if node.get("kind") != "state_graph" or not isinstance(product, dict):
+            continue
+        states = product.get("states")
+        if not isinstance(states, list):
+            continue
+        named = {_stated_product_fingerprint(node)}
+        with contextlib.suppress(KeyError, TypeError, ValueError, RecursionError):
+            named.add(state_graph_fingerprint(product))
+        states_of.update({name: states for name in named if name is not None})
+    return states_of
+
+
+def _start_operand_findings(
+    node_id: str, tree: dict[str, Any], states_of: dict[str, list[str]]
+) -> Iterator[Finding]:
+    """Yield a finding for every read of a state graph whose start is written wrongly.
+
+    A read names one start with ``given``, or reads each policy's start off
+    its first operand and lists the starts it may name as its second, a
+    literal sequence, each a state of the product once (section 17.1). A read
+    carrying both, or neither, or listing a start the product does not hold,
+    would be valued from a start the line did not mean.
+    """
+    for call in _subtrees(tree):
+        name = call.get("name")
+        if call.get("op") != "call" or name not in STATE_GRAPH_EXTRACTIONS:
+            continue
+        held_attrs, held_args = call.get("attrs"), call.get("args")
+        attrs: dict[str, Any] = held_attrs if isinstance(held_attrs, dict) else {}
+        args: list[Any] = held_args if isinstance(held_args, list) else []
+        said = _start_operands_said(node_id, str(name), attrs, args, states_of)
+        if said is not None:
+            yield _semantic_finding(node_id, said)
+
+
+def _start_operands_said(
+    node_id: str,
+    name: str,
+    attrs: dict[str, Any],
+    args: list[Any],
+    states_of: dict[str, list[str]],
+) -> str | None:
+    """Say what is wrong with how one read of a state graph writes its start."""
+    lists = [
+        arg
+        for arg in args
+        if isinstance(arg, dict) and arg.get("op") == "lit" and "values" in arg
+    ]
+    moved = "Export the model again rather than editing the record here."
+    if "given" in attrs:
+        if not lists:
+            return None
+        return (
+            f"Node {node_id!r} calls {name} naming given={attrs['given']!r} and "
+            f"carrying a list of starts {lists[0]['values']!r}. A read naming one "
+            "start carries no list, and a read of each policy's start off a "
+            "column carries no given (section 17.1), so a reader cannot tell "
+            f"where the line starts its lives. {moved}"
+        )
+    second = args[1] if len(args) > 1 else None
+    listed = second.get("values") if isinstance(second, dict) else None
+    if (
+        not isinstance(second, dict)
+        or second.get("op") != "lit"
+        or not isinstance(listed, list)
+        or not listed
+        or not all(isinstance(state, str) for state in listed)
+    ):
+        return (
+            f"Node {node_id!r} calls {name} with no given and no list of starts "
+            "as its second operand. A read of each policy's start off a column "
+            "carries the column first, then the starts it lists (section 17.1), "
+            "and a reader that cannot read them must not value every policy "
+            f"from one state. {moved}"
+        )
+    states = states_of.get(str(attrs.get("fingerprint")))
+    unknown = [] if states is None else [s for s in listed if s not in states]
+    if not unknown and len(set(listed)) == len(listed):
+        return None
+    known = "" if states is None else f" Its states are {states!r}."
+    return (
+        f"Node {node_id!r} calls {name} listing the starts {listed!r}, which "
+        f"are not each a state of the product it reads, once (section 17.1).{known} "
+        "A policy "
+        "whose start is not listed is refused, so a list naming no state, or "
+        f"one state twice, values policies the line did not mean. {moved}"
+    )
 
 
 def _leaf_tier_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
@@ -3498,6 +3601,7 @@ _QUANTITY_SHAPES: Final[dict[str, tuple[bool, bool]]] = {
     "cashflow": (False, True),
     "held": (True, True),
     "value0": (False, True),
+    "movements": (False, False),
 }
 # The rule each quantity's shape follows, as a refusal says it.
 _QUANTITY_RULES: Final[dict[str, str]] = {
@@ -3517,6 +3621,10 @@ _QUANTITY_RULES: Final[dict[str, str]] = {
         "a stream's value at the start is the product's whole, struck in no "
         "one state: value0 names a stream and no state"
     ),
+    "movements": (
+        "the lives making a move are counted, and no stream's: movements names "
+        "its move and neither a state nor a stream"
+    ),
 }
 
 
@@ -3533,15 +3641,15 @@ def _quantity_said(extraction: dict[str, Any]) -> str | None:
     state, payment = extraction.get("state"), extraction.get("payment")
     within = f" in {state!r}" if isinstance(state, str) else ""
     stream = repr(payment) if isinstance(payment, str) else "a stream"
-    if quantity == "occupancy":
-        return f"the lives{within}"
-    if quantity == "held":
-        return f"the reserve held{within} for {stream}"
-    if quantity == "cashflow":
-        return f"the cash of {stream}"
-    if quantity == "value0":
-        return f"the value at the start of {stream}"
-    return f"the quantity {quantity!r}"
+    said = {
+        "occupancy": f"the lives{within}",
+        "held": f"the reserve held{within} for {stream}",
+        "cashflow": f"the cash of {stream}",
+        "value0": f"the value at the start of {stream}",
+        "movements": f"the lives making the move {extraction.get('move')!r}",
+    }
+    named = said.get(quantity) if isinstance(quantity, str) else None
+    return named or f"the quantity {quantity!r}"
 
 
 def _a_product_s_extraction_findings(
@@ -3584,6 +3692,21 @@ def _a_product_s_extraction_findings(
     findings: list[Finding] = []
     said = _quantity_said(extraction) or ""
     declared = product.get("states")
+    move = extraction.get("move")
+    if (quantity == "movements") != (move is not None):
+        return [
+            _semantic_finding(
+                where,
+                f"This column states that it holds {said or 'a quantity'} of the "
+                f"state graph {compilation!r}, and a move is named with movements "
+                f"and with no other quantity: movements counts the lives making "
+                f"one move, written [from, to]. Export the model again rather "
+                f"than editing the record here.",
+            )
+        ]
+    if quantity == "movements":
+        findings.extend(_a_move_s_findings(move, product, compilation, where, said))
+        return findings
     if names_a_state and isinstance(declared, list) and state not in declared:
         findings.append(
             _semantic_finding(
@@ -3610,6 +3733,51 @@ def _a_product_s_extraction_findings(
             )
         )
     return findings
+
+
+def _a_move_s_findings(
+    move: object,
+    product: dict[str, Any],
+    compilation: str,
+    where: str,
+    said: str,
+) -> list[Finding]:
+    """Hold a counted move to the product: its states declared, the move made."""
+    states = _strings(product.get("states") or [])
+    moves = [
+        (one.get("from"), one.get("to"))
+        for one in product.get("transitions") or []
+        if isinstance(one, dict)
+    ]
+    if (
+        not isinstance(move, list | tuple)
+        or len(move) != 2  # noqa: PLR2004 -- a move's two sides
+        or move[0] == move[1] == "*"
+        or any(side != "*" and side not in states for side in move)
+    ):
+        known = ", ".join(repr(state) for state in states)
+        return [
+            _semantic_finding(
+                where,
+                f"This column states that it holds {said} of the state graph "
+                f"{compilation!r}. A counted move is [from, to], each a state the "
+                f"product declares ({known}) or '*' for any state on that side, "
+                f"never both. Export the model again rather than editing the "
+                f"record here.",
+            )
+        ]
+    src, dst = move
+    if any(src in ("*", one) and dst in ("*", two) for one, two in moves):
+        return []
+    return [
+        _semantic_finding(
+            where,
+            f"This column states that it holds {said} of the state graph "
+            f"{compilation!r}, and the product declares no such move among its "
+            f"transitions. Export the model again rather than editing the record "
+            f"here.",
+        )
+    ]
 
 
 def _extracts_what_it_does_not_read(

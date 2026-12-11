@@ -244,11 +244,14 @@ Three things to notice in the model:
   table's key, `d >= 1` for a three-month wait, the seed divided by 3 -- and
   the monthly rates would need converting to quarterly ones too.
 
-- **One line values one starting state.** A policy active at valuation and a
-  claim already open start in different states, so each answer is read twice
-  -- `dlr_new` from `active`, `dlr_open` from `disabled` at the model point's
-  `months_on_claim` and `age_at_claim` -- and `status` picks the one that
-  applies.
+- **Each policy starts where its `status` says.** A policy active at
+  valuation and a claim already open start in different states. `given=af.status`
+  reads each policy's start off the column and `starts=["active", "disabled"]`
+  lists the states a policy may start in: each is valued on its own, and each
+  policy reads the answer of its own start. `time_in=` and `entry=` seed the
+  claims open at valuation; a policy starting `active` takes no seed. A status
+  the list leaves out, or a missing one, is refused with how many policies hold
+  it.
 - **Both branches of a `when` are evaluated in every cell.** The select
   table has rows for months on claim 0 to 23 only, so its lookup clips months
   on claim to 23; the `when` still takes the ultimate rate from 24 on.

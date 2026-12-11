@@ -433,13 +433,15 @@ STATE_EXTRACTION: Final[str] = "rollforward.state"
 
 # The reads of a declared state graph, by call, and the quantity each holds
 # (section 17): its lives in a state, a stream's cash, the reserve held in a
-# state and a stream's value at the start. Each reads the product's node, as
+# state, a stream's value at the start, and the lives making a move. Each reads
+# the product's node, as
 # the rollforward's three read the compilation's; unlike theirs, its operands
 # are its own reads -- the seeds of a claim open at valuation, then the
 # discount a value is struck at -- which the product does not hold and another
 # valuation of it does not share (:func:`valuation_operands`).
-ExtractedQuantity = Literal["occupancy", "cashflow", "held", "value0"]
+ExtractedQuantity = Literal["occupancy", "cashflow", "held", "value0", "movements"]
 STATE_GRAPH_QUANTITIES: Final[dict[str, ExtractedQuantity]] = {
+    "state_graph.movements": "movements",
     "state_graph.occupancy": "occupancy",
     "state_graph.cashflow": "cashflow",
     "state_graph.held": "held",

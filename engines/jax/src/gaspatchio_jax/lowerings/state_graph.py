@@ -64,8 +64,9 @@ from gaspatchio_jax.cells import (
     lower_on_cells,
     reads_a_period_column,
 )
-from gaspatchio_jax.checks import current_book, flag, to_the_horizon
+from gaspatchio_jax.checks import FlagBook, current_book, flag, to_the_horizon
 from gaspatchio_jax.horizon import Horizon, widen
+from gaspatchio_jax.interning import ABSENT, ABSENT_DAY
 from gaspatchio_jax.lowerings import LOWERINGS, SIZINGS, register
 from gaspatchio_jax.state_graph_fold import (
     CHECKS as FOLD_CHECKS,
@@ -86,7 +87,7 @@ from gaspatchio_jax.state_graph_fold import (
     reach_of,
     width_of,
 )
-from gaspatchio_jax.typed import DomainRefused, Value, carried_to
+from gaspatchio_jax.typed import JNP_OF, DomainRefused, Value, carried_to
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
@@ -117,13 +118,24 @@ _OCCUPANCY: Final = "state_graph.occupancy"
 _CASHFLOW: Final = "state_graph.cashflow"
 _HELD: Final = "state_graph.held"
 _VALUE0: Final = "state_graph.value0"
-DOORS: Final[frozenset[str]] = frozenset({_OCCUPANCY, _CASHFLOW, _HELD, _VALUE0})
+_MOVEMENTS: Final = "state_graph.movements"
+DOORS: Final[frozenset[str]] = frozenset(
+    {_OCCUPANCY, _CASHFLOW, _HELD, _VALUE0, _MOVEMENTS}
+)
 # The three reads a stream's amount multiplies (section 17.2).
 AMOUNT_READS: Final[frozenset[str]] = frozenset({_CASHFLOW, _HELD, _VALUE0})
 _DISCOUNTED: Final[frozenset[str]] = frozenset({_HELD, _VALUE0})
 
 _LIVES: Final = "17.1"
 _STREAMS: Final = "17.2"
+_COUNTS: Final = "17.3"
+# The stream a count of moves is folded as: one life paid 1 on each move
+# counted, never a stream of the product's and never valued (section 17.3).
+_MOVEMENTS_PAYMENT: Final = "__state_graph_movements"
+# Any state, on one side of a move a count names.
+_WILDCARD: Final = "*"
+# A read of each policy's start carries the column and the listed starts first.
+_START_OPERANDS: Final = 2
 _SECTION: Final = "17"
 
 _DISCOUNT_FACTOR: Final = "curve.discount_factor"
@@ -264,14 +276,14 @@ def _states_a_fold_reads(product: Product, doors: Sequence[Door]) -> set[str]:
     """
     reached: set[str] = set()
     for door in doors:
-        given = str(dict(door.call.attrs).get("given"))
-        if given not in product.states:
-            continue
-        reached.add(given)
-        first = first_periods(
-            product.states, product.edges, given, seeded=given in product.clocks
-        )
-        reached |= {state for state, at in first.items() if at is not None}
+        for given in _starts_named(door.call):
+            if given not in product.states:
+                continue
+            reached.add(given)
+            first = first_periods(
+                product.states, product.edges, given, seeded=given in product.clocks
+            )
+            reached |= {state for state, at in first.items() if at is not None}
     return reached
 
 
@@ -522,13 +534,17 @@ def _entries_seeded_with_a_date(
     names = {str(entry["name"]): str(entry["state"]) for entry in payload["entries"]}
     seeded: set[str] = set()
     for door in doors:
-        given = str(dict(door.call.attrs).get("given"))
-        if given not in product.clocks:
-            continue
-        declared = [name for name, state in names.items() if state == given]
-        for name, seed in zip(declared, door.call.args[1:], strict=False):
-            if isinstance(seed, Col) and "date" in door.read_dtypes.get(seed.name, ""):
-                seeded.add(name)
+        start = _start_of(door.call, payload, product)
+        for given in start.listed:
+            if given not in product.clocks:
+                continue
+            declared = [name for name, state in names.items() if state == given]
+            own = _own_seeds(start, payload, product, given)
+            for name, seed in zip(declared, own[1:], strict=False):
+                if isinstance(seed, Col) and "date" in door.read_dtypes.get(
+                    seed.name, ""
+                ):
+                    seeded.add(name)
     return frozenset(seeded)
 
 
@@ -537,18 +553,9 @@ def _door_findings(
 ) -> list[Finding]:
     """Return what about one line's reading of a product this engine refuses."""
     attrs = dict(door.call.attrs)
-    given = str(attrs.get("given"))
-    if given not in product.states:
-        return [
-            Finding(
-                door.node_id,
-                f"this line starts its lives in {given!r}, and "
-                f"{product.name!r} declares no such state",
-                f"name one of the product's states: given={product.states[0]!r} "
-                "starts them in its first",
-                _LIVES,
-            )
-        ]
+    starts = _start_findings(door, product)
+    if starts:
+        return starts
     state = attrs.get("state")
     if isinstance(state, str) and state not in product.states:
         return [
@@ -572,7 +579,83 @@ def _door_findings(
                 _STREAMS,
             )
         ]
-    return _operand_findings(door, payload, product, given)
+    if name == _MOVEMENTS and _moves_of(door.call, product) is None:
+        return [
+            Finding(
+                door.node_id,
+                f"this line counts the move ({attrs.get('src')!r}, "
+                f"{attrs.get('dst')!r}), which {product.name!r} does not make",
+                "count a move the product declares, naming its two states, or "
+                "'*' on one side for every move into or out of the other",
+                _COUNTS,
+            )
+        ]
+    return _operand_findings(door, payload, product)
+
+
+def _start_findings(door: Door, product: Product) -> list[Finding]:
+    """Return what about where a read's lives start this engine refuses.
+
+    A read naming ``given`` starts every life there. A read carrying none
+    reads each policy's start off its first operand and lists the starts
+    after it, each a state of the product, once (section 17.1).
+    """
+    call = door.call
+    if not _reads_a_start_column(call):
+        given = str(dict(call.attrs).get("given"))
+        written = [
+            arg.value
+            for arg in call.args
+            if isinstance(arg, Lit) and isinstance(arg.value, tuple)
+        ]
+        if written:
+            return [
+                Finding(
+                    door.node_id,
+                    f"this line names given={given!r} and carries the list of "
+                    f"starts {list(written[0])}: a read naming one start carries "
+                    "no list, and one reading each policy's start off a column "
+                    "carries no given, so where its lives start cannot be read",
+                    "export the artifact again from the run that wrote the line",
+                    _LIVES,
+                )
+            ]
+        if given in product.states:
+            return []
+        return [
+            Finding(
+                door.node_id,
+                f"this line starts its lives in {given!r}, and "
+                f"{product.name!r} declares no such state",
+                f"name one of the product's states: given={product.states[0]!r} "
+                "starts them in its first",
+                _LIVES,
+            )
+        ]
+    listed = _listed(call)
+    if listed is None:
+        return [
+            Finding(
+                door.node_id,
+                "this line carries no given, and no list of starts after its "
+                "first operand: a read of each policy's start off a column "
+                "carries the column first, then the starts it lists",
+                "export the artifact again from the run that wrote the line",
+                _LIVES,
+            )
+        ]
+    if all(one in product.states for one in listed) and len(set(listed)) == len(listed):
+        return []
+    known = ", ".join(repr(state) for state in product.states)
+    return [
+        Finding(
+            door.node_id,
+            f"this line lists the starts {list(listed)}, which are not each a "
+            f"state of {product.name!r} once",
+            f"list each start once, naming the product's states: {known}",
+            _LIVES,
+        )
+    ]
 
 
 def _stream_named(payload: Mapping[str, Any], payment: str) -> bool:
@@ -587,20 +670,192 @@ def _seeds_wanted(payload: Mapping[str, Any], product: Product, given: str) -> i
     return 1 + sum(1 for entry in payload["entries"] if entry["state"] == given)
 
 
+def _reads_a_start_column(call: Call) -> bool:
+    """Return whether a read takes each policy's start off a column.
+
+    Such a call carries no ``given`` attribute: its first operand is the
+    column, its second the sequence of the starts the line lists (17.1).
+    """
+    return all(key != "given" for key, _ in call.attrs)
+
+
+def _listed(call: Call) -> tuple[str, ...] | None:
+    """Return the starts a read of a start column lists, or None if it lists none."""
+    if len(call.args) < _START_OPERANDS:
+        return None
+    written = call.args[1]
+    if not isinstance(written, Lit) or not isinstance(written.value, tuple):
+        return None
+    if not written.value or not all(isinstance(one, str) for one in written.value):
+        return None
+    return tuple(str(one) for one in written.value)
+
+
+def _starts_named(call: Call) -> tuple[str, ...]:
+    """Return every state a read starts lives in: its ``given``, or its list."""
+    if _reads_a_start_column(call):
+        return _listed(call) or ()
+    return (str(dict(call.attrs).get("given")),)
+
+
+def _owned(payload: Mapping[str, Any], states: Sequence[str]) -> list[str]:
+    """Return the values at entry fixed on entry to any of ``states``, by name."""
+    return sorted(
+        str(entry["name"]) for entry in payload["entries"] if entry["state"] in states
+    )
+
+
+def _seeds_listed(
+    payload: Mapping[str, Any], product: Product, listed: Sequence[str]
+) -> int:
+    """Return how many seeds a read of a start column carries.
+
+    ``time_in`` and every value at entry any clocked listed start owns, by
+    name, where a listed start keeps a clock; none where none does.
+    """
+    clocked = [state for state in listed if state in product.clocks]
+    return 1 + len(_owned(payload, clocked)) if clocked else 0
+
+
+@dataclass(frozen=True, slots=True)
+class _Start:
+    """Where a read's lives start, and the operands that value them.
+
+    Attributes:
+        given: The state every life starts in, or None where each policy's
+            start is read off a column.
+        column: The tree naming each policy's start, or None.
+        listed: The starts the line lists, in its order: ``(given,)`` for a
+            read naming one.
+        seeds: The seeds as the line wrote them.
+        discount: The discount, for a held reserve or a value at the start.
+
+    """
+
+    given: str | None
+    column: OpNode | None
+    listed: tuple[str, ...]
+    seeds: tuple[OpNode, ...]
+    discount: OpNode | None
+
+
+def _start_of(call: Call, payload: Mapping[str, Any], product: Product) -> _Start:
+    """Return where one read's lives start, its seeds and its discount."""
+    discounted = call.name in _DISCOUNTED
+    if not _reads_a_start_column(call):
+        given = str(dict(call.attrs).get("given"))
+        wanted = _seeds_wanted(payload, product, given)
+        return _Start(
+            given,
+            None,
+            (given,),
+            call.args[:wanted],
+            call.args[wanted] if discounted and len(call.args) > wanted else None,
+        )
+    listed = _listed(call) or ()
+    end = _START_OPERANDS + _seeds_listed(payload, product, listed)
+    return _Start(
+        None,
+        call.args[0],
+        listed,
+        call.args[_START_OPERANDS:end],
+        call.args[end] if discounted and len(call.args) > end else None,
+    )
+
+
+def _own_positions(
+    start: _Start, payload: Mapping[str, Any], product: Product, given: str
+) -> tuple[int, ...]:
+    """Return where, among a read's seeds, those of the lives starting in ``given``.
+
+    In the order a read naming ``given=`` carries them: ``time_in``, then the
+    values at entry ``given`` owns, as the payload writes them. None for a
+    start with no clock, which takes no seed.
+    """
+    if given not in product.clocks or not start.seeds:
+        return ()
+    if start.column is None:
+        return tuple(range(len(start.seeds)))
+    owned = _owned(payload, [one for one in start.listed if one in product.clocks])
+    at = {name: 1 + position for position, name in enumerate(owned)}
+    mine = [
+        at[str(entry["name"])]
+        for entry in payload["entries"]
+        if entry["state"] == given and str(entry["name"]) in at
+    ]
+    return (0, *(position for position in mine if position < len(start.seeds)))
+
+
+def _own_seeds(
+    start: _Start, payload: Mapping[str, Any], product: Product, given: str
+) -> tuple[OpNode, ...]:
+    """Return the seeds a read naming ``given=`` would carry, in its order."""
+    return tuple(
+        start.seeds[at] for at in _own_positions(start, payload, product, given)
+    )
+
+
+def _moves_of(call: Call, product: Product) -> tuple[Edge, ...] | None:
+    """Return the declared moves a count reads, a wildcard expanded, or None.
+
+    ``('*', dst)`` is every move into ``dst`` and ``(src, '*')`` every move
+    out of ``src``, in ``(from, to)`` order: the order a payment on the same
+    pair expands to and sums in (section 17.3). None where both sides are a
+    wildcard, or no declared move matches.
+    """
+    attrs = dict(call.attrs)
+    src, dst = str(attrs.get("src")), str(attrs.get("dst"))
+    if src == _WILDCARD and dst == _WILDCARD:
+        return None
+    moves = tuple(
+        edge
+        for edge in product.edges
+        if src in (_WILDCARD, edge[0]) and dst in (_WILDCARD, edge[1])
+    )
+    return moves or None
+
+
+def _counting(payload: Mapping[str, Any], moves: Sequence[Edge]) -> dict[str, Any]:
+    """Return the payload a count of ``moves`` is folded from.
+
+    The product's own, its streams replaced by one paying 1 on each move
+    counted with no pattern: a count's cash is what that stream's cash is,
+    to the bit, and the product's payload and fingerprint are untouched.
+    """
+    return {
+        **payload,
+        "payments": [
+            {
+                "name": _MOVEMENTS_PAYMENT,
+                "on": [{"from": src, "to": dst} for src, dst in moves],
+                "timing": "end_of_period",
+                "pattern": None,
+            }
+        ],
+    }
+
+
 def _operand_findings(
-    door: Door, payload: Mapping[str, Any], product: Product, given: str
+    door: Door, payload: Mapping[str, Any], product: Product
 ) -> list[Finding]:
     """Return what about a read's seeds and its discount this engine refuses."""
     name = door.call.name
     discounted = name in _DISCOUNTED
-    wanted = _seeds_wanted(payload, product, given) + int(discounted)
+    if _reads_a_start_column(door.call):
+        listed = _listed(door.call) or ()
+        wanted = 2 + _seeds_listed(payload, product, listed) + int(discounted)
+        said = f"the starts {list(listed)}"
+    else:
+        given = str(dict(door.call.attrs)["given"])
+        wanted = _seeds_wanted(payload, product, given) + int(discounted)
+        said = repr(given)
     args = door.call.args
     if len(args) != wanted:
         return [
             Finding(
                 door.node_id,
                 f"this line's call to {name} carries {len(args)} operands where "
-                f"{given!r} and a valuation need {wanted}",
+                f"{said} and a valuation need {wanted}",
                 "export the artifact again from the run that wrote the line",
                 _STREAMS if name in AMOUNT_READS else _LIVES,
             )
@@ -723,7 +978,10 @@ def _folded(call: Call, ctx: LoweringContext) -> _Fields:
     lives start in and the operand bytes, so every read of one valuation is
     one fold; and the memo also answers occupancy and a cashflow, which read
     no discount, from any fold of the same product and ``given``, under the
-    seeds that started it. A discounted read keys in its discount.
+    seeds that started it. A discounted read keys in its discount. A read of
+    each policy's start off a column is keyed by the column and the starts it
+    lists in place of ``given``, and a count of moves by the moves as well:
+    it is folded on its own, paying 1 on them and no stream of the product.
 
     Raises:
         DomainRefused: From anything that can only be told while the operands
@@ -733,17 +991,24 @@ def _folded(call: Call, ctx: LoweringContext) -> _Fields:
     """
     attrs = dict(call.attrs)
     fingerprint = str(attrs["fingerprint"])
-    given = str(attrs["given"])
     product_node = product_id(fingerprint)
     payload = ctx.state_graph_payload(product_node)
+    moves: tuple[Edge, ...] | None = None
+    if call.name == _MOVEMENTS:
+        moves = _moves_of(call, product_of(payload))
+        if moves is None:  # pragma: no cover -- the inspection refuses it first
+            message = "a count of moves reached the fold naming no declared move"
+            raise AssertionError(message)
+        payload = _counting(payload, moves)
     product = product_of(payload)
-    seeds_n = _seeds_wanted(payload, product, given)
-    seeds = call.args[:seeds_n]
-    discount = call.args[seeds_n] if call.name in _DISCOUNTED else None
+    start = _start_of(call, payload, product)
+    seeds, discount = start.seeds, start.discount
     # The written operands are what the core names a valuation by: a seed moved
     # by a write read from the valuation's own lives holds it, so a later read
     # of the same text is the same fold, whatever version it stands on.
-    base = f"{fingerprint}|{given}|{_written(seeds)}"
+    base = f"{fingerprint}|{_form(start)}|{_written(seeds)}"
+    if moves is not None:
+        base += "|moves=" + ",".join(f"{src}>{dst}" for src, dst in moves)
     tail = "|none" if discount is None else f"|{_written((discount,))}"
     held = ctx.machines.get(base + tail)
     if held is not None:
@@ -753,29 +1018,33 @@ def _folded(call: Call, ctx: LoweringContext) -> _Fields:
         if shared is not None:
             return shared
     discount_ctx = ctx
-    if discount is None:
+    if discount is None and moves is None:
         # Whatever a discounted read of this valuation will fold, this one
         # shares: its own answer reads no discount, and asking for it first
         # must not cost a second fold.
-        other = _a_discounted_door(ctx, product_node, given, seeds)
+        other = _a_discounted_door(ctx, product_node, start, payload, product)
         if other is not None:
-            discount = other.call.args[seeds_n]
+            discount = _start_of(other.call, payload, product).discount
             discount_ctx = ctx.on_node(other.node_id)
-            tail = f"|{_written((discount,))}"
+            if discount is not None:
+                tail = f"|{_written((discount,))}"
     book = current_book()
     first = len(book.entries)
-    answered = _fold_product(
-        _Valuation(
-            call,
-            ctx,
-            product_node,
-            payload,
-            product,
-            given,
-            seeds,
-            discount,
-            discount_ctx,
-        )
+    valuation = _Valuation(
+        call,
+        ctx,
+        product_node,
+        payload,
+        product,
+        start.given or "",
+        seeds,
+        discount,
+        discount_ctx,
+    )
+    answered = (
+        _fold_product(valuation)
+        if start.column is None
+        else _fold_each_start(valuation, start)
     )
     to_the_horizon(book, first, _frame_axes(ctx, product_node))
     ctx.machines[base + tail] = answered
@@ -783,29 +1052,43 @@ def _folded(call: Call, ctx: LoweringContext) -> _Fields:
     return answered
 
 
+def _form(start: _Start) -> str:
+    """Return where a valuation's lives start, as its memo key names it."""
+    if start.column is None:
+        return str(start.given)
+    return f"start:{_written((start.column,))}:{','.join(start.listed)}"
+
+
+def _named_operands(start: _Start) -> tuple[OpNode, ...]:
+    """Return every operand a valuation's lives start from: a start column, seeds."""
+    column = () if start.column is None else (start.column,)
+    return (*column, *start.seeds)
+
+
 def _a_discounted_door(
     ctx: LoweringContext,
     product_node: str,
-    given: str,
-    seeds: tuple[OpNode, ...],
+    start: _Start,
+    payload: Mapping[str, Any],
+    product: Product,
 ) -> Door | None:
     """Return a read of this valuation that carries a discount, if the run has one.
 
     One valuation means the same seeds as they stand at this read, so a door
     that wrote them identically against another version of a column is not one.
     """
-    written = _written(seeds)
-    resolved = _resolved(seeds, ctx)
+    written = _written(start.seeds)
+    resolved = _resolved(_named_operands(start), ctx)
     for door in ctx.doors_reading(product_node):
         if door.call.name not in _DISCOUNTED:
             continue
-        attrs = dict(door.call.attrs)
-        operands = door.call.args[: len(seeds)]
+        other = _start_of(door.call, payload, product)
         if (
-            str(attrs["given"]) == given
-            and _written(operands) == written
-            and _resolved(operands, ctx.on_node(door.node_id)) == resolved
-            and _discount_is_held(ctx, door, len(seeds))
+            other.discount is not None
+            and _form(other) == _form(start)
+            and _written(other.seeds) == written
+            and _resolved(_named_operands(other), ctx.on_node(door.node_id)) == resolved
+            and _discount_is_held(ctx, door, other.discount)
         ):
             return door
     return None
@@ -828,14 +1111,14 @@ def _resolved(trees: Sequence[OpNode], ctx: LoweringContext) -> str:
     return ",".join(str(ctx.version_read(name)) for name in named)
 
 
-def _discount_is_held(ctx: LoweringContext, door: Door, seeds: int) -> bool:
+def _discount_is_held(ctx: LoweringContext, door: Door, discount: OpNode) -> bool:
     """Return whether a door's discount can be read at this point of the run.
 
     A later line's discount may stand on a column this run has not reached
     -- one computed after, or from, the read asking -- and borrowing it there
     would refuse a valid model to save a fold.
     """
-    wanted = _columns_named(door.call.args[seeds])
+    wanted = _columns_named(discount)
     record = ctx.record(door.node_id)
     return all(
         ctx.is_held(read) for read in record.reads if ctx.record(read).column in wanted
@@ -884,13 +1167,32 @@ class _Valuation:
     seeds: tuple[OpNode, ...]
     discount: OpNode | None
     discount_ctx: LoweringContext
+    # ``[B]``: the policies this fold values, where each policy's start is read
+    # off a column; None where every policy starts in ``given``.
+    rows: jax.Array | None = None
+    # The seeds as read, one per ``seeds``, where the caller read them first.
+    held_seeds: tuple[Value, ...] | None = None
 
 
 def _fold_product(valuation: _Valuation) -> _Fields:
-    """Return one valuation's fold, every field a read of it can be answered from."""
+    """Return one valuation's fold, every field a read of it can be answered from.
+
+    Where the valuation values only the policies starting in ``given``
+    (``rows``), every other policy is folded too, on noughts for its seeds,
+    so the fold is laid out as the literal fold of ``given`` is; nothing it
+    raises about them refuses the run, and their answer is read from the fold
+    of their own start.
+    """
     ctx = valuation.ctx
+    book = current_book()
+    first = len(book.entries)
     boundaries = _boundaries_of(ctx, valuation.product_node)
     bucket = boundaries.bucket - 1
+    # Every policy runs its own periods, its start's or not: a fold of one
+    # listed start is then laid out as the fold of that start for every
+    # policy is, so each policy's answer is rounded as the literal form
+    # rounds it. A policy starting elsewhere runs on noughts for seeds, and
+    # its answer and its flags are left out (``_picked``, ``_held_to_rows``).
     periods = Horizon.over(
         jnp.maximum(boundaries.t - 1, 0),
         bucket=bucket,
@@ -905,7 +1207,195 @@ def _fold_product(valuation: _Valuation) -> _Fields:
     _raise_the_fold_s_flags(
         outputs, valuation.product, named, laying.discount_failed, ctx.node.node_id
     )
+    if valuation.rows is not None:
+        _held_to_rows(book, first, valuation.rows)
     return _fields_of(outputs, boundaries)
+
+
+def _held_to_rows(book: FlagBook, first: int, rows: jax.Array) -> None:
+    """Hold every flag raised since ``first`` to the policies ``rows`` names."""
+    for position in range(first, len(book.entries)):
+        entry = book.entries[position]
+        mask = entry.mask
+        if mask.ndim == 0 or mask.shape[0] != rows.shape[0]:
+            continue
+        held = rows.reshape(rows.shape + (1,) * (mask.ndim - 1))
+        book.entries[position] = replace(entry, mask=mask & held)
+
+
+def _fold_each_start(valuation: _Valuation, start: _Start) -> _Fields:
+    """Return the fold of each policy's own start, each policy's answer picked.
+
+    One fold per listed start, in the order the line lists them: each values
+    the policies starting there, seeded as a read naming that start would
+    seed them, and runs no period for the rest. A policy starting nowhere the
+    line lists, nowhere the product declares, or nowhere at all, and one
+    starting in a clocked state with a seed missing, is refused by name with
+    the count of such policies (section 17.1).
+    """
+    ctx = valuation.ctx
+    door = ctx.node.node_id
+    product = valuation.product
+    codes = _start_codes(cast("OpNode", start.column), ctx)
+    listed = ", ".join(repr(state) for state in start.listed)
+    written = _spelled("given=", cast("OpNode", start.column))
+    absent = codes == ABSENT
+    flag(
+        "state_graph.start_missing",
+        absent,
+        where=f"{door}, {written}, starts=[{listed}]",
+    )
+    codes_of = {state: ctx.literal_code(state) for state in product.states}
+    declared = reduce(
+        jnp.logical_or,
+        (codes == code for code in codes_of.values()),
+        jnp.zeros(codes.shape, dtype=bool),
+    )
+    known = ", ".join(repr(state) for state in product.states)
+    flag(
+        "state_graph.start_unknown",
+        ~absent & ~declared,
+        where=f"{door}, {written}; the states of {product.name!r} are {known}",
+    )
+    for state in product.states:
+        if state not in start.listed:
+            flag(
+                "state_graph.start_unlisted",
+                codes == codes_of[state],
+                where=f"{door}, starts=[{listed}] does not list {state!r}",
+            )
+    read = [_seed_read(tree, ctx) for tree in start.seeds]
+    picked: list[tuple[jax.Array, _Fields]] = []
+    for given in start.listed:
+        rows = codes == codes_of[given]
+        positions = _own_positions(start, valuation.payload, product, given)
+        own: list[Value] = []
+        for at in positions:
+            value, missing = read[at]
+            said = (
+                _spelled("time_in=", start.seeds[at])
+                if at == 0
+                else f"entry= {_owned_name(start, valuation.payload, product, at)!r}"
+            )
+            flag(
+                "state_graph.start_seed",
+                rows & missing,
+                where=f"{door}, {said} of the policies starting in {given!r}",
+            )
+            own.append(_seed_on(value, missing, rows))
+        fields = _fold_product(
+            replace(
+                valuation,
+                given=given,
+                seeds=tuple(start.seeds[at] for at in positions),
+                rows=rows,
+                held_seeds=tuple(own),
+            )
+        )
+        picked.append((rows, fields))
+    return _picked(picked)
+
+
+def _start_codes(tree: OpNode, ctx: LoweringContext) -> jax.Array:
+    """Return each policy's start as the code of its text, ``[B]``.
+
+    Raises:
+        DomainRefused: If the start is not one text value per policy.
+
+    """
+    value = ctx.lower(tree)
+    if value.shape == "list":
+        raise DomainRefused(
+            what=(
+                "this line reads each policy's start off a value per period, "
+                "and a policy starts in one state"
+            ),
+            move="pass given= a column holding one state's name per policy",
+            clause=_LIVES,
+        )
+    if value.carrier != "code":
+        raise DomainRefused(
+            what=(
+                f"this line reads each policy's start off a {value.dtype} value, "
+                "and a start is the name of a state, as text"
+            ),
+            move="pass given= a column holding one state's name per policy",
+            clause=_LIVES,
+        )
+    return value.array
+
+
+def _seed_read(tree: OpNode, ctx: LoweringContext) -> tuple[Value, jax.Array]:
+    """Return one seed of a read of each policy's start, and where it is missing.
+
+    A seed column only such reads read may arrive with gaps (a policy starting
+    in a state with no clock takes no seed): a gap arrives as a NaN, a whole
+    number's gap in a double, and is read back as a whole number here.
+    """
+    value = ctx.lower(tree)
+    if value.shape == "list":
+        return value, jnp.zeros(value.array.shape[:1], dtype=bool)
+    if value.carrier == "code":
+        # A text seed's gap arrives as the absent code, never a value, and is
+        # refused as a missing seed on a policy whose own start reads it.
+        return value, value.array == ABSENT
+    if value.carrier == "date":
+        # So does a date's, as the absent day.
+        return value, value.array == ABSENT_DAY
+    if value.carrier != "f64":
+        return value, jnp.zeros(value.array.shape[:1], dtype=bool)
+    missing = jnp.isnan(value.array)
+    stated = ctx.node.read_dtypes.get(tree.name, "") if isinstance(tree, Col) else ""
+    if stated == "i64":
+        whole = jnp.where(missing, 0.0, value.array).astype(JNP_OF["i64"])
+        return Value(whole, "i64", "scalar", "i64"), missing
+    return value, missing
+
+
+def _seed_on(value: Value, missing: jax.Array, rows: jax.Array) -> Value:
+    """Return a seed as the fold of one start reads it: nought off its policies.
+
+    A policy starting elsewhere runs no period in this fold, and a policy
+    missing the seed is refused, so neither is read: a nought stands in, so
+    nothing that is not a seed reaches the fold's arithmetic.
+    """
+    if value.shape == "list":
+        return value
+    keep = rows & ~missing
+    return replace(value, array=jnp.where(keep, value.array, 0))
+
+
+def _owned_name(
+    start: _Start, payload: Mapping[str, Any], product: Product, at: int
+) -> str:
+    """Return the name of the value at entry a read's seed at ``at`` carries."""
+    owned = _owned(payload, [one for one in start.listed if one in product.clocks])
+    return owned[at - 1]
+
+
+def _spelled(argument: str, tree: OpNode) -> str:
+    """Return an operand as the model passed it: ``given=af.status``."""
+    if isinstance(tree, Col):
+        name = tree.name
+        shown = f"af.{name}" if name.isidentifier() else f"af[{name!r}]"
+        return f"{argument}{shown}"
+    return f"{argument} (an expression)"
+
+
+def _picked(folds: Sequence[tuple[jax.Array, _Fields]]) -> _Fields:
+    """Return each field read, policy by policy, from the fold of its own start.
+
+    A policy starting in none of them is refused, and reads 0.0 meanwhile.
+    """
+    answers: _Fields = {}
+    for name, field in folds[0][1].items():
+        array = jnp.zeros_like(field.array)
+        for rows, fields in reversed(folds):
+            chosen = fields[name].array
+            held = rows.reshape(rows.shape + (1,) * (chosen.ndim - 1))
+            array = jnp.where(held, chosen, array)
+        answers[name] = replace(field, array=array)
+    return answers
 
 
 def _boundaries_of(ctx: LoweringContext, product_node: str) -> Horizon:
@@ -1151,7 +1641,7 @@ class _Laying:
         """Return each life's periods already in ``given``, ``[B]``."""
         if not self._seeded:
             return jnp.zeros((self._periods.t.shape[0],), dtype=jnp.int64)
-        months = self._seed_value(self._v.seeds[0], "its periods in the state")
+        months = self._seed_value(0, "its periods in the state")
         count = carried_to(months, "i64", clause=_LIVES).array
         # A count of the periods in the state is read on through the policy's
         # boundaries; one too large wraps the clock. A policy laying no boundary
@@ -1164,14 +1654,19 @@ class _Laying:
         )
         return count
 
-    def _seed_value(self, tree: OpNode, said: str) -> Value:
+    def _seed_value(self, position: int, said: str) -> Value:
         """Return one operand of a valuation's seeds, one value per policy.
 
         Raises:
             DomainRefused: If the operand holds a value per period.
 
         """
-        value = self._v.ctx.lower(tree)
+        held = self._v.held_seeds
+        value = (
+            held[position]
+            if held is not None
+            else self._v.ctx.lower(self._v.seeds[position])
+        )
         if value.shape == "list":
             raise DomainRefused(
                 what=(
@@ -1195,8 +1690,8 @@ class _Laying:
             if entry["state"] == self._v.given
         ]
         self._seeded_entries = {
-            name: self._seed_value(tree, f"the value at entry {name!r}")
-            for name, tree in zip(names, self._v.seeds[1:], strict=True)
+            name: self._seed_value(position, f"the value at entry {name!r}")
+            for name, position in zip(names, range(1, len(self._v.seeds)), strict=True)
         }
         return self._seeded_entries
 
@@ -1799,6 +2294,10 @@ def _read_of(call: Call, ctx: LoweringContext) -> Value:
     fields = _folded(call, ctx)
     if call.name == _OCCUPANCY:
         return fields[f"occupancy/{attrs['state']}"]
+    if call.name == _MOVEMENTS:
+        # The count's own fold pays one kernel payment per move counted.
+        moves = _moves_of(call, product) or ()
+        return _a_stream_s_field(fields, range(len(moves)), "cash/{p}")
     payment = str(attrs["payment"])
     parts = _kernel_payments(product, payment)
     if call.name == _CASHFLOW:
@@ -1892,7 +2391,12 @@ def from_nought(node: BinOp, value: Value) -> Value:
 def _door_capability(
     identifier: str, *, attrs: tuple[str, ...], answers: str, clause: str
 ) -> Capability:
-    """Return the capability of one read of a product's fold."""
+    """Return the capability of one read of a product's fold.
+
+    ``given`` is not among the attributes a read requires: a read without it
+    takes each policy's start off its first operand (section 17.1), and the
+    inspection refuses by name a read that has neither.
+    """
     return Capability(
         identifier=identifier,
         attrs_required=("fingerprint", "schedule", "bases", *attrs),
@@ -1905,6 +2409,10 @@ def _door_capability(
             "state_graph.discount",
             "state_graph.seed",
             "state_graph.length",
+            "state_graph.start_missing",
+            "state_graph.start_unknown",
+            "state_graph.start_unlisted",
+            "state_graph.start_seed",
         ),
         horizon="recurrence",
         answers=answers,
@@ -1912,7 +2420,7 @@ def _door_capability(
         clause=clause,
         note=(
             "one read of a product's fold, run from the document's section 17 "
-            "payload: a given the product does not declare, a tree that "
+            "payload: a start the product does not declare, a tree that "
             "does not act on one value in a clocked state, a set per policy "
             "in such a tree, and a weekly or daily axis with a discount or "
             "an annual force are refused by name before the book is read"
@@ -1940,20 +2448,14 @@ def _product(call: Call, ctx: LoweringContext) -> Value:
     return ctx.held(ctx.node.node_id)
 
 
-@register(
-    _door_capability(
-        _OCCUPANCY, attrs=("given", "state"), answers="list", clause=_LIVES
-    )
-)
+@register(_door_capability(_OCCUPANCY, attrs=("state",), answers="list", clause=_LIVES))
 def _occupancy(call: Call, ctx: LoweringContext) -> Value:
     """Return the expected lives in one state at each boundary."""
     return _read_of(call, ctx)
 
 
 @register(
-    _door_capability(
-        _CASHFLOW, attrs=("given", "payment"), answers="list", clause=_STREAMS
-    )
+    _door_capability(_CASHFLOW, attrs=("payment",), answers="list", clause=_STREAMS)
 )
 def _cashflow(call: Call, ctx: LoweringContext) -> Value:
     """Return one stream's cash for each period."""
@@ -1961,9 +2463,7 @@ def _cashflow(call: Call, ctx: LoweringContext) -> Value:
 
 
 @register(
-    _door_capability(
-        _HELD, attrs=("given", "payment", "state"), answers="list", clause=_STREAMS
-    )
+    _door_capability(_HELD, attrs=("payment", "state"), answers="list", clause=_STREAMS)
 )
 def _held(call: Call, ctx: LoweringContext) -> Value:
     """Return the reserve held in one state at each boundary."""
@@ -1971,10 +2471,16 @@ def _held(call: Call, ctx: LoweringContext) -> Value:
 
 
 @register(
-    _door_capability(
-        _VALUE0, attrs=("given", "payment"), answers="scalar", clause=_STREAMS
-    )
+    _door_capability(_VALUE0, attrs=("payment",), answers="scalar", clause=_STREAMS)
 )
 def _value0(call: Call, ctx: LoweringContext) -> Value:
     """Return a stream's value at the start of the projection."""
+    return _read_of(call, ctx)
+
+
+@register(
+    _door_capability(_MOVEMENTS, attrs=("src", "dst"), answers="list", clause=_COUNTS)
+)
+def _movements(call: Call, ctx: LoweringContext) -> Value:
+    """Return the expected lives making one move, or every move a wildcard names."""
     return _read_of(call, ctx)

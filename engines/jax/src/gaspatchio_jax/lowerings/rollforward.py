@@ -125,6 +125,7 @@ MACHINE_DOORS: Final[frozenset[str]] = ROLLFORWARD_DOORS | frozenset(
         "state_graph.cashflow",
         "state_graph.held",
         "state_graph.value0",
+        "state_graph.movements",
     }
 )
 

@@ -96,6 +96,7 @@ _TYPES = {
     "f64": pl.Float64,
     "list[i64]": pl.List(pl.Int64),
     "list[f64]": pl.List(pl.Float64),
+    "str": pl.String,
 }
 
 SELECT = Table(

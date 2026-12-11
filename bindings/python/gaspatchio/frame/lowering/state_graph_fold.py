@@ -149,12 +149,16 @@ from gaspatchio.frame.lowering.state_graph_refusal import (
 from gaspatchio.frame.lowering.state_graph_spec import (
     ANSWER_COHORT,
     COHORT_COUNT,
+    COHORT_POLICIES,
+    MOVEMENTS_PAYMENT,
     RUN_HEX,
     STATE_GRAPH_PREFIX,
     VALUATION_HEX,
     FoldDiscount,
     FoldEdge,
+    FoldPayment,
     FoldSpec,
+    FoldStart,
     KernelPayment,
     StateGraphProduct,
     answer_pack,
@@ -385,6 +389,8 @@ def state_graph_column(  # noqa: PLR0913 -- the product, its axis, each member o
     time_in: OpNode | None,
     seed_entries: Mapping[str, OpNode],
     discount: OpNode | None = None,
+    start: FoldStart | None = None,
+    moves: tuple[tuple[str, str], ...] | None = None,
 ) -> str:
     """Name one valuation of ``product``: every column its fold writes is under it.
 
@@ -421,6 +427,17 @@ def state_graph_column(  # noqa: PLR0913 -- the product, its axis, each member o
     }
     if discount is not None:
         members["discount"] = repr(discount)
+    if start is not None:
+        # A start per policy: this fold values the policies starting in
+        # ``given`` among the starts listed, so the column and the list are
+        # members too. A valuation of one start for every policy is named as
+        # it was before a start could be read off a column.
+        members["start"] = repr(start.column)
+        members["starts"] = list(start.starts)
+    if moves is not None:
+        # A count of moves is folded on its own, paying 1 on the moves it
+        # counts and no stream of the product, so it is a valuation of its own.
+        members["moves"] = [list(move) for move in moves]
     valuation = source_sha_of(members)
     return f"{STATE_GRAPH_PREFIX}{_hex(run, RUN_HEX)}_{_hex(valuation, VALUATION_HEX)}"
 
@@ -433,6 +450,8 @@ def fold_spec(  # noqa: PLR0913 -- the product, its axis, each member of the val
     time_in: OpNode | None,
     seed_entries: Mapping[str, OpNode],
     discount: OpNode | None = None,
+    start: FoldStart | None = None,
+    moves: tuple[tuple[str, str], ...] | None = None,
 ) -> FoldSpec:
     """Return one valuation of ``product`` on ``schedule``, laid out and named.
 
@@ -491,8 +510,21 @@ def fold_spec(  # noqa: PLR0913 -- the product, its axis, each member of the val
         time_in=time_in,
         seed_entries=seeds,
         period_years=years,
-        payments=product.payments,
+        payments=(
+            product.payments
+            if moves is None
+            else (
+                FoldPayment(
+                    name=MOVEMENTS_PAYMENT,
+                    while_in=None,
+                    on=moves,
+                    timing="end_of_period",
+                    pattern=None,
+                ),
+            )
+        ),
         discount=found,
+        start=start,
         column=state_graph_column(
             product,
             schedule.source_sha(),
@@ -500,6 +532,8 @@ def fold_spec(  # noqa: PLR0913 -- the product, its axis, each member of the val
             time_in=time_in,
             seed_entries=seeds,
             discount=discount,
+            start=start,
+            moves=moves,
         ),
     )
 
@@ -802,7 +836,12 @@ class _Folding:
         # values it hands over: the streaming group_by returns its keys decoded
         # from their row encoding, which writes -0.0 as 0.0, and a rate can
         # tell the two apart.
-        cohorts = rows.select(*grouping, pl.len().alias(COHORT_COUNT)).unique(
+        counted = [pl.len().alias(COHORT_COUNT)]
+        if self.fold.spec.start is not None:
+            # A start per policy: each cohort beside how many policies it
+            # holds, so a start the line does not list is refused with its count.
+            counted.append(pl.len().over(grouping).alias(COHORT_POLICIES))
+        cohorts = rows.select(*grouping, *counted).unique(
             subset=grouping, maintain_order=True
         )
         with said_by_the_fold():
@@ -850,6 +889,10 @@ def _staged(plan: pl.LazyFrame, *, frame: object, spec: FoldSpec) -> _Staged:
     spec = replace(spec, edges=_in_the_fingerprints_order(spec.edges))
     on_frame = LoweringContext(frame=frame)
     seeds = _seeds(spec, on_frame)
+    if spec.start is not None:
+        seeds[start_column(spec)] = lower_polars(spec.start.column, on_frame).cast(
+            pl.String
+        )
     staged = (
         plan.with_columns(*(expr.alias(name) for name, expr in seeds.items()))
         if seeds
@@ -1000,7 +1043,10 @@ def undiscounted(spec: FoldSpec, run: tuple[str, str, str]) -> FoldSpec:
 
     The same product, the same lives starting where they start with the same
     seeds, folded back at a factor of one. It is laid out as a call reading it
-    lays it out (``fold_spec``), so it is filed and named as that call's.
+    lays it out (``fold_spec``), so it is filed and named as that call's. A
+    valuation of one listed start keeps its start: its fold values only the
+    policies starting there, so it answers that start's call, never a call
+    starting every policy in one state.
     """
     return fold_spec(
         state_graph_for(*run),
@@ -1008,6 +1054,7 @@ def undiscounted(spec: FoldSpec, run: tuple[str, str, str]) -> FoldSpec:
         given=spec.given,
         time_in=spec.time_in,
         seed_entries=spec.seed_entries,
+        start=spec.start,
     )
 
 
@@ -1539,7 +1586,18 @@ class _Fold:
         cohorts = cohorts.drop(COHORT_COUNT)
         values = 0
         parts: list[pl.DataFrame] = []
-        for (count,), group in cohorts.group_by(HORIZON_COLUMN, maintain_order=True):
+        valued = cohorts
+        if self.spec.start is not None:
+            valued, elsewhere = self.refusals.own_start(
+                cohorts, start_column(self.spec)
+            )
+            if elsewhere.height:
+                # A policy starting in another listed state runs no period in
+                # this fold: its answer is read from the fold of its own start.
+                parts.append(self._no_periods(elsewhere))
+            cohorts = cohorts.drop(COHORT_POLICIES)
+            valued = valued.drop(COHORT_POLICIES)
+        for (count,), group in valued.group_by(HORIZON_COLUMN, maintain_order=True):
             if count == 0:
                 parts.append(self._no_periods(group))
                 continue
@@ -2581,6 +2639,9 @@ def _build(  # noqa: PLR0915 -- each group of each exit, as written or standing 
             if name not in index_schema
         )
     )
+    if spec.start is not None:
+        # Each policy's start tells the cohorts this fold values from the rest.
+        keys = (*keys, start_column(spec))
     signs = tuple(
         (f"{STATE_GRAPH_PREFIX}sign_{i}", key)
         for i, key in enumerate(keys)
@@ -2610,6 +2671,11 @@ def _build(  # noqa: PLR0915 -- each group of each exit, as written or standing 
             lane_months=pl.col(_PERIODS) + _months_seeded(spec),
             seeds=_seeds_as_written(spec),
             read_on_cells=frozenset(key for key in keys if key in on_cells),
+            start_written=(
+                None
+                if spec.start is None
+                else seed_as_passed("given=", spec.start.column)
+            ),
         ),
     )
 
@@ -3031,6 +3097,11 @@ def _groups_over(
             for s, p in zip(inputs.sources, inputs.past_lane, strict=True)
         ),
     )
+
+
+def start_column(spec: FoldSpec) -> str:
+    """Name the hidden column holding each policy's start, as text, in ``spec``."""
+    return f"{spec.column}_start"
 
 
 def _seeds(spec: FoldSpec, on_frame: LoweringContext) -> dict[str, pl.Expr]:

@@ -98,6 +98,7 @@
   "state_graph": "17.1",
   "state_graph.cashflow": "17.2",
   "state_graph.held": "17.2",
+  "state_graph.movements": "17.3",
   "state_graph.occupancy": "17.1",
   "state_graph.value0": "17.2",
   "str.to_date": "11.1.7",

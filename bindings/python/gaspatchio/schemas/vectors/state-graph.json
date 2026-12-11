@@ -8754,6 +8754,937 @@
           "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
         }
       ]
+    },
+    {
+      "id": "state_graph-movements-every-move-into-death-counted",
+      "covers": [
+        "state_graph.movements"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.012,
+              0.014,
+              0.016,
+              0.018,
+              0.02,
+              0.022
+            ],
+            [
+              0.02,
+              0.024,
+              0.028,
+              0.032,
+              0.036,
+              0.04,
+              0.044
+            ]
+          ]
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              40.0,
+              40.083333333333336,
+              40.166666666666664,
+              40.25,
+              40.333333333333336,
+              40.416666666666664,
+              40.5
+            ],
+            [
+              41.0,
+              41.083333333333336,
+              41.166666666666664,
+              41.25,
+              41.333333333333336,
+              41.416666666666664,
+              41.5
+            ]
+          ]
+        },
+        "q": {
+          "dtype": "f64",
+          "values": [
+            0.001,
+            0.002
+          ]
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": [
+            7,
+            7
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.movements",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:5270a2344ffe1696fb7296e0eb3ed4d9e5f82d9e5aa0a0ffe93c72bdf583a621",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:f11ad3568959cd9d7cdd84c3c5151fd9e09b278b370147ce204ce9b0f5e58aa3",
+          "given": "active",
+          "src": "*",
+          "dst": "dead"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.001,
+            0.0010190000000000002,
+            0.0010400536666666667,
+            0.0010628650642222222,
+            0.0010871540899331299,
+            0.0011131223264630391,
+            0.0
+          ],
+          [
+            0.002,
+            0.0020759999999999997,
+            0.0021586826666666666,
+            0.002246512514222222,
+            0.002338050570820074,
+            0.0024339184007362213,
+            0.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:5270a2344ffe1696fb7296e0eb3ed4d9e5f82d9e5aa0a0ffe93c72bdf583a621": {
+          "name": "di",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "call",
+                    "name": "clip",
+                    "args": [
+                      {
+                        "op": "time_in",
+                        "state": "disabled"
+                      },
+                      {
+                        "op": "lit",
+                        "value": 0
+                      },
+                      {
+                        "op": "lit",
+                        "value": 3
+                      }
+                    ],
+                    "attrs": {
+                      "bounds": "both"
+                    }
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 3
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": 3
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [
+            {
+              "name": "benefit",
+              "sign": 1,
+              "while_in": "disabled",
+              "timing": "end_of_period",
+              "pattern": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "call",
+                    "name": "clip",
+                    "args": [
+                      {
+                        "op": "time_in",
+                        "state": "disabled"
+                      },
+                      {
+                        "op": "lit",
+                        "value": 0
+                      },
+                      {
+                        "op": "lit",
+                        "value": 3
+                      }
+                    ],
+                    "attrs": {
+                      "bounds": "both"
+                    }
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 1
+                  }
+                },
+                "then": {
+                  "op": "lit",
+                  "value": 0.0
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 1.0
+                }
+              }
+            },
+            {
+              "name": "death",
+              "sign": 1,
+              "on": [
+                {
+                  "from": "active",
+                  "to": "dead"
+                },
+                {
+                  "from": "disabled",
+                  "to": "dead"
+                }
+              ],
+              "timing": "end_of_period",
+              "pattern": null
+            },
+            {
+              "name": "premium",
+              "sign": -1,
+              "while_in": "active",
+              "timing": "beginning_of_period",
+              "pattern": null
+            }
+          ],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ]
+    },
+    {
+      "id": "state_graph-cashflow-each-policy-starting-where-its-status-says",
+      "covers": [
+        "state_graph.cashflow"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              0.01,
+              0.012,
+              0.014,
+              0.016,
+              0.018,
+              0.02,
+              0.022
+            ],
+            [
+              0.02,
+              0.024,
+              0.028,
+              0.032,
+              0.036,
+              0.04,
+              0.044
+            ]
+          ]
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              40.0,
+              40.083333333333336,
+              40.166666666666664,
+              40.25,
+              40.333333333333336,
+              40.416666666666664,
+              40.5
+            ],
+            [
+              41.0,
+              41.083333333333336,
+              41.166666666666664,
+              41.25,
+              41.333333333333336,
+              41.416666666666664,
+              41.5
+            ]
+          ]
+        },
+        "q": {
+          "dtype": "f64",
+          "values": [
+            0.001,
+            0.002
+          ]
+        },
+        "status": {
+          "dtype": "str",
+          "values": [
+            "active",
+            "disabled"
+          ]
+        },
+        "months_on_claim": {
+          "dtype": "i64",
+          "values": [
+            null,
+            4
+          ]
+        },
+        "age_at_claim": {
+          "dtype": "f64",
+          "values": [
+            null,
+            45.0
+          ]
+        },
+        "benefit_months": {
+          "dtype": "i64",
+          "values": [
+            3,
+            3
+          ]
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": [
+            7,
+            7
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.cashflow",
+        "args": [
+          {
+            "op": "col",
+            "name": "status"
+          },
+          {
+            "op": "lit",
+            "values": [
+              "active",
+              "disabled"
+            ]
+          },
+          {
+            "op": "col",
+            "name": "months_on_claim"
+          },
+          {
+            "op": "col",
+            "name": "age_at_claim"
+          }
+        ],
+        "attrs": {
+          "fingerprint": "sha256:5b6cf91f3c179b529930372e5d0e6bf1fc2caede7b082914362754b40dab57ec",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:f11ad3568959cd9d7cdd84c3c5151fd9e09b278b370147ce204ce9b0f5e58aa3",
+          "payment": "benefit"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.0,
+            0.01,
+            0.02103633333333333,
+            0.03296205894444444,
+            0.03793125588288889,
+            0.0427214625485183,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            0.0012000000000000001,
+            0.0037792,
+            0.007850638333333333,
+            0.012559372821433332,
+            0.0
+          ]
+        ]
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:5b6cf91f3c179b529930372e5d0e6bf1fc2caede7b082914362754b40dab57ec": {
+          "name": "di_open",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "time_in",
+                    "state": "disabled"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 2
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": null
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [
+            {
+              "name": "benefit",
+              "sign": 1,
+              "while_in": "disabled",
+              "timing": "end_of_period",
+              "pattern": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "time_in",
+                    "state": "disabled"
+                  },
+                  "right": {
+                    "op": "col",
+                    "name": "benefit_months"
+                  }
+                },
+                "then": {
+                  "op": "lit",
+                  "value": 1.0
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.0
+                }
+              }
+            },
+            {
+              "name": "death",
+              "sign": 1,
+              "on": [
+                {
+                  "from": "active",
+                  "to": "dead"
+                },
+                {
+                  "from": "disabled",
+                  "to": "dead"
+                }
+              ],
+              "timing": "end_of_period",
+              "pattern": null
+            },
+            {
+              "name": "premium",
+              "sign": -1,
+              "while_in": "active",
+              "timing": "beginning_of_period",
+              "pattern": null
+            }
+          ],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age",
+            "benefit_months"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ]
+    },
+    {
+      "id": "empty-portfolio-state_graph.movements",
+      "covers": [
+        "state_graph.movements"
+      ],
+      "structural_covers": [
+        "state_graph"
+      ],
+      "inputs": {
+        "inc": {
+          "dtype": "list[f64]",
+          "values": []
+        },
+        "age": {
+          "dtype": "list[f64]",
+          "values": []
+        },
+        "q": {
+          "dtype": "f64",
+          "values": []
+        },
+        "num_proj_months": {
+          "dtype": "i64",
+          "values": []
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "state_graph.movements",
+        "args": [],
+        "attrs": {
+          "fingerprint": "sha256:5270a2344ffe1696fb7296e0eb3ed4d9e5f82d9e5aa0a0ffe93c72bdf583a621",
+          "schedule": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875",
+          "bases": "sha256:f11ad3568959cd9d7cdd84c3c5151fd9e09b278b370147ce204ce9b0f5e58aa3",
+          "given": "active",
+          "src": "*",
+          "dst": "dead"
+        }
+      },
+      "producer_check": true,
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": []
+      },
+      "comparison": {
+        "atol": 1e-12,
+        "rtol": 0.0
+      },
+      "compilations": {
+        "sha256:5270a2344ffe1696fb7296e0eb3ed4d9e5f82d9e5aa0a0ffe93c72bdf583a621": {
+          "name": "di",
+          "states": [
+            "active",
+            "disabled",
+            "dead"
+          ],
+          "transitions": [
+            {
+              "from": "active",
+              "to": "dead",
+              "probability": {
+                "op": "col",
+                "name": "q"
+              }
+            },
+            {
+              "from": "active",
+              "to": "disabled",
+              "probability": {
+                "op": "col",
+                "name": "inc"
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "active",
+              "probability": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "call",
+                    "name": "clip",
+                    "args": [
+                      {
+                        "op": "time_in",
+                        "state": "disabled"
+                      },
+                      {
+                        "op": "lit",
+                        "value": 0
+                      },
+                      {
+                        "op": "lit",
+                        "value": 3
+                      }
+                    ],
+                    "attrs": {
+                      "bounds": "both"
+                    }
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 3
+                  }
+                },
+                "then": {
+                  "op": "binop",
+                  "kind": "mul",
+                  "left": {
+                    "op": "at_entry",
+                    "name": "age_at_claim"
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 0.002
+                  }
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 0.05
+                }
+              }
+            },
+            {
+              "from": "disabled",
+              "to": "dead",
+              "probability": {
+                "op": "binop",
+                "kind": "mul",
+                "left": {
+                  "op": "col",
+                  "name": "q"
+                },
+                "right": {
+                  "op": "lit",
+                  "value": 3.0
+                }
+              }
+            }
+          ],
+          "clocks": {
+            "disabled": {
+              "ultimate_after": 3
+            }
+          },
+          "entries": [
+            {
+              "state": "disabled",
+              "name": "age_at_claim",
+              "expr": {
+                "op": "col",
+                "name": "age"
+              }
+            }
+          ],
+          "payments": [
+            {
+              "name": "benefit",
+              "sign": 1,
+              "while_in": "disabled",
+              "timing": "end_of_period",
+              "pattern": {
+                "op": "when_then",
+                "cond": {
+                  "op": "binop",
+                  "kind": "lt",
+                  "left": {
+                    "op": "call",
+                    "name": "clip",
+                    "args": [
+                      {
+                        "op": "time_in",
+                        "state": "disabled"
+                      },
+                      {
+                        "op": "lit",
+                        "value": 0
+                      },
+                      {
+                        "op": "lit",
+                        "value": 3
+                      }
+                    ],
+                    "attrs": {
+                      "bounds": "both"
+                    }
+                  },
+                  "right": {
+                    "op": "lit",
+                    "value": 1
+                  }
+                },
+                "then": {
+                  "op": "lit",
+                  "value": 0.0
+                },
+                "otherwise": {
+                  "op": "lit",
+                  "value": 1.0
+                }
+              }
+            },
+            {
+              "name": "death",
+              "sign": 1,
+              "on": [
+                {
+                  "from": "active",
+                  "to": "dead"
+                },
+                {
+                  "from": "disabled",
+                  "to": "dead"
+                }
+              ],
+              "timing": "end_of_period",
+              "pattern": null
+            },
+            {
+              "name": "premium",
+              "sign": -1,
+              "while_in": "active",
+              "timing": "beginning_of_period",
+              "pattern": null
+            }
+          ],
+          "time_axis": {
+            "periods": "num_proj_months",
+            "frequency": "monthly",
+            "intensity_basis": "annual"
+          },
+          "basis": [
+            "q",
+            "inc",
+            "age"
+          ]
+        }
+      },
+      "producer_setup": {
+        "kind": "projection_set",
+        "start_date": "2025-01-31",
+        "n_periods": 6,
+        "frequency": "monthly"
+      },
+      "assumptions": [
+        {
+          "kind": "schedule",
+          "payload": {
+            "kind": "from_calendar_grid",
+            "frequency": "1M",
+            "calendar": "NullCalendar",
+            "convention": "Unadjusted",
+            "day_count": "OneTwelfth",
+            "n_periods": 6,
+            "anchor": "month_end",
+            "start_date": "2025-01-31"
+          },
+          "source_sha": "sha256:ab9a28f819d3aa621b19a811a6204a282285e408cfd1fea7d189b80b0df83875"
+        }
+      ]
     }
   ]
 }

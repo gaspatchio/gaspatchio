@@ -468,21 +468,10 @@ def _read_again(
         if identifier in _DISCOUNTED
         else None
     )
-    seeds = [
-        ExpressionProxy._from_node(op_node_from_json(arg), frame)  # noqa: SLF001
-        for arg in written
-    ]
-    owned = [
-        entry["name"]
-        for entry in payload["entries"]
-        if entry["state"] == attrs["given"]
-    ]
-    valuation: dict[str, Any] = {
-        "given": attrs["given"],
-        "time_in": seeds[0] if seeds else None,
-        "entry": dict(zip(owned, seeds[1:], strict=True)) or None,
-    }
-    if identifier in _UNIT_READS:
+    valuation = _valuation_as_passed(payload, attrs, written, frame)
+    if identifier == "state_graph.movements":
+        emitted = graph.movements(frame, attrs["src"], attrs["dst"], **valuation)
+    elif identifier in _UNIT_READS:
         emitted = graph._unit_read(  # noqa: SLF001 -- the call one stream's line multiplies
             frame,
             identifier,
@@ -494,6 +483,45 @@ def _read_again(
     else:
         emitted = graph.occupancy(frame, state=attrs["state"], **valuation)
     assert emitted._node == op_node_from_json(read)  # noqa: SLF001
+
+
+def _valuation_as_passed(
+    payload: dict[str, Any],
+    attrs: dict[str, Any],
+    written: list[Any],
+    frame: ActuarialFrame,
+) -> dict[str, Any]:
+    """Return a published read's valuation as a line passes it to the door.
+
+    A ``given`` attribute starts every policy in one state, its seeds the
+    operands. With none, the first operand is each policy's start, the second
+    the starts listed, and the seeds follow: the periods already spent, then
+    the value at entry of each listed clocked state, in the order ``entries``
+    lists them (section 17.1, *A start per policy*).
+    """
+
+    def proxied(arg: Any) -> ExpressionProxy:
+        return ExpressionProxy._from_node(op_node_from_json(arg), frame)  # noqa: SLF001
+
+    if "given" in attrs:
+        given: Any = attrs["given"]
+        owners = {given}
+        starts = None
+        seeds = [proxied(arg) for arg in written]
+    else:
+        given = proxied(written[0])
+        starts = list(written[1]["values"])
+        owners = {state for state in starts if state in (payload.get("clocks") or {})}
+        seeds = [proxied(arg) for arg in written[2:]]
+    owned = [entry["name"] for entry in payload["entries"] if entry["state"] in owners]
+    valuation: dict[str, Any] = {
+        "given": given,
+        "time_in": seeds[0] if seeds else None,
+        "entry": dict(zip(owned, seeds[1:], strict=True)) or None,
+    }
+    if starts is not None:
+        valuation["starts"] = starts
+    return valuation
 
 
 def _assert_values(actual: object, expected: object, atol: float, rtol: float) -> None:
@@ -1104,7 +1132,7 @@ def test_vector_envelopes_and_index_agree() -> None:
     contracts = json.loads((_REFERENCE.parent / "contracts.json").read_text())
     assert {op["identifier"] for op in index["operations"]} == set(contracts)
     assert Counter(op["status"] for op in index["operations"]) == {
-        "bounded-value": 105,
+        "bounded-value": 106,
         "structural-identity": 2,
         "excluded-output": 1,
     }

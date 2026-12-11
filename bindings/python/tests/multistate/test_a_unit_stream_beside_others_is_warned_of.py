@@ -90,7 +90,9 @@ def test_a_unit_stream_on_a_move_beside_others_is_warned_of(
         "other streams. A stream paid 1 on a move may be a count of the lives "
         "making it or a unit benefit. Say which by naming the streams to value in "
         "payments=: payments=['benefit'] if it is a count, "
-        "payments=['benefit', 'claims_ended'] if it is a benefit."
+        "payments=['benefit', 'claims_ended'] if it is a benefit. To count the "
+        "lives making a move, read g.movements(af, 'disabled', 'dead') instead; it "
+        "is never valued."
     )
     assert warning.filename == __file__
 
@@ -109,7 +111,9 @@ def test_two_unit_streams_are_named_together() -> None:
         "A stream paid 1 on a move may be a count of the lives making it or a unit "
         "benefit. Say which by naming the streams to value in payments=: "
         "payments=['benefit'] if they are counts, "
-        "payments=['benefit', 'claims_ended', 'new_claims'] if they are benefits."
+        "payments=['benefit', 'claims_ended', 'new_claims'] if they are benefits. "
+        "To count the lives making a move, read g.movements(af, 'disabled', 'dead') "
+        "instead; it is never valued."
     )
 
 

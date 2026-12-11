@@ -319,6 +319,14 @@ class _Fields(dict[str, str]):
             self[name] = _attribute(name, value)
         if call.name.startswith("state_graph"):
             self["product"] = _product_named(call)
+            # Sliced, not indexed: a call need not carry a second operand.
+            second = call.args[1:2]
+            starts = second[0].value if second and isinstance(second[0], Lit) else None
+            if "given" not in self and isinstance(starts, tuple):
+                # A start per policy: no given attribute, the start column and
+                # the starts it may name as the first two operands (17.1).
+                listed = ", ".join(str(state) for state in starts)
+                self["given"] = f"the state {_named(call.args[0])} names ({listed})"
 
     def __missing__(self, key: str) -> str:
         """Return the stated absence for a field this call does not carry."""

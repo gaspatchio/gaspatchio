@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import numbers
 from dataclasses import dataclass
+from difflib import get_close_matches
 from typing import TYPE_CHECKING, Final, TypeGuard
 
 import numpy as np
@@ -65,6 +66,7 @@ from gaspatchio.frame.lowering.state_graph_spec import (
     FoldEdge,
     FoldPayment,
     FoldSpec,
+    FoldStart,
     StateGraphProduct,
 )
 from gaspatchio.multistate._compile import as_recorded, compile_product
@@ -115,6 +117,10 @@ class Prepared:
     run: tuple[str, str, str]
     operands: tuple[OpNode, ...]
     discount: OpNode | None
+    # True when each policy's start is read off a column: the call then
+    # carries the column and the starts listed as its first two operands, and
+    # never a given attribute (section 17.1). ``spec`` is the first start's.
+    per_policy: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,10 +144,12 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
     af: ActuarialFrame,
     graph: StateGraph,
     *,
-    given: str | None = None,
+    given: object = None,
+    starts: object = None,
     time_in: object = None,
     entry: Mapping[str, object] | None = None,
     discount: object = None,
+    door: str = "occupancy",
 ) -> Prepared:
     """Check one valuation of ``graph`` on ``af``, file the product, lay the fold out.
 
@@ -154,7 +162,10 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
         af: A projected frame holding every column the product reads.
         graph: The declared product. It is read now: a line declared on it
             later does not reach this valuation.
-        given: The state the lives start in.
+        given: The state the lives start in, or a column naming each
+            policy's start, read with ``starts``.
+        starts: With a column for ``given``, the states a policy may start
+            in; ``None`` with a state for ``given``.
         time_in: For a clocked ``given``, the periods each life has already
             spent there -- months on a monthly projection, quarters on a
             quarterly one: a whole-number column, one value per policy, or
@@ -166,6 +177,8 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
             the period's length: 0.04 is 4% a year. A Curve is read whole, its
             discount factor at each boundary of the projection. ``None``
             reads no discount.
+        door: The door the valuation is read through, ``"occupancy"`` unless
+            another is named, which a refusal names as the model wrote it.
 
     Returns:
         The fold's layout and the valuation's name, the run the product is
@@ -186,6 +199,14 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
     """
     compiled = compile_product(graph)
     _, schedule = _projected(graph, af)
+    if starts is not None or not (given is None or isinstance(given, str)):
+        return _prepare_per_policy(
+            af,
+            graph,
+            compiled,
+            schedule,
+            _PerPolicy(given, starts, time_in, entry, discount, door),
+        )
     start = _start(graph, given)
     months, seeds = _seeds(graph, start, time_in, entry)
     _check_columns(graph, af.schema, _trees(graph))
@@ -211,6 +232,212 @@ def prepare(  # noqa: PLR0913 -- the frame, the product, each member of the valu
         () if spec.time_in is None else (spec.time_in, *spec.seed_entries.values())
     )
     return Prepared(spec=spec, run=run, operands=operands, discount=rate)
+
+
+@dataclass(frozen=True, slots=True)
+class _PerPolicy:
+    """A valuation's members as a line passed them with a start per policy."""
+
+    given: object
+    starts: object
+    time_in: object
+    entry: Mapping[str, object] | None
+    discount: object
+    door: str
+
+
+_START_KINDS: Final = (pl.String, pl.Categorical, pl.Enum)
+
+
+def _prepare_per_policy(
+    af: ActuarialFrame,
+    graph: StateGraph,
+    compiled: CompiledProduct,
+    schedule: Schedule,
+    passed: _PerPolicy,
+) -> Prepared:
+    """Check a valuation reading each policy's start off a column, and lay it out.
+
+    Each listed start is valued by its own fold, and each policy reads its own
+    start's answer. ``time_in=`` and ``entry=`` seed the policies starting in a
+    clocked state; a policy starting where no clock runs takes none, and its
+    values there are never read. The call carries the start column, then the
+    starts as a literal sequence, then the seeds -- ``time_in`` first, then
+    each value at entry a listed start fixes, by name -- and never a given
+    attribute: a reader that does not read the start operand must refuse the
+    file rather than value every policy from one state (section 17.1).
+    """
+    door = f"g.{passed.door}"
+    column = _start_column(graph, passed, door)
+    listed = _listed_starts(graph, passed.starts, column, door)
+    ctx = LoweringContext(frame=af)
+    _refuse_a_start_column_not_text(graph, af, column, ctx)
+    clocked = [state for state in listed if state in graph.clocks]
+    supplied = dict(passed.entry or {})
+    names = sorted(
+        name for name, spec in graph.entries.items() if spec.state in clocked
+    )
+    if not clocked:
+        if passed.time_in is not None or supplied:
+            what = "time_in=" if passed.time_in is not None else "entry="
+            msg = (
+                f"starts={list(listed)} lists no state with a clock, so {what} has "
+                f"no periods in a state to seed: time_in= and entry= place a life "
+                f"some periods into a clocked state, a claim already open at "
+                f"valuation. List the clocked state such lives start in, or drop "
+                f"{what}"
+            )
+            raise ValidationError(msg, parameter_name=what.removesuffix("="))
+        months: OpNode | None = None
+        seeds: dict[str, OpNode] = {}
+    else:
+        unknown = [name for name in supplied if name not in names]
+        if unknown:
+            known = ", ".join(f"'{name}'" for name in names) or "none"
+            msg = (
+                f"StateGraph '{graph.name}': entry= names {unknown}, but the values "
+                f"fixed on entry to the clocked states starts= lists are {known} "
+                f"(declared with g.at_entry(state, ..., name=...)). Give entry= one "
+                f"value for each of those."
+            )
+            raise ValidationError(msg, parameter_name="entry", valid_options=names)
+        missing = []
+        if passed.time_in is None:
+            missing.append(
+                f"time_in= (the periods each life has already spent in '{clocked[0]}')"
+            )
+        missing += [
+            f"entry={{'{name}': ...}}" for name in names if name not in supplied
+        ]
+        if missing:
+            states = " and ".join(f"'{state}'" for state in clocked)
+            has = "has a clock" if len(clocked) == 1 else "have clocks"
+            msg = (
+                f"starts= lists {states}, which {has}, so a policy starting there "
+                f"starts some periods into the state with the values fixed when it "
+                f"entered -- a claim already open at valuation. Missing: "
+                f"{'; '.join(missing)}."
+            )
+            raise ValidationError(msg, parameter_name="time_in")
+        months = _months(graph, clocked[0], passed.time_in)
+        seeds = {
+            name: _as_node(supplied[name], role=f"entry= '{name}'") for name in names
+        }
+    _check_columns(graph, af.schema, _trees(graph))
+    _check_columns(graph, af.schema, [column])
+    _check_seed_columns(graph, af.schema, months, seeds)
+    for state in clocked:
+        own = {n: t for n, t in seeds.items() if graph.entries[n].state == state}
+        _check_seed_values(graph, state, months, own, ctx)
+    seeds = _seeds_as_numbers(graph, seeds, ctx)
+    if any(edge.kind == "intensity" for edge in graph.edges):
+        _period_years(graph, schedule, discounted=passed.discount is not None)
+    rate = _discount(graph, af, schedule, passed.discount)
+    run = register_state_graph(_product(graph, compiled), schedule)
+    graph._valued.add(run)  # noqa: SLF001 -- the declaration's own record
+    first = listed[0]
+    own = {n: t for n, t in seeds.items() if graph.entries[n].state == first}
+    spec = fold_spec(
+        state_graph_for(*run),
+        schedule,
+        given=first,
+        time_in=months if first in graph.clocks else None,
+        seed_entries=own if first in graph.clocks else {},
+        discount=rate,
+        start=FoldStart(column=column, starts=listed),
+    )
+    operands: tuple[OpNode, ...] = (
+        column,
+        Lit(listed),
+        *(() if months is None else (months, *seeds.values())),
+    )
+    return Prepared(
+        spec=spec, run=run, operands=operands, discount=rate, per_policy=True
+    )
+
+
+def _start_column(graph: StateGraph, passed: _PerPolicy, door: str) -> OpNode:
+    """Return the column naming each policy's start; refuse ``starts=`` without one."""
+    if passed.given is None or isinstance(passed.given, str):
+        listed = passed.starts if isinstance(passed.starts, list | tuple) else None
+        shown = f"starts={list(listed)!r}" if listed is not None else "starts=..."
+        example = repr(listed[0]) if listed else "'healthy'"
+        msg = (
+            f"{door}({shown}) lists the states a policy may start in, which is read "
+            f"only with given= a column of each policy's start. Pass "
+            f'given=af["<column>"], or drop starts= and name one state, '
+            f"given={example}."
+        )
+        raise ValidationError(msg, parameter_name="starts")
+    column = _as_node(passed.given, role="given=")
+    if passed.starts is None:
+        example = ", ".join(f"'{state}'" for state in graph.states[:2])
+        msg = (
+            f"{door}({seed_as_passed('given=', column)}) reads each policy's start "
+            f"from a column, so it needs starts= listing the states a policy may "
+            f"start in -- each is valued on its own. Add starts=[...], such as "
+            f"starts=[{example}]."
+        )
+        raise ValidationError(msg, parameter_name="starts")
+    return column
+
+
+def _listed_starts(
+    graph: StateGraph, starts: object, column: OpNode, door: str
+) -> tuple[str, ...]:
+    """Return ``starts=`` as states of the product, each listed once."""
+    del column, door
+    if isinstance(starts, str) or not isinstance(starts, list | tuple) or not starts:
+        example = ", ".join(f"'{state}'" for state in graph.states[:2])
+        msg = (
+            f"starts= lists the states a policy may start in, such as "
+            f"starts=[{example}]; got {starts!r}."
+        )
+        raise ValidationError(msg, parameter_name="starts", provided_value=starts)
+    listed: list[str] = []
+    for state in starts:
+        if not (isinstance(state, str) and state in graph.states):
+            near = (
+                get_close_matches(state, graph.states, n=1, cutoff=0.6)
+                if isinstance(state, str)
+                else []
+            )
+            hint = f" — did you mean '{near[0]}'?" if near else "."
+            states = ", ".join(f"'{name}'" for name in graph.states)
+            msg = (
+                f"starts= names {state!r}, which is no state of StateGraph "
+                f"'{graph.name}'{hint} Its states are {states}. Fix the spelling, "
+                f"or add the state to states=[...] where the graph is created."
+            )
+            raise ValidationError(
+                msg,
+                parameter_name="starts",
+                provided_value=state,
+                valid_options=list(graph.states),
+            )
+        known = state
+        if known in listed:
+            msg = f"starts= lists '{known}' twice. List each state once."
+            raise ValidationError(msg, parameter_name="starts", provided_value=known)
+        listed.append(known)
+    return tuple(listed)
+
+
+def _refuse_a_start_column_not_text(
+    graph: StateGraph, af: ActuarialFrame, column: OpNode, ctx: LoweringContext
+) -> None:
+    """Refuse a start column that does not name its states as text."""
+    dtype = ctx.dtype_of_expr(lower_polars(column, ctx))
+    if dtype is None or isinstance(dtype, _START_KINDS):
+        return
+    del af
+    known = ", ".join(f"'{state}'" for state in graph.states)
+    msg = (
+        f"{seed_as_passed('given=', column)} holds {dtype}, but a start is named "
+        f"by its state: text, or a categorical or enum of the states {known}. Map "
+        f"the column to the state names before valuing the product."
+    )
+    raise ValidationError(msg, parameter_name="given", provided_value=str(dtype))
 
 
 def fold(  # noqa: PLR0913 -- the frame, the product, each member of the valuation

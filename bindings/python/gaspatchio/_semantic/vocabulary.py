@@ -839,6 +839,16 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "the reserve held in {state} at each boundary of the projection for the stream {payment} at a unit amount, every life starting in {given}, discounted and folded through {product} ({fingerprint})",  # noqa: E501
         None,
     ),
+    # The expected lives making one move, or every move a wildcard names, in
+    # each period: a count, read off a fold that pays 1 on those moves alone.
+    # Never a payment stream, so never valued.
+    Operation(
+        "state_graph.movements",
+        "core",
+        "17.3",
+        "the expected lives moving from {src} to {dst} in each period of the projection, every life starting in {given}, folded through {product} ({fingerprint})",  # noqa: E501
+        None,
+    ),
     Operation(
         "state_graph.occupancy",
         "core",

@@ -446,8 +446,17 @@ class Extraction(BaseModel):
         description=(
             "Of a state graph, which of its quantities the column holds: its "
             "lives in a state, a stream's cash, the reserve held in a state, or "
-            "a stream's value at the start, each at an amount of one. Written "
-            "on every state graph extraction and on no rollforward balance."
+            "a stream's value at the start, each at an amount of one; or the "
+            "lives making a move, a count. Written on every state graph "
+            "extraction and on no rollforward balance."
+        ),
+    )
+    move: tuple[str, str] | None = Field(
+        default=None,
+        description=(
+            "Of a state graph's movements, the move the column counts, as "
+            "[from, to]: each a state the product declares, or '*' for any "
+            "state on that side, never both. None for every other quantity."
         ),
     )
 
