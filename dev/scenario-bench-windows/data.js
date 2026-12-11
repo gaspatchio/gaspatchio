@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796940138297,
+  "lastUpdate": 1796959257197,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -14370,6 +14370,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 6749,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "957a0311c2f6dd3ba68f855cad792b495b4ed2ac",
+          "message": "fix(graph): name the table's own keys, and a move that works, for a filter on a table rate (#274)\n\n* fix(graph): name the table's own keys, and a move that works, for a filter on a table rate\n\nThe export's refusal of a filter on a table rate always suggested\naf.filter(af.age >= 41), whatever the table was looked up by, naming a column\nthe model may not have. It now names the columns that table's read takes --\naf.age for a table keyed on age, af.band for one keyed on band -- and no\nexample threshold.\n\nThe JAX engine, replaying a file written before that refusal, said to export\nthe file again, which the export now refuses. For a selection no replay can\napply it says to choose the rows before the model runs instead. The refusals\nthemselves, and when they are raised, are unchanged, as is the phrase\n\"chooses rows on a rate read from the assumption table\".\n\nFor #243.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp\n\n* fix(graph): name a table read's keys in brackets, and only when each is a column as written\n\nTwo points from review of the refusal's move:\n\n- A key column the frame keeps a name for -- an accessor such as `date`,\n  a method, an underscore name -- was advised as `af.date`, which reads the\n  accessor, not the column. Which names those are is the frame's to say,\n  and the graph package does not import the frame, so the move names every\n  key in brackets, which always read the column: `af[\"age\"]`.\n- A calculated key -- `af.issue_age + 1` -- was named by the column inside\n  it, hiding the calculation. The move names keys only when every key is a\n  plain column or a value written in place; otherwise the sentence keeps\n  its form without the dashed clause.\n\nThe phrase the corpus matches on is unchanged.\n\nFor #243.\n\nClaude-Session: https://claude.ai/code/session_01ANKD9D7WPsb1yLcevpHMwp",
+          "timestamp": "2026-12-11T15:54:48+13:00",
+          "tree_id": "0346ddfa4d70f43c1c9f72c9dde6ef1ef47ae55a",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/957a0311c2f6dd3ba68f855cad792b495b4ed2ac"
+        },
+        "date": 1796959251874,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.86,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 638.7,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2057.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 40.641,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2022.9,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2460.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 657.109,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2098.9,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1521.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 29.009,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3336.3,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3447.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 281.851,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 7962.5,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3548,
             "unit": "scenario-points/sec"
           },
           {
