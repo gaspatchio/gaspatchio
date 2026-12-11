@@ -34,7 +34,11 @@ from gaspatchio.assumptions._data import (
     _declared_text_columns,
     _normalise_on_missing,
 )
-from gaspatchio.frame.lowering.lookup import lookup_node
+from gaspatchio.frame.lowering.lookup import (
+    check_interpolation_arguments,
+    interpolated_lookup_node,
+    lookup_node,
+)
 from gaspatchio.scenarios.shocks import Shock
 
 if TYPE_CHECKING:
@@ -737,6 +741,9 @@ class Table(TableData):
         _dimensions: Mapping[str, str | pl.Expr | ColumnProxy | ExpressionProxy]
         | None = None,
         on_missing: str | float | None = None,
+        *,
+        interpolate: str | None = None,
+        extrapolate: str | None = None,
         **kwargs: str | pl.Expr | ColumnProxy | ExpressionProxy,
     ) -> pl.Expr | ExpressionProxy:
         """Create a lookup expression using dimension names.
@@ -783,6 +790,16 @@ class Table(TableData):
                 policy set on the Table. Use on_missing="nan" for lookups
                 inside when/then/otherwise guards: both branches evaluate, so
                 guarded rows still run the lookup and their misses are expected.
+            interpolate: The one numeric dimension to read between the table's
+                pivots, the other keys exact: a key between two pivots reads
+                the straight line between their values, a key on a pivot reads
+                its stored value exactly. Defaults to None, an exact read. The
+                pivots must be the same under every combination of the other
+                keys.
+            extrapolate: What an interpolated read does past its first or last
+                pivot: None (the default) is a miss under ``on_missing``,
+                ``"flat"`` holds the end pivot's value, ``"linear"`` carries the
+                end segment's line on. Only with ``interpolate``.
             **kwargs: Dimension name to column/expression mapping
 
         Returns:
@@ -908,7 +925,19 @@ class Table(TableData):
         if rebound is not None:
             table, keys = rebound
         ctx = context_for_operands(keys.values())
-        node = lookup_node(table, keys, on_missing, ctx=ctx)
+        check_interpolation_arguments(self.name, interpolate, extrapolate)
+        node = (
+            lookup_node(table, keys, on_missing, ctx=ctx)
+            if interpolate is None
+            else interpolated_lookup_node(
+                table,
+                keys,
+                on_missing,
+                interpolate=interpolate,
+                extrapolate=extrapolate,
+                ctx=ctx,
+            )
+        )
         # Bound to the frame the keys came from, so a method chained on the
         # lookup means what it means on the column it would be assigned to.
         parent = None if ctx is None else ctx.frame

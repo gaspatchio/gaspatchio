@@ -114,6 +114,172 @@ def lookup_node(
     )
 
 
+# What an interpolated read does past its first or last pivot, when asked.
+EXTRAPOLATIONS: tuple[str, ...] = ("flat", "linear")
+# How many differing combinations an uneven-pivots refusal lists.
+_UNEVEN_SHOWN = 5
+
+
+def check_interpolation_arguments(
+    table_name: str, interpolate: object, extrapolate: object
+) -> None:
+    """Refuse an ``interpolate=`` or ``extrapolate=`` the read cannot mean.
+
+    Raises:
+        ValueError: If more than one key is named, if ``extrapolate=`` comes
+            without ``interpolate=``, or if it is neither ``"flat"`` nor
+            ``"linear"``.
+
+    """
+    if interpolate is not None and not isinstance(interpolate, str):
+        msg = (
+            f"interpolate= names one key of the table {table_name!r} to read "
+            f"between its pivots; it was given {interpolate!r}. An interpolated "
+            "read interpolates on one key, the others exact: pass that one "
+            'dimension\'s name as text, as interpolate="age".'
+        )
+        raise ValueError(msg)
+    if extrapolate is None:
+        return
+    if interpolate is None:
+        msg = (
+            f"extrapolate= says what an interpolated read does past its first "
+            f"or last pivot, and this read of the table {table_name!r} reads "
+            "the table exactly. Name the key to read between pivots as well, "
+            'as interpolate="age", or drop extrapolate=.'
+        )
+        raise ValueError(msg)
+    if extrapolate not in EXTRAPOLATIONS:
+        msg = (
+            f"extrapolate= is 'flat' or 'linear' (it was given {extrapolate!r}): "
+            "'flat' holds the end pivot's value past the table, 'linear' carries "
+            "the end segment's line on. Leave it out for a miss under the read's "
+            "on_missing."
+        )
+        raise ValueError(msg)
+
+
+def interpolated_lookup_node(  # noqa: PLR0913 - the read's own arguments
+    table: TableData,
+    dimensions: Mapping[str, object],
+    on_missing: str | float | None,
+    *,
+    interpolate: str,
+    extrapolate: str | None,
+    ctx: LoweringContext | None = None,
+) -> Call:
+    """Record a read between a table's pivots on one numeric key (11.1.44).
+
+    The operands and the first four attributes are exactly those
+    ``lookup_node`` gives the same read; ``interpolate`` records the processed
+    key column read between its pivots and ``extrapolate`` what the read does
+    past them. It is its own identifier, so a reader that predates it refuses
+    the file rather than reading the table exactly.
+
+    Raises:
+        ValueError: As ``check_interpolation_arguments``, and if the key is
+            not a dimension of the table, holds anything but numbers, has
+            one pivot, or has different pivots under different combinations
+            of the other keys.
+
+    """
+    check_interpolation_arguments(table.name, interpolate, extrapolate)
+    column = _interpolated_column(table, interpolate)
+    pivots_of(table, column)
+    exact = lookup_node(table, dimensions, on_missing, ctx=ctx)
+    return Call(
+        name="lookup.interpolated",
+        args=exact.args,
+        attrs=(
+            *exact.attrs,
+            ("interpolate", column),
+            ("extrapolate", extrapolate),
+        ),
+    )
+
+
+def _interpolated_column(table: TableData, interpolate: str) -> str:
+    """Return the processed key column a dimension name reads, if it is numeric."""
+    columns = table._reconstruction_dimensions()  # noqa: SLF001 - shared table data contract
+    column = columns.get(interpolate)
+    if column is None:
+        msg = (
+            f"interpolate={interpolate!r} is not a dimension of the table "
+            f"{table.name!r}, whose dimensions are {', '.join(columns)}. Name "
+            "the one numeric dimension to read between its pivots."
+        )
+        raise ValueError(msg)
+    held = None if table._df is None else table._df.schema.get(column)  # noqa: SLF001 - shared table data contract
+    if held is not None and (
+        held == pl.String or isinstance(held, (pl.Categorical, pl.Enum))
+    ):
+        msg = (
+            f"interpolate={interpolate!r} names a key of the table "
+            f"{table.name!r} that holds text, and a read between two labels "
+            "has no meaning. Interpolate on a numeric dimension, and read this "
+            "one exactly."
+        )
+        raise ValueError(msg)
+    if held is not None and not held.is_numeric():
+        msg = (
+            f"interpolate={interpolate!r} names a key of the table "
+            f"{table.name!r} that holds {held}, not numbers. Interpolate on a "
+            "numeric dimension, and read this one exactly."
+        )
+        raise ValueError(msg)
+    return column
+
+
+def pivots_of(table: TableData, column: str) -> pl.Series:
+    """Return the sorted distinct pivots of a processed key column.
+
+    The pivots must be the same under every combination of the table's other
+    keys: one line between two pivots is drawn per combination, and a
+    combination missing a pivot would draw a different line from the others
+    without the model saying so.
+
+    Raises:
+        ValueError: If the column has one pivot, or the pivots differ between
+            combinations of the other keys.
+
+    """
+    frame = table._df  # noqa: SLF001 - shared table data contract
+    if frame is None:
+        msg = "Table data not processed. This should not happen."
+        raise RuntimeError(msg)
+    pivots = frame.get_column(column).drop_nulls().unique().sort()
+    if pivots.len() < 2:  # noqa: PLR2004 - a line needs two ends
+        msg = (
+            f"The key {column!r} of the table {table.name!r} has one pivot "
+            f"({pivots.to_list()}), and a read between pivots needs two. Read "
+            "it exactly, without interpolate=."
+        )
+        raise ValueError(msg)
+    others = [c for c in frame.columns if c not in {column, table._value}]  # noqa: SLF001 - shared table data contract
+    if not others:
+        return pivots
+    held = frame.group_by(others, maintain_order=True).agg(
+        pl.col(column).drop_nulls().unique().sort().alias("pivots")
+    )
+    uneven = held.filter(pl.col("pivots") != pl.lit(pivots.implode()))
+    if uneven.is_empty():
+        return pivots
+    shown = [
+        ", ".join(f"{c}={row[c]!r}" for c in others) + f" holds {row['pivots']}"
+        for row in uneven.head(_UNEVEN_SHOWN).iter_rows(named=True)
+    ]
+    more = uneven.height - len(shown)
+    msg = (
+        f"An interpolated read of the table {table.name!r} on {column!r} needs "
+        f"the same pivots under every combination of its other keys, and they "
+        f"differ: the table holds {pivots.to_list()} in all, and "
+        + "; ".join(shown)
+        + (f"; and {more} more" if more > 0 else "")
+        + ". Give every combination the same pivots, or read the table exactly."
+    )
+    raise ValueError(msg)
+
+
 def _a_flag_read_as_its_number(
     table: TableData,
     column: str,
