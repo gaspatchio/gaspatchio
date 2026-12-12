@@ -2103,7 +2103,10 @@ class CalcGraph:
                 version=None,
                 reads=(),
                 dtype=neutral_dtype(
-                    dtype, column=column, values=self._values.get(column)
+                    dtype,
+                    column=column,
+                    values=self._values.get(column),
+                    arrived=node_type is NodeType.INPUT,
                 ),
                 shape=shape_from_dtype(dtype),
                 provenance=provenance,
