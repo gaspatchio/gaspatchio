@@ -66,7 +66,9 @@ _SHARED_PREFIX = 3
 # and the convention-aware read of a mortality basis that stands for one.
 # frame/graph/edges.py names the same two, for the same reason -- both are
 # the tree's vocabulary rather than the engine's.
-_LOOKUP_CALLS: Final[frozenset[str]] = frozenset({"lookup", "mortality.at"})
+_LOOKUP_CALLS: Final[frozenset[str]] = frozenset(
+    {"lookup", "lookup.interpolated", "mortality.at"}
+)
 
 # The op-tree call that parses text into a date. A verb that does date
 # ARITHMETIC (date.offset_by, excel.edate) is not a parse and does not

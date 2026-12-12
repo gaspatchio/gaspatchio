@@ -1132,7 +1132,7 @@ def test_vector_envelopes_and_index_agree() -> None:
     contracts = json.loads((_REFERENCE.parent / "contracts.json").read_text())
     assert {op["identifier"] for op in index["operations"]} == set(contracts)
     assert Counter(op["status"] for op in index["operations"]) == {
-        "bounded-value": 106,
+        "bounded-value": 107,
         "structural-identity": 2,
         "excluded-output": 1,
     }

@@ -882,6 +882,7 @@ FORMULAS_MASK: Final[str] = "masked"
 # present at all, stay -- those are the call's own shape.
 _CONTENT_ATTRIBUTES: Final[dict[str, frozenset[str]]] = {
     "lookup": frozenset({"table_fingerprint"}),
+    "lookup.interpolated": frozenset({"table_fingerprint"}),
     "join": frozenset({"right_fingerprint"}),
     "mortality.at": frozenset({"mortality", "table_fingerprint"}),
     "projection_set": frozenset({"schedule_source_sha"}),

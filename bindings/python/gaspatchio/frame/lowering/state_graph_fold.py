@@ -227,6 +227,7 @@ _BOUNDARIES: Final = "projection_frame.t_years"
 # fails the moment the two disagree.
 _MASKED_BY_NAME: Final[dict[str, frozenset[str]]] = {
     "lookup": frozenset({"table_fingerprint"}),
+    "lookup.interpolated": frozenset({"table_fingerprint"}),
     "join": frozenset({"right_fingerprint"}),
     "mortality.at": frozenset({"mortality", "table_fingerprint"}),
     "projection_set": frozenset({"schedule_source_sha"}),

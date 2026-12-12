@@ -509,6 +509,7 @@ _SWEPT_BY_HAND = (
             "str.to_date",
             "to_text",
             "lookup",
+            "lookup.interpolated",
             "mortality.at",
             "join",
         }
@@ -523,7 +524,11 @@ _SWEPT_BY_HAND = (
 # pairs one operand with each key column of the processed table and a table
 # may be keyed on any number of them, and a schedule reading's operand is
 # whatever its own kind is sized or anchored from.
-_VARIADIC = frozenset({"lookup", "mortality.at"}) | _AXIS_FAMILY | _THE_MACHINE_S_OWN
+_VARIADIC = (
+    frozenset({"lookup", "lookup.interpolated", "mortality.at"})
+    | _AXIS_FAMILY
+    | _THE_MACHINE_S_OWN
+)
 
 _BINARY_OPERATORS = frozenset(
     {

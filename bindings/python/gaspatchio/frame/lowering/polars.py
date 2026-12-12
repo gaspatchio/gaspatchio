@@ -3340,6 +3340,7 @@ _REFUSES_ITS_OWN_ATTRIBUTES: Final = frozenset(
         "list.get",
         "list.reverse",
         "lookup",
+        "lookup.interpolated",
         "to_float",
         "to_integer",
         "to_list",

@@ -1,0 +1,1784 @@
+{
+  "schema": "gaspatchio-operation-vectors/v0-preview.1",
+  "artifact_schema": "gaspatchio-graph/v0-preview.2",
+  "fingerprint_algorithm": "gspv0-preview-3",
+  "family": "A read between a table's pivots on one key (11.1.44)",
+  "cases": [
+    {
+      "id": "interpolated-between-pivots",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            32.5,
+            42.0,
+            37.5
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "M",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.0125,
+          0.038,
+          0.024
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-on-each-pivot",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            30.0,
+            35.0,
+            40.0,
+            45.0,
+            30.0,
+            35.0,
+            40.0,
+            45.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "F",
+            "F",
+            "F",
+            "M",
+            "M",
+            "M",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.01,
+          0.015,
+          0.025,
+          0.04,
+          0.012,
+          0.018,
+          0.03,
+          0.05
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-on-the-end-pivots-under-linear",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            30.0,
+            45.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": "linear"
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.01,
+          0.05
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-past-each-end-flat",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            28.0,
+            47.0,
+            26.0,
+            50.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "F",
+            "M",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": "flat"
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.01,
+          0.04,
+          0.012,
+          0.05
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-past-each-end-linear",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            28.0,
+            47.0,
+            26.0,
+            50.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "F",
+            "M",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": "linear"
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.008,
+          0.046,
+          0.0072000000000000015,
+          0.07
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-past-each-end-a-miss-under-nan",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            28.0,
+            47.0,
+            32.5
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "M",
+            "F"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "nan",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          {
+            "nonfinite": "nan"
+          },
+          {
+            "nonfinite": "nan"
+          },
+          0.0125
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-past-each-end-a-miss-under-fill",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            28.0,
+            47.0,
+            32.5
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "M",
+            "F"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "fill",
+          "fill_value": 0.5,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.5,
+          0.5,
+          0.0125
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-past-each-end-a-miss-under-raise",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            47.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "portable-domain-refusal",
+      "refusal": "lookup-missing-key",
+      "producer_message": "has missing keys"
+    },
+    {
+      "id": "interpolated-per-period-key",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "list[f64]",
+          "values": [
+            [
+              30.0,
+              31.25,
+              32.5,
+              33.75
+            ],
+            [
+              44.0,
+              45.0
+            ],
+            []
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "M",
+            "F"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "list[f64]",
+        "values": [
+          [
+            0.01,
+            0.01125,
+            0.0125,
+            0.01375
+          ],
+          [
+            0.046,
+            0.05
+          ],
+          []
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "empty-portfolio-lookup.interpolated",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": []
+        },
+        "sex": {
+          "dtype": "str",
+          "values": []
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence",
+          "table_fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence",
+          "fingerprint": "sha256:f175f8a17c5eac64a9876e261fa51df0a817d75bcfd445a89927b34164ca41ad",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.05
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": []
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-flat-past-the-top-reads-the-stored-end-value",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            47.0,
+            45.0,
+            47.0,
+            50.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "F",
+            "M",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence_flat_top",
+          "table_fingerprint": "sha256:dd8942c9ce60995e6838a9002564ee7f96070035a542964efb11effabb2ea242",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": "flat"
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence_flat_top",
+          "fingerprint": "sha256:dd8942c9ce60995e6838a9002564ee7f96070035a542964efb11effabb2ea242",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                40.0,
+                "F",
+                0.001
+              ],
+              [
+                40.0,
+                "M",
+                0.1
+              ],
+              [
+                45.0,
+                "F",
+                0.01
+              ],
+              [
+                45.0,
+                "M",
+                0.0003
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.01,
+          0.01,
+          0.0003,
+          0.0003
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-on-a-pivot-beside-a-blank-cell",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            30.0,
+            40.0,
+            35.0
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "F",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence_blank",
+          "table_fingerprint": "sha256:97a0b275260b826490b5ab7968682b99ae6e3926578a4030a70b5a7d63aea064",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence_blank",
+          "fingerprint": "sha256:97a0b275260b826490b5ab7968682b99ae6e3926578a4030a70b5a7d63aea064",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                null
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.01,
+          0.025,
+          0.018
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-beside-a-blank-cell-under-fill",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            32.5,
+            37.5,
+            32.5
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F",
+            "F",
+            "M"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence_blank",
+          "table_fingerprint": "sha256:97a0b275260b826490b5ab7968682b99ae6e3926578a4030a70b5a7d63aea064",
+          "on_missing": "fill",
+          "fill_value": 0.5,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence_blank",
+          "fingerprint": "sha256:97a0b275260b826490b5ab7968682b99ae6e3926578a4030a70b5a7d63aea064",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                null
+              ],
+              [
+                35.0,
+                "M",
+                0.018
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.03
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "value",
+      "expected": {
+        "dtype": "f64",
+        "values": [
+          0.5,
+          0.5,
+          0.015
+        ]
+      },
+      "comparison": {
+        "atol": 0.0,
+        "rtol": 0.0
+      }
+    },
+    {
+      "id": "interpolated-uneven-pivots-refused",
+      "covers": [
+        "lookup.interpolated"
+      ],
+      "inputs": {
+        "age": {
+          "dtype": "f64",
+          "values": [
+            32.5
+          ]
+        },
+        "sex": {
+          "dtype": "str",
+          "values": [
+            "F"
+          ]
+        }
+      },
+      "expr": {
+        "op": "call",
+        "name": "lookup.interpolated",
+        "args": [
+          {
+            "op": "col",
+            "name": "age"
+          },
+          {
+            "op": "col",
+            "name": "sex"
+          }
+        ],
+        "attrs": {
+          "table": "conformance_incidence_uneven",
+          "table_fingerprint": "sha256:45a45cc6d0131b059f9bd22759e65278d87e264c0aa3a0bdb89f58a9923eba31",
+          "on_missing": "raise",
+          "fill_value": null,
+          "interpolate": "age",
+          "extrapolate": null
+        }
+      },
+      "producer_check": true,
+      "assumptions": [
+        {
+          "kind": "table",
+          "name": "conformance_incidence_uneven",
+          "fingerprint": "sha256:45a45cc6d0131b059f9bd22759e65278d87e264c0aa3a0bdb89f58a9923eba31",
+          "payload": {
+            "dimensions": [
+              "age",
+              "sex"
+            ],
+            "value": "rate",
+            "columns": [
+              {
+                "name": "age",
+                "dtype": "f64"
+              },
+              {
+                "name": "sex",
+                "dtype": "str"
+              },
+              {
+                "name": "rate",
+                "dtype": "f64"
+              }
+            ],
+            "rows": [
+              [
+                30.0,
+                "F",
+                0.01
+              ],
+              [
+                30.0,
+                "M",
+                0.012
+              ],
+              [
+                35.0,
+                "F",
+                0.015
+              ],
+              [
+                40.0,
+                "F",
+                0.025
+              ],
+              [
+                40.0,
+                "M",
+                0.018
+              ],
+              [
+                45.0,
+                "F",
+                0.04
+              ],
+              [
+                45.0,
+                "M",
+                0.03
+              ]
+            ]
+          }
+        }
+      ],
+      "case_kind": "portable-domain-refusal",
+      "refusal": "interpolated-uneven-pivots",
+      "producer_message": "the same pivots"
+    }
+  ]
+}

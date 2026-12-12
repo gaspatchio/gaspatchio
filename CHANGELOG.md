@@ -4,6 +4,23 @@
 
 **Added**
 
+- `Table.lookup(..., interpolate="age")` reads a rate between a table's
+  pivots on one numeric key, the other keys exact: a table published at
+  ages 30, 35, 40 and 45 answers age 32.5 with the straight line between the
+  rates at 30 and 35, and a key on a pivot reads its stored rate exactly.
+  Past the first or last pivot the read misses under its own `on_missing`,
+  unless `extrapolate="flat"` holds the end pivot's rate or
+  `extrapolate="linear"` carries the end segment on. The pivots must be the
+  same under every combination of the other keys; a table whose pivots
+  differ, a text key, a table with one pivot and a NaN key are refused by
+  name, and a miss names the key the model wrote (32.5), not the pivot. It
+  works per policy and per period, in a `StateGraph`'s rates on the
+  periods in a state, under scenario shocks, and on the JAX engine. A new
+  core identifier, `lookup.interpolated` (section 11.1.44), so a 1.0.0 reader
+  never reads it as an exact lookup: its `audit validate --deep` and its JAX
+  `audit run` refuse the file through the formulas fingerprint ("Export the
+  model again") and compute nothing, while its plain `audit validate` passes,
+  as for `state_graph.movements`. (GSP-294)
 - A `StateGraph` can start each policy where its own status says:
   `g.occupancy(af, "sick", given=af["status"], starts=["active", "sick"], time_in=af.months_on_claim)`.
   Every door takes it -- `g.occupancy`, `g.cashflow`, `g.held_reserve`,

@@ -359,6 +359,23 @@ def _a_model_that_looks_a_rate_up() -> ActuarialFrame:
     return frame
 
 
+def _a_model_that_reads_a_rate_between_pivots() -> ActuarialFrame:
+    """Return a model reading an incidence rate between a table's pivots."""
+    from gaspatchio.assumptions import Table
+
+    base = Table(
+        name="incidence",
+        source=pl.DataFrame({"age": [30, 35, 40], "rate": [0.010, 0.015, 0.025]}),
+        dimensions={"age": "age"},
+        value="rate",
+    )
+    frame = ActuarialFrame(pl.DataFrame({"policy_id": [1, 2], "age": [32.5, 41.0]}))
+    frame.incidence_rate = base.lookup(
+        age=frame.age, interpolate="age", extrapolate="flat"
+    )
+    return frame
+
+
 def _a_model_on_a_select_and_ultimate_basis() -> ActuarialFrame:
     """Return a model reading a rate under the convention its basis holds.
 
@@ -457,6 +474,7 @@ _WORKED_MODELS = (
     _a_model_exploding_a_date_range,
     _a_compiled_rollforward_read_three_ways,
     _a_model_that_looks_a_rate_up,
+    _a_model_that_reads_a_rate_between_pivots,
     _a_model_on_a_select_and_ultimate_basis,
     _a_model_joining_a_second_table,
     _a_model_of_a_survival_curve,
@@ -684,6 +702,9 @@ _EXPECTED: dict[str, str] = {
     ),
     "lookup": (
         "one value per row read out of the mortality base at age, a key the base does not carry stopping the run"  # noqa: E501
+    ),
+    "lookup.interpolated": (
+        "one value per row interpolated on age in the incidence base at age, a key the base does not carry stopping the run, held flat past its pivots"  # noqa: E501
     ),
     "mortality.at": (
         "one rate per row read out of the cso_2017_male_select mortality base at age, duration -- a select and ultimate basis, a duration past the select period clamped back to it -- with ages taken as age last birthday and not converted"  # noqa: E501

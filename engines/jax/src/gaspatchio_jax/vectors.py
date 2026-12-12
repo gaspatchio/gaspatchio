@@ -187,7 +187,10 @@ _CAUSES: Final[dict[str, tuple[str | tuple[str, ...], ...]]] = {
     # that is what tells a miss from the door's refusal of a null numeric
     # key: it rests on 11.1.24 as well and is not this cause, since the door
     # refuses that key whatever the read's own policy says a miss means.
-    "lookup-missing-key": ("11.1.24", "(lookup."),
+    "lookup-missing-key": (("11.1.24", "11.1.44"), "(lookup."),
+    # 11.1.44: an interpolated read draws one line per combination of the
+    # other keys, so a basis whose pivots differ between them is refused.
+    "interpolated-uneven-pivots": ("11.1.44", "the same pivots"),
     "lookup-duplicate-key": ("11.1.24",),
     "lookup-empty-table": ("11.1.24",),
     "lookup-key-answer-layout": ("11.1.24",),

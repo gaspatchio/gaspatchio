@@ -38,6 +38,7 @@ import polars as pl
 
 from gaspatchio._dtypes import I64_MAX
 from gaspatchio._semantic.ir import Call, TimeIn, walk
+from gaspatchio.frame.lowering.lookup import TABLE_READS
 from gaspatchio.frame.lowering.state_graph_spec import (
     COHORT_POLICIES,
     KernelPayment,
@@ -1102,7 +1103,7 @@ def _reads(tree: OpNode, table: str) -> bool:
     """Say whether ``tree`` looks a value up in the table named ``table``."""
     return any(
         isinstance(node, Call)
-        and node.name == "lookup"
+        and node.name in TABLE_READS
         and dict(node.attrs).get("table") == table
         for node in walk(tree)
     )
@@ -1163,7 +1164,7 @@ def _keyed_on_the_clock(
     )
 
     for node in walk(tree):
-        if not (isinstance(node, Call) and node.name == "lookup"):
+        if not (isinstance(node, Call) and node.name in TABLE_READS):
             continue
         attrs = dict(node.attrs)
         fingerprint = attrs.get("table_fingerprint")

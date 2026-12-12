@@ -3209,7 +3209,7 @@ def _records(document: Mapping[str, Any]) -> dict[str, NodeRecord]:
 # Where a key is named rather than written as an operand: 11.1.2's join states
 # its key in the ``on`` attribute (its node reads the key all the same), and the
 # two table reads carry theirs as operands.
-_KEYED_BY_OPERAND: Final = ("lookup", "mortality.at")
+_KEYED_BY_OPERAND: Final = ("lookup", "lookup.interpolated", "mortality.at")
 
 
 def _key_only_columns(

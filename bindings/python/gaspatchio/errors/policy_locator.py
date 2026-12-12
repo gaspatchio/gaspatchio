@@ -71,6 +71,7 @@ _PAIRED_CALLS = frozenset(
         "excel.pv",
         "excel.yearfrac",
         "lookup",
+        "lookup.interpolated",
     }
 )
 _ROLLFORWARD_CALLS = frozenset(

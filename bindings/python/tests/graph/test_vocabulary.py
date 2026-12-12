@@ -331,6 +331,7 @@ _ONE_VALUE_ROWS = frozenset(
         "log10",
         "log1p",
         "lookup",
+        "lookup.interpolated",
         "mortality.at",
         "norm_cdf",
         "not_",
@@ -358,7 +359,7 @@ def test_the_rows_that_act_on_one_value_are_the_ones_section_17_admits() -> None
     marked = {entry.identifier for entry in VOCABULARY if entry.one_value}
 
     assert marked == _ONE_VALUE_ROWS
-    assert len(marked) == 63
+    assert len(marked) == 64
 
 
 def test_the_one_value_column_is_the_row_s_one_value_mark() -> None:

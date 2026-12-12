@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""The kit's 965 cases through this engine, one outcome each.
+"""The kit's cases through this engine, one outcome each.
 
 ``expectations.json`` beside this file records what *this engine* expects of
 every case. A case moving from *not-yet-lowered* to *value-pass* is then an
@@ -24,7 +24,7 @@ EXPECTATIONS = Path(__file__).with_name("expectations.json")
 
 # The kit's published case count at this edition. Stated rather than read off
 # the bundles, so a bundle that lost a case fails here.
-PUBLISHED_CASES = 1002
+PUBLISHED_CASES = 1016
 
 
 @pytest.fixture(scope="module")
