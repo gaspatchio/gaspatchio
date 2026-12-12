@@ -284,11 +284,58 @@ def test_a_key_per_policy_beside_a_key_per_period() -> None:
     ]
 
 
-def test_a_bare_polars_key_is_refused_by_name() -> None:
-    frame = pl.DataFrame({"age": [32.5], "sex": ["F"]})
-    with pytest.raises(TypeError, match="bare Polars expression"):
-        frame.select(
-            _inc("inc_bare").lookup(
-                age=pl.col("age"), sex=pl.col("sex"), interpolate="age"
-            )
+def test_a_bare_polars_key_is_read_per_policy_and_per_period() -> None:
+    """The kernel sees a key's shape when it runs, so a bare key needs no frame."""
+    per_policy = pl.DataFrame({"age": [32.5], "sex": ["F"]}).select(
+        _inc("inc_bare").lookup(age=pl.col("age"), sex=pl.col("sex"), interpolate="age")
+    )
+    assert per_policy.to_series().to_list() == [_line(32.5, F)]
+    per_period = pl.DataFrame({"age": [[30.0, 32.5]], "sex": ["F"]}).select(
+        _inc("inc_bare_periods").lookup(
+            age=pl.col("age"), sex=pl.col("sex"), interpolate="age"
         )
+    )
+    assert per_period.to_series().to_list() == [[0.010, _line(32.5, F)]]
+
+
+@pytest.mark.parametrize("extrapolate", [None, "flat", "linear"])
+def test_small_streamed_morsels_keep_each_policy_s_own_periods(
+    extrapolate: str | None,
+) -> None:
+    """A streamed slice of a list key keeps the whole column's values.
+
+    The kernel rebuilds the ends on each slice's own offsets, so small
+    morsels over a jagged book must give every policy its own periods, the
+    same as one in-memory collect and the clause's own arithmetic.
+    """
+    ages = [[28.0 + (p % 7) + m / 4 for m in range(p % 13)] for p in range(240)]
+    sexes = ["F" if p % 3 else "M" for p in range(240)]
+    af = ActuarialFrame(pl.DataFrame({"age": ages, "sex": sexes}))
+    af.rate = _inc(f"inc_morsels_{extrapolate}", on_missing="nan").lookup(
+        age=af.age, sex=af["sex"], interpolate="age", extrapolate=extrapolate
+    )
+    with pl.Config(streaming_chunk_size=7):
+        streamed = af.collect(engine="streaming")
+    held = af.collect(engine="in-memory")
+    assert streamed["rate"].to_list() == held["rate"].to_list() or all(
+        _same(a, b) for a, b in zip(streamed["rate"], held["rate"], strict=True)
+    )
+    for row_ages, sex, got in zip(
+        streamed["age"], streamed["sex"], streamed["rate"], strict=True
+    ):
+        rates = F if sex == "F" else M
+        assert len(got) == len(row_ages)
+        for age, value in zip(row_ages, got, strict=True):
+            if extrapolate is None and not 30.0 <= age <= 45.0:
+                assert math.isnan(value)
+            elif extrapolate == "flat" and not 30.0 <= age <= 45.0:
+                assert value == (rates[0] if age < 30.0 else rates[-1])
+            else:
+                assert value == _line(age, rates)
+
+
+def _same(left: pl.Series, right: pl.Series) -> bool:
+    return all(
+        (math.isnan(a) and math.isnan(b)) or a == b
+        for a, b in zip(left, right, strict=True)
+    )

@@ -16,12 +16,12 @@ use std::str::FromStr;
 
 use gaspatchio_core_lib::assumptions::{
     append_to_assumption_table_global, append_to_assumption_table_global_with_identity,
-    get_global_assumption_registry, missing_keys_refusal,
+    get_global_assumption_registry, interpolated_line, interpolation_ends, missing_keys_refusal,
     register_assumption_table_global_with_mode,
     register_or_replace_assumption_table_global_with_identity,
     register_or_replace_assumption_table_global_with_mode,
-    replace_assumption_table_global_if_identity, reset_global_assumption_registry, StorageMode,
-    SAMPLE_KEY_CAP,
+    replace_assumption_table_global_if_identity, reset_global_assumption_registry, Extrapolate,
+    StorageMode, UnreadableKey, SAMPLE_KEY_CAP,
 };
 
 // Kwargs struct for the assumption lookup plugin.
@@ -148,6 +148,128 @@ fn lookup_by_table_and_hash(
         kwargs.on_missing.as_deref(),
         kwargs.fill_value,
     )
+}
+
+/// Kwargs for the interpolated read (spec 11.1.44): the exact read's, and the
+/// interpolation's own three.
+///
+/// As on the exact read, every field is required: a payload short of one is
+/// refused by the field's name rather than answered under an invented default.
+#[derive(Deserialize, Debug, Clone)]
+pub struct InterpolatedLookupKwargs {
+    /// Registered name the lookup resolves by at execution time.
+    pub table_name: String,
+    /// Processed content and registration schema captured when the plan was built.
+    pub table_fingerprint: String,
+    /// Key columns of the processed table, in the order the operands arrive.
+    pub key_columns: Vec<String>,
+    /// Value column the rate is read from.
+    pub value_column: String,
+    /// Miss policy: "raise", "nan", or "fill".
+    pub on_missing: Option<String>,
+    /// Fill constant used when `on_missing == "fill"`.
+    pub fill_value: Option<f64>,
+    /// Which operand is the key read between pivots.
+    pub interpolate_at: usize,
+    /// The interpolated key column's distinct values, ascending, the same under
+    /// every combination of the other keys (checked where the read is written).
+    pub pivots: Vec<f64>,
+    /// What a key past the first or last pivot reads: absent, "flat" or "linear".
+    pub extrapolate: Option<String>,
+}
+
+/// Read a rate between a table's pivots on one key, the other keys exact.
+///
+/// Two exact reads of the same table, at the pivot below each key and the
+/// pivot above it, joined by the straight line between them, in one call:
+/// every reference the line makes to a read is to the one read made here.
+/// The ends and the weight come from the key alone; a key on a pivot reads
+/// its stored value; a key past the ends reads as `extrapolate` says or is
+/// handed to the read as written, where it misses. The read's own miss policy
+/// is applied to the answer, so a fill is the whole answer and never one end
+/// of a line, and under "raise" a miss is named by the keys as the model wrote
+/// them -- 32.5, never the pivot 30.
+///
+/// `is_elementwise=True` on the Python side, as for the exact read: each
+/// row's answer depends only on that row's keys and the immutable table.
+#[polars_expr(output_type_func=lookup_output_type)]
+fn lookup_interpolated_by_table_and_hash(
+    inputs: &[Series],
+    kwargs: InterpolatedLookupKwargs,
+) -> PolarsResult<Series> {
+    let k = kwargs.interpolate_at;
+    if k >= inputs.len() {
+        return Err(polars_err!(
+            ComputeError: "an interpolated read names key {} of {}, which it was not handed",
+            k,
+            inputs.len()
+        ));
+    }
+    let table_name = &kwargs.table_name;
+    let registry = get_global_assumption_registry();
+    let table = registry.require_table_identity(
+        table_name,
+        &kwargs.table_fingerprint,
+        &kwargs.key_columns,
+        &kwargs.value_column,
+    )?;
+    let extrapolate = Extrapolate::from_attribute(kwargs.extrapolate.as_deref())?;
+    let ends = match interpolation_ends(&inputs[k], &kwargs.pivots, extrapolate)? {
+        Ok(ends) => ends,
+        Err(unreadable) => {
+            let key = operand_name(&inputs[k], k, &kwargs.key_columns);
+            return Err(polars_err!(
+                ComputeError: "{}",
+                unreadable_key_refusal(table_name, key, unreadable)
+            ));
+        }
+    };
+    let keyed = |at: &Series| -> Vec<Series> {
+        inputs
+            .iter()
+            .enumerate()
+            .map(|(i, key)| {
+                if i == k {
+                    at.clone().with_name(key.name().clone())
+                } else {
+                    key.clone()
+                }
+            })
+            .collect()
+    };
+    let at_lo = keyed(&ends.lo);
+    let at_hi = keyed(&ends.hi);
+    let v_lo = table.lookup_series(&at_lo.iter().collect::<Vec<_>>())?;
+    let v_hi = table.lookup_series(&at_hi.iter().collect::<Vec<_>>())?;
+    let answer = interpolated_line(&v_lo, &v_hi, &ends.weight)?;
+    let written: Vec<&Series> = inputs.iter().collect();
+    apply_on_missing_policy(
+        answer,
+        &written,
+        &kwargs.key_columns,
+        table_name,
+        kwargs.on_missing.as_deref(),
+        kwargs.fill_value,
+    )
+}
+
+/// Say why a key no line answers is refused, with the way out.
+fn unreadable_key_refusal(table: &str, key: &str, unreadable: UnreadableKey) -> String {
+    match unreadable {
+        UnreadableKey::NotANumber => format!(
+            "The interpolated read of the table '{table}' was handed a NaN key in \
+             '{key}': a NaN lies between no two pivots and past neither end, so no \
+             line answers it (section 11.1.44). Filter the frame on '{key}' being \
+             NaN to find those rows, and give them a key, or drop them."
+        ),
+        UnreadableKey::InfiniteUnderLinear => format!(
+            "The interpolated read of the table '{table}' was handed an infinite key \
+             in '{key}' under extrapolate=\"linear\": an end segment carried on to an \
+             infinite key is an infinite rate (section 11.1.44). Read it with \
+             extrapolate=\"flat\", which holds the end pivot's value, or without \
+             extrapolate=, which makes it a miss."
+        ),
+    }
 }
 
 /// Apply the lookup miss policy to a lookup result.
