@@ -259,13 +259,13 @@ fn unreadable_key_refusal(table: &str, key: &str, unreadable: UnreadableKey) -> 
         UnreadableKey::NotANumber => format!(
             "The interpolated read of the table '{table}' was handed a NaN key in \
              '{key}': a NaN lies between no two pivots and past neither end, so no \
-             line answers it (section 11.1.44). Filter the frame on '{key}' being \
+             line answers it (§11.1.44). Filter the frame on '{key}' being \
              NaN to find those rows, and give them a key, or drop them."
         ),
         UnreadableKey::InfiniteUnderLinear => format!(
             "The interpolated read of the table '{table}' was handed an infinite key \
              in '{key}' under extrapolate=\"linear\": an end segment carried on to an \
-             infinite key is an infinite rate (section 11.1.44). Read it with \
+             infinite key is an infinite rate (§11.1.44). Read it with \
              extrapolate=\"flat\", which holds the end pivot's value, or without \
              extrapolate=, which makes it a miss."
         ),

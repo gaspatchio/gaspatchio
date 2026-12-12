@@ -152,7 +152,32 @@ pub fn interpolation_ends(
             pivots.len()
         ));
     }
+    // The pivots are a key column's distinct values; a NaN or an unsorted run
+    // would make the clamp and the search below mean nothing.
+    if pivots.iter().any(|p| !p.is_finite()) || pivots.windows(2).any(|w| w[0] >= w[1]) {
+        return Err(polars_err!(
+            ComputeError: "an interpolated read's pivots must be finite and ascending; it \
+            was given {pivots:?}"
+        ));
+    }
     let name = keys.name().clone();
+    // A key read between pivots is a number. Text or a flag is never cast to
+    // one: "32.5" is a label, and reading it as an age is a meaning the model
+    // never stated.
+    let numeric = match keys.dtype() {
+        DataType::List(inner) => inner.is_primitive_numeric() || inner.is_null(),
+        other => other.is_primitive_numeric() || other.is_null(),
+    };
+    if !numeric {
+        return Err(polars_err!(
+            ComputeError: "an interpolated read's key '{}' holds {}, not numbers, and a \
+            read between pivots is a line between numbers. Read a text or flag key \
+            exactly, without interpolate=, or convert it with .to_float() first if its \
+            values are quantities.",
+            name,
+            keys.dtype()
+        ));
+    }
     if let DataType::List(_) = keys.dtype() {
         let keys = keys.cast(&DataType::List(Box::new(DataType::Float64)))?;
         let lists = keys.list()?;
@@ -414,15 +439,37 @@ mod tests {
 
     #[test]
     fn the_line_is_the_clause_s_order_of_operations() {
-        let (lo, hi, w) = (0.001_f64, 0.01_f64, 0.55_f64);
-        let v_lo = Series::new("v".into(), [lo]);
-        let v_hi = Series::new("v".into(), [hi]);
+        // 0.010 to 0.015 at 32.75 between 30 and 35: rounding the product
+        // before the sum gives 0x3f8a1cac083126ea; a fused multiply-add would
+        // give 0x3f8a1cac083126e9, one unit lower. Pinned as bits, so a build
+        // that fused the two would fail here.
+        let w = (32.75_f64 - 30.0) / (35.0 - 30.0);
+        let v_lo = Series::new("v".into(), [0.010_f64]);
+        let v_hi = Series::new("v".into(), [0.015_f64]);
         let weight = Series::new("w".into(), [w]);
         let got = interpolated_line(&v_lo, &v_hi, &weight).unwrap();
         assert_eq!(
             got.f64().unwrap().get(0).unwrap().to_bits(),
-            (lo + w * (hi - lo)).to_bits()
+            0x3f8a_1cac_0831_26ea
         );
+    }
+
+    #[test]
+    fn a_text_or_flag_key_is_refused_never_cast() {
+        let text = Series::new("age".into(), ["32.5"]);
+        assert!(interpolation_ends(&text, &PIVOTS, Extrapolate::Miss).is_err());
+        let flags = Series::new("age".into(), [true]);
+        assert!(interpolation_ends(&flags, &PIVOTS, Extrapolate::Miss).is_err());
+        let text_lists =
+            ListChunked::from_iter([Some(Series::new("".into(), ["32.5"]))]).into_series();
+        assert!(interpolation_ends(&text_lists, &PIVOTS, Extrapolate::Miss).is_err());
+    }
+
+    #[test]
+    fn a_pivot_run_that_is_not_finite_and_ascending_is_refused() {
+        let keys = Series::new("age".into(), [32.5]);
+        assert!(interpolation_ends(&keys, &[30.0, f64::NAN], Extrapolate::Flat).is_err());
+        assert!(interpolation_ends(&keys, &[35.0, 30.0], Extrapolate::Flat).is_err());
     }
 
     #[test]
