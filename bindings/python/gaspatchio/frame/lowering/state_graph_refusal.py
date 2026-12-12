@@ -203,7 +203,7 @@ class FoldRefusals:
             msg = (
                 f"{_policies(missing)} no start in {self.start_written}: every "
                 f"policy starts in one of starts=[{listed}]. Fill the column, or "
-                f"filter those policies out first."
+                f"filter those policies out first.\n{self._located([(None, None)])}"
             )
             raise pl.exceptions.ComputeError(msg)
         unknown = [(v, int(n)) for v, n in counts if v not in self.spec.states]
@@ -230,14 +230,15 @@ class FoldRefusals:
             msg = (
                 f"starts=[{listed}] does not list '{state}', which "
                 f"{_policies(n, verb=('start', 'starts'))} in: list it in starts=, "
-                f"or correct the book."
+                f"or correct the book.\n{self._located([(state, None)])}"
             )
             raise pl.exceptions.ComputeError(msg)
         if unlisted:
             named = [f"'{state}' ({_policies(n, verb=None)})" for state, n in unlisted]
             msg = (
                 f"starts=[{listed}] does not list {', '.join(named[:-1])} or "
-                f"{named[-1]}: list them in starts=, or correct the book."
+                f"{named[-1]}: list them in starts=, or correct the book.\n"
+                f"{self._located([(state, None) for state, _ in unlisted])}"
             )
             raise pl.exceptions.ComputeError(msg)
         given = self.spec.given
@@ -256,7 +257,8 @@ class FoldRefusals:
             msg = (
                 f"{_policies(n, verb=None)} starting in '{given}' "
                 f"{'have' if n > 1 else 'has'} no {what}: a policy starting in a "
-                f"clocked state needs one. Fill the column for those policies."
+                f"clocked state needs one. Fill the column for those policies.\n"
+                f"{self._located([(given, seed.column)])}"
             )
             raise pl.exceptions.ComputeError(msg)
         return mine, cohorts.filter(pl.col(column) != given)
@@ -745,6 +747,26 @@ class FoldRefusals:
             f"The policies it refuses are among those holding {held}; filter the "
             f"frame on those values, then tell the ones refused from the others by "
             f"{_and_joined(per_period)}, which they read per period."
+        )
+
+    def _located(self, starts: list[tuple[str | None, str | None]]) -> str:
+        """Say which policies a start refusal is about, as the frame holds them.
+
+        Each pair is a start, ``None`` for a missing one, and the seed column
+        that is missing beside it, or ``None``. Said in the words every fold
+        refusal locates its policies with, by the values a filter is written
+        with: the start column as the model passed it, and a seed as the
+        valuation was passed it.
+        """
+        written = (self.start_written or "").removeprefix("given=")
+        held = " or ".join(
+            f"{written}={_shown(start)}"
+            + ("" if seed is None else f" and {self._value(seed, None)}")
+            for start, seed in starts
+        )
+        return (
+            f"The policies it refuses include every one holding {held}; filter "
+            f"the frame on those values to find them."
         )
 
     def _value(self, key: str, value: object) -> str:

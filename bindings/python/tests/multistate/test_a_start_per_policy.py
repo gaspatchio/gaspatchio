@@ -355,7 +355,9 @@ def test_a_start_the_line_does_not_list_is_refused_with_its_count(
     _refused(
         lapsed,
         "starts=['active', 'disabled'] does not list 'exited', which 3 policies "
-        "start in: list it in starts=, or correct the book.",
+        "start in: list it in starts=, or correct the book.\n"
+        "The policies it refuses include every one holding af.status='exited'; "
+        "filter the frame on those values to find them.",
     )
 
 
@@ -384,7 +386,9 @@ def test_a_missing_start_is_refused_with_its_count(book: pl.DataFrame) -> None:
         missing,
         "2 policies have no start in given=af.status: every policy starts in one "
         "of starts=['active', 'disabled']. Fill the column, or filter those "
-        "policies out first.",
+        "policies out first.\n"
+        "The policies it refuses include every one holding af.status=null; "
+        "filter the frame on those values to find them.",
     )
 
 
@@ -395,13 +399,19 @@ def test_a_missing_start_is_refused_with_its_count(book: pl.DataFrame) -> None:
             "months_on_claim",
             "4 policies starting in 'disabled' have no time_in= (the periods "
             "already spent in 'disabled'): a policy starting in a clocked state "
-            "needs one. Fill the column for those policies.",
+            "needs one. Fill the column for those policies.\n"
+            "The policies it refuses include every one holding "
+            "af.status='disabled' and time_in=null (as passed with time_in=); "
+            "filter the frame on those values to find them.",
         ),
         (
             "age_at_claim",
             "4 policies starting in 'disabled' have no entry= 'age_at_claim' "
             "(fixed on entry to 'disabled'): a policy starting in a clocked state "
-            "needs one. Fill the column for those policies.",
+            "needs one. Fill the column for those policies.\n"
+            "The policies it refuses include every one holding "
+            "af.status='disabled' and entry={'age_at_claim': null} (as passed "
+            "with entry=); filter the frame on those values to find them.",
         ),
     ],
     ids=["time-in", "entry"],
