@@ -395,3 +395,24 @@ def test_a_miss_per_period_names_the_list_as_written() -> None:
     )
     with pytest.raises(pl.exceptions.ComputeError, match=r"age=\[32\.5, 33\.0\]"):
         af.collect()
+
+
+def test_a_bare_decimal_key_is_read_by_its_value() -> None:
+    """A decimal is read as the number it is, as on a frame's column."""
+    decimal = pl.Decimal(10, 2)
+    per_policy = pl.DataFrame(
+        {"age": pl.Series([32.5]).cast(decimal), "sex": ["F"]}
+    ).select(
+        _inc("inc_bare_decimal").lookup(
+            age=pl.col("age"), sex=pl.col("sex"), interpolate="age"
+        )
+    )
+    assert per_policy.to_series().to_list() == [_line(32.5, F)]
+    per_period = pl.DataFrame(
+        {"age": pl.Series([[30.0, 32.5]]).cast(pl.List(decimal)), "sex": ["F"]}
+    ).select(
+        _inc("inc_bare_decimal_periods").lookup(
+            age=pl.col("age"), sex=pl.col("sex"), interpolate="age"
+        )
+    )
+    assert per_period.to_series().to_list() == [[0.010, _line(32.5, F)]]

@@ -164,9 +164,12 @@ pub fn interpolation_ends(
     // A key read between pivots is a number. Text or a flag is never cast to
     // one: "32.5" is a label, and reading it as an age is a meaning the model
     // never stated.
+    // A decimal is a number too, read by its value, as the frame reads one.
+    let a_number =
+        |dtype: &DataType| dtype.is_primitive_numeric() || dtype.is_null() || dtype.is_decimal();
     let numeric = match keys.dtype() {
-        DataType::List(inner) => inner.is_primitive_numeric() || inner.is_null(),
-        other => other.is_primitive_numeric() || other.is_null(),
+        DataType::List(inner) => a_number(inner),
+        other => a_number(other),
     };
     if !numeric {
         return Err(polars_err!(
