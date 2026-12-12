@@ -338,7 +338,7 @@ af.qx = mort.lookup(age=af.age)                      # age=27 is a MISS
 
 # GOOD: read between the breakpoints, linearly
 af.qx = mort.lookup(age=af.age, interpolate="age")   # age=27 -> 0.0014
-# Past 25 or 35 it is still a miss; hold the end rate or carry the line on:
+# Below 25 or past 35 it is still a miss; hold the end rate or carry the line on:
 af.qx = mort.lookup(age=af.age, interpolate="age", extrapolate="flat")
 ```
 

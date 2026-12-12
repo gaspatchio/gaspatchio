@@ -10,12 +10,12 @@
     "portable-domain-refusal": 151,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 817
+    "value": 820
   },
-  "producer_checks": 935,
+  "producer_checks": 938,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "476d7066c305b70ab59a3fc40acd2e76913f8e36627e4dd697d4fd0d92c00205"
+    "sha256": "cb62a293a099c72e4e22d9735d145dc3042842fc4da44ca53e537cda2b2a05a1"
   },
   "bundles": [
     {
@@ -70,8 +70,8 @@
     },
     {
       "path": "../vectors/interpolated.json",
-      "sha256": "a700a6128899b7a918e2bdc00828e89cebbc38e9740760c412f0ee6dc1086293",
-      "cases": 11
+      "sha256": "cf78087aaa04fa50776e313a5cc724346427e0625210846271a898d3a6dc6b8c",
+      "cases": 14
     },
     {
       "path": "../vectors/list-dates.json",
@@ -543,7 +543,7 @@
         {
           "identifier": "lookup.interpolated",
           "status": "lowered",
-          "condition": "operands carried as a floating-point value, a whole number, text; on_missing=raise or nan or fill; extrapolate=flat or linear; table stated; table_fingerprint stated; on_missing stated; interpolate stated; two reads of the basis, at the pivot below the key and the pivot above it, on the one key column the read names; the pivots are that column's distinct values and must be the same under every combination of the other keys",
+          "condition": "operands carried as a floating-point value, a whole number, text; on_missing=raise or nan or fill; extrapolate=flat or linear; table stated; table_fingerprint stated; on_missing stated; interpolate stated; extrapolate null, the default, makes a key past the pivots a miss; two reads of the basis, at the pivot below the key and the pivot above it, on the one key column the read names; the pivots are that column's distinct values and must be the same under every combination of the other keys",
           "clause": "11.1.44"
         },
         {
@@ -3956,6 +3956,21 @@
         {
           "bundle": "interpolated.json",
           "id": "empty-portfolio-lookup.interpolated",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-flat-past-the-top-reads-the-stored-end-value",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-on-a-pivot-beside-a-blank-cell",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-beside-a-blank-cell-under-fill",
           "kind": "value"
         },
         {

@@ -16,9 +16,11 @@
   name, and a miss names the key the model wrote (32.5), not the pivot. It
   works per policy and per period, in a `StateGraph`'s rates on the
   periods in a state, under scenario shocks, and on the JAX engine. A new
-  core identifier, `lookup.interpolated` (section 11.1.44): a 1.0.0 reader
-  refuses a file holding one rather than reading the table exactly and
-  answering a different number. (GSP-294)
+  core identifier, `lookup.interpolated` (section 11.1.44), so a 1.0.0 reader
+  never reads it as an exact lookup: its `audit validate --deep` and its JAX
+  `audit run` refuse the file through the formulas fingerprint ("Export the
+  model again") and compute nothing, while its plain `audit validate` passes,
+  as for `state_graph.movements`. (GSP-294)
 - A `StateGraph` can start each policy where its own status says:
   `g.occupancy(af, "sick", given=af["status"], starts=["active", "sick"], time_in=af.months_on_claim)`.
   Every door takes it -- `g.occupancy`, `g.cashflow`, `g.held_reserve`,

@@ -5253,8 +5253,10 @@ pivots on one key**, the other keys read exactly. Its operands, their binding to
 the key columns by position, the table's identity and the miss policy are
 §11.1.24's, word for word; the clause below says only what is different. It is
 its own identifier, rather than further attributes on `lookup`, so that a
-consumer which does not know it refuses the node by name instead of reading the
-table exactly and answering a different number.
+consumer which does not know it cannot read it as an exact `lookup` and answer a
+different number. (A 1.0.0 consumer refuses such a document through its
+`formulas_fingerprint`, which it cannot reproduce over an identifier it does not
+know, not by naming the identifier; its schema-level validation passes it.)
 
 **The interpolated key.** `interpolate` names one key column of the processed
 table. Its cells are numbers (`i64` or `f64`); a document naming a text key
@@ -5266,19 +5268,24 @@ combination would then be drawn through different points without the model
 saying so.
 
 **The answer.** Write the pivots `p[0] < … < p[n-1]` and the query's
-interpolated key `x`, read as an `f64`. The segment is
-`i = clip(search_sorted(p, x, side="right") - 1, 0, n - 2)`, its ends
-`lo = p[i]` and `hi = p[i+1]`, and its weight `w = (x - lo) / (hi - lo)`.
-`v_lo` and `v_hi` are §11.1.24's exact answers at the query's keys with the
-interpolated key replaced by `lo` and by `hi`. The answer is
-`v_lo + w * (v_hi - v_lo)`. **A key equal to a pivot answers that pivot's stored
-value exactly**, the last pivot included: there the weight is zero and the read
-is the exact one.
+interpolated key `x`, read as an `f64`. **A key equal to a pivot `p[j]` answers
+§11.1.24's exact read at that pivot**, the first and last included, whatever its
+neighbours hold. Any other key inside `(p[0], p[n-1])` lies in one segment,
+`i = search_sorted(p, x, side="right") - 1`, with ends `lo = p[i]` and
+`hi = p[i+1]` and weight `w = (x - lo) / (hi - lo)`; `v_lo` and `v_hi` are
+§11.1.24's exact answers at the query's keys with the interpolated key replaced
+by `lo` and by `hi`, and the answer is `v_lo + w * (v_hi - v_lo)`, computed in
+that order: the product rounded to a double before the sum. A miss at either end
+— no row for the other keys, or a blank answer cell — is the whole read's miss,
+answered under `on_missing` as §11.1.24 answers one (so a `fill` is the whole
+answer, never one end of a line).
 
 **Past the ends.** `extrapolate` says what a key below `p[0]` or above `p[n-1]`
 reads. Null: the exact read at `x` as written, which misses, so the answer is
-§11.1.24's miss under `on_missing`. `flat`: the end pivot's value. `linear`: the
-formula above on the end segment, with `w` outside `[0, 1]`. An infinite key is
+§11.1.24's miss under `on_missing`. `flat`: the key is held to `[p[0], p[n-1]]`
+first, so it reads the end pivot's stored value exactly. `linear`: the formula
+above on the end segment (`i = 0` below, `i = n - 2` above), with `w` outside
+`[0, 1]`. An infinite key is
 a miss under null and the end pivot's value under `flat`, and **is refused under
 `linear`**, whose answer there would be infinite.
 

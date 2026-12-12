@@ -30,7 +30,7 @@ def test_a_shocked_table_interpolates_its_shocked_rates(batch_size: int) -> None
         value="rate",
     )
 
-    def model_fn(af):  # noqa: ANN001, ANN202
+    def model_fn(af):  # noqa: ANN202
         af.rate = table.lookup(age=af.age, interpolate="age")
         return af
 
@@ -48,6 +48,12 @@ def test_a_shocked_table_interpolates_its_shocked_rates(batch_size: int) -> None
         batch_size=batch_size,
     )
     totals = dict(result.aggregations["total"].iter_rows())
-    base = 0.0125 + (0.015 + 0.4 * 0.010)
-    assert totals["BASE"] == pytest.approx(base, rel=1e-14)
-    assert totals["UP"] == pytest.approx(1.1 * base, rel=1e-14)
+
+    def line(rates: list[float]) -> float:
+        # 11.1.44 in its own order, at 32.5 (30 to 35) and 37.0 (35 to 40).
+        return (rates[0] + 0.5 * (rates[1] - rates[0])) + (
+            rates[1] + 0.4 * (rates[2] - rates[1])
+        )
+
+    assert totals["BASE"] == line([0.010, 0.015, 0.025])
+    assert totals["UP"] == line([0.010 * 1.1, 0.015 * 1.1, 0.025 * 1.1])

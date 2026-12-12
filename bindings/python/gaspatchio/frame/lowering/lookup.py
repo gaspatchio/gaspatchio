@@ -179,8 +179,9 @@ def interpolated_lookup_node(  # noqa: PLR0913 - the read's own arguments
     The operands and the first four attributes are exactly those
     ``lookup_node`` gives the same read; ``interpolate`` records the processed
     key column read between its pivots and ``extrapolate`` what the read does
-    past them. It is its own identifier, so a reader that predates it refuses
-    the file rather than reading the table exactly.
+    past them. It is its own identifier, so a reader that predates it never
+    reads it as an exact lookup: 1.0.0 refuses the file through its formulas
+    fingerprint, which it cannot reproduce over an identifier it does not know.
 
     Raises:
         ValueError: As ``check_interpolation_arguments``, and if the key is

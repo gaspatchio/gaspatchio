@@ -62,10 +62,17 @@ def _read(
     return af.collect()["rate"].to_list()
 
 
+def _line(age: float, rates: list[float]) -> float:
+    """Return 11.1.44's answer in its own order, carried on past the ends."""
+    i = min(max(sum(1 for a in AGES if a <= age) - 1, 0), len(AGES) - 2)
+    if age > AGES[-1]:
+        i = len(AGES) - 2
+    w = (age - AGES[i]) / (AGES[i + 1] - AGES[i])
+    return rates[i] + w * (rates[i + 1] - rates[i])
+
+
 def test_reads_between_pivots() -> None:
-    got = _read(_inc(), [32.5, 42.0], ["F", "M"])
-    assert abs(got[0] - 0.0125) < 1e-15
-    assert abs(got[1] - (0.030 + 0.4 * 0.020)) < 1e-15
+    assert _read(_inc(), [32.5, 42.0], ["F", "M"]) == [_line(32.5, F), _line(42.0, M)]
 
 
 def test_a_key_on_a_pivot_reads_its_value_exactly() -> None:
@@ -76,15 +83,13 @@ def test_a_key_on_a_pivot_reads_its_value_exactly() -> None:
 
 
 def test_past_the_ends() -> None:
-    with pytest.raises(Exception, match=r"47") as err:
+    with pytest.raises(Exception, match=r"age=47\.0"):
         _read(_inc(), [47.0], ["M"])
-    assert "45" not in str(err.value).split("Missed keys")[1][:40]
     assert math.isnan(_read(_inc(), [47.0], ["M"], on_missing="nan")[0])
     assert _read(_inc(), [47.0], ["M"], on_missing=0.5) == [0.5]
     assert _read(_inc(), [47.0], ["M"], extrapolate="flat") == [0.050]
     got = _read(_inc(), [47.0, 28.0], ["M", "F"], extrapolate="linear")
-    assert abs(got[0] - (0.050 + 0.4 * 0.020)) < 1e-15
-    assert abs(got[1] - (0.010 - 0.4 * 0.005)) < 1e-15
+    assert got == [_line(47.0, M), _line(28.0, F)]
     assert _read(_inc(), [28.0], ["F"], extrapolate="flat") == [0.010]
 
 
@@ -95,19 +100,13 @@ def _per_period(table: Table, **kwargs: object) -> pl.DataFrame:
     return af.collect()
 
 
-def _scalar(age: float, rates: list[float]) -> float:
-    i = min(max(sum(1 for a in AGES if a <= age) - 1, 0), len(AGES) - 2)
-    w = (age - AGES[i]) / (AGES[i + 1] - AGES[i])
-    return rates[i] + w * (rates[i + 1] - rates[i])
-
-
 def test_a_per_period_key_interpolates_each_period() -> None:
     out = _per_period(_inc())
     for ages, sex, got in zip(out["age"], out["sex"], out["rate"], strict=True):
         rates = F if sex == "F" else M
         assert len(got) == len(ages)
         for age, value in zip(ages, got, strict=True):
-            assert abs(value - _scalar(age, rates)) < 1e-15
+            assert value == _line(age, rates)
     af = ActuarialFrame(
         pl.DataFrame({"age": [[32.5, None, 40.0]], "sex": ["F"]}),
     )
@@ -115,8 +114,9 @@ def test_a_per_period_key_interpolates_each_period() -> None:
         age=af.age, sex=af["sex"], interpolate="age"
     )
     got = af.collect()["rate"][0].to_list()
-    assert abs(got[0] - 0.0125) < 1e-15
-    assert got[1] is None or math.isnan(got[1])
+    assert got[0] == _line(32.5, F)
+    assert got[1] is not None
+    assert math.isnan(got[1])
     assert got[2] == 0.025
 
 
@@ -125,7 +125,7 @@ def test_key_and_pivot_kinds_mix() -> None:
     af.rate = _inc().lookup(age=af.age, sex=af["sex"], interpolate="age")
     assert af.collect()["rate"].to_list() == [0.010, 0.030]
     whole = _inc("inc_whole", ages=[30, 35, 40, 45])
-    assert abs(_read(whole, [32.5], ["F"])[0] - 0.0125) < 1e-15
+    assert _read(whole, [32.5], ["F"]) == [_line(32.5, F)]
     nan_whole = _inc("inc_whole_nan", ages=[30, 35, 40, 45], on_missing="nan")
     assert math.isnan(_read(nan_whole, [47.5], ["F"])[0])
     with pytest.raises(Exception, match=r"47\.5"):
@@ -141,7 +141,7 @@ def test_a_nan_key_is_refused() -> None:
 def test_an_infinite_key() -> None:
     inf = float("inf")
     assert math.isnan(_read(_inc(on_missing="nan"), [inf], ["F"])[0])
-    with pytest.raises(Exception, match="inf"):
+    with pytest.raises(Exception, match=r"age=inf"):
         _read(_inc(), [inf], ["F"])
     assert _read(_inc(), [inf, -inf], ["F", "F"], extrapolate="flat") == [0.040, 0.010]
     for key in (inf, -inf):
@@ -168,7 +168,7 @@ def test_one_table_read_both_ways() -> None:
     af.a = inc.lookup(age=af.age.clip(30.0, 35.0), sex=af["sex"])
     out = af.collect()
     assert out["a"][:2].to_list() == out["b"][:2].to_list()
-    assert abs(out["b"][2] - (0.018 + 0.5 * 0.012)) < 1e-15
+    assert out["b"][2] == _line(37.5, M)
 
 
 def test_streaming_and_in_memory_agree() -> None:
@@ -198,3 +198,97 @@ def test_a_flag_key_on_the_exact_dimension_reads_as_its_number() -> None:
     got = af.collect()["rate"].to_list()
     assert abs(got[0] - 0.015) < 1e-15
     assert abs(got[1] - 0.0225) < 1e-15
+
+
+def test_flat_past_the_top_reads_the_stored_end_value() -> None:
+    """A pair whose line at weight one is not the end value: 0.001 to 0.01."""
+    table = Table(
+        name="inc_flat_top",
+        source=pl.DataFrame({"age": [40, 45], "rate": [0.001, 0.01]}),
+        dimensions={"age": "age"},
+        value="rate",
+    )
+    af = ActuarialFrame(pl.DataFrame({"age": [45.0, 47.0, math.inf]}))
+    af.rate = table.lookup(age=af.age, interpolate="age", extrapolate="flat")
+    assert af.collect()["rate"].to_list() == [0.01, 0.01, 0.01]
+
+
+@pytest.mark.parametrize(("on_missing", "missed"), [("nan", math.nan), (0.5, 0.5)])
+def test_a_null_key_is_a_miss_under_the_read_s_policy(
+    on_missing: str | float, missed: float
+) -> None:
+    exact = _inc("inc_null_exact", on_missing=on_missing)
+    between = _inc("inc_null_between", on_missing=on_missing)
+    af = ActuarialFrame(pl.DataFrame({"age": [None, 32.5], "sex": ["F", "F"]}))
+    af.exact = exact.lookup(age=af.age, sex=af["sex"])
+    af.between = between.lookup(age=af.age, sex=af["sex"], interpolate="age")
+    out = af.collect()
+    for column in ("exact", "between"):
+        got = out[column][0]
+        assert got is not None
+        assert math.isnan(got) if math.isnan(missed) else got == missed
+    periods = ActuarialFrame(
+        pl.DataFrame({"age": [[30.0, None], [40.0]], "sex": ["F", "F"]})
+    )
+    periods.rate = between.lookup(
+        age=periods.age, sex=periods["sex"], interpolate="age"
+    )
+    first, second = periods.collect()["rate"].to_list()
+    assert first[0] == 0.010
+    assert first[1] is not None
+    assert math.isnan(first[1]) if math.isnan(missed) else first[1] == missed
+    assert second == [0.025]
+
+
+def _with_a_blank(name: str, on_missing: str | float) -> Table:
+    return Table(
+        name=name,
+        source=pl.DataFrame({"age": [30.0, 35.0, 40.0], "rate": [0.010, None, 0.025]}),
+        dimensions={"age": "age"},
+        value="rate",
+        on_missing=on_missing,
+    )
+
+
+def test_a_key_on_a_pivot_beside_a_blank_cell_reads_its_stored_value() -> None:
+    af = ActuarialFrame(pl.DataFrame({"age": [30.0, 40.0]}))
+    af.rate = _with_a_blank("inc_blank_pivot", "raise").lookup(
+        age=af.age, interpolate="age"
+    )
+    assert af.collect()["rate"].to_list() == [0.010, 0.025]
+
+
+def test_a_blank_end_is_the_whole_read_s_miss() -> None:
+    af = ActuarialFrame(pl.DataFrame({"age": [32.5]}))
+    af.rate = _with_a_blank("inc_blank_fill", 0.5).lookup(age=af.age, interpolate="age")
+    assert af.collect()["rate"].to_list() == [0.5]
+
+
+def test_a_key_per_policy_beside_a_key_per_period() -> None:
+    table = Table(
+        name="inc_by_year",
+        source=pl.DataFrame(
+            {
+                "age": [30, 35] * 2,
+                "year": [1, 1, 2, 2],
+                "rate": [0.010, 0.020, 0.015, 0.030],
+            }
+        ),
+        dimensions={"age": "age", "year": "year"},
+        value="rate",
+    )
+    af = ActuarialFrame(pl.DataFrame({"age": [32.5], "year": [[1, 2]]}))
+    af.rate = table.lookup(age=af.age, year=af.year, interpolate="age")
+    assert af.collect()["rate"].to_list() == [
+        [0.010 + 0.5 * (0.020 - 0.010), 0.015 + 0.5 * (0.030 - 0.015)]
+    ]
+
+
+def test_a_bare_polars_key_is_refused_by_name() -> None:
+    frame = pl.DataFrame({"age": [32.5], "sex": ["F"]})
+    with pytest.raises(TypeError, match="bare Polars expression"):
+        frame.select(
+            _inc("inc_bare").lookup(
+                age=pl.col("age"), sex=pl.col("sex"), interpolate="age"
+            )
+        )

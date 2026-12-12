@@ -1013,6 +1013,9 @@
     "interpolated-past-each-end-a-miss-under-raise": "domain-refusal-matched",
     "interpolated-per-period-key": "value-pass",
     "empty-portfolio-lookup.interpolated": "value-pass",
-    "interpolated-uneven-pivots-refused": "domain-refusal-matched"
+    "interpolated-uneven-pivots-refused": "domain-refusal-matched",
+    "interpolated-flat-past-the-top-reads-the-stored-end-value": "value-pass",
+    "interpolated-on-a-pivot-beside-a-blank-cell": "value-pass",
+    "interpolated-beside-a-blank-cell-under-fill": "value-pass"
   }
 }

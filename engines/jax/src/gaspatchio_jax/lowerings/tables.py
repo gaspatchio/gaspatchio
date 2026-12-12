@@ -824,6 +824,7 @@ _EXTRAPOLATIONS: Final[tuple[str, ...]] = ("flat", "linear")
             "lookup.interpolated_infinite_key",
         ),
         note=(
+            "extrapolate null, the default, makes a key past the pivots a miss; "
             "two reads of the basis, at the pivot below the key and the pivot "
             "above it, on the one key column the read names; the pivots are "
             "that column's distinct values and must be the same under every "
@@ -843,7 +844,14 @@ def _lookup_interpolated(call: Call, ctx: LoweringContext) -> Value:
     """
     attrs = dict(call.attrs)
     name, fingerprint = str(attrs["table"]), str(attrs["table_fingerprint"])
-    extrapolate = attrs.get("extrapolate")
+    if "extrapolate" not in attrs:
+        # 11.1.11 writes the attribute always; null is a miss past the ends.
+        raise DomainRefused(
+            what="this read carries no extrapolate attribute",
+            move="export the artifact again from the model that wrote the read",
+            clause=_INTERPOLATED,
+        )
+    extrapolate = attrs["extrapolate"]
     storage = _basis_of(
         ctx,
         "table",
@@ -885,6 +893,9 @@ def _lookup_interpolated(call: Call, ctx: LoweringContext) -> Value:
     lo, hi = p[segment], p[segment + 1]
     on_last = x == last
     lo, hi = jnp.where(on_last, last, lo), jnp.where(on_last, last, hi)
+    # A key on a pivot reads that pivot's stored value, whatever its
+    # neighbour holds: both ends are the pivot.
+    hi = jnp.where(x == lo, lo, hi)
     below, above = x < first, x > last
     past = below | above
     if extrapolate == "flat":

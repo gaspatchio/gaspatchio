@@ -7,7 +7,7 @@
 ``Table.lookup(..., interpolate="age")`` reads a rate between a table's pivots
 on one numeric key (GSP-294, ruled 2026-12-10 "2 a)"). It is recorded as
 ``lookup.interpolated`` -- never as extra attributes on ``lookup`` -- so a
-reader that predates it refuses the file instead of reading the table exactly.
+reader that predates it never reads it as an exact lookup.
 """
 
 from __future__ import annotations

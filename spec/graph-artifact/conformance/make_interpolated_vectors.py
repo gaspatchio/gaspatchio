@@ -39,13 +39,19 @@ AGES = [30.0, 35.0, 40.0, 45.0]
 RATES = {"F": [0.010, 0.015, 0.025, 0.040], "M": [0.012, 0.018, 0.030, 0.050]}
 
 
-def payload(ages: dict[str, list[float]]) -> dict:
+def payload(
+    ages: dict[str, list[float]], rates: dict[str, list] | None = None
+) -> dict:
     # In the producer's canonical row order (12.3): by the key columns, in
     # name order, so the payload's identity is the one the producer writes.
+    rates = RATES if rates is None else rates
     rows = sorted(
-        [age, sex, rate]
-        for sex in ("F", "M")
-        for age, rate in zip(ages[sex], RATES[sex], strict=False)
+        (
+            [age, sex, rate]
+            for sex in ("F", "M")
+            for age, rate in zip(ages[sex], rates[sex], strict=False)
+        ),
+        key=lambda row: (row[0], row[1]),
     )
     return {
         "dimensions": ["age", "sex"],
@@ -61,6 +67,25 @@ def payload(ages: dict[str, list[float]]) -> dict:
 
 EVEN = payload({"F": AGES, "M": AGES})
 UNEVEN = payload({"F": AGES, "M": [30.0, 40.0, 45.0]})
+# A pair whose line at weight one is not the end value: 0.001 + 1.0 * (0.01 -
+# 0.001) is 0.010000000000000002, so a read past the top under "flat" that
+# drew the line rather than reading the end pivot would not answer 0.01.
+FLAT_TOP = payload(
+    {"F": [40.0, 45.0], "M": [40.0, 45.0]},
+    {"F": [0.001, 0.01], "M": [0.1, 0.0003]},
+)
+# A blank answer cell at 35: a key on 30 or 40 reads its own pivot; a key
+# between 30 and 40 has a blank end, which is the whole read's miss.
+BLANK = payload(
+    {"F": [30.0, 35.0, 40.0], "M": [30.0, 35.0, 40.0]},
+    {"F": [0.010, None, 0.025], "M": [0.012, 0.018, 0.030]},
+)
+NAMES = {
+    id(EVEN): "conformance_incidence",
+    id(UNEVEN): "conformance_incidence_uneven",
+    id(FLAT_TOP): "conformance_incidence_flat_top",
+    id(BLANK): "conformance_incidence_blank",
+}
 
 
 def by_hand(age: float, sex: str, extrapolate: str | None) -> float | None:
@@ -79,6 +104,28 @@ def by_hand(age: float, sex: str, extrapolate: str | None) -> float | None:
         return rates[i + 1]
     w = (age - lo) / (hi - lo)
     return rates[i] + w * (rates[i + 1] - rates[i])
+
+
+def expected(
+    table: dict, age: float, sex: str, extrapolate: str | None
+) -> float | None:
+    """Return 11.1.44's answer over ``table``, or None for a miss."""
+    if table is EVEN:
+        return by_hand(age, sex, extrapolate)
+    held = {row[0]: row[2] for row in table["rows"] if row[1] == sex}
+    pivots = sorted(held)
+    if age < pivots[0] or age > pivots[-1]:
+        if extrapolate is None:
+            return None
+        if extrapolate == "flat":
+            age = min(max(age, pivots[0]), pivots[-1])
+    if age in held:
+        return held[age]
+    i = min(max(sum(1 for p in pivots if p <= age) - 1, 0), len(pivots) - 2)
+    lo, hi = pivots[i], pivots[i + 1]
+    if held[lo] is None or held[hi] is None:
+        return None
+    return held[lo] + (age - lo) / (hi - lo) * (held[hi] - held[lo])
 
 
 def read(
@@ -113,9 +160,7 @@ def case(  # noqa: PLR0913 - one case's own parts
     table: dict = EVEN,
     refusal: tuple[str, str] | None = None,
 ) -> None:
-    name = (
-        "conformance_incidence_uneven" if table is UNEVEN else "conformance_incidence"
-    )
+    name = NAMES[id(table)]
     listed = bool(ages) and isinstance(ages[0], list)
     entry: dict = {
         "id": identifier,
@@ -144,7 +189,7 @@ def case(  # noqa: PLR0913 - one case's own parts
     def answer(age: object, sex: str) -> object:
         if isinstance(age, dict):
             return NAN
-        got = by_hand(float(age), sex, extrapolate)
+        got = expected(table, float(age), sex, extrapolate)
         if got is None:
             return NAN if on_missing == "nan" else fill
         return got
@@ -200,6 +245,27 @@ def cases() -> list[dict]:
         ["F", "M", "F"],
     )
     case("empty-portfolio-lookup.interpolated", [], [])
+    case(
+        "interpolated-flat-past-the-top-reads-the-stored-end-value",
+        [47.0, 45.0, 47.0, 50.0],
+        ["F", "F", "M", "M"],
+        extrapolate="flat",
+        table=FLAT_TOP,
+    )
+    case(
+        "interpolated-on-a-pivot-beside-a-blank-cell",
+        [30.0, 40.0, 35.0],
+        ["F", "F", "M"],
+        table=BLANK,
+    )
+    case(
+        "interpolated-beside-a-blank-cell-under-fill",
+        [32.5, 37.5, 32.5],
+        ["F", "F", "M"],
+        on_missing="fill",
+        fill=0.5,
+        table=BLANK,
+    )
     case(
         "interpolated-uneven-pivots-refused",
         [32.5],

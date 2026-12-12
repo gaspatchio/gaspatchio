@@ -277,7 +277,10 @@ def interpolated_value(
     positions, answer = lookup_layout(payload, operands)
     values = lookup_rows(payload, positions, answer)
     lookup_missing_contract(attrs)
-    extrapolate = attrs.get("extrapolate")
+    # 11.1.11: the attribute is always written; null is a miss past the ends.
+    if "extrapolate" not in attrs:
+        raise DomainRefusal("interpolated-extrapolate")
+    extrapolate = attrs["extrapolate"]
     if extrapolate not in {None, "flat", "linear"}:
         raise DomainRefusal("interpolated-extrapolate")
     names = [payload["columns"][position]["name"] for position in positions]
@@ -332,18 +335,16 @@ def interpolated_value(
                 x = first if x < first else last
             elif math.isinf(x):
                 raise DomainRefusal("interpolated-infinite-key")
-        if abs(x) > 2**53:
-            raise DomainRefusal("lookup-key-range")
+        # A key on a pivot reads that pivot's stored value, and nothing else.
+        if x in pivots:
+            v = exact(key[:k] + (x,) + key[k + 1 :])
+            return lookup_miss(attrs) if v is None else v
         i = min(max(sum(1 for p in pivots if p <= x) - 1, 0), len(pivots) - 2)
         lo, hi = pivots[i], pivots[i + 1]
         v_lo = exact(key[:k] + (lo,) + key[k + 1 :])
         v_hi = exact(key[:k] + (hi,) + key[k + 1 :])
         if v_lo is None or v_hi is None:
             return lookup_miss(attrs)
-        if x == lo:
-            return v_lo
-        if x == hi:
-            return v_hi
         return v_lo + (x - lo) / (hi - lo) * (v_hi - v_lo)
 
     return map_values(cell, operands, "f64")

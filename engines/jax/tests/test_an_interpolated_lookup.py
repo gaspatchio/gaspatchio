@@ -84,7 +84,7 @@ def test_a_miss_between_pivots_names_the_key_as_written() -> None:
 
 def test_a_miss_past_the_end_names_the_key() -> None:
     af = _frame(_inc("jax_inc_past"), [47.0], ["M"])
-    with pytest.raises(Exception, match=r"47"):
+    with pytest.raises(Exception, match=r"age=47"):
         af.collect(engine="jax")
 
 
@@ -101,7 +101,7 @@ def test_an_infinite_key() -> None:
     assert math.isnan(_frame(nan_table, [inf], ["F"]).collect(engine="jax")["rate"][0])
     flat = _frame(_inc("jax_inc_inf_flat"), [inf, -inf], ["F", "F"], "flat")
     assert flat.collect(engine="jax")["rate"].to_list() == [0.040, 0.010]
-    with pytest.raises(Exception, match="inf"):
+    with pytest.raises(Exception, match=r"age=inf"):
         _frame(_inc("jax_inc_inf_raise"), [inf], ["F"]).collect(engine="jax")
     with pytest.raises(Exception, match="infinite") as err:
         _frame(_inc("jax_inc_inf_linear"), [inf], ["F"], "linear").collect(engine="jax")

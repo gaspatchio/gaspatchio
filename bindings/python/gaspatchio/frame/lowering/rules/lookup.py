@@ -621,10 +621,29 @@ def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Ex
     held = read.table._df.schema[column] if read.table._df is not None else pl.Float64()  # noqa: SLF001 - shared table data contract
     written = read.keys[k]
     key_name = written.meta.output_name(raise_if_undetermined=False) or column
-    is_list = ctx is not None and isinstance(ctx.dtype_of_expr(written), pl.List)
+    if ctx is None:
+        msg = (
+            f"An interpolated read of the table {read.name!r} was written over a "
+            "bare Polars expression, which says nothing of whether its key is "
+            "one value per policy or one per period, and the read is drawn "
+            "differently for each. Read it on a frame's column, as "
+            f'{read.name}.lookup(age=af.age, interpolate="age"), or assign '
+            "the key to a column first."
+        )
+        raise TypeError(msg)
+    # The key's own shape decides how the segment is found; the shape of the
+    # whole read -- per period where any key is -- decides how two answers are
+    # chosen between.
+    is_list = isinstance(ctx.dtype_of_expr(written), pl.List)
+    read_is_list = any(isinstance(ctx.dtype_of_expr(key), pl.List) for key in read.keys)
 
     def each(convert: Callable[[pl.Expr], pl.Expr]) -> pl.Expr:
         return x.list.eval(convert(pl.element())) if is_list else convert(x)
+
+    def each_of(
+        value: pl.Expr, convert: Callable[[pl.Expr], pl.Expr], *, listed: bool
+    ) -> pl.Expr:
+        return value.list.eval(convert(pl.element())) if listed else convert(value)
 
     x = _per_element(written, ctx, lambda one: one.cast(pl.Float64))
     # Zero where the key is readable; refuses at collect where it is not.
@@ -636,95 +655,86 @@ def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Ex
     )
     first, last = pivots[0], pivots[-1]
     x_read = each(lambda e: e.clip(first, last)) if extrapolate == "flat" else x
-
     # Each step below is a short chain over the key alone, which list.eval
     # runs over the flat values in one pass; the line itself is native list
-    # arithmetic, and a choice between two answers is the list_conditional
-    # kernel. Polars does not share a repeated plugin call inside one
+    # arithmetic. Polars does not share a repeated plugin call inside one
     # expression, so each read is referred to as few times as the formula
-    # allows. A key on the last pivot takes it at both ends, so its weight is
-    # 0/0, read as zero, and it reads that pivot's stored value exactly.
-    def each_of(value: pl.Expr, convert: Callable[[pl.Expr], pl.Expr]) -> pl.Expr:
-        return value.list.eval(convert(pl.element())) if is_list else convert(value)
+    # allows.
+    lo = each(lambda e: _ends_of(e, pivots, extrapolate)[0])
+    hi = each(lambda e: _ends_of(e, pivots, extrapolate)[1])
+    # 0/0 where both ends are one pivot -- a key on a pivot, held at the end,
+    # or past the ends under no extrapolate -- and null for a null key: zero,
+    # so the answer is the lower read, whatever it found.
+    weight = each_of(
+        (x_read - lo) / (hi - lo),
+        lambda e: e.fill_nan(0.0).fill_null(0.0),
+        listed=is_list,
+    )
 
-    below = each(lambda e: _pivot_index(e, pivots, upper=False))
-    above = each(lambda e: _pivot_index(e, pivots, upper=True))
-    lo = _pivot_at(below, pivots, is_list=is_list)
-    hi = _pivot_at(above, pivots, is_list=is_list)
-    weight = each_of((x_read - lo) / (hi - lo), lambda e: e.fill_nan(0.0))
-
-    def keyed(at: pl.Expr) -> list[pl.Expr]:
-        held_at = at if held == pl.Float64 else each_of(at, lambda e: e.cast(held))
+    def keyed(at: pl.Expr, *, as_held: bool = True) -> list[pl.Expr]:
+        held_at = (
+            at
+            if held == pl.Float64 or not as_held
+            else each_of(at, lambda e: e.cast(held), listed=is_list)
+        )
         return [*read.keys[:k], held_at.alias(key_name), *read.keys[k + 1 :]]
 
-    def choose(
-        left: pl.Expr,
-        op: str,
-        right: float,
-        then: pl.Expr | float | None,
-        otherwise: pl.Expr,
-    ) -> pl.Expr:
-        chosen = then if isinstance(then, pl.Expr) else pl.lit(then, pl.Float64)
-        if is_list:
-            return list_conditional(left, pl.lit(right), chosen, otherwise, op)
-        test = {"eq": left == right, "lt": left < right, "gt": left > right}[op]
-        return pl.when(test).then(chosen).otherwise(otherwise)
-
-    silent = (
-        ("nan", None)
-        if read.on_missing == "raise"
-        else (read.on_missing, read.fill_value)
-    )
-    v_lo = _exact_read(read, keyed(lo), *silent)
-    v_hi = _exact_read(read, keyed(hi), *silent)
+    # Both reads are made silently: a miss at either end -- no row for the
+    # other keys, a blank answer cell, a null key, a key past the ends with
+    # no extrapolate -- is a NaN in the line, and the read's own policy is
+    # applied to the answer, so a fill is the whole answer and never one end.
+    v_lo = _exact_read(read, keyed(lo), "nan", None)
+    v_hi = _exact_read(read, keyed(hi), "nan", None)
     answer = v_lo + weight * (v_hi - v_lo)
-    if extrapolate is None:
-        # Past either end the read is a miss under its own policy.
-        missing = math.nan if silent[0] == "nan" else silent[1]
-        answer = choose(x, "lt", first, missing, answer)
-        answer = choose(x, "gt", last, missing, answer)
+    if read.on_missing == "fill":
+        fill = read.fill_value
+        answer = each_of(answer, lambda e: e.fill_nan(fill), listed=read_is_list)
     if read.on_missing != "raise":
         return answer + guard
     # A row the two reads missed is read once more at its key as written, so
     # the kernel's refusal names the key the model wrote; a row they found is
     # read at its lower pivot, which is there. Its value is not used. A miss
-    # in either read makes their sum NaN, which compares false.
+    # in either read makes their sum NaN, which compares false. The key is
+    # handed over as written, never converted to the table's key type.
     found = v_lo + v_hi
     probe = (
         list_conditional(found, pl.lit(math.inf), lo, x, "lte")
-        if is_list
+        if read_is_list
         else pl.when(found <= math.inf).then(lo).otherwise(x)
     )
-    if extrapolate is None:
-        probe = choose(x, "lt", first, x, probe)
-        probe = choose(x, "gt", last, x, probe)
-    check = _exact_read(read, keyed(probe), "raise", None)
+    check = _exact_read(read, keyed(probe, as_held=False), "raise", None)
     return answer + check * 0.0 + guard
 
 
-def _pivot_index(e: pl.Expr, pivots: list[float], *, upper: bool) -> pl.Expr:
-    """Return the number of the pivot below a key, or of the one above it.
+def _ends_of(
+    e: pl.Expr, pivots: list[float], extrapolate: str | None
+) -> tuple[pl.Expr, pl.Expr]:
+    """Return the pivot below a key and the pivot above it.
 
-    The segment is the last one starting at or below the key; past the last
-    pivot it is the last segment, and on the last pivot both ends are that
-    pivot. ``clip(search_sorted(p, x, "right") - 1 - (x > p[-1]), 0, n - 1)``
-    is the pivot below; the one above is the next, held at the last.
+    The segment is the last one starting at or below the key -- under
+    ``"flat"`` the key held to the pivots first -- and the last segment past
+    the last pivot: ``i = clip(search_sorted(p, x, "right") - 1 - [x > p[-1]],
+    0, n - 1)``. A key on a pivot takes that pivot at both ends, so it reads
+    the stored value whatever its neighbour holds. Past the ends under no
+    ``extrapolate`` both ends are the key itself, which no row holds.
     """
-    last = len(pivots) - 1
-    found = pl.lit(pl.Series(pivots)).search_sorted(e, side="right").cast(pl.Int64)
-    below = (found - 1 - (e > pivots[-1]).cast(pl.Int64)).clip(0, last)
-    return (below + 1).clip(0, last) if upper else below
-
-
-def _pivot_at(segment: pl.Expr, pivots: list[float], *, is_list: bool) -> pl.Expr:
-    """Return the pivot each segment number names."""
-
-    def named(one: pl.Expr) -> pl.Expr:
-        return one.replace_strict(
-            list(range(len(pivots))), pivots, return_dtype=pl.Float64
-        )
-
-    return segment.list.eval(named(pl.element())) if is_list else named(segment)
+    first, last, top = pivots[0], pivots[-1], len(pivots) - 1
+    key = e.clip(first, last) if extrapolate == "flat" else e
+    found = pl.lit(pl.Series(pivots)).search_sorted(key, side="right").cast(pl.Int64)
+    below = (found - 1 - (key > last).cast(pl.Int64)).clip(0, top)
+    numbers = list(range(len(pivots)))
+    lo = below.replace_strict(numbers, pivots, return_dtype=pl.Float64)
+    hi = (
+        (below + 1)
+        .clip(0, top)
+        .replace_strict(numbers, pivots, return_dtype=pl.Float64)
+    )
+    hi = pl.when(key == lo).then(lo).otherwise(hi)
+    if extrapolate is None:
+        past = (key < first) | (key > last)
+        lo = pl.when(past).then(key).otherwise(lo)
+        hi = pl.when(past).then(key).otherwise(hi)
+    return lo, hi
 
 
 _INTERPOLATED_SIGNATURE: Final = (

@@ -366,7 +366,7 @@
     {
       "identifier": "lookup.interpolated",
       "status": "lowered",
-      "condition": "operands carried as a floating-point value, a whole number, text; on_missing=raise or nan or fill; extrapolate=flat or linear; table stated; table_fingerprint stated; on_missing stated; interpolate stated; two reads of the basis, at the pivot below the key and the pivot above it, on the one key column the read names; the pivots are that column's distinct values and must be the same under every combination of the other keys",
+      "condition": "operands carried as a floating-point value, a whole number, text; on_missing=raise or nan or fill; extrapolate=flat or linear; table stated; table_fingerprint stated; on_missing stated; interpolate stated; extrapolate null, the default, makes a key past the pivots a miss; two reads of the basis, at the pivot below the key and the pivot above it, on the one key column the read names; the pivots are that column's distinct values and must be the same under every combination of the other keys",
       "clause": "11.1.44"
     },
     {

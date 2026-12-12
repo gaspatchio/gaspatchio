@@ -937,7 +937,10 @@
       "limits": "A NaN key, an infinite key under each extrapolate, a miss between pivots named by the key as written, and an integer key on a table of whole-number ages are held by producer tests, not by published cases, since a bundle carries no infinity and a key's naming is a message rather than a value.",
       "case_ids": [
         "empty-portfolio-lookup.interpolated",
+        "interpolated-beside-a-blank-cell-under-fill",
         "interpolated-between-pivots",
+        "interpolated-flat-past-the-top-reads-the-stored-end-value",
+        "interpolated-on-a-pivot-beside-a-blank-cell",
         "interpolated-on-each-pivot",
         "interpolated-on-the-end-pivots-under-linear",
         "interpolated-past-each-end-a-miss-under-fill",
