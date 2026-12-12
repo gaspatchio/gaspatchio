@@ -15,7 +15,10 @@
   differ, a text key, a table with one pivot and a NaN key are refused by
   name, and a miss names the key the model wrote (32.5), not the pivot. It
   works per policy and per period, in a `StateGraph`'s rates on the
-  periods in a state, under scenario shocks, and on the JAX engine. A new
+  periods in a state, under scenario shocks, and on the JAX engine; on
+  Polars it is read in the Rust lookup kernel, so a key written as a bare
+  Polars expression (`pl.col("ages")`) is read too, per policy or per period,
+  and a text or flag key is refused rather than read as a number. A new
   core identifier, `lookup.interpolated` (section 11.1.44), so a 1.0.0 reader
   never reads it as an exact lookup: its `audit validate --deep` and its JAX
   `audit run` refuse the file through the formulas fingerprint ("Export the
