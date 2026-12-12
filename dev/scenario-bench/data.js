@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796967308152,
+  "lastUpdate": 1797038841117,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks": [
@@ -14952,6 +14952,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 5855.8,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "26827927be72f8b5263771be92a0080425a98f1a",
+          "message": "feat(assumptions): read a rate between a table's pivots with Table.lookup(interpolate=) (#278)\n\n* feat(assumptions): spell an interpolated lookup and record it as lookup.interpolated\n\nTable.lookup(..., interpolate=\"age\", extrapolate=None|\"flat\"|\"linear\") reads\na rate between a table's pivots on one numeric key, the other keys exact\n(GSP-294, ruled 2026-12-10). This commit spells the read and records it; the\nPolars rule comes next.\n\nThe read is its own identifier, never extra attributes on lookup: a reader\nthat predates it then refuses the file by name instead of reading the table\nexactly. The operands and the four lookup attributes are lookup_node's own;\ninterpolate records the processed key column, extrapolate what the read does\npast its pivots. An exact read is recorded exactly as before.\n\nEach misuse is refused at the line the model wrote, naming the fix: a key\nthat is not a dimension, a text key, one pivot, extrapolate= without\ninterpolate=, an extrapolate= other than flat or linear, more than one key,\nand pivots that differ between combinations of the other keys (naming them).\n\n* feat(assumptions): Polars reads lookup.interpolated, and the format says what it means\n\nAn interpolated read is two exact reads of the existing kernel, at the pivot\nbelow the key and the pivot above it, joined by the straight line between\nthem. Everything that picks the pivots and the weight depends on the key\nalone, so it runs per element (per policy, or per period of a list key)\nbefore either read. No Rust change.\n\n- A key on a pivot carries weight zero and reads that pivot's stored value\n  exactly, the last pivot included.\n- Past the ends: extrapolate=None hands the kernel the key as written, so it\n  misses under the read's own on_missing; \"flat\" holds the end pivot;\n  \"linear\" carries the end segment on.\n- Under on_missing=\"raise\" a missed row is read once more at the key as\n  written, so the refusal names 32.5, not the pivot 30.\n- A NaN key, and an infinite key under \"linear\", are refused when the frame\n  collects, naming the key column and the count.\n\nThe record lands in the same commit because the lowering and the vocabulary\nare held equal by the census: clause 11.1.44, the identifier and signature\nschedule rows, the attribute keys, the trace sentence, the fingerprint and\nedge tables, the reference reader, eleven published vectors\n(interpolated.json, zero tolerance, worked from the clause), the boundary\nreview note and the rebuilt kit. The read is not a one-value row yet:\nwhether section 17's cells carry it is decided next, with the state graph.\n\nThe table's name moves the fingerprint, as it does on an exact lookup.\n\n* feat(jax): the JAX engine answers lookup.interpolated\n\nTwo reads of the basis through _selected, at the pivot below the key and\nthe pivot above it, joined by the straight line between them (11.1.44). The\npivots come off the payload once, and a basis whose pivots differ between\ncombinations of the other keys is refused by name, as on Polars.\n\n- The product is rounded before the sum: left to itself XLA fuses the two\n  into one multiply-add and lands one unit in the last place away from\n  Polars and the reference reader. With the barrier every published case\n  agrees exactly (agreement ratio 0.0 on locked JAX).\n- A miss under raise is read once more at the key as written, so the\n  refusal names 32.5. An infinite key past the ends is a miss, stated here\n  because the basis refuses a key that is not finite as out of range.\n- A NaN key, and an infinite key under extrapolate=\"linear\", are refused\n  under two new declared checks: before anything is compiled where the key\n  came with the book, at completion where a calculation made it.\n\nAll eleven published cases land: nine value passes and both refusals\nmatched. coverage.json, agreement.json and expectations.json are\nregenerated from the run, and the kit's index carries the new row.\n\n* feat(assumptions): an interpolated lookup in state graph rates and under scenario shocks\n\nA state graph's rate may read between pivots on the periods in a state:\na recovery rate published at 0, 6, 12 and 24 months on claim, read on the\nmonths-in-state grid, equals bit for bit the same rate read exactly off a\ntable spelling out every month's interpolated value, on Polars and on JAX.\n\nThe read is one value per cell (each answer depends on its own key and the\ntable alone), so it now carries section 11.1's one-value mark: section 17's\ncells admit it, the reference reader folds it, and the identifier table\nsays yes. The cell path's lookup rewriting and the state graph's\ntable-naming refusals treat lookup and lookup.interpolated alike, through\none named set.\n\nUnder a ScenarioRun shock the read lowers against the table shocked for\neach scenario, as an exact read does: a +10% shock moves the line between\npivots by 10%. A flag key on the exact dimension of an interpolated read is\nread as its 0 or 1, as on lookup.\n\n* docs: lookup interpolates when asked\n\nThe modeller-facing places that said a lookup is exact-match only now say\nit is exact unless interpolate= names one numeric key: AGENTS.md (and the\nCopilot instructions generated from it, within the byte budget a Codex\nsession merges), the model-building skill's common mistake 20, which now\nshows the read between breakpoints in place of a full-range table, the\nspreadsheet-conversion row for an approximate VLOOKUP, and the Table\nconstructor's on_missing note. The tutorials' own exact reads stay as they\nare, because they are exact.\n\nThe 1.1.0 changelog states the spelling, the edge rule, the refusals, where\nthe read works, and why it is a new identifier: a 1.0.0 reader refuses a\nfile holding lookup.interpolated rather than reading the table exactly.\n\n* perf(assumptions): an interpolated read per period refers to each read fewer times\n\nPolars does not share a repeated plugin call inside one expression, so every\nplace the Polars rule referred to a read, or to the pivots it is keyed at,\nran it again. At 10,000 policies by 360 periods the read took about 1.4 s\nagainst 11 ms for an exact read of the same table.\n\n- The segment is one search_sorted of the pivots inside list.eval, a short\n  chain over the key alone that runs over the flat values; the cut and the\n  nested when chains it replaces kept list.eval off that path.\n- A key on the last pivot takes that pivot at both ends, so its weight is\n  0/0, read as zero, and it reads the stored value without a separate\n  select between two answers.\n- The NaN guard is added to the answer as a zero rather than wrapped round\n  the key, so a Python check no longer sits inside every reference to it.\n- Under on_missing=\"raise\" the probe that names a miss as written keys off\n  the sum of the two reads, not the whole answer.\n\nEvery published case still agrees at zero tolerance. Per period on the\nstreaming engine: about 300 ms under nan and 500 ms under raise, down from\n1.0-1.4 s; an exact read is 11 ms. A kernel that interpolates is what would\nclose the rest, and is outside this change.\n\n* fix(assumptions): an interpolated read answers the end value under flat, and a miss as the exact read does\n\nReview of #278 at ff4cc519.\n\n- Under extrapolate=\"flat\" a key past the last pivot drew the line at weight\n  one, v_lo + 1.0 * (v_hi - v_lo), which is not always the stored end value:\n  rates 0.001 to 0.01 answered 0.010000000000000002 on Polars and 0.01 on\n  JAX. The key is now held to the pivots before the segment is chosen, so it\n  reads the end pivot exactly.\n- A null key under on_missing=\"nan\" or a fill answered null; the exact read\n  answers the miss value. The weight is now zero for a null key, so the read\n  falls through to the miss.\n- A key on a pivot now takes that pivot at both ends, so a blank answer cell\n  beside it no longer blanks its stored value (Polars, JAX and the reader).\n- Both reads are made silently and the read's own policy is applied to the\n  answer, so a fill is the whole answer and never one end of a line; Polars\n  drew a line to the fill where JAX and the reader returned it.\n- The probe that names a miss under raise hands the key over as written,\n  never converted to the table's key type, and follows the shape of the\n  whole read, so a key per policy beside a key per period runs.\n- A per-period interpolated key written as a bare Polars expression, with no\n  frame to say its shape, is refused by name instead of failing inside Polars.\n- The reference reader masks lookup.interpolated's table digest in a state\n  graph's identity, as the producer does; a missing extrapolate attribute is\n  refused by the reader and JAX as on Polars; the reader no longer applies\n  the exact read's 2**53 key range to the interpolated key.\n- Clause 11.1.44 states the rule the engines use (a key on a pivot reads it,\n  flat holds the key first), and the changelog, the clause and a docstring\n  say how 1.0.0 refuses the file: through the formulas fingerprint, with its\n  plain validation passing.\n\nThree new published vectors pin the flat end with the 0.001 to 0.01 pair and\nthe two blank-cell cases; every case agrees at zero tolerance on Polars, JAX\nand the reference reader. Tests now assert the miss value exactly and compare\nlines exactly.",
+          "timestamp": "2026-12-12T13:55:07+13:00",
+          "tree_id": "f5f8960190761b6157178bdb0c6c49c9e555b612",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/26827927be72f8b5263771be92a0080425a98f1a"
+        },
+        "date": 1797038838506,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.333,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 606.7,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2308,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 47.305,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2069.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2113.9,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 1330.791,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2431.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 751.4,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 28.143,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3420.4,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3553.3,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 269.561,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 9437.4,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3709.7,
             "unit": "scenario-points/sec"
           },
           {
