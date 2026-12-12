@@ -370,10 +370,17 @@ def neutral_dtype(
 
 
 def _holds_a_category(dtype: pl.DataType) -> bool:
-    """Say whether ``dtype`` is a category, or a list of them at any depth."""
+    """Say whether the category is what refused ``dtype``, not its depth.
+
+    A category, or a list of them nested no deeper than the format names.
+    Deeper than that the depth refuses it whatever the elements are, and a
+    cast to text would be refused again, so that refusal keeps its own move.
+    """
+    depth = 0
     while isinstance(dtype, (pl.List, pl.Array)):
         dtype = dtype.inner  # type: ignore[assignment]
-    return dtype.base_type() in _A_STRING_UNDERNEATH
+        depth += 1
+    return depth <= MAX_LIST_DEPTH and dtype.base_type() in _A_STRING_UNDERNEATH
 
 
 def _a_category_from_the_book(

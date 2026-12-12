@@ -82,3 +82,16 @@ def test_a_calculated_category_keeps_to_text_as_its_move() -> None:
         _export(af)
     assert ".to_text() carries every value unchanged" in str(refused.value)
     assert "book.with_columns" not in str(refused.value)
+
+
+def test_a_category_nested_past_the_depth_keeps_the_depth_refusal() -> None:
+    deep = pl.List(pl.List(pl.List(pl.List(STATES))))
+    book = pl.DataFrame(
+        {"policy_id": [1], "history": pl.Series([[[[["active"]]]]], dtype=deep)}
+    )
+    af = ActuarialFrame(book)
+    af.n = af.policy_id + 1
+    with pytest.raises(UnmappedDtypeError) as refused:
+        _export(af)
+    assert "book.with_columns" not in str(refused.value)
+    assert "cast(pl.List(pl.List(pl.List(pl.List" not in str(refused.value)
