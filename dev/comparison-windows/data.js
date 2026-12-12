@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797037646759,
+  "lastUpdate": 1797058195838,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -20273,6 +20273,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.01,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "259a4e4dac16f84aa1c263d20491ebc4517e065e",
+          "message": "fix(multistate, graph): start refusals say which policies they refuse; a category from the book names the cast that clears it (#280)\n\n* fix(multistate): say which policies a start refusal is about, as every fold refusal does\n\nA state graph valued from each policy's own start refuses a policy whose\nstart the line does not list, a policy with no start, and a policy starting\nin a clocked state with no time_in= or entry value. On Polars those three\ngave the count and the fix, and nothing a reader could filter the frame on,\nwhere every other fold refusal ends with the policies it refuses as the\nframe holds them.\n\nEach now ends the same way, by the values a filter is written with: the\nstart column as the model passed it, and a seed as the valuation was passed\nit -- \"The policies it refuses include every one holding af.status='exited';\nfilter the frame on those values to find them.\" Several unlisted starts are\njoined with \"or\". The first sentence of each refusal is unchanged, as the\nstage 4 spec words it; JAX's refusals, which name the first policy by id and\nrow, are unchanged.\n\n* fix(graph): a category the book arrives with is refused with a cast in the book, not to_text()\n\nThe calculation graph has no name for a Categorical or an Enum, and the\nrefusal's move was \".to_text() carries every value unchanged\". That is right\nfor a column the model calculated: written under the same name, the\nconverted column is the one the frame holds. It is wrong for a column the\nbook arrives with -- af.status_text = af.status.to_text() writes a text\ncolumn beside it, and the Enum still arrives, so the export (and a run on\nJAX, which goes through it) is refused again with the same advice.\n\nA category on an input node now names the cast that clears it, in the book\nbefore it becomes the frame -- book.with_columns(pl.col('status').cast(\npl.Utf8)), or the list cast for a list of categories -- and says why\n.to_text() in the model does not. A calculated category, and a column\nwritten into the plan, keep .to_text() as their move.\n\n* fix(graph): a category nested past the list depth keeps the depth refusal's move\n\nA list of categories nested deeper than the format names is refused on its\ndepth, whatever its elements are, so a cast of its elements to text would be\nrefused again. The cast in the book is now offered only where the category is\nwhat refused the column; past the depth the refusal keeps its own move.",
+          "timestamp": "2026-12-12T19:37:21+13:00",
+          "tree_id": "e42d3685b631be240d758f2c088a2c1a08644e14",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/259a4e4dac16f84aa1c263d20491ebc4517e065e"
+        },
+        "date": 1797058187471,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.626,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.549,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.22,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 36.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 145.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.362,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 128.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.19,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.497,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2012.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 191.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.34,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 427.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 205.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.71,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 3.078,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 3248.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 568.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.42,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2262.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.44,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 28.755,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3477.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4107.1,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 34.156,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 2927.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8498.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.19,
             "unit": "x"
           }
         ]
