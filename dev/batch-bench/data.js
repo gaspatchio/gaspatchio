@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796646813427,
+  "lastUpdate": 1797272685083,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Batch Search": [
@@ -1540,6 +1540,73 @@ window.BENCHMARK_DATA = {
           {
             "name": "Batch Search/100K-10sc-auto-peak",
             "value": 7930.3,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Matt Wright",
+            "username": "mrmattwright",
+            "email": "1277725+mrmattwright@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "259a4e4dac16f84aa1c263d20491ebc4517e065e",
+          "message": "fix(multistate, graph): start refusals say which policies they refuse; a category from the book names the cast that clears it (#280)\n\n* fix(multistate): say which policies a start refusal is about, as every fold refusal does\n\nA state graph valued from each policy's own start refuses a policy whose\nstart the line does not list, a policy with no start, and a policy starting\nin a clocked state with no time_in= or entry value. On Polars those three\ngave the count and the fix, and nothing a reader could filter the frame on,\nwhere every other fold refusal ends with the policies it refuses as the\nframe holds them.\n\nEach now ends the same way, by the values a filter is written with: the\nstart column as the model passed it, and a seed as the valuation was passed\nit -- \"The policies it refuses include every one holding af.status='exited';\nfilter the frame on those values to find them.\" Several unlisted starts are\njoined with \"or\". The first sentence of each refusal is unchanged, as the\nstage 4 spec words it; JAX's refusals, which name the first policy by id and\nrow, are unchanged.\n\n* fix(graph): a category the book arrives with is refused with a cast in the book, not to_text()\n\nThe calculation graph has no name for a Categorical or an Enum, and the\nrefusal's move was \".to_text() carries every value unchanged\". That is right\nfor a column the model calculated: written under the same name, the\nconverted column is the one the frame holds. It is wrong for a column the\nbook arrives with -- af.status_text = af.status.to_text() writes a text\ncolumn beside it, and the Enum still arrives, so the export (and a run on\nJAX, which goes through it) is refused again with the same advice.\n\nA category on an input node now names the cast that clears it, in the book\nbefore it becomes the frame -- book.with_columns(pl.col('status').cast(\npl.Utf8)), or the list cast for a list of categories -- and says why\n.to_text() in the model does not. A calculated category, and a column\nwritten into the plan, keep .to_text() as their move.\n\n* fix(graph): a category nested past the list depth keeps the depth refusal's move\n\nA list of categories nested deeper than the format names is refused on its\ndepth, whatever its elements are, so a cast of its elements to text would be\nrefused again. The cast in the book is now offered only where the category is\nwhat refused the column; past the depth the refusal keeps its own move.",
+          "timestamp": "2026-12-12T06:37:21Z",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/259a4e4dac16f84aa1c263d20491ebc4517e065e"
+        },
+        "date": 1797272682809,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Batch Search/1K-100sc-auto-wall",
+            "value": 24.596,
+            "unit": "seconds"
+          },
+          {
+            "name": "Batch Search/1K-100sc-auto-peak",
+            "value": 2339.7,
+            "unit": "MB"
+          },
+          {
+            "name": "Batch Search/1K-100sc-checksum",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "Batch Search/1K-1000sc-auto-wall",
+            "value": 366.972,
+            "unit": "seconds"
+          },
+          {
+            "name": "Batch Search/1K-1000sc-auto-peak",
+            "value": 1779.3,
+            "unit": "MB"
+          },
+          {
+            "name": "Batch Search/10K-100sc-auto-wall",
+            "value": 190.862,
+            "unit": "seconds"
+          },
+          {
+            "name": "Batch Search/10K-100sc-auto-peak",
+            "value": 2641.7,
+            "unit": "MB"
+          },
+          {
+            "name": "Batch Search/100K-10sc-auto-wall",
+            "value": 160.718,
+            "unit": "seconds"
+          },
+          {
+            "name": "Batch Search/100K-10sc-auto-peak",
+            "value": 8050.3,
             "unit": "MB"
           }
         ]
