@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797272538607,
+  "lastUpdate": 1797314624775,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -14988,6 +14988,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 6788.3,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a86441ce364c06d39025d90a56cc32d1a9d73e56",
+          "message": "perf(assumptions): read an interpolated lookup in the Rust kernel (#281)\n\n* perf(assumptions): read an interpolated lookup in the Rust kernel\n\nOn Polars an interpolated read was a Polars expression: the pivots, the\nweight and the line built from list.eval, two plugin reads and a probe.\nPolars does not share a repeated plugin call inside one expression, so\nevery reference the line made to a read ran it again, and a per-period read\nat 10,000 policies by 360 periods took 0.7-0.95 s against 11 ms exact.\n\nIt is now one plugin call, lookup_interpolated_by_table_and_hash, beside\nthe exact read's. core/src/assumptions/interpolate.rs computes each key's\ntwo pivots and weight and draws the line; the plugin reads the table at\nboth ends through the existing lookup_series and applies the read's own\nmiss policy to the answer, naming a miss by the keys as written under\nraise. A list key's ends are rebuilt on its own offsets, so a streamed\nslice keeps its own periods. Rust does not fuse the multiply and the add,\nso the answer is the clause's own order of operations, bit for bit.\n\nNothing recorded moves: the operation, its attributes, clause 11.1.44, the\nfourteen vectors, the JAX lowering and the reference reader are as they\nwere. A bare Polars key, which the expression form had to refuse for want\nof a frame to say its shape, is now read: the kernel sees the shape.\n\n* fix(assumptions): the kernel refuses a text or flag key, and checks its pivots\n\nReview of #281 at afe979a8.\n\n- On the bare-expression path, which the kernel now reads, a text or\n  Boolean key was cast to f64 and read as a number (\"32.5\" as 32.5). The\n  kernel now refuses a key, or a list key's inner type, that is not numeric,\n  naming the move: read it exactly, or convert it with .to_float().\n- The pivots are checked finite and ascending before the clamp and the\n  search use them, so a NaN pivot is refused in words instead of panicking.\n- The two refusals cite §11.1.44 again, as the Python check did.\n- The Rust line test pins the answer's bit pattern for a case a fused\n  multiply-add would round differently (0x3f8a1cac083126ea, not ...e9).\n- New tests: a bare text or flag key, per policy and per period, is\n  refused; a key past the top of whole-number pivots (45.5 on 30 to 45) is a\n  miss, NaN under nan and named under raise; a miss on a per-period key names\n  the list as written; and the streaming test now runs over real slices\n  (concatenated without a rechunk), with keys past the top pivot and null\n  lists.\n- The changelog says the kernel reads a bare key and refuses a text one.\n\n* fix(assumptions): the kernel reads a decimal key by its value, as the frame does\n\nA bare Decimal key, scalar or a list's inner type, was refused as not a\nnumber, while on a frame's column a decimal key is read as the f64 it is.\nThe kernel now accepts a decimal and reads it by its value; text and flags\nare still refused.",
+          "timestamp": "2026-12-15T18:43:18+13:00",
+          "tree_id": "439f4f04b81d0eca49c705aadc64b472b4ceeb1d",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/a86441ce364c06d39025d90a56cc32d1a9d73e56"
+        },
+        "date": 1797314618497,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 3.659,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 594.1,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2732.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 31.979,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2042,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 3127.1,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 512.629,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2122.8,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1950.7,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 23.808,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3340.3,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 4200.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 231.469,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8186.4,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 4320.2,
             "unit": "scenario-points/sec"
           },
           {
