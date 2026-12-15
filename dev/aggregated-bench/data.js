@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797271934428,
+  "lastUpdate": 1797313648036,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Aggregation Surface Benchmarks": [
@@ -34813,6 +34813,240 @@ window.BENCHMARK_DATA = {
           {
             "name": "L4 Aggregation/100K-spill-peak",
             "value": 537.1,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a86441ce364c06d39025d90a56cc32d1a9d73e56",
+          "message": "perf(assumptions): read an interpolated lookup in the Rust kernel (#281)\n\n* perf(assumptions): read an interpolated lookup in the Rust kernel\n\nOn Polars an interpolated read was a Polars expression: the pivots, the\nweight and the line built from list.eval, two plugin reads and a probe.\nPolars does not share a repeated plugin call inside one expression, so\nevery reference the line made to a read ran it again, and a per-period read\nat 10,000 policies by 360 periods took 0.7-0.95 s against 11 ms exact.\n\nIt is now one plugin call, lookup_interpolated_by_table_and_hash, beside\nthe exact read's. core/src/assumptions/interpolate.rs computes each key's\ntwo pivots and weight and draws the line; the plugin reads the table at\nboth ends through the existing lookup_series and applies the read's own\nmiss policy to the answer, naming a miss by the keys as written under\nraise. A list key's ends are rebuilt on its own offsets, so a streamed\nslice keeps its own periods. Rust does not fuse the multiply and the add,\nso the answer is the clause's own order of operations, bit for bit.\n\nNothing recorded moves: the operation, its attributes, clause 11.1.44, the\nfourteen vectors, the JAX lowering and the reference reader are as they\nwere. A bare Polars key, which the expression form had to refuse for want\nof a frame to say its shape, is now read: the kernel sees the shape.\n\n* fix(assumptions): the kernel refuses a text or flag key, and checks its pivots\n\nReview of #281 at afe979a8.\n\n- On the bare-expression path, which the kernel now reads, a text or\n  Boolean key was cast to f64 and read as a number (\"32.5\" as 32.5). The\n  kernel now refuses a key, or a list key's inner type, that is not numeric,\n  naming the move: read it exactly, or convert it with .to_float().\n- The pivots are checked finite and ascending before the clamp and the\n  search use them, so a NaN pivot is refused in words instead of panicking.\n- The two refusals cite §11.1.44 again, as the Python check did.\n- The Rust line test pins the answer's bit pattern for a case a fused\n  multiply-add would round differently (0x3f8a1cac083126ea, not ...e9).\n- New tests: a bare text or flag key, per policy and per period, is\n  refused; a key past the top of whole-number pivots (45.5 on 30 to 45) is a\n  miss, NaN under nan and named under raise; a miss on a per-period key names\n  the list as written; and the streaming test now runs over real slices\n  (concatenated without a rechunk), with keys past the top pivot and null\n  lists.\n- The changelog says the kernel reads a bare key and refuses a text one.\n\n* fix(assumptions): the kernel reads a decimal key by its value, as the frame does\n\nA bare Decimal key, scalar or a list's inner type, was refused as not a\nnumber, while on a frame's column a decimal key is read as the f64 it is.\nThe kernel now accepts a decimal and reads it by its value; text and flags\nare still refused.",
+          "timestamp": "2026-12-15T18:43:18+13:00",
+          "tree_id": "439f4f04b81d0eca49c705aadc64b472b4ceeb1d",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/a86441ce364c06d39025d90a56cc32d1a9d73e56"
+        },
+        "date": 1797313645732,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "L4 Aggregation/1K-baseline-wall",
+            "value": 0.29,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-agg-wall",
+            "value": 0.296,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-wall",
+            "value": 0.339,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-throughput",
+            "value": 3448.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-throughput",
+            "value": 2949.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-peak",
+            "value": 83.1,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-data-mb",
+            "value": 28.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-peak",
+            "value": 46.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-memory-ratio",
+            "value": 1.79,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-speedup",
+            "value": 0.87,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-wall",
+            "value": 0.452,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-throughput",
+            "value": 2212.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-peak",
+            "value": 38.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-wall",
+            "value": 1.625,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-agg-wall",
+            "value": 1.649,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-wall",
+            "value": 1.863,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-throughput",
+            "value": 6153.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-throughput",
+            "value": 5367.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-peak",
+            "value": 303.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-data-mb",
+            "value": 295,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-peak",
+            "value": 395.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-memory-ratio",
+            "value": 0.77,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-speedup",
+            "value": 0.89,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-wall",
+            "value": 2.305,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-throughput",
+            "value": 4338.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-peak",
+            "value": 108.6,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-wall",
+            "value": 15.226,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-agg-wall",
+            "value": 15.382,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-wall",
+            "value": 16.896,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-throughput",
+            "value": 6567.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-throughput",
+            "value": 5918.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-peak",
+            "value": 3030.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-data-mb",
+            "value": 2916.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-peak",
+            "value": 3674.8,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-memory-ratio",
+            "value": 0.82,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-speedup",
+            "value": 0.91,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-wall",
+            "value": 23.981,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-throughput",
+            "value": 4170,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-peak",
+            "value": 911.9,
             "unit": "MB"
           }
         ]
