@@ -39,6 +39,7 @@
 
 mod array_storage;
 mod hash_storage;
+pub mod interpolate;
 mod key_encoder;
 mod miss_message;
 pub mod registry;
@@ -46,6 +47,9 @@ pub mod table;
 
 pub use array_storage::ArrayStorage;
 pub use hash_storage::{ColumnCodec, HashStorage};
+pub use interpolate::{
+    interpolated_line, interpolation_ends, EndsAndWeights, Extrapolate, UnreadableKey,
+};
 pub use key_encoder::KeyEncoder;
 pub use miss_message::{missing_keys_refusal, SAMPLE_KEY_CAP};
 pub use registry::{

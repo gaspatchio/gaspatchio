@@ -39,7 +39,6 @@ from gaspatchio._semantic.ir import AtEntry, Col, Lit, TimeIn
 from gaspatchio.assumptions._data import _declared_text_columns
 from gaspatchio.assumptions._dimensions import DataDimension
 from gaspatchio.frame.lowering._polars.once import ANSWER_AS_WRITTEN
-from gaspatchio.frame.lowering._polars.plugins import list_conditional
 from gaspatchio.frame.lowering.artefacts import table_named, table_schema
 from gaspatchio.frame.lowering.lookup import pivots_of
 from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
@@ -590,16 +589,14 @@ _EXTRAPOLATIONS: Final = (None, "flat", "linear")
 def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     """Read a rate between a table's pivots on one numeric key (11.1.44).
 
-    Two exact reads of the same kernel, at the pivot below the key and the
-    pivot above it, joined by the straight line between them. Everything that
-    decides those pivots and the line's weight depends on the key alone, so it
-    is computed per element -- per policy, or per period of a list key --
-    before either read. A key on a pivot carries weight zero and reads that
-    pivot's stored value exactly; a key past the ends reads as ``extrapolate``
-    says, or is handed to the kernel as written, where it misses under the
-    read's own ``on_missing``. Under ``"raise"`` a miss is reported by one
-    more read, at the key as the model wrote it, so the refusal names 32.5
-    and not the pivot 30.
+    One call into the Rust kernel (``lookup_interpolated_by_table_and_hash``),
+    which reads the table at the pivot below each key and the pivot above it
+    and draws the straight line between them, in the clause's own order of
+    operations. A key on a pivot reads that pivot's stored value; a key past
+    the ends reads as ``extrapolate`` says, or misses under the read's own
+    ``on_missing``; a miss under ``"raise"`` names the key as the model wrote
+    it (32.5, never the pivot 30). The pivots are read off the processed table
+    here, after the same-pivots check, and handed over as a literal.
     """
     attrs = dict(node.attrs)
     column, extrapolate = _interpolation_of(node, attrs)
@@ -618,123 +615,32 @@ def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Ex
         raise TypeError(msg)
     k = read.key_columns.index(column)
     pivots = [float(p) for p in pivots_of(read.table, column).to_list()]
-    held = read.table._df.schema[column] if read.table._df is not None else pl.Float64()  # noqa: SLF001 - shared table data contract
-    written = read.keys[k]
-    key_name = written.meta.output_name(raise_if_undetermined=False) or column
-    if ctx is None:
-        msg = (
-            f"An interpolated read of the table {read.name!r} was written over a "
-            "bare Polars expression, which says nothing of whether its key is "
-            "one value per policy or one per period, and the read is drawn "
-            "differently for each. Read it on a frame's column, as "
-            f'{read.name}.lookup(age=af.age, interpolate="age"), or assign '
-            "the key to a column first."
-        )
-        raise TypeError(msg)
-    # The key's own shape decides how the segment is found; the shape of the
-    # whole read -- per period where any key is -- decides how two answers are
-    # chosen between.
-    is_list = isinstance(ctx.dtype_of_expr(written), pl.List)
-    read_is_list = any(isinstance(ctx.dtype_of_expr(key), pl.List) for key in read.keys)
+    from polars.plugins import register_plugin_function  # noqa: PLC0415
 
-    def each(convert: Callable[[pl.Expr], pl.Expr]) -> pl.Expr:
-        return x.list.eval(convert(pl.element())) if is_list else convert(x)
+    from gaspatchio.frame.lowering._polars.plugins import _get_lib  # noqa: PLC0415
 
-    def each_of(
-        value: pl.Expr, convert: Callable[[pl.Expr], pl.Expr], *, listed: bool
-    ) -> pl.Expr:
-        return value.list.eval(convert(pl.element())) if listed else convert(value)
-
-    x = _per_element(written, ctx, lambda one: one.cast(pl.Float64))
-    # Zero where the key is readable; refuses at collect where it is not.
-    # Added to the answer rather than wrapped round the key: a Python check
-    # inside the key would keep Polars from sharing the key, the pivots and
-    # the two reads between the places the answer uses them.
-    guard = _refuse_unreadable_keys(
-        x, key_name, read.name, extrapolate, is_list=is_list
+    # One call into the kernel, which reads the table at both ends of each
+    # key's segment and draws the line between them: every reference the line
+    # makes to a read is to the one read made there. The kernel sees the key's
+    # shape when it runs, so a key per policy, a key per period, and a key
+    # written as a bare Polars expression are all read alike.
+    return register_plugin_function(
+        plugin_path=_get_lib(),
+        function_name="lookup_interpolated_by_table_and_hash",
+        args=read.keys,
+        kwargs={
+            "table_name": read.name,
+            "table_fingerprint": read.fingerprint,
+            "key_columns": read.key_columns,
+            "value_column": read.value_column,
+            "on_missing": read.on_missing,
+            "fill_value": read.fill_value,
+            "interpolate_at": k,
+            "pivots": pivots,
+            "extrapolate": extrapolate,
+        },
+        is_elementwise=True,
     )
-    first, last = pivots[0], pivots[-1]
-    x_read = each(lambda e: e.clip(first, last)) if extrapolate == "flat" else x
-    # Each step below is a short chain over the key alone, which list.eval
-    # runs over the flat values in one pass; the line itself is native list
-    # arithmetic. Polars does not share a repeated plugin call inside one
-    # expression, so each read is referred to as few times as the formula
-    # allows.
-    lo = each(lambda e: _ends_of(e, pivots, extrapolate)[0])
-    hi = each(lambda e: _ends_of(e, pivots, extrapolate)[1])
-    # 0/0 where both ends are one pivot -- a key on a pivot, held at the end,
-    # or past the ends under no extrapolate -- and null for a null key: zero,
-    # so the answer is the lower read, whatever it found.
-    weight = each_of(
-        (x_read - lo) / (hi - lo),
-        lambda e: e.fill_nan(0.0).fill_null(0.0),
-        listed=is_list,
-    )
-
-    def keyed(at: pl.Expr, *, as_held: bool = True) -> list[pl.Expr]:
-        held_at = (
-            at
-            if held == pl.Float64 or not as_held
-            else each_of(at, lambda e: e.cast(held), listed=is_list)
-        )
-        return [*read.keys[:k], held_at.alias(key_name), *read.keys[k + 1 :]]
-
-    # Both reads are made silently: a miss at either end -- no row for the
-    # other keys, a blank answer cell, a null key, a key past the ends with
-    # no extrapolate -- is a NaN in the line, and the read's own policy is
-    # applied to the answer, so a fill is the whole answer and never one end.
-    v_lo = _exact_read(read, keyed(lo), "nan", None)
-    v_hi = _exact_read(read, keyed(hi), "nan", None)
-    answer = v_lo + weight * (v_hi - v_lo)
-    if read.on_missing == "fill":
-        fill = read.fill_value
-        answer = each_of(answer, lambda e: e.fill_nan(fill), listed=read_is_list)
-    if read.on_missing != "raise":
-        return answer + guard
-    # A row the two reads missed is read once more at its key as written, so
-    # the kernel's refusal names the key the model wrote; a row they found is
-    # read at its lower pivot, which is there. Its value is not used. A miss
-    # in either read makes their sum NaN, which compares false. The key is
-    # handed over as written, never converted to the table's key type.
-    found = v_lo + v_hi
-    probe = (
-        list_conditional(found, pl.lit(math.inf), lo, x, "lte")
-        if read_is_list
-        else pl.when(found <= math.inf).then(lo).otherwise(x)
-    )
-    check = _exact_read(read, keyed(probe, as_held=False), "raise", None)
-    return answer + check * 0.0 + guard
-
-
-def _ends_of(
-    e: pl.Expr, pivots: list[float], extrapolate: str | None
-) -> tuple[pl.Expr, pl.Expr]:
-    """Return the pivot below a key and the pivot above it.
-
-    The segment is the last one starting at or below the key -- under
-    ``"flat"`` the key held to the pivots first -- and the last segment past
-    the last pivot: ``i = clip(search_sorted(p, x, "right") - 1 - [x > p[-1]],
-    0, n - 1)``. A key on a pivot takes that pivot at both ends, so it reads
-    the stored value whatever its neighbour holds. Past the ends under no
-    ``extrapolate`` both ends are the key itself, which no row holds.
-    """
-    first, last, top = pivots[0], pivots[-1], len(pivots) - 1
-    key = e.clip(first, last) if extrapolate == "flat" else e
-    found = pl.lit(pl.Series(pivots)).search_sorted(key, side="right").cast(pl.Int64)
-    below = (found - 1 - (key > last).cast(pl.Int64)).clip(0, top)
-    numbers = list(range(len(pivots)))
-    lo = below.replace_strict(numbers, pivots, return_dtype=pl.Float64)
-    hi = (
-        (below + 1)
-        .clip(0, top)
-        .replace_strict(numbers, pivots, return_dtype=pl.Float64)
-    )
-    hi = pl.when(key == lo).then(lo).otherwise(hi)
-    if extrapolate is None:
-        past = (key < first) | (key > last)
-        lo = pl.when(past).then(key).otherwise(lo)
-        hi = pl.when(past).then(key).otherwise(hi)
-    return lo, hi
 
 
 _INTERPOLATED_SIGNATURE: Final = (
@@ -772,51 +678,3 @@ def _interpolation_of(
         )
         raise TypeError(msg)
     return column, extrapolate
-
-
-def _refuse_unreadable_keys(
-    x: pl.Expr, key_name: str, table: str, extrapolate: str | None, *, is_list: bool
-) -> pl.Expr:
-    """Return zero per key, refusing a NaN, and an infinity under ``"linear"``.
-
-    A NaN key lies between no two pivots and past neither end, so no line
-    answers it; an infinite key carried on an end segment's line is an
-    infinite rate. Both are refused when the frame collects, by the key and
-    the count, since the batch a check sees cannot say which frame rows they
-    are.
-    """
-
-    def check(batch: pl.Series) -> pl.Series:
-        values = batch.explode() if is_list else batch
-        nans = int(values.is_nan().sum())
-        if nans:
-            msg = (
-                f"The interpolated read of the table {table!r} was handed "
-                f"{_counted(nans, 'NaN key')} in {key_name!r}: a NaN lies "
-                "between no two pivots and past neither end, so no line answers "
-                f"it (§11.1.44). Filter the frame on {key_name!r} being NaN to "
-                "find those rows, and give them a key, or drop them."
-            )
-            raise ValueError(msg)
-        if extrapolate == "linear":
-            infinite = int(values.is_infinite().sum())
-            if infinite:
-                msg = (
-                    f"The interpolated read of the table {table!r} was handed "
-                    f"{_counted(infinite, 'infinite key')} in {key_name!r} under "
-                    'extrapolate="linear": an end segment carried on to an '
-                    "infinite key is an infinite rate (§11.1.44). Read it with "
-                    'extrapolate="flat", which holds the end pivot\'s value, or '
-                    "without extrapolate=, which makes it a miss."
-                )
-                raise ValueError(msg)
-        # Zero where the key is readable, a null key included: a null is a
-        # miss the reads answer under the read's own policy.
-        if is_list:
-            return batch.list.eval(
-                pl.element().is_nan().fill_null(value=False).cast(pl.Float64)
-            )
-        return batch.is_nan().fill_null(value=False).cast(pl.Float64)
-
-    dtype = pl.List(pl.Float64) if is_list else pl.Float64()
-    return x.map_batches(check, return_dtype=dtype, is_elementwise=True)
