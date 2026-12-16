@@ -4,14 +4,17 @@
 
 """Write the published cases for a stream's cash, held reserve and value at the start.
 
-Twenty-one cases join ``state-graph.json``. A disability product pays a benefit
+Twenty-five cases join ``state-graph.json``. A disability product pays a benefit
 at the end of each month on claim, collects a premium at the start of each
 month active, and pays a lump sum on every move into death. Its streams are
 read as cash, as a reserve held in a state, and as a value at the start; from
 lives starting active and from claims open at valuation, inside and past their
 benefit period; on a clock pooled at a rung the benefit's pattern proves;
 discounted at an annual effective rate, a rate per policy and a curve taken
-whole; and for a book of no policies, one case per call. Three more are the
+whole; and for a book of no policies, one case per call. Four more pay the
+benefit mid-period instead, on the mean of the lives on claim at the start and
+the end of each month and half a month discounted: as cash, held pooled and
+from claims open at valuation, and valued on the curve. Three more are the
 line a model writes, each stream's amount times its read, paid less collected:
 one with every amount a number, and two where a stream pays a policy nothing,
 whose amount is missing, NaN or negative and adds exactly 0.0. Four cases
@@ -102,6 +105,7 @@ from tests.multistate.make_occupancy_vectors import (  # noqa: E402
 from tests.multistate.referee import (  # noqa: E402
     BOP,
     EOP,
+    MID,
     RefModel,
     RefResult,
     Sojourn,
@@ -143,6 +147,7 @@ class Priced:
     product: Product
     declare: Callable[[ActuarialFrame], StateGraph]
     benefit: Callable[[Row, int, int | None, int | None], float]
+    benefit_timing: str = EOP
 
 
 @dataclass(frozen=True)
@@ -182,6 +187,7 @@ def _paying(
     benefit: Callable[[ActuarialFrame, StateGraph], object],
     *,
     amounts: bool = False,
+    benefit_timing: str = EOP,
 ) -> Callable[[ActuarialFrame], StateGraph]:
     """Return ``declare`` with the three streams, each at an amount of 1.
 
@@ -197,7 +203,7 @@ def _paying(
         g.pays(
             paid["benefit"],
             while_in="disabled",
-            timing="end_of_period",
+            timing=benefit_timing,
             name="benefit",
             pattern=benefit(af, g),
         )
@@ -244,6 +250,20 @@ AT_EACH_AMOUNT = Priced(
     _paying(POOLED.declare, _after_a_waiting_month, amounts=True),
     _waiting_month,
 )
+# The benefit paid mid-period: on the mean of the lives on claim at the start
+# of each month and those still on claim at its end, half a month discounted.
+POOLED_MID = Priced(
+    POOLED,
+    _paying(POOLED.declare, _after_a_waiting_month, benefit_timing=MID),
+    _waiting_month,
+    MID,
+)
+OPEN_MID = Priced(
+    FULL_GRID,
+    _paying(FULL_GRID.declare, _for_the_benefit_period, benefit_timing=MID),
+    _benefit_period,
+    MID,
+)
 
 
 # --- the discounts ------------------------------------------------------------
@@ -287,7 +307,10 @@ def _solved(
         v=(lambda _t: 1.0) if discount is None else (lambda t: discount.v(row, t)),
         sojourns=(
             Sojourn(
-                "benefit", "disabled", EOP, lambda t, d, e: priced.benefit(row, t, d, e)
+                "benefit",
+                "disabled",
+                priced.benefit_timing,
+                lambda t, d, e: priced.benefit(row, t, d, e),
             ),
             Sojourn("premium", "active", BOP, lambda _t, _d, _e: 1.0),
         ),
@@ -763,7 +786,7 @@ def reversed_order_case(of: dict[str, Any]) -> dict[str, Any]:
 
 
 def reserve_cases() -> list[dict[str, Any]]:
-    """Return the twenty-one cases this generator writes into ``state-graph.json``."""
+    """Return the twenty-five cases this generator writes into ``state-graph.json``."""
     book = _book(2)
     open_claims: Inputs = {
         **_book(2),
@@ -857,6 +880,37 @@ def reserve_cases() -> list[dict[str, Any]]:
         reserve_case(
             "state_graph-value0-a-benefit-on-a-curve-taken-whole",
             POOLED_PAYS,
+            book,
+            Read(value, "benefit", discount=ON_THE_CURVE),
+        ),
+        reserve_case(
+            "state_graph-cashflow-a-benefit-mid-period-on-the-mean-of-the-lives",
+            POOLED_MID,
+            book,
+            Read(cash, "benefit"),
+        ),
+        reserve_case(
+            "state_graph-held-a-benefit-mid-period-pooled-at-a-rung",
+            POOLED_MID,
+            book,
+            Read(held, "benefit", state="disabled", discount=_annual(0.04)),
+        ),
+        reserve_case(
+            "state_graph-held-claims-open-paid-mid-period",
+            OPEN_MID,
+            open_claims,
+            Read(
+                held,
+                "benefit",
+                state="disabled",
+                given="disabled",
+                discount=_annual(0.03),
+                seeded=True,
+            ),
+        ),
+        reserve_case(
+            "state_graph-value0-a-benefit-mid-period-on-a-curve-taken-whole",
+            POOLED_MID,
             book,
             Read(value, "benefit", discount=ON_THE_CURVE),
         ),

@@ -1105,7 +1105,7 @@ def test_a_valuation_the_product_cannot_hold_is_refused() -> None:
             "state-graph-capability",
         ),
         (
-            {**_while_in("benefit", "disabled", EOP), "timing": "mid_period"},
+            {**_while_in("benefit", "disabled", EOP), "timing": "middle_of_period"},
             "state-graph-capability",
         ),
         (
@@ -1131,7 +1131,7 @@ def test_a_valuation_the_product_cannot_hold_is_refused() -> None:
         "neither in a state nor on a move",
         "on no move",
         "on a move that is not two names",
-        "a timing of neither kind",
+        "a timing of none of the three kinds",
         "a pattern that is not a tree",
         "a pattern that is an empty tree",
     ],

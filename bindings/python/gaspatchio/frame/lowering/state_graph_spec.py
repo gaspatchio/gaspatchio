@@ -75,7 +75,7 @@ DOOR_CALLS: Final[Mapping[str, str]] = MappingProxyType(
     }
 )
 
-type PaymentTiming = Literal["beginning_of_period", "end_of_period"]
+type PaymentTiming = Literal["beginning_of_period", "end_of_period", "mid_period"]
 # What one payment stream is read as: its cash for each period, the reserve
 # held in a state at each boundary, or its value at the start.
 type Quantity = Literal["cashflow", "held", "value0"]

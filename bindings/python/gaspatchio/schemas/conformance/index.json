@@ -10,12 +10,12 @@
     "portable-domain-refusal": 151,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 820
+    "value": 824
   },
-  "producer_checks": 938,
+  "producer_checks": 942,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "cb62a293a099c72e4e22d9735d145dc3042842fc4da44ca53e537cda2b2a05a1"
+    "sha256": "08f102521040aef83aee835ad45fcf138477c1fa80820bae4fefb4ec76e4cdc9"
   },
   "bundles": [
     {
@@ -145,8 +145,8 @@
     },
     {
       "path": "../vectors/state-graph.json",
-      "sha256": "1c4166be953f761988ccc7214f227d3cab5a4bf81ab20c100e9039b651d7cabd",
-      "cases": 31
+      "sha256": "e82446ef67659c6836b2fcf45834906286feb16512b9cee09843e0ea18493400",
+      "cases": 35
     },
     {
       "path": "../vectors/stepped.json",
@@ -6495,6 +6495,10 @@
         "state_graph-movements-every-move-into-death-counted",
         "state_graph-cashflow-each-policy-starting-where-its-status-says",
         "empty-portfolio-state_graph.movements",
+        "state_graph-cashflow-a-benefit-mid-period-on-the-mean-of-the-lives",
+        "state_graph-held-a-benefit-mid-period-pooled-at-a-rung",
+        "state_graph-held-claims-open-paid-mid-period",
+        "state_graph-value0-a-benefit-mid-period-on-a-curve-taken-whole",
         "window-state_graph-occupancy",
         "window-state_graph-occupancy-moved"
       ]
@@ -6527,6 +6531,11 @@
         {
           "bundle": "state-graph.json",
           "id": "state_graph-cashflow-each-policy-starting-where-its-status-says",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-cashflow-a-benefit-mid-period-on-the-mean-of-the-lives",
           "kind": "value"
         }
       ],
@@ -6576,6 +6585,16 @@
           "bundle": "state-graph.json",
           "id": "state_graph-held-a-missing-amount-on-a-stream-that-pays-refuses",
           "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-benefit-mid-period-pooled-at-a-rung",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-claims-open-paid-mid-period",
+          "kind": "value"
         }
       ],
       "structural_examples": []
@@ -6704,6 +6723,11 @@
         {
           "bundle": "state-graph.json",
           "id": "state_graph-value0-moves-and-payments-written-in-reverse-order",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-a-benefit-mid-period-on-a-curve-taken-whole",
           "kind": "value"
         }
       ],

@@ -90,8 +90,8 @@ _MONTHS = {
 }
 # Exits that sum to 1 can leave a stay of -1e-17 by rounding alone.
 _STAY_TOLERANCE = 1e-12
-# The two timings a payment is made at; a payment on a move is made at the end.
-_TIMINGS = ("beginning_of_period", "end_of_period")
+# The timings a payment is made at; a payment on a move is made at the end.
+_TIMINGS = ("beginning_of_period", "end_of_period", "mid_period")
 
 
 def occupancy_value(
@@ -405,7 +405,7 @@ def _check_payments(product: dict, owners: dict[str, str]) -> None:
     """Refuse a payment this reader cannot read, or one section 17 does not write.
 
     Each is one stream, named once: paid ``while_in`` a declared state or
-    ``on`` a non-empty list of declared moves, at one of the two timings and
+    ``on`` a non-empty list of declared moves, at one of the three timings and
     always the end on a move, with a sign of 1 or -1 and a pattern that is null
     or a tree. A pattern on a clocked state is a cell-domain tree of that
     state; anywhere else it reads no count and no value at entry.

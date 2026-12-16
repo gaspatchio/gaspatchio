@@ -2398,6 +2398,29 @@ def _payload_tree_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]
         *_transition_tree_findings(node_id, graph, clocked, entries),
         *_payment_tree_findings(node_id, graph, clocked, entries),
         *_stay_findings(node_id, graph),
+        *_move_timing_findings(node_id, graph),
+    ]
+
+
+def _move_timing_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every payment on a move not made at the period's end.
+
+    Section 17: a stream on a move is paid at the end of the period, on the
+    lives that made the move. Only a stream paid while in a state is paid at
+    the start or mid-period.
+    """
+    return [
+        _cell_finding(
+            node_id,
+            f"In node {node_id!r}, the payment {payment.get('name')!r} is made on "
+            f"a move at {payment.get('timing')!r}. A payment on a move is made "
+            "at the end of the period, on the lives that made the move, so its "
+            "timing is end_of_period (section 17). A payment at the start or "
+            "in the middle of each period is made while in a state.",
+        )
+        for payment in _objects(graph.get("payments"))
+        if payment.get("on") is not None
+        and payment.get("timing") in {"beginning_of_period", "mid_period"}
     ]
 
 
@@ -2512,6 +2535,14 @@ def _a_payment_s_stay(
             "life in it stays to the end of the projection, and a payment made "
             "there each period is refused (section 17). A payment on entering "
             f"{state!r} is made on the moves into it."
+        )
+    elif payment.get("timing") == "mid_period":
+        message = (
+            f"{place} reads stay({state!r}) and is paid at 'mid_period', which "
+            "is already paid on the mean of the lives at the period's start and "
+            "those still in the state at its end: a stay in its pattern would "
+            "count the staying lives twice. Drop the stay, or pay the lives "
+            "that stay at 'end_of_period' (section 17)."
         )
     elif payment.get("timing") != "end_of_period":
         message = (

@@ -80,7 +80,7 @@ _MONTHS_OF: Final[Mapping[str, int]] = {
 # Typed for strict checking: jax leaves ``optimization_barrier`` unannotated.
 _BARRIER: Final[Callable[[jax.Array], jax.Array]] = lax.optimization_barrier
 
-type Timing = Literal["beginning_of_period", "end_of_period"]
+type Timing = Literal["beginning_of_period", "end_of_period", "mid_period"]
 type EdgeKind = Literal["probability", "intensity"]
 type Edge = tuple[str, str]
 
@@ -369,7 +369,7 @@ class _Paid(NamedTuple):
 
     state: int
     edge: int | None
-    at_the_end: bool
+    timing: Timing
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -430,7 +430,7 @@ def _layout_of(inputs: FoldInputs, product: Product) -> _Layout:
             _Paid(
                 index[part.state],
                 None if part.move is None else moves[part.move],
-                part.timing == "end_of_period",
+                part.timing,
             )
             for part in product.payments
         ),
@@ -776,16 +776,23 @@ def _step_back(
         in_state: jax.Array | None,
     ) -> jax.Array:
         bop, eop = ops.zero, ops.zero
-        if in_state is not None and paid.at_the_end:
+        if in_state is not None and paid.timing == "end_of_period":
             eop = in_state
-        if in_state is not None and not paid.at_the_end:
+        if in_state is not None and paid.timing == "beginning_of_period":
             bop = in_state
         tail = ops.zero
         for e in layout.out[s]:
             cash = moves if e == paid.edge else ops.zero
             tail = tail + ops.times(rates[e], cash + entry[layout.edges[e][1]])
         tail = tail + ops.times(stay, stayed)
-        return bop + ops.times(at.discount, eop + tail)
+        value = bop + ops.times(at.discount, eop + tail)
+        if in_state is None or paid.timing != "mid_period":
+            return value
+        # Half a period's discount on the mean of the lives at the start and
+        # those staying, added only here, as the Rust kernel adds it.
+        return value + ops.times(
+            jnp.sqrt(at.discount), ops.times(_mid_share(stay), in_state)
+        )
 
     cells = tuple(
         jnp.where(
@@ -812,6 +819,11 @@ def _step_back(
         at.lane_patterns[p] if in_lane_state else None,
     )
     return _Values(cells=cells, lane=jnp.where(at.active, on_lane, 0.0))
+
+
+def _mid_share(stay: jax.Array) -> jax.Array:
+    """Return the mean of the lives at the period's start (1) and those staying."""
+    return 0.5 * (1.0 + stay)
 
 
 def _staying_value(s: int, values: jax.Array, layout: _Layout) -> jax.Array:
@@ -862,11 +874,18 @@ def _accumulated(
             reserve = reserve + ops.times(lane_lives, values.lane)
         held.append(jnp.concatenate([reserve, jnp.zeros(1)]))
         if paid.edge is None and paid.state == s:
+            mid = paid.timing == "mid_period"
+            pattern = laid.patterns[p]
+            if mid:
+                pattern = ops.times(_mid_share(laid.stays[s]), pattern)
             pending = _across_rows(
-                jnp.where(here, ops.times(x, laid.patterns[p]), 0.0), pending, ops
+                jnp.where(here, ops.times(x, pattern), 0.0), pending, ops
             )
             if on_lane:
-                pending = pending + ops.times(lane_lives, laid.lane_patterns[p])
+                lane_pattern = laid.lane_patterns[p]
+                if mid:
+                    lane_pattern = ops.times(_mid_share(laid.lane_stay), lane_pattern)
+                pending = pending + ops.times(lane_lives, lane_pattern)
         if paid.edge is not None and layout.edges[paid.edge][0] == s:
             pattern = laid.patterns[p]
             pending = _across_rows(

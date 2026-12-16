@@ -10229,6 +10229,17 @@ across a change by a shim that was never written.
   could not be written without the period's length. A reader that predates it meets a node type
   it does not know and refuses the document by name. No member, value or encoding of an
   existing tree moves, and no digest of an existing file moves.
+- `v0-preview.3` — **A payment may be made mid-period** (section 17). A payment's `timing`
+  gains a third value, `mid_period`, for a stream paid while in a state: each period it is paid
+  on the mean of the lives in the state at the start and those still in it at the end, and
+  discounted half a period, by the square root of the period's discount factor. A reserve
+  valued by the trapezium rule — a disabled life reserve, an annuity paid continuously — could
+  be approached only as two streams, half at the start and half at the end to the lives that
+  stay, which gets the lives right and discounts each half from its own end of the period. A
+  stream on a move is not paid mid-period, and a `stay` never stands in a `mid_period` stream's
+  pattern. A reader that predates the value meets a timing it does not know and refuses the
+  stream by name. No member, value or encoding of an existing stream moves, no digest of an
+  existing file moves, and the value of every other stream is unchanged to the bit.
 - `v0-preview.3` — **`list.slice` joins the vocabulary** (11.1.42), with its signature in
   11.1.11, its tier in 11.2 and its reads in section 9. A window of a policy's periods had no
   core spelling: a producer refused `list.slice` and pointed at an engine fragment, which left
@@ -11371,7 +11382,8 @@ are *cell-domain trees*, and three rules hold in them and nowhere else:
   (`while_in`: *s*), as the pattern itself or the left operand of the pattern's top
   multiplication (`{"op": "binop", "kind": "mul", "left": {"op": "stay", "state": s},
   "right": ...}`), once, and such a payment is `end_of_period`, since the lives still in the
-  state are known only when the period closes. A move's rate, an entry, a payment on moves and a
+  state are known only when the period closes. A `mid_period` payment never carries it: it is
+  paid on those lives already, half of them with half of the lives at the start. A move's rate, an entry, a payment on moves and a
   node's own tree never carry it. A producer writes a payment that pays only the lives still in
   its state at the period's end as `stay` times its pattern, or as `stay` alone where it has no
   pattern; `gspio audit validate` refuses a `stay` placed any other way, by name.
@@ -11408,12 +11420,20 @@ or the stream.
 **What the product pays is part of the product.** Each entry of `payments` is one stream, named
 once: whether the product pays it (`sign` 1) or collects it (`sign` −1); where — `while_in` a
 state, each period a life is in it, or `on` a list of moves, as a life makes one; when —
-`timing`, the start or the end of the period, and always the end on a move; and `pattern`, a
-tree multiplying the stream period by period, or null. A stream paid while in a state is paid
-on the lives in the state at the start of the period, whichever its timing: at the start for
-`beginning_of_period`, and at the end — the lives exposed during the period, one period's
-discount later — for `end_of_period`. A pattern whose factor is `stay` pays only the lives
-still in the state at the period's end, the rest of the pattern on each. A stream on a move is
+`timing`, the start, the end or the middle of the period, and always the end on a move; and
+`pattern`, a tree multiplying the stream period by period, or null. A stream paid while in a
+state at the start or the end is paid on the lives in the state at the start of the period: at
+the start for `beginning_of_period`, and at the end — the lives exposed during the period, one
+period's discount later — for `end_of_period`. A pattern whose factor is `stay` pays only the
+lives still in the state at the period's end, the rest of the pattern on each. **A stream paid
+`mid_period` is paid on the mean of the lives in the state at the start of the period and those
+still in it at its end**, each life (1 + p_stay) / 2 of the pattern, p_stay the stay the lives
+are moved on, and is discounted half a period: by √v(t), the square root of the period's
+discount factor, which is the force of interest held constant within the period, as this section
+holds a force of decrement constant to convert it. It is the trapezium rule of a reserve for a
+benefit paid while in a state — a disabled life reserve, an annuity paid continuously. It is
+paid only while in a state: a stream on a move at `mid_period` is refused, and so is a `stay` in
+a `mid_period` stream's pattern. A stream on a move is
 paid at the end of the period, on the lives that made the move. A pattern on a clocked state is a cell-domain tree, so a benefit
 that stops at the end of its benefit period reads the clock. **The amount is not in the
 payload**: it is a policy's own column, so one payload is one product for every policy holding
@@ -11529,9 +11549,10 @@ a `list[f64]`: at boundary *t*, the expected number of lives in `state`, from on
 `given` at boundary 0 — 1 in `given` there, and 0 in every other state. Over period *t* < *T*
 the lives in a state leave by its exits, a `probability` as it stands and an `intensity`
 converted on the length of a period as this section states above, and stay with what is left;
-a rate is read only at the periods a life is in its state, so a table a rate looks up need
-cover only those — a state with no clock reads a rate built of operations that act on one value
-at the periods its lives are in, and one that reads across periods over the whole run;
+a rate is read only at the periods a life can be in its state by the declared moves, whatever
+their rates, so a table a rate looks up need cover only those — a state with no clock reads a
+rate built of operations that act on one value at the periods its lives can be in, and one that
+reads across periods over the whole run;
 a life that moves into a clocked state is counted in it from boundary *t* + 1, at count 0, and
 a seeded life keeps a lane of its own, so a claim open at valuation never shares a count with
 one the projection opened. The lives in a state are the sum over its counts and lanes, and a
@@ -11630,12 +11651,15 @@ projection lays *T* periods the call answers *T* + 1 numbers, a `list[f64]`. Pos
 *T* holds the stream's cash **for period *t***, undiscounted, whatever its timing: a stream
 paid while in a state, on the expected lives in that state at boundary *t*, times its pattern
 on each of their cells — paid at boundary *t* for `beginning_of_period` and at boundary *t* +
-1 for `end_of_period`, and written at position *t* for both; a stream on a move, on the
+1 for `end_of_period`, and written at position *t* for both; a `mid_period` stream on the mean
+of those lives and the ones still in the state at boundary *t* + 1, cell by cell (1 + p_stay) / 2
+of each life, paid half way through the period and written at position *t* too; a stream on a move, on the
 expected lives making the move during period *t*, times its pattern at period *t*, paid at
 boundary *t* + 1 and written at position *t*. Position *T* holds 0. The position is the
 period the cash is for, not the boundary it is paid at, so a consumer discounting a cash line
 itself discounts each stream on its own timing: an `end_of_period` stream's position *t* is
-one period's discount further out than a `beginning_of_period` stream's.
+one period's discount further out than a `beginning_of_period` stream's, and a `mid_period`
+stream's √v(t) further out.
 
 **`state_graph.held` is the reserve held in a state.** It answers *T* + 1 numbers, a
 `list[f64]`: at boundary *t*, the expected value at boundary *t* of the stream's payments from
@@ -11646,9 +11670,11 @@ lanes and the pooled rung — each cell's value folds backward from 0 at boundar
     V(t, c) = bop(t, c) + v(t) · ( eop(t, c)
               + Σₑ pₑ(t, c) · ( bₑ(t) + V(t + 1, entry(e)) )
               + p_stay(t, c) · V(t + 1, next(c)) )
+              + √v(t) · ( (1 + p_stay(t, c)) / 2 · mid(t, c) )
 
-where bop and eop are the stream's pattern on cell *c* where it is paid in *c*'s state at
-that timing and 0 elsewhere, bₑ the pattern of a stream paid on move *e*, pₑ the move's chance
+the last term added, in that order, only for a `mid_period` stream, so no other stream's value
+moves by a bit; where bop, eop and mid are the stream's pattern on cell *c* where it is paid in
+*c*'s state at that timing and 0 elsewhere, bₑ the pattern of a stream paid on move *e*, pₑ the move's chance
 at *c* as §17.1 reads it, p_stay what the exits leave, entry(*e*) the cell a life making *e*
 enters, and next(*c*) the cell a life staying moves to. The held value is the sum over
 `state`'s cells of the expected lives in the cell times its value. Position *T* holds 0.

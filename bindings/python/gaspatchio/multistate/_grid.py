@@ -514,10 +514,13 @@ class _Decoded:
         self.spec = folded.spec
         self.horizon = folded.horizon or 0
         self.lists = folded.lists
-        # A stream paid only to the lives that stay shows each cell's stay.
+        # A stream paid only to the lives that stay, or mid-period on the
+        # mean of the lives at the start and those staying, shows each
+        # cell's stay.
         streams = {term.stream for term in answer.terms}
         self.shows_stay = any(
             staying(part.payment.pattern)[0] is not None
+            or part.payment.timing == "mid_period"
             for part in folded.parts
             if part.payment.name in streams
         )
@@ -698,8 +701,6 @@ class _Decoded:
         """
         read = t < self.horizon
         out: dict[str, object] = {}
-        stay = np.full(t.size, np.nan)
-        stay[read] = 1.0
         for e, edge in enumerate(self.spec.edges):
             if edge.src != self.spec.states[s]:
                 continue
@@ -707,12 +708,26 @@ class _Decoded:
             values = np.full(t.size, np.nan)
             values[read] = sent[at[read]]
             out[f"rate__{edge.src}__{edge.dst}"] = pl.Series(values).fill_nan(None)
-            # The share that stays, as the fold moves the lives: one less each
-            # move's probability, in the product's order of its moves.
-            stay[read] = stay[read] - values[read]
         if self.shows_stay:
-            out["stay"] = pl.Series(stay).fill_nan(None)
+            out["stay"] = pl.Series(self._stay(s, at, t, lane=lane)).fill_nan(None)
         return out
+
+    def _stay(
+        self, s: int, at: NDArray[np.int64], t: NDArray[np.int64], *, lane: bool
+    ) -> NDArray[np.float64]:
+        """Return the share of the cells' lives still in ``s`` at the period's end.
+
+        As the fold moves the lives: one less each move's probability, in the
+        product's order of its moves. NaN at the last boundary.
+        """
+        read = t < self.horizon
+        stay = np.full(t.size, np.nan)
+        stay[read] = 1.0
+        for e, edge in enumerate(self.spec.edges):
+            if edge.src == self.spec.states[s]:
+                sent = self.lists[f"edge_lane_{e}" if lane else f"edge_{e}"]
+                stay[read] = stay[read] - sent[at[read]]
+        return stay
 
     def _cash(
         self,
@@ -725,9 +740,11 @@ class _Decoded:
     ) -> list[NDArray[np.float64]]:
         """Return each payment's cash at a unit amount in the cells, as the fold does.
 
-        A payment while in state ``s`` is the lives times its pattern; one on
-        a move out of it, the lives times the move's probability times the
-        pattern in the period. Nothing is paid at the last boundary.
+        A payment while in state ``s`` is the lives times its pattern, and a
+        mid-period one the lives times the mean of 1 and the stay times its
+        pattern; one on a move out of it, the lives times the move's
+        probability times the pattern in the period. Nothing is paid at the
+        last boundary.
         """
         read = np.flatnonzero(t < self.horizon)
         moves = {(edge.src, edge.dst): e for e, edge in enumerate(self.spec.edges)}
@@ -736,7 +753,11 @@ class _Decoded:
             cash = np.zeros(t.size)
             if part.state == self.spec.states[s] and part.move is None:
                 pattern = self.lists[f"pay_lane_{p}" if lane else f"pay_{p}"]
-                cash[read] = lives[read] * pattern[at[read]]
+                paid = pattern[at[read]]
+                if part.payment.timing == "mid_period":
+                    stay = self._stay(s, at, t, lane=lane)[read]
+                    paid = (0.5 * (1.0 + stay)) * paid
+                cash[read] = lives[read] * paid
             elif part.state == self.spec.states[s] and part.move is not None:
                 e = moves[part.move]
                 sent = self.lists[f"edge_lane_{e}" if lane else f"edge_{e}"]

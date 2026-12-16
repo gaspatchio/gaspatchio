@@ -4,6 +4,23 @@
 
 **Added**
 
+- A `StateGraph` payment can be made mid-period:
+  `g.pays(af.monthly_benefit, while_in="disabled", timing="mid_period")`
+  pays the mean of the lives in the state at the period's start and those
+  still in it at its end -- the trapezium rule for a benefit paid
+  continuously while disabled -- and discounts it half a period, by the
+  square root of the period's discount factor. Its cashflow, held reserve
+  and reserve answer on Polars, on the JAX engine and in the reference
+  reader alike, on a clock, pooled or not, and on a claim open at
+  valuation. A transition payment (`on=`) is made at the period's end and
+  refuses `timing="mid_period"`, and so does `lives="staying"`, since the
+  mean already counts the lives that stay; `gspio audit validate` refuses
+  either written into a file by hand, and now also refuses any transition
+  payment recorded at a timing other than `end_of_period`, which section 17
+  already required. `prospective_value` is unchanged. A 1.0.0 validator
+  refuses a file carrying a mid-period payment, plain and `--deep`, at the
+  payment's `timing` ("'mid_period' is not one of ['beginning_of_period',
+  'end_of_period']"); a file without one reads as before. (#284)
 - `Table.lookup(..., interpolate="age")` reads a rate between a table's
   pivots on one numeric key, the other keys exact: a table published at
   ages 30, 35, 40 and 45 answers age 32.5 with the straight line between the
