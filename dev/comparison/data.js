@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797313865615,
+  "lastUpdate": 1797447668150,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -21235,6 +21235,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.07,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f62406a764e9b1eb6149d0cb8505f8daeff03747",
+          "message": "feat(multistate): pay a StateGraph stream mid-period (#285)\n\n* feat(multistate): pay a StateGraph stream mid-period\n\nA disability or long-term care reserve valued by the trapezium rule pays\nthe mean of the lives in a state at a period's start and at its end,\nhalf a period's discount on. The nearest a StateGraph could come was\ntwo streams, half at the start and half at the end to the lives that\nstay, which pays the right lives and discounts each half from its own\nend of the period: by (1 + v) / 2 rather than sqrt(v).\n\ng.pays(..., while_in=..., timing=\"mid_period\") pays that mean and\ndiscounts it by sqrt(v(t)), on the Rust kernel, the JAX engine and the\nreference reader alike, on a clock and on the seed lane. The term is\nadded only for a mid-period stream, so every other value keeps its\nbits. A transition payment and lives=\"staying\" refuse it by name, and\ngspio audit validate refuses either written in by hand; it now also\nrefuses a transition payment recorded at any timing but end_of_period,\nwhich section 17 already required. prospective_value is unchanged.\n\nThe spec gains the value under v0-preview.3 with four conformance\nvectors. A 1.0.0 validator refuses a file carrying one at the\npayment's timing, plain and --deep, and reads every other file as\nbefore.\n\nPart of #284\n\n* docs(spec): say a state graph reads a rate wherever a declared move can take a life\n\nSection 17.1 said a rate is read only at the periods a life is in its\nstate, which could be taken to mean the periods a life reaches at the\nrates as valued, so that a rate of zero on a move would spare the\ntable behind the next state. Reach is structural: the reader and every\nengine decide which periods a state can hold a life from the declared\nmoves alone and never from a rate's value, so a table must cover every\nperiod a declared move can bring a life to. Say so.\n\nPart of #284\n\n* test(jax): record the four mid-period vectors as values the engine passes\n\nThe kit gains four state graph cases for a mid-period payment, so the\npublished count moves from 1016 to 1020, and each lands on value-pass\nthrough this engine; expectations.json says so case by case.\n\nPart of #284\n\n* docs(skills): state the two-stream gap as the bounds it lies between\n\nThe note said half at the start and half at the end to the stayers\nvalues a few parts per million high. That holds only when nearly every\nlife stays: the ratio runs from (1 + v) / (2 sqrt(v)) when all stay to\n1 / sqrt(v) when none do, about 0.2% at 5% a year monthly, and widens\nwith the share that leaves. Give the bounds instead.\n\nPart of #284",
+          "timestamp": "2026-12-17T07:55:02+13:00",
+          "tree_id": "5fe7c4777481407a4a670579cb522ebecd53d4a4",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/f62406a764e9b1eb6149d0cb8505f8daeff03747"
+        },
+        "date": 1797447666140,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.38,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.277,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.139,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 57.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 226.1,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.934,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 8.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 201,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.72,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.338,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2958.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 268.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.52,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 657.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 267.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.5,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.195,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 4555.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 661.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.894,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3455.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 886.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.32,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 21.035,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 4754,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4214,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 18.974,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5270.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8572.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 0.9,
             "unit": "x"
           }
         ]
