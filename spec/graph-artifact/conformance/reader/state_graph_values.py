@@ -17,14 +17,18 @@ period's cells and chances, and folded back from the end of its run, V(T) = 0:
 
     V(t, c) = bop(t, c) + v(t) (eop(t, c) + sum_e p_e (b_e(t) + V(t + 1, entry(e)))
                                 + p_stay V(t + 1, next(c)))
+              + sqrt(v(t)) ((1 + p_stay) / 2 mid(t, c))
 
-on the same cells, the seeded lane its own. A stream paid while in a state is
-paid on the lives in it at the start of the period, at the start or one
-period's discount later; a stream on a move at the end of the period, on the
-lives that made it. A pattern multiplies the stream where it is paid: on a
-clocked state's cells it reads the clock; anywhere else it is read as a rate
-out of a state with no clock is, at the periods a life is there where it acts
-on one value and over the policy's whole run where it reads across periods.
+on the same cells, the seeded lane its own, the last term added only for a
+stream paid mid-period. A stream paid while in a state at the start or the end
+is paid on the lives in it at the start of the period, at the start or one
+period's discount later; at mid_period on the mean of those lives and the
+ones still in the state at the period's end, half a period's discount later;
+a stream on a move at the end of the period, on the lives that made it. A
+pattern multiplies the stream where it is paid: on a clocked state's cells
+it reads the clock; anywhere else it is read as a rate out of a state with
+no clock is, at the periods a life is there where it acts on one value and
+over the policy's whole run where it reads across periods.
 
 The cash at position t is period t's, whatever its timing; the reserve held in
 a state at boundary t is the sum over its cells of lives times value, this
@@ -66,6 +70,7 @@ from .state_graph import (
 )
 
 _AT_THE_START = "beginning_of_period"
+_MID_PERIOD = "mid_period"
 _CURVE = "curve.discount_factor"
 _HELD = "state_graph.held"
 _MOVEMENTS = "state_graph.movements"
@@ -333,6 +338,7 @@ class _Paid:
         self.fold = fold
         self.state = stream.get("while_in")
         self.at_the_start = stream["timing"] == _AT_THE_START
+        self.mid_period = stream["timing"] == _MID_PERIOD
         self.moves = {(move["from"], move["to"]) for move in stream.get("on") or []}
         self.pattern = stream.get("pattern")
         self.read: dict[tuple, float] = {}
@@ -344,8 +350,14 @@ class _Paid:
 
     def timed(self, t: int, cell: tuple) -> tuple[float, float]:
         """Return the cash paid in ``cell`` at the start and at the end of ``t``."""
+        if self.mid_period:
+            return (0.0, 0.0)
         cash = self.in_cell(t, cell)
         return (cash, 0.0) if self.at_the_start else (0.0, cash)
+
+    def mid(self, t: int, cell: tuple, stay: float) -> float:
+        """Return the cash paid in ``cell`` mid-period in ``t``, on the mean lives."""
+        return (0.5 * (1.0 + stay)) * self.in_cell(t, cell)
 
     def on_move(self, t: int, cell: tuple, target: str) -> float:
         """Return the cash paid on the move out of ``cell`` into ``target`` in ``t``."""
@@ -363,6 +375,14 @@ class _Paid:
                 self.pattern, state, d, lane, t, self.fold.seeded
             )
         return self.read[key]
+
+
+def _stay(fold: _Fold, t: int, cell: tuple) -> float:
+    """Return the share of ``cell``'s lives still in its state at the end of ``t``."""
+    stay = 1.0
+    for _, chance in fold.made[t, cell]:
+        stay -= chance
+    return stay
 
 
 def _value(
@@ -383,7 +403,10 @@ def _value(
     for t in range(horizon):
         total = 0.0
         for cell, mass in walked[t].items():
-            total += mass * paid.in_cell(t, cell)
+            if paid.mid_period:
+                total += mass * paid.mid(t, cell, _stay(fold, t, cell))
+            else:
+                total += mass * paid.in_cell(t, cell)
             for target, chance in fold.made[t, cell]:
                 total += mass * chance * paid.on_move(t, cell, target)
         cash.append(total + 0.0)
@@ -403,7 +426,10 @@ def _value(
                 tail += chance * (paid.on_move(t, cell, target) + landed)
             tail += stay * after.get(fold.kept(cell), 0.0)
             bop, eop = paid.timed(t, cell)
-            values[t][cell] = bop + factors[t] * (eop + tail)
+            value = bop + factors[t] * (eop + tail)
+            if paid.mid_period:
+                value += math.sqrt(factors[t]) * paid.mid(t, cell, stay)
+            values[t][cell] = value
     held: dict[str, list[float]] = {state: [] for state in states}
     for t in range(horizon):
         for state in states:

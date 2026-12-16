@@ -21,7 +21,10 @@
 //! 3. transitions happen during `t` and their payments are made at its end;
 //!    exits from one state are dependent, so the stay is `1 - sum(exits)`;
 //! 4. end-of-period payments go to the lives in a state at the start of `t`,
-//!    discounted one period.
+//!    discounted one period;
+//! 5. mid-period payments go to the mean of the lives in a state at the start
+//!    of `t` and those still in it at its end, discounted half a period at
+//!    `sqrt(v(t))`.
 //!
 //! Values fold backward from `V(T) = 0`:
 //!
@@ -29,7 +32,10 @@
 //! V(t, c) = bop(t, c) + v(t) * ( eop(t, c)
 //!           + sum_e p_e(t, c) * (b_e(t) + V(t+1, entry(e)))
 //!           + p_stay(t, c) * V(t+1, next(c)) )
+//!           + sqrt(v(t)) * ( (1 + p_stay(t, c)) / 2 * mid(t, c) )
 //! ```
+//!
+//! the last term added only where the payment is mid-period.
 //!
 //! and the reserve held in a state at the start of `t` is the sum over its
 //! cells of the lives there times their value.
@@ -142,6 +148,16 @@ pub enum Timing {
     /// To the lives in the state at the start of the period, discounted one
     /// period.
     EndOfPeriod,
+    /// To the mean of the lives in the state at the start of the period and
+    /// those still in it at its end, discounted half a period: `sqrt(v)`, the
+    /// force constant within the period.
+    MidPeriod,
+}
+
+/// The share a mid-period payment is made on: the mean of the lives at the
+/// period's start (1) and those still in the state at its end (`stay`).
+fn mid_share(stay: f64) -> f64 {
+    0.5 * (1.0 + stay)
 }
 
 /// One payment stream, valued at a unit amount.
@@ -1376,10 +1392,11 @@ impl Period<'_, '_> {
         stayed: f64,
     ) -> f64 {
         let graph = self.graph;
-        let (bop, eop) = match paid {
-            Some((Timing::BeginningOfPeriod, cash)) => (cash, 0.0),
-            Some((Timing::EndOfPeriod, cash)) => (0.0, cash),
-            None => (0.0, 0.0),
+        let (bop, eop, mid) = match paid {
+            Some((Timing::BeginningOfPeriod, cash)) => (cash, 0.0, None),
+            Some((Timing::EndOfPeriod, cash)) => (0.0, cash, None),
+            Some((Timing::MidPeriod, cash)) => (0.0, 0.0, Some(cash)),
+            None => (0.0, 0.0, None),
         };
         let mut stay = 1.0;
         let mut tail = 0.0;
@@ -1394,7 +1411,13 @@ impl Period<'_, '_> {
             tail += pe * (cash + after[to][grid_idx(&graph.clocks[to], self.t + 1, 0)]);
         }
         tail += stay * stayed;
-        bop + self.v * (eop + tail)
+        let value = bop + self.v * (eop + tail);
+        // Added only for a mid-period payment, so every other value keeps its
+        // bits, the sign of a zero included.
+        match mid {
+            Some(cash) => value + self.v.sqrt() * (mid_share(stay) * cash),
+            None => value,
+        }
     }
 }
 
@@ -1448,6 +1471,15 @@ fn backward(graph: &Graph, row: &RowInputs, p: usize, values: &mut Cells) {
     }
 }
 
+/// The share of a cell's lives in state `s` still in it at the period's end:
+/// one less each exit's probability, in the order of the state's moves, as
+/// [`leave`] and [`Period::value`] subtract them, so the same bits.
+fn stay_of(graph: &Graph, s: usize, prob: impl Fn(usize) -> f64) -> f64 {
+    graph.out_edges[s]
+        .iter()
+        .fold(1.0, |stay, &e| stay - prob(e))
+}
+
 /// Payment `p`'s cashflow and held reserves per period from the lives and the
 /// values in the reached cells, and its value at the starting cell.
 fn accumulate(
@@ -1469,15 +1501,20 @@ fn accumulate(
         for s in 0..graph.n_states() {
             let clock = graph.clocks[s];
             let here = grid_idx(&clock, t, 0);
-            let paid_here = graph.sojourn_on(p, s).is_some();
+            let paid_here = graph.sojourn_on(p, s);
             let leaving = transfer.filter(|&e| graph.spec.edges[e][0] == s);
             let mut held = 0.0;
             for d in graph.reached(s, t) {
                 let i = here + d;
                 let x = lives.grid[s][i];
                 held += x * values.grid[s][i];
-                if paid_here {
-                    cash += x * pattern[i];
+                match paid_here {
+                    Some(Timing::MidPeriod) => {
+                        let stay = stay_of(graph, s, |e| row.edge_grid[e][i]);
+                        cash += x * (mid_share(stay) * pattern[i]);
+                    }
+                    Some(_) => cash += x * pattern[i],
+                    None => {}
                 }
                 if let Some(e) = leaving {
                     cash += x * row.edge_grid[e][i] * pattern[t];
@@ -1486,8 +1523,13 @@ fn accumulate(
             if graph.on_lane(s) {
                 let x = lives.lane[t];
                 held += x * values.lane[t];
-                if paid_here {
-                    cash += x * row.pay_seed[p][t];
+                match paid_here {
+                    Some(Timing::MidPeriod) => {
+                        let stay = stay_of(graph, s, |e| row.edge_seed[e][t]);
+                        cash += x * (mid_share(stay) * row.pay_seed[p][t]);
+                    }
+                    Some(_) => cash += x * row.pay_seed[p][t],
+                    None => {}
                 }
                 if let Some(e) = leaving {
                     cash += x * row.edge_seed[e][t] * pattern[t];
@@ -2414,6 +2456,91 @@ mod tests {
             assert_close(&out.cf[0], &[2.0, 1.4, 1.0, 0.0], TOL, "cf");
             assert_close(&out.held[1], &[3.663, 2.0538, 0.9, 0.0], TOL, "held_d");
             assert_close(&out.held[0], &[0.0, 0.0162, 0.0, 0.0], TOL, "held_a");
+        }
+        Ok(())
+    }
+
+    /// The present value at boundary 0 of a mid-period cash line: period
+    /// `t`'s cash discounted to `t` and then half a period, `sqrt(v(t))`.
+    fn mid_period_value(v: &[f64], cf: &[f64]) -> f64 {
+        let mut to_t = 1.0;
+        let mut total = 0.0;
+        for (t, &vt) in v.iter().enumerate() {
+            total += to_t * vt.sqrt() * cf[t];
+            to_t *= vt;
+        }
+        total
+    }
+
+    #[test]
+    fn mid_period_pays_the_mean_of_the_starting_and_staying_lives_half_a_period_on(
+    ) -> PolarsResult<()> {
+        // One unclocked state left at q(t), a pattern and discount that vary by
+        // period: the lives at the start are 1, 0.9, 0.72; the cash for period
+        // t is pattern(t) times their mean with those still in the state at its
+        // end, (1 + (1 - q)) / 2 a life; and each is valued sqrt(v(t)) beyond t.
+        let spec = spec(
+            vec![-1, -1],
+            vec![[0, 1]],
+            vec![PaymentSpec::Sojourn {
+                state: 0,
+                timing: Timing::MidPeriod,
+            }],
+            0,
+        );
+        let (q, v, pattern) = ([0.1, 0.2, 0.3], [0.9, 0.95, 0.8], [2.0, 3.0, 4.0]);
+        let case = Case {
+            horizon: 3,
+            seed_d: 0,
+            v: v.to_vec(),
+            edge_grid: vec![q.to_vec()],
+            edge_seed: vec![Vec::new()],
+            pay_grid: vec![pattern.to_vec()],
+            pay_seed: vec![Vec::new()],
+        };
+        let out = fold_row(&spec, &case.row())?;
+        let lives = [1.0, 0.9, 0.72];
+        let cf: Vec<f64> = (0..3)
+            .map(|t| lives[t] * 0.5 * (2.0 - q[t]) * pattern[t])
+            .collect();
+        assert_close(&out.cf[0], &[cf[0], cf[1], cf[2], 0.0], TOL, "cf");
+        assert_close(&out.v0, &[mid_period_value(&v, &cf)], TOL, "v0");
+        // Held at t: the rest of the line valued at t, per life starting.
+        let held: Vec<f64> = (0..=3)
+            .map(|t| {
+                if t == 3 {
+                    0.0
+                } else {
+                    mid_period_value(&v[t..], &cf[t..])
+                }
+            })
+            .collect();
+        assert_close(&out.held[0], &held, TOL, "held");
+        Ok(())
+    }
+
+    #[test]
+    fn mid_period_on_a_clocked_state_and_its_seed_lane_values_its_own_cash_line() -> PolarsResult<()>
+    {
+        // On a clock, full or pooled, and on the seed lane, the value at the
+        // start is the cash line discounted half a period beyond each period:
+        // the cells' shares and the lane's agree with the sum the cash reports.
+        for clock in [Clock::Full, Clock::Pooled(2)] {
+            let (mut spec, mut case) = seeded_claim(clock);
+            spec.payments[0] = PaymentSpec::Sojourn {
+                state: 1,
+                timing: Timing::MidPeriod,
+            };
+            case.v = vec![0.9, 0.85, 0.95];
+            let out = fold_row(&spec, &case.row())?;
+            let cf = &out.cf[0][..case.horizon];
+            assert_close(
+                &out.v0,
+                &[mid_period_value(&case.v, cf)],
+                TOL,
+                &format!("v0 {clock:?}"),
+            );
+            assert!(out.cf[0].iter().all(|x| x.is_finite()), "{clock:?}");
         }
         Ok(())
     }

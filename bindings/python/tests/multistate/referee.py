@@ -20,7 +20,8 @@ For each period ``t = 0 .. T-1``:
    and pay at the end of the period; exits from one state are dependent rates,
    so the stay probability is ``1 - sum(exits)``;
 4. end-of-period payments go to the lives in the state at the start of ``t``,
-   discounted one period;
+   discounted one period; mid-period ones to the mean of those lives and the
+   ones still in the state at the end of ``t``, discounted ``sqrt(v(t))``;
 5. stayers' counters go up by 1; lives entering a clocked state start at 0.
 
 Values fold backward from ``V[T] = 0``::
@@ -28,6 +29,7 @@ Values fold backward from ``V[T] = 0``::
     V[t, c] = bop(t, c) + v(t) * (eop(t, c)
               + sum_e p_e(t, c) * (b_e(t) + V[t+1, entry(e)])
               + p_stay(t, c) * V[t+1, next(c)])
+              + sqrt(v(t)) * ((1 + p_stay(t, c)) / 2 * mid(t, c))
 
 and the held reserve of a state is ``sum_c occ[t, c] * V[t, c]`` over its cells.
 
@@ -40,6 +42,7 @@ entry period there fails loudly instead of averaging over claim starts.
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -51,7 +54,8 @@ Cell = tuple[str, int | None, bool]
 Edge = tuple[str, str]
 BOP = "beginning_of_period"
 EOP = "end_of_period"
-_TIMINGS = (BOP, EOP)
+MID = "mid_period"
+_TIMINGS = (BOP, EOP, MID)
 # Dependent exits that sum to 1 can leave a stay of -1e-17 by rounding alone.
 _STAY_TOLERANCE = 1e-12
 
@@ -160,7 +164,7 @@ def _validate(model: RefModel) -> None:
     if len(set(model.edges)) != len(model.edges):
         problems.append("duplicate edges")
     problems += [
-        f"payment {s.name!r} has timing {s.timing!r}; use {BOP!r} or {EOP!r}"
+        f"payment {s.name!r} has timing {s.timing!r}; use {BOP!r}, {EOP!r} or {MID!r}"
         for s in model.sojourns
         if s.timing not in _TIMINGS
     ]
@@ -251,7 +255,11 @@ def _backward(model: RefModel, name: str, fwd: _Forward) -> list[dict[Cell, floa
                 pay = sum(s.pattern(t) for s in trs if s.edge == e)
                 tail += p * (pay + after.get(_entry_cell(model, e[1]), 0.0))
             tail += stay * after.get(_next(model, cell), 0.0)
-            values[t][cell] = bop + v * (eop + tail)
+            value = bop + v * (eop + tail)
+            if any(s.timing == MID for s in here):
+                mid = sum(s.pattern(t, d, et) for s in here if s.timing == MID)
+                value += math.sqrt(v) * ((0.5 * (1.0 + stay)) * mid)
+            values[t][cell] = value
     return values
 
 
@@ -266,7 +274,14 @@ def _accumulate(
         for cell, x in fwd.occ[t].items():
             state, d, _ = cell
             et = _entry_t(model, cell, t)
-            cash[t] += x * sum(s.pattern(t, d, et) for s in soj if s.state == state)
+            here = [s for s in soj if s.state == state]
+            cash[t] += x * sum(s.pattern(t, d, et) for s in here if s.timing != MID)
+            if any(s.timing == MID for s in here):
+                stay = 1.0
+                for e in fwd.out_edges.get(state, []):
+                    stay -= fwd.probs[(t, cell, e)]
+                mid = sum(s.pattern(t, d, et) for s in here if s.timing == MID)
+                cash[t] += x * ((0.5 * (1.0 + stay)) * mid)
             for e in fwd.out_edges.get(state, []):
                 pay = sum(s.pattern(t) for s in trs if s.edge == e)
                 cash[t] += x * fwd.probs[(t, cell, e)] * pay

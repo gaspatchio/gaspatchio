@@ -2593,10 +2593,11 @@
                 }
               },
               "timing": {
-                "description": "Whether the stream is paid at the start or the end of the period. A stream paid while in a state is paid on the lives in the state at the start of the period, whichever its timing: at the start for beginning_of_period, and at the end — the lives exposed during the period, one period's discount later — for end_of_period. A stream on a move is paid at the end of the period, on the lives that made the move.",
+                "description": "Whether the stream is paid at the start, the end or the middle of the period. A stream paid while in a state at the start or the end is paid on the lives in the state at the start of the period: at the start for beginning_of_period, and at the end — the lives exposed during the period, one period's discount later — for end_of_period. At mid_period it is paid on the mean of the lives in the state at the start of the period and those still in it at its end, half a period's discount later: the square root of the period's discount factor. A stream on a move is paid at the end of the period, on the lives that made the move.",
                 "enum": [
                   "beginning_of_period",
-                  "end_of_period"
+                  "end_of_period",
+                  "mid_period"
                 ]
               },
               "pattern": {

@@ -99,14 +99,18 @@ if TYPE_CHECKING:
 # What a rate, an amount or a pattern may be written as: an expression, a
 # frame column (or arithmetic or a condition on one), or a number.
 type IntoValue = pl.Expr | ColumnProxy | ExpressionProxy | ConditionExpression | float
-type Timing = Literal["beginning_of_period", "end_of_period"]
+type Timing = Literal["beginning_of_period", "end_of_period", "mid_period"]
 type EdgeKind = Literal["probability", "intensity"]
 type Sign = Literal[1, -1]
 
 # The source state in ``on=("*", dst)``: a move into ``dst`` from any state.
 WILDCARD: Final = "*"
 
-_TIMINGS: Final[tuple[Timing, ...]] = ("beginning_of_period", "end_of_period")
+_TIMINGS: Final[tuple[Timing, ...]] = (
+    "beginning_of_period",
+    "end_of_period",
+    "mid_period",
+)
 # A move is named by its pair of states, (src, dst).
 _PAIR: Final = 2
 # A product held in one state has no move to value.
@@ -708,8 +712,9 @@ class StateGraph:
 
         When to use: ``while_in=`` for a payment each period a life is in a
         state (a disability benefit), with ``timing=`` saying whether it is
-        made at the start (``"beginning_of_period"``) or end
-        (``"end_of_period"``) of the period -- there is no default.
+        made at the start (``"beginning_of_period"``), end
+        (``"end_of_period"``) or middle (``"mid_period"``) of the period --
+        there is no default.
         ``on=(src, dst)`` for a payment when a life moves (a death benefit
         on ``("active", "dead")``, ``("*", "dead")`` from any state, or
         ``("claim", "*")`` on every move out of ``claim``); it is made at the
@@ -739,12 +744,26 @@ class StateGraph:
             )
             g.pays(0.5 * af.benefit, on=("claim", "*"), name="benefit_leave")
 
+        A benefit valued by the trapezium rule -- a disabled life reserve or
+        an annuity paid continuously, each period's amount on the mean of the
+        lives in the state at its start and at its end, discounted from the
+        middle of the period -- is ``timing="mid_period"``::
+
+            g.pays(af.benefit, while_in="claim", timing="mid_period", name="benefit")
+
+        Each period pays the pattern on half the lives in the state at the
+        start plus half those still in it at the end, the stay the lives are
+        moved on, and is discounted by ``sqrt(v)``: the period's discount
+        factor taken half way, the force constant within the period. It sets
+        both which lives and when, so it takes no ``lives=``.
+
         Args:
             amount: One value per policy, such as ``af.monthly_benefit``: the
                 line valuing the product multiplies the stream by it.
             while_in: The state the payment is made in.
             on: The ``(src, dst)`` move the payment is made on.
-            timing: Required with ``while_in=``; with ``on=`` only
+            timing: Required with ``while_in=``: ``"beginning_of_period"``,
+                ``"end_of_period"`` or ``"mid_period"``. With ``on=`` only
                 ``"end_of_period"`` applies.
             name: Names the stream, which the line valuing the product reads
                 it back by -- ``g.cashflow(af, 'benefit')``,
@@ -1457,10 +1476,10 @@ class StateGraph:
         product pays, less the premiums it collects. Each policy is one life
         starting in ``given`` (the product's first state unless named). Each
         stream is discounted on its own timing -- a premium at the start of a
-        period, a benefit at its end, a lump sum at the end of the period the
-        life moves in -- and multiplied by its amount: the column is the paid
-        streams, summed, less the collected ones. ``payments=`` values only the
-        streams it names.
+        period, a benefit at its end or half way through it, a lump sum at the
+        end of the period the life moves in -- and multiplied by its amount:
+        the column is the paid streams, summed, less the collected ones.
+        ``payments=`` values only the streams it names.
 
         A disability reserve on a monthly projection of three months: a
         benefit of 100 at the end of each month on claim and a premium of 10
@@ -2605,18 +2624,22 @@ def _check_timing(timing: object, *, call: str, state: str) -> Timing:
         return "beginning_of_period"
     if timing == "end_of_period":
         return "end_of_period"
+    if timing == "mid_period":
+        return "mid_period"
     opening = (
         f"{call} needs timing="
         if timing is None
         else f"{call}: timing={timing!r} is not a payment timing; pass timing="
     )
     msg = (
-        f"{opening}'beginning_of_period' or timing='end_of_period'. With "
+        f"{opening}'beginning_of_period', 'end_of_period' or 'mid_period'. With "
         f"'beginning_of_period' the payment is made at the start of each period, "
         f"for each life in '{state}' then (premiums, benefits in advance); with "
         f"'end_of_period' it is made at the end of the period, for each life "
-        f"exposed during it (benefits in arrears). There is no default, because "
-        f"a wrong timing is a silent valuation error."
+        f"exposed during it (benefits in arrears); with 'mid_period' it is made "
+        f"in the middle of the period, on the mean of the lives in '{state}' at "
+        f"its start and at its end (a reserve by the trapezium rule). There is "
+        f"no default, because a wrong timing is a silent valuation error."
     )
     raise ValidationError(
         msg,
@@ -2685,6 +2708,20 @@ def _check_lives(lives: object, *, verb: str, on: object, timing: object) -> Non
             f"in a state with while_in='state', lives='{_STAYING}'."
         )
         raise ValidationError(msg, parameter_name="lives", provided_value=lives)
+    if timing == "mid_period":
+        msg = (
+            f"g.{verb}(timing='mid_period', lives='{_STAYING}'): a mid-period "
+            f"payment is already made on the mean of the lives at the period's "
+            f"start and those still in the state at its end, so it takes no "
+            f"lives=. Drop lives= for that mean, or pass "
+            f"timing='end_of_period' to pay only the lives that stay."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="lives",
+            provided_value=lives,
+            valid_options=[_STARTING],
+        )
     if timing == "beginning_of_period":
         msg = (
             f"g.{verb}(timing='beginning_of_period', lives='{_STAYING}'): the "
