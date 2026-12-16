@@ -11549,9 +11549,10 @@ a `list[f64]`: at boundary *t*, the expected number of lives in `state`, from on
 `given` at boundary 0 — 1 in `given` there, and 0 in every other state. Over period *t* < *T*
 the lives in a state leave by its exits, a `probability` as it stands and an `intensity`
 converted on the length of a period as this section states above, and stay with what is left;
-a rate is read only at the periods a life is in its state, so a table a rate looks up need
-cover only those — a state with no clock reads a rate built of operations that act on one value
-at the periods its lives are in, and one that reads across periods over the whole run;
+a rate is read only at the periods a life can be in its state by the declared moves, whatever
+their rates, so a table a rate looks up need cover only those — a state with no clock reads a
+rate built of operations that act on one value at the periods its lives can be in, and one that
+reads across periods over the whole run;
 a life that moves into a clocked state is counted in it from boundary *t* + 1, at count 0, and
 a seeded life keeps a lane of its own, so a claim open at valuation never shares a count with
 one the projection opened. The lives in a state are the sum over its counts and lanes, and a
