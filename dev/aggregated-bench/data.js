@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797313648036,
+  "lastUpdate": 1797447557860,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Aggregation Surface Benchmarks": [
@@ -35047,6 +35047,240 @@ window.BENCHMARK_DATA = {
           {
             "name": "L4 Aggregation/100K-spill-peak",
             "value": 911.9,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f62406a764e9b1eb6149d0cb8505f8daeff03747",
+          "message": "feat(multistate): pay a StateGraph stream mid-period (#285)\n\n* feat(multistate): pay a StateGraph stream mid-period\n\nA disability or long-term care reserve valued by the trapezium rule pays\nthe mean of the lives in a state at a period's start and at its end,\nhalf a period's discount on. The nearest a StateGraph could come was\ntwo streams, half at the start and half at the end to the lives that\nstay, which pays the right lives and discounts each half from its own\nend of the period: by (1 + v) / 2 rather than sqrt(v).\n\ng.pays(..., while_in=..., timing=\"mid_period\") pays that mean and\ndiscounts it by sqrt(v(t)), on the Rust kernel, the JAX engine and the\nreference reader alike, on a clock and on the seed lane. The term is\nadded only for a mid-period stream, so every other value keeps its\nbits. A transition payment and lives=\"staying\" refuse it by name, and\ngspio audit validate refuses either written in by hand; it now also\nrefuses a transition payment recorded at any timing but end_of_period,\nwhich section 17 already required. prospective_value is unchanged.\n\nThe spec gains the value under v0-preview.3 with four conformance\nvectors. A 1.0.0 validator refuses a file carrying one at the\npayment's timing, plain and --deep, and reads every other file as\nbefore.\n\nPart of #284\n\n* docs(spec): say a state graph reads a rate wherever a declared move can take a life\n\nSection 17.1 said a rate is read only at the periods a life is in its\nstate, which could be taken to mean the periods a life reaches at the\nrates as valued, so that a rate of zero on a move would spare the\ntable behind the next state. Reach is structural: the reader and every\nengine decide which periods a state can hold a life from the declared\nmoves alone and never from a rate's value, so a table must cover every\nperiod a declared move can bring a life to. Say so.\n\nPart of #284\n\n* test(jax): record the four mid-period vectors as values the engine passes\n\nThe kit gains four state graph cases for a mid-period payment, so the\npublished count moves from 1016 to 1020, and each lands on value-pass\nthrough this engine; expectations.json says so case by case.\n\nPart of #284\n\n* docs(skills): state the two-stream gap as the bounds it lies between\n\nThe note said half at the start and half at the end to the stayers\nvalues a few parts per million high. That holds only when nearly every\nlife stays: the ratio runs from (1 + v) / (2 sqrt(v)) when all stay to\n1 / sqrt(v) when none do, about 0.2% at 5% a year monthly, and widens\nwith the share that leaves. Give the bounds instead.\n\nPart of #284",
+          "timestamp": "2026-12-17T07:55:02+13:00",
+          "tree_id": "5fe7c4777481407a4a670579cb522ebecd53d4a4",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/f62406a764e9b1eb6149d0cb8505f8daeff03747"
+        },
+        "date": 1797447556267,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "L4 Aggregation/1K-baseline-wall",
+            "value": 0.287,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-agg-wall",
+            "value": 0.293,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-wall",
+            "value": 0.352,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-throughput",
+            "value": 3484.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-throughput",
+            "value": 2840.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-peak",
+            "value": 81.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-baseline-data-mb",
+            "value": 28.2,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-aggregated-peak",
+            "value": 44.9,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/1K-memory-ratio",
+            "value": 1.82,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-speedup",
+            "value": 0.83,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/1K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-wall",
+            "value": 0.467,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-throughput",
+            "value": 2141.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/1K-spill-peak",
+            "value": 35.3,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-wall",
+            "value": 1.625,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-agg-wall",
+            "value": 1.65,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-wall",
+            "value": 1.832,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-throughput",
+            "value": 6153.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-throughput",
+            "value": 5458.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-peak",
+            "value": 316.1,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-baseline-data-mb",
+            "value": 295,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-aggregated-peak",
+            "value": 399.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/10K-memory-ratio",
+            "value": 0.79,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-speedup",
+            "value": 0.9,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/10K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-wall",
+            "value": 2.297,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-throughput",
+            "value": 4353.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/10K-spill-peak",
+            "value": 104.9,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-wall",
+            "value": 15.255,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-agg-wall",
+            "value": 15.414,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-wall",
+            "value": 16.976,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-throughput",
+            "value": 6555.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-throughput",
+            "value": 5890.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-peak",
+            "value": 3060.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-baseline-data-mb",
+            "value": 2916.5,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-aggregated-peak",
+            "value": 3720.4,
+            "unit": "MB"
+          },
+          {
+            "name": "L4 Aggregation/100K-memory-ratio",
+            "value": 0.82,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-speedup",
+            "value": 0.91,
+            "unit": "x"
+          },
+          {
+            "name": "L4 Aggregation/100K-correct",
+            "value": 1,
+            "unit": "bool"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-wall",
+            "value": 24.892,
+            "unit": "seconds"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-throughput",
+            "value": 4017.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "L4 Aggregation/100K-spill-peak",
+            "value": 757.6,
             "unit": "MB"
           }
         ]
