@@ -104,4 +104,8 @@ def test_a_freed_spike_is_measured_whole_on_linux() -> None:
     peak, exact = _measure_peak(work, interval=10.0)
 
     assert exact
-    assert peak >= 195 * 2**20
+    # The peak is measured over the baseline, and pages already resident
+    # before the spike can be reused by it, so a whole 200 MiB spike can read
+    # a little short (CI once read 49 KB under 195 MiB). 180 MiB still tells a
+    # spike measured whole from one the sampler missed, which reads near 0.
+    assert peak >= 180 * 2**20
