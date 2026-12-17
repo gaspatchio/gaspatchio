@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797482108582,
+  "lastUpdate": 1797487062310,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -21141,6 +21141,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.39,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "204321ff602b0941c4bf936dc42b3c4433222649",
+          "message": "test(scenarios): give the freed-spike peak floor room to read short (#288)\n\nThe peak is measured over the baseline, and pages resident before the\nspike can be reused by it, so a 200 MiB spike measured whole read 49 KB\nunder the 195 MiB floor once in CI. 180 MiB still tells a spike measured\nwhole from one the sampler missed, which reads near 0.\n\nPart of #287",
+          "timestamp": "2026-12-17T18:47:22+13:00",
+          "tree_id": "d29c95e631c308e364d338b4b5ee40216963b28a",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/204321ff602b0941c4bf936dc42b3c4433222649"
+        },
+        "date": 1797487057769,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.485,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.407,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.164,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 48.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 144.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.043,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 7.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 129.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.36,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.354,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 2824.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 190.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.844,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 542.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 205.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 5.21,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 2.146,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 4659.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 570.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 3.842,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2602.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 817.9,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.79,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 20.556,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 4864.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4181.8,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 28.239,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3541.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8497.1,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.37,
             "unit": "x"
           }
         ]
