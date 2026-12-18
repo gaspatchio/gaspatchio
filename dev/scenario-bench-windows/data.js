@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797487347981,
+  "lastUpdate": 1797593586919,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Scenario Benchmarks (Windows)": [
@@ -15484,6 +15484,130 @@ window.BENCHMARK_DATA = {
           {
             "name": "port-scaling/100Kpts-0010sc-throughput",
             "value": 6452.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-batch",
+            "value": 1,
+            "unit": "count"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8b560b61ad85233f4d1f91c2e1b160a590550de1",
+          "message": "docs(skills): the 1.1.0 skill set, plugin 1.7.0 (#290)\n\n* docs(skills): a window of each policy's periods is the declared list.slice\n\n1.1.0 declares list.slice, with head and tail as its spellings, so a\ncolumn derived from an axis is cut with .list.head(n_periods), which\nrecords the operation every engine runs. The model-phases advice still\ntaught .polars_native().list.head(n_periods), which 1.1.0 runs with a\nwarning that it is refused from the next release. The same file's escape\nrow cited .list.head() as undeclared; it now cites .dt.year(), which is.\n\nconditionals-and-lists gains a short passage on head, tail and slice,\nheld to what their docstrings state, for a sheet that reads a stretch of\neach policy's timeline.\n\n* docs(skills): from_per_policy_grid's boundaries are unadjusted\n\nThe grid refuses a business-day calendar or a rolling convention rather\nthan accept one it would not apply. The skill now says so beside the\nexample, and points at from_calendar_grid for rolled dates on one grid\nshared by every policy.\n\n* docs(skills): accumulate carries a floor, a cap and the sheet's own order\n\n1.1.0's accumulate takes floor= and cap=, bounding each period's state\nafter its steps, and order= with divisor=, applying a sheet row's steps in\nthe sheet's own order. The skills still said accumulate cannot carry a\nfloor and taught a doubling scan for a floor that varies, and said a row\nin another order has to be refactored into one multiplier and one addend.\nPattern 7 is now accumulate(floor=..., reverse=True), which matches a\nplain loop bit for bit with a constant floor or one that varies by policy\nor period; no case the scan covered is left out. The recursive-patterns\ntable, its fit list and the discovery skill's conversion table say the\nsame. The tolerance advice for a refactored row stays.\n\nThe sweep loops write per-period columns over on every pass, and 1.1.0\nwarns once a frame holds ten earlier versions of them. The unstable-step\nsweep now calls materialize() every 8 sweeps and the recovery sweep every\n2, which releases the versions and gives the same values, and the skill\nsays why and names retain_superseded=False.\n\nThe claims test for Pattern 7 now holds the new fence to a plain loop, bit\nfor bit, in place of the scan it tested.\n\n* docs(skills): a multi-state workbook points at StateGraph\n\nThe off-calendar passage in model-phases named multi-state occupancy as\none accumulate per state. A multi-state product is a StateGraph; the\nlinked Pattern 6 already says so and keeps accumulate only for porting a\nhand-built Kolmogorov sheet cell for cell.\n\n* docs(skills): a total over a stretch of months sits beside the sums\n\nA modeller totalling the first year looks under sums, not under windows.\nThe aggregation block now says a total over a stretch of each policy's\nmonths (the first year, the last 12 months, the months still to come) is\na window then a sum, with four run examples and what a short policy gives.\n\n* chore(skills): plugin 1.7.0 for gaspatchio 1.1.0\n\nThe skill set changed for 1.1.0 (list.slice windows, accumulate floor/cap\nand order, unadjusted per-policy grid boundaries, StateGraph for\nmulti-state workbooks, totals over a stretch of months), and installs tell\nbundles apart by version, so the plugin moves from 1.6.0 to 1.7.0.\nManifests regenerated with scripts/gen_skill_manifests.py.\n\n* docs(skills): a floored rollback is a bounded accumulate everywhere it is named\n\nThe row-offset instructions in spreadsheet-conversion.md and the extending\nskill's performance ladder still sent a floored rollback to the reversed\nrollforward builder or a doubling scan, which Pattern 7 no longer carries;\nthe table above them already says accumulate(..., floor=, reverse=True).\n\nPart of #289",
+          "timestamp": "2026-12-19T00:07:45+13:00",
+          "tree_id": "7bf39c510cf2da6b07a116b7ad5e645cdeb2cd18",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/8b560b61ad85233f4d1f91c2e1b160a590550de1"
+        },
+        "date": 1797593581720,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "scen-scaling/1Kpts-0010sc-wall",
+            "value": 4.747,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-rss",
+            "value": 601.4,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-throughput",
+            "value": 2106.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-wall",
+            "value": 43,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-rss",
+            "value": 2043.8,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-throughput",
+            "value": 2325.6,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-0100sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-wall",
+            "value": 673.315,
+            "unit": "seconds"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-rss",
+            "value": 2108.9,
+            "unit": "MB"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-throughput",
+            "value": 1485.2,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "scen-scaling/1Kpts-1000sc-batch",
+            "value": 16,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-wall",
+            "value": 28.864,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-rss",
+            "value": 3285.4,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-throughput",
+            "value": 3464.5,
+            "unit": "scenario-points/sec"
+          },
+          {
+            "name": "port-scaling/10Kpts-0010sc-batch",
+            "value": 4,
+            "unit": "count"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-wall",
+            "value": 282.78,
+            "unit": "seconds"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-rss",
+            "value": 8027.6,
+            "unit": "MB"
+          },
+          {
+            "name": "port-scaling/100Kpts-0010sc-throughput",
+            "value": 3536.3,
             "unit": "scenario-points/sec"
           },
           {
