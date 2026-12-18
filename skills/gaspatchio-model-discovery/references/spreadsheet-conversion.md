@@ -162,9 +162,9 @@ recurrence. Classify each hit by **whose** row it reads:
   discounting is `prospective_value()` and a suffix sum `remaining_sum()`; any other
   linear rollback is `accumulate(..., reverse=True)`. A rollback that is not linear but
   has a forward form is `list.reverse()`, the forward calculation, and `list.reverse()`
-  back. A floored one (`MAX(floor, …R[1]C…)`) is the rollforward builder over reversed
-  lists for a constant floor, or the doubling scan for one that varies (model-building's
-  `references/recursive-patterns.md`, Pattern 7).
+  back. A floored one (`MAX(floor, …R[1]C…)`) is `accumulate(..., floor=<number or
+  column>, reverse=True)`, with `cap=` for a ceiling, whether the floor is constant or
+  varies (model-building's `references/recursive-patterns.md`, Pattern 7).
 - **Another column that is itself state** (the prior period's account value, a running
   balance): the reader belongs **inside** the recursion — this is the lapse gate below.
 - **Another, independent column** (`R[-1]C[-2]` into an input, schedule, or closed-form
