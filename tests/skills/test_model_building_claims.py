@@ -265,34 +265,54 @@ class TestRecursivePatternRecipes:
             "the sweep after convergence must change nothing"
         )
 
-    def test_floored_backward_scan_matches_a_loop(self) -> None:
-        """Pattern 7's doubling scan floors where a loop does and agrees to its stated precision."""
+    def test_floored_backward_recursion_matches_a_loop_to_the_bit(self) -> None:
+        """Pattern 7's accumulate(floor=, reverse=True) is the sheet's loop, bit for bit.
+
+        The zeroized row runs in the sheet's own order (add, then divide) and the
+        varying floor is a column, one value per period; a shorter policy rolls
+        back from its own end.
+        """
         rng = random.Random(3)
         n_periods = 600
+        cf = [rng.uniform(-40.0, 38.0) for _ in range(n_periods)]
+        i = [rng.uniform(0.0, 0.05) for _ in range(n_periods)]
         a = [rng.uniform(-40.0, 38.0) for _ in range(n_periods)]
         b = [0.995 * (1 - rng.uniform(0.0, 0.02)) for _ in range(n_periods)]
-        fence = _fence_containing(RECURSIVE_MD, "af.c_next")
-        for floor in (0.0, 25.0):
-            value, loop = 0.0, [0.0] * n_periods
-            for t in range(n_periods - 1, -1, -1):
-                value = max(floor, a[t] + b[t] * value)
-                loop[t] = value
-            af = ActuarialFrame(
-                {"a": [a, a[:60]], "b": [b, b[:60]], "floor": [floor, floor]}
-            )
-            namespace = _execute(fence, RECURSIVE_MD, {"af": af, "when": when})
-            got = namespace["af"].collect()["V"].to_list()  # type: ignore[attr-defined]
-            assert got[0] == pytest.approx(loop, rel=1e-13, abs=1e-9)
-            assert [g == floor for g in got[0]] == [w == floor for w in loop]
-            short = [0.0] * 60
-            value = 0.0
-            for t in range(59, -1, -1):
-                value = max(floor, a[t] + b[t] * value)
-                short[t] = value
-            assert got[1] == pytest.approx(short, rel=1e-13, abs=1e-9), (
-                "a shorter policy rolls back from its own end"
-            )
-            _core_only(namespace["af"])  # type: ignore[arg-type]
+        fl = [rng.uniform(-5.0, 25.0) for _ in range(n_periods)]
+        fence = _fence_containing(RECURSIVE_MD, "floor=af.fl")
+
+        def zeroized(n: int) -> list[float]:
+            value, row = 0.0, [0.0] * n
+            for t in range(n - 1, -1, -1):
+                value = (value + cf[t]) / (1.0 + i[t])
+                value = 0.0 if value < 0.0 else value  # noqa: FURB136 -- a comparison, as the kernel makes
+                row[t] = value
+            return row
+
+        def floored(n: int) -> list[float]:
+            value, row = 0.0, [0.0] * n
+            for t in range(n - 1, -1, -1):
+                value = value * b[t] + a[t]
+                value = fl[t] if value < fl[t] else value  # noqa: FURB136 -- a comparison, as the kernel makes
+                row[t] = value
+            return row
+
+        def hexes(rows: list[float]) -> list[str]:
+            return [x.hex() for x in rows]
+
+        book = {
+            name: [values, values[:60]]
+            for name, values in {"cf": cf, "i": i, "a": a, "b": b, "fl": fl}.items()
+        }
+        namespace = _execute(fence, RECURSIVE_MD, {"af": ActuarialFrame(book)})
+        out = namespace["af"].collect()  # type: ignore[attr-defined]
+        reserve, v = out["reserve"].to_list(), out["v"].to_list()
+        for row, n in ((0, n_periods), (1, 60)):
+            assert hexes(reserve[row]) == hexes(zeroized(n)), "zeroized rollback"
+            assert hexes(v[row]) == hexes(floored(n)), "a floor that varies"
+        assert any(x == 0.0 for x in reserve[0]), "the zero floor binds"
+        assert any(x == f for x, f in zip(v[0], fl, strict=True)), "the floor binds"
+        _core_only(namespace["af"])  # type: ignore[arg-type]
 
 
 class TestRefusalCatalogue:

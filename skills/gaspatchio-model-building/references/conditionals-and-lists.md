@@ -134,6 +134,42 @@ af.total_claims = af.claims.list.sum()
 af.pv_claims = (af.claims * af.discount_factors).list.sum()
 ```
 
+**A total over a stretch of each policy's months is a window, then a sum.** The first year, the
+last 12 months, the months still to come: take the window with `list.head`, `list.tail` or
+`list.slice` (next section), then `.list.sum()` it.
+
+```python
+# cashflow is 1.0, 2.0, ... per month: 24 months for policy 1, 6 for policy 2
+af.first_year = af.cashflow.list.head(12).list.sum()                      # 78.0, 21.0
+af.last_12_months = af.cashflow.list.tail(12).list.sum()                  # 222.0, 21.0
+af.months_to_come = af.cashflow.list.slice(af.months_elapsed).list.sum()  # 129.0, 18.0  (elapsed 18, 2)
+af.months_7_to_12 = af.cashflow.list.slice(6, 6).list.sum()               # 57.0, 0.0
+```
+
+A policy shorter than the window keeps what it has, and a window past its end sums to `0.0`.
+
+### A Window of Each Policy's Periods (`list.slice`, `head`, `tail`)
+
+A sheet that reads a stretch of each policy's timeline — the first policy year, the periods
+before maturity, a run-off from each policy's own term — takes a window of its list:
+
+```python
+af.first_two = af.cashflow.list.head(2)          # each policy's first 2 periods
+af.last_two = af.cashflow.list.tail(2)           # each policy's last 2 periods
+af.window = af.cashflow.list.slice(1, 2)         # start at period 1, keep 2
+af.run_off = af.cashflow.list.slice(af.term)     # from each policy's own term to the end
+af.last_n = af.cashflow.list.slice(-af.n, af.n)  # a tail whose count differs by policy
+af.first_year_total = af.cashflow.list.head(12).list.sum()
+```
+
+`head(n)` records as `slice(0, n)` and `tail(n)` as `slice(-n, n)`. A negative offset counts
+back from each policy's own last period, an omitted length runs to the end, and a policy with
+fewer periods keeps what it has; a window past the end is an empty list, not an error. Offsets
+and lengths are whole numbers, one integer or a column of integers (`tail` takes one integer
+only); a float, a Boolean or a negative length is refused. To keep the timeline at full length
+and zero the periods outside a window instead, write the condition on `af.month` with
+`when/then/otherwise`. Look up the contract with `uv run gspio docs "list.slice"`.
+
 ### Cumulative Operations
 
 ```python
