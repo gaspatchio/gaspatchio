@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 import polars as pl
@@ -39,6 +40,7 @@ from gaspatchio.assumptions._data import _declared_text_columns
 from gaspatchio.assumptions._dimensions import DataDimension
 from gaspatchio.frame.lowering._polars.once import ANSWER_AS_WRITTEN
 from gaspatchio.frame.lowering.artefacts import table_named, table_schema
+from gaspatchio.frame.lowering.lookup import pivots_of
 from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
 from gaspatchio.frame.lowering.rules import _SPEC_PATH, _counted, _listed
 
@@ -481,10 +483,26 @@ def _lower_lookup(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     execution -- the single largest performance decision in the lookup
     path, so it is stated here rather than left implicit.
     """
-    from polars.plugins import register_plugin_function  # noqa: PLC0415
+    read = _prepared(node, ctx)
+    return _exact_read(read, read.keys, read.on_missing, read.fill_value)
 
-    from gaspatchio.frame.lowering._polars.plugins import _get_lib  # noqa: PLC0415
 
+@dataclass(frozen=True, slots=True)
+class _Read:
+    """One exact read, checked and keyed as the kernel takes it."""
+
+    table: TableData
+    name: str
+    fingerprint: str
+    key_columns: list[str]
+    value_column: str
+    keys: list[pl.Expr]
+    on_missing: str
+    fill_value: float | None
+
+
+def _prepared(node: Call, ctx: LoweringContext | None) -> _Read:
+    """Check an exact lookup node and lower its keys in the table's own kinds."""
     _refuse_malformed_attribute_set(node)
     attrs = dict(node.attrs)
     name = _identity_text("table", attrs["table"])
@@ -528,18 +546,135 @@ def _lower_lookup(node: Call, ctx: LoweringContext | None) -> pl.Expr:
             _named_for_a_miss(table, column, expr)
             for column, expr in zip(key_columns, key_exprs, strict=True)
         ]
+    return _Read(
+        table=table,
+        name=name,
+        fingerprint=fingerprint,
+        key_columns=list(key_columns),
+        value_column=value_column,
+        keys=key_exprs,
+        on_missing=str(attrs["on_missing"]),
+        fill_value=attrs["fill_value"],
+    )
+
+
+def _exact_read(
+    read: _Read, keys: list[pl.Expr], on_missing: str, fill_value: float | None
+) -> pl.Expr:
+    """Call the Rust kernel once: one exact read of ``read``'s table at ``keys``."""
+    from polars.plugins import register_plugin_function  # noqa: PLC0415
+
+    from gaspatchio.frame.lowering._polars.plugins import _get_lib  # noqa: PLC0415
 
     return register_plugin_function(
         plugin_path=_get_lib(),
         function_name="lookup_by_table_and_hash",
-        args=key_exprs,
+        args=keys,
         kwargs={
-            "table_name": attrs["table"],
-            "table_fingerprint": fingerprint,
-            "key_columns": key_columns,
-            "value_column": value_column,
-            "on_missing": attrs["on_missing"],
-            "fill_value": attrs["fill_value"],
+            "table_name": read.name,
+            "table_fingerprint": read.fingerprint,
+            "key_columns": read.key_columns,
+            "value_column": read.value_column,
+            "on_missing": on_missing,
+            "fill_value": fill_value,
         },
         is_elementwise=True,
     )
+
+
+_EXTRAPOLATIONS: Final = (None, "flat", "linear")
+
+
+@register_lowering("lookup.interpolated")
+def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Expr:
+    """Read a rate between a table's pivots on one numeric key (11.1.44).
+
+    One call into the Rust kernel (``lookup_interpolated_by_table_and_hash``),
+    which reads the table at the pivot below each key and the pivot above it
+    and draws the straight line between them, in the clause's own order of
+    operations. A key on a pivot reads that pivot's stored value; a key past
+    the ends reads as ``extrapolate`` says, or misses under the read's own
+    ``on_missing``; a miss under ``"raise"`` names the key as the model wrote
+    it (32.5, never the pivot 30). The pivots are read off the processed table
+    here, after the same-pivots check, and handed over as a literal.
+    """
+    attrs = dict(node.attrs)
+    column, extrapolate = _interpolation_of(node, attrs)
+    exact = replace(
+        node,
+        name="lookup",
+        attrs=tuple(pair for pair in node.attrs if pair[0] in _REQUIRED_ATTRS),
+    )
+    read = _prepared(exact, ctx)
+    if column not in read.key_columns:
+        msg = (
+            f"lookup.interpolated names interpolate={column!r}, which is not a "
+            f"key column of the processed table {read.name!r} "
+            f"({_listed(read.key_columns)}). {_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    k = read.key_columns.index(column)
+    pivots = [float(p) for p in pivots_of(read.table, column).to_list()]
+    from polars.plugins import register_plugin_function  # noqa: PLC0415
+
+    from gaspatchio.frame.lowering._polars.plugins import _get_lib  # noqa: PLC0415
+
+    # One call into the kernel, which reads the table at both ends of each
+    # key's segment and draws the line between them: every reference the line
+    # makes to a read is to the one read made there. The kernel sees the key's
+    # shape when it runs, so a key per policy, a key per period, and a key
+    # written as a bare Polars expression are all read alike.
+    return register_plugin_function(
+        plugin_path=_get_lib(),
+        function_name="lookup_interpolated_by_table_and_hash",
+        args=read.keys,
+        kwargs={
+            "table_name": read.name,
+            "table_fingerprint": read.fingerprint,
+            "key_columns": read.key_columns,
+            "value_column": read.value_column,
+            "on_missing": read.on_missing,
+            "fill_value": read.fill_value,
+            "interpolate_at": k,
+            "pivots": pivots,
+            "extrapolate": extrapolate,
+        },
+        is_elementwise=True,
+    )
+
+
+_INTERPOLATED_SIGNATURE: Final = (
+    "The lookup.interpolated row of the signature schedule in §11.1.11, and "
+    f"§11.1.44, of {_SPEC_PATH} state what an interpolated read carries."
+)
+
+
+def _interpolation_of(
+    node: Call, attrs: dict[str, AttrValue]
+) -> tuple[str, str | None]:
+    """Return the key column and the extrapolation an interpolated read records."""
+    written = Counter(key for key, _ in node.attrs)
+    expected = {*_REQUIRED_ATTRS, "interpolate", "extrapolate"}
+    if set(written) != expected or any(times > 1 for times in written.values()):
+        msg = (
+            f"lookup.interpolated carries {_listed(sorted(written))}, and it "
+            f"carries {_listed(sorted(expected))}, once each. "
+            f"{_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    column, extrapolate = attrs["interpolate"], attrs["extrapolate"]
+    if not isinstance(column, str) or not column:
+        msg = (
+            f"lookup.interpolated carries interpolate={column!r}: it is the "
+            f"name of the key column read between pivots, as text. "
+            f"{_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    if extrapolate not in _EXTRAPOLATIONS:
+        msg = (
+            f"lookup.interpolated carries extrapolate={extrapolate!r}: it is "
+            "'flat', 'linear' or null, a miss past the pivots. "
+            f"{_INTERPOLATED_SIGNATURE}"
+        )
+        raise TypeError(msg)
+    return column, extrapolate

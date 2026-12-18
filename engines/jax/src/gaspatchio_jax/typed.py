@@ -240,7 +240,7 @@ class DomainRefused(Exception):  # noqa: N818 -- a refusal, in this framework's 
     says so here rather than leaving the report to guess.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 -- the sentence, the move, the clause, and what each refusal knows
         self,
         what: str,
         move: str,
@@ -248,14 +248,21 @@ class DomainRefused(Exception):  # noqa: N818 -- a refusal, in this framework's 
         *,
         group: Group = "tree",
         count: int | None = None,
+        row: int | None = None,
     ) -> None:
-        """Carry what was met, what to do about it, and where it is stated."""
+        """Carry what was met, what to do about it, and where it is stated.
+
+        ``row`` is the row of the arrays it was met over that ``what`` names
+        as ``the first at row N``, where it names one: the report names that
+        row's policy (:func:`~gaspatchio_jax.preflight.domain_refusal`).
+        """
         super().__init__(what)
         self.what = what
         self.move = move
         self.clause = clause
         self.group = group
         self.count = count
+        self.row = row
 
 
 @dataclass(frozen=True, slots=True)

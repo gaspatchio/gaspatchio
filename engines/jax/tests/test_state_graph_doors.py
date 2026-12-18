@@ -622,7 +622,7 @@ def test_a_miss_on_a_clocked_rate_names_the_cell_it_is_on(tmp_path: Path) -> Non
     clean = {**BOOK, "term_months": [7, 7, 7, 7]}
     book = {**BOOK, "term_months": [7, 24, 7, 7]}
     rendered = _refused(A_SHORT_TABLE, clean, book, tmp_path)
-    assert "row 1, period 13 with 12 periods in the state" in rendered
+    assert "policy_id=2 (row 1), period 13 with 12 periods in the state" in rendered
     assert "lookup" in rendered
 
 

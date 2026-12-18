@@ -53,6 +53,7 @@ from ._git_operand import (
 from ._internal import __version__ as rust_core_version
 from ._lfs import LfsPointer, parse_lfs_pointer
 from ._output_target import no_place_for_a_file
+from ._policy_id import telling_the_policy_id_column
 from ._results_file import ResultsFile, rehearse_a_write
 from ._shown import python_literal, shown, spelled, terminal_console
 from ._table_inference import (
@@ -86,7 +87,6 @@ from .engines.reference import (
     _reference_from_collection,
 )
 from .engines.report import EngineRefusal
-from .errors.policy_locator import telling_the_policy_id_column
 from .frame import run_model as frame_run_model
 from .frame.base import _frame_over_the_book
 from .frame.graph import (

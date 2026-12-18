@@ -316,6 +316,7 @@ def neutral_dtype(
     *,
     column: str,
     values: pl.Series | None = None,
+    arrived: bool = False,
 ) -> str:
     """Return the artifact's own name for ``dtype``, or refuse.
 
@@ -329,6 +330,10 @@ def neutral_dtype(
             values passes nothing and those widths are refused on the width
             alone. The exporter holds the collected frame and passes it; a
             fingerprint taken off an unexecuted frame does not.
+        arrived: Whether the column arrived with the book rather than being
+            calculated. A category that arrived with the book is refused
+            with a cast in the book as its move: ``.to_text()`` in the model
+            writes a text column beside it, and it still arrives.
 
     Returns:
         A name from the closed vocabulary -- one of ``bool``, ``i64``,
@@ -356,7 +361,57 @@ def neutral_dtype(
     """
     if dtype is None:
         return UNKNOWN
-    return _name(dtype, column=column, depth=0, values=values)
+    try:
+        return _name(dtype, column=column, depth=0, values=values)
+    except UnmappedDtypeError as refused:
+        if not arrived or not _holds_a_category(dtype):
+            raise
+        raise _a_category_from_the_book(refused, dtype, column) from None
+
+
+def _holds_a_category(dtype: pl.DataType) -> bool:
+    """Say whether the category is what refused ``dtype``, not its depth.
+
+    A category, or a list of them nested no deeper than the format names.
+    Deeper than that the depth refuses it whatever the elements are, and a
+    cast to text would be refused again, so that refusal keeps its own move.
+    """
+    depth = 0
+    while isinstance(dtype, (pl.List, pl.Array)):
+        dtype = dtype.inner  # type: ignore[assignment]
+        depth += 1
+    return depth <= MAX_LIST_DEPTH and dtype.base_type() in _A_STRING_UNDERNEATH
+
+
+def _a_category_from_the_book(
+    refused: UnmappedDtypeError, dtype: pl.DataType, column: str
+) -> UnmappedDtypeError:
+    """Return the refusal of a category the book arrived with, with its own move.
+
+    The move for a calculated category is ``.to_text()`` where it is
+    written, and that stays right there: written under the same name, the
+    converted column is the one the frame holds. A column that arrived with
+    the book is another matter. ``.to_text()`` in the model writes a text
+    column beside it, and the category still arrives -- so the move is the
+    cast in the book, before it becomes the frame.
+    """
+    text = "pl.Utf8"
+    shape = dtype
+    while isinstance(shape, (pl.List, pl.Array)):
+        text = f"pl.List({text})"
+        shape = shape.inner  # type: ignore[assignment]
+    move = (
+        "A category is a string with a dictionary in front of it, and this "
+        "column arrives with the book, so cast it to text there, before the "
+        f"book becomes the frame: book.with_columns(pl.col({column!r})"
+        f".cast({text})). That carries every value unchanged; what it drops "
+        "is the engine's encoding of them, which was never content. "
+        ".to_text() in the model does not clear it: it writes a text column "
+        "beside this one, and this one still arrives."
+    )
+    old = refused.move or ""
+    message = str(refused).replace(old, move) if old else f"{refused} {move}"
+    return UnmappedDtypeError(message, column=column, move=move)
 
 
 def _name(

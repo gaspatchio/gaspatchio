@@ -58,7 +58,8 @@ _ONE_VALUE_CALLS = frozenset(
     excel.eomonth excel.from_excel_serial excel.pv excel.round excel.yearfrac
     exp fill_nan fill_null finance.compound finance.discount
     finance.present_value finance.to_monthly floor is_finite is_in is_infinite
-    is_nan is_not_nan is_not_null is_null log log10 log1p lookup mortality.at
+    is_nan is_not_nan is_not_null is_null log log10 log1p lookup
+    lookup.interpolated mortality.at
     norm_cdf not_ replace round round_sig_figs sign sqrt str.to_date to_float
     to_integer to_text""".split()
 )
@@ -89,8 +90,8 @@ _MONTHS = {
 }
 # Exits that sum to 1 can leave a stay of -1e-17 by rounding alone.
 _STAY_TOLERANCE = 1e-12
-# The two timings a payment is made at; a payment on a move is made at the end.
-_TIMINGS = ("beginning_of_period", "end_of_period")
+# The timings a payment is made at; a payment on a move is made at the end.
+_TIMINGS = ("beginning_of_period", "end_of_period", "mid_period")
 
 
 def occupancy_value(
@@ -107,11 +108,10 @@ def occupancy_value(
     """
     product = _product(tree, compilations)
     _check_columns(product, tree, inputs)
-    given, state = _valuation(tree["attrs"], product)
+    state = _read_state(tree["attrs"], product)
     boundaries = _boundaries(product["time_axis"], inputs)
     years = _period_years(product)
-    seeds = [evaluate(arg, inputs) for arg in tree.get("args") or []]
-    _check_seeds(product, given, seeds)
+    start_of = starts(tree, product, inputs, evaluate, list(tree.get("args") or []))
     answer = []
     for row in range(len(boundaries.values)):
         count = boundaries.values[row]
@@ -120,7 +120,7 @@ def occupancy_value(
         # Every policy's seeds are held to its start, a policy with no
         # period among them: a valuation it cannot hold is refused, not
         # answered with no lives.
-        start = _start(product, given, seeds, row)
+        start = start_of(row)
         if count == 0:
             answer.append([])
             continue
@@ -405,7 +405,7 @@ def _check_payments(product: dict, owners: dict[str, str]) -> None:
     """Refuse a payment this reader cannot read, or one section 17 does not write.
 
     Each is one stream, named once: paid ``while_in`` a declared state or
-    ``on`` a non-empty list of declared moves, at one of the two timings and
+    ``on`` a non-empty list of declared moves, at one of the three timings and
     always the end on a move, with a sign of 1 or -1 and a pattern that is null
     or a tree. A pattern on a clocked state is a cell-domain tree of that
     state; anywhere else it reads no count and no value at entry.
@@ -468,12 +468,88 @@ def _acts_on_one_value(tree: dict) -> bool:
     )
 
 
-def _valuation(attrs: dict, product: dict) -> tuple[str, str]:
-    """Return where the lives start and the state read, each a declared state."""
-    given, state = attrs.get("given"), attrs.get("state")
-    if given not in product["states"] or state not in product["states"]:
+def _read_state(attrs: dict, product: dict) -> str:
+    """Return the state read, a declared state."""
+    state = attrs.get("state")
+    if state not in product["states"]:
         raise DomainRefusal("state-graph-valuation")
-    return given, state
+    return state
+
+
+def starts(
+    tree: dict,
+    product: dict,
+    inputs: dict[str, Column],
+    evaluate: Evaluate,
+    operands: list[dict],
+) -> Callable[[int], tuple[tuple, dict[str, tuple[object, str]]]]:
+    """Return each policy's start: its cell and its values at entry, by row.
+
+    A call with a ``given`` attribute starts every policy there, seeded by
+    ``operands``. A call with none reads each policy's start off its first
+    operand, a column of state names, among the starts its second operand
+    lists; the seeds follow -- the periods already spent, then each value
+    fixed on entry to a listed clocked state, in the order ``entries`` lists
+    them -- and each policy reads only those of its own start (section 17.1,
+    *A start per policy*). A policy whose start is missing or not listed, and
+    one starting in a clocked state with a seed missing, is refused: it is
+    never valued from another state.
+    """
+    attrs = tree["attrs"]
+    if "given" in attrs:
+        given = attrs["given"]
+        # A read naming one start carries no list of starts: one carrying
+        # both does not say where its lives start.
+        if given not in product["states"] or any(map(_is_list_literal, operands)):
+            raise DomainRefusal("state-graph-valuation")
+        seeds = [evaluate(arg, inputs) for arg in operands]
+        _check_seeds(product, given, seeds)
+        return lambda row: _start(product, given, seeds, row)
+    if len(operands) < 2 or not _is_list_literal(operands[1]):
+        raise DomainRefusal("state-graph-valuation")
+    listed = operands[1]["values"]
+    if (
+        not listed
+        or len(set(listed)) != len(listed)
+        or any(state not in product["states"] for state in listed)
+    ):
+        raise DomainRefusal("state-graph-valuation")
+    column = evaluate(operands[0], inputs)
+    clocks = product.get("clocks") or {}
+    clocked = [state for state in listed if state in clocks]
+    named = [
+        (entry["name"], entry["state"])
+        for entry in product.get("entries") or []
+        if entry["state"] in clocked
+    ]
+    seeds = [evaluate(arg, inputs) for arg in operands[2:]]
+    wanted = 1 + len(named) if clocked else 0
+    if (
+        column.listed
+        or len(seeds) != wanted
+        or any(seed.listed for seed in seeds)
+    ):
+        raise DomainRefusal("state-graph-valuation")
+
+    def start(row: int) -> tuple[tuple, dict[str, tuple[object, str]]]:
+        state = column.values[row]
+        if state not in listed:
+            raise DomainRefusal("state-graph-valuation")
+        if state not in clocks:
+            return (state, None, False), {}
+        count = seeds[0].values[row]
+        if type(count) is not int or count < 0:
+            raise DomainRefusal("state-graph-valuation")
+        values = {}
+        for (name, owner), seed in zip(named, seeds[1:], strict=True):
+            if owner != state:
+                continue
+            if seed.values[row] is None:
+                raise DomainRefusal("state-graph-valuation")
+            values[name] = (seed.values[row], seed.inner)
+        return (state, count, True), values
+
+    return start
 
 
 def _boundaries(axis: dict, inputs: dict[str, Column]) -> Column:

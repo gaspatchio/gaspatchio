@@ -90,6 +90,7 @@ from gaspatchio.engines.format import (
     Lit,
     SelectionRefusedError,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     apply_selection,
@@ -134,7 +135,7 @@ from .checks import (
 )
 from .domains import check_inputs
 from .horizon import BUCKETS, Horizon, bucket_of, periods_of, trim
-from .interning import Dictionary
+from .interning import ABSENT_DAY, Dictionary
 from .lowerings import LOWERINGS, SIZINGS, STEPS, load, refused_by_name
 from .lowerings.curves import (
     CURVE_READS,
@@ -191,6 +192,7 @@ from .preflight import (
     input_mismatch,
     input_missing,
     merged_findings,
+    named_by_policy,
     read_as_i64,
 )
 from .typed import (
@@ -1330,6 +1332,7 @@ class ExecutionPlan:
         dictionary = Dictionary()
         key_only = _key_only_columns(self.document, self.records, self.order)
         amount_only = _amount_only_columns(self.records, self.order)
+        seed_only = _seed_only_columns(self.records, self.order)
         gapped: set[str] = set()
         for requirement in self.inspection.required_inputs:
             if requirement.node_id not in self.records:
@@ -1343,6 +1346,7 @@ class ExecutionPlan:
                 inputs[column],
                 keys_only=column in key_only,
                 amount_only=column in amount_only,
+                seed_only=column in seed_only,
             )
             if refusal is not None:
                 refusals.append(refusal)
@@ -1355,17 +1359,27 @@ class ExecutionPlan:
                     "stream is refused for a policy it pays and reads nothing "
                     "for one it does not"
                     if column in amount_only
+                    else f"{column!r} carries {missing} values that are not "
+                    "there, and every read of it is a policy's start or a seed "
+                    "of a valuation starting each policy in its own state: it is "
+                    "refused for a policy whose own start reads it"
+                    if column in seed_only
                     else f"{column!r} carries {missing} keys that are not there, "
                     "and every read of it is a key: each one is a miss under "
                     "the read's own policy"
                 )
             carried = inputs[column]
             stated = requirement.dtype
-            if missing and column in amount_only:
+            if missing and (column in amount_only or column in seed_only):
                 gapped.add(column)
-                if stated != "f64":
-                    # A gap in an amount travels as a NaN, whatever number the
-                    # book holds it in: an integer or a flag has no NaN.
+                if stated == "date":
+                    # A date has no NaN: its gap is the absent day, which only
+                    # a seed's read takes, and refuses.
+                    carried = carried.to_physical().fill_null(ABSENT_DAY).cast(pl.Date)
+                elif stated not in ("f64", "str"):
+                    # A gap in an amount or a seed travels as a NaN, whatever
+                    # number the book holds it in: an integer or a flag has no
+                    # NaN. A text gap is the absent code.
                     carried, stated = carried.cast(pl.Float64), "f64"
             columns[column] = _carried(carried, stated, dictionary)
         if refusals:
@@ -1457,7 +1471,9 @@ class ExecutionPlan:
                 try:
                     host[node_id] = _host_value(record, prepared, prepared.dictionary)
                 except DomainRefused as refused:
-                    refusals.append(domain_refusal(node_id, refused))
+                    refusals.append(
+                        domain_refusal(node_id, refused, book=prepared.frame)
+                    )
             axis = self._stage_axis(prepared, host, refusals, flags)
             widths = self._stage_widths(prepared, host, axis)
             self._stage_keys(prepared, host, axis, refusals)
@@ -1567,7 +1583,7 @@ class ExecutionPlan:
                 with about(node_id), recording():
                     _dispatch(call, context)
             except DomainRefused as refused:
-                refusals.append(domain_refusal(node_id, refused))
+                refusals.append(domain_refusal(node_id, refused, book=prepared.frame))
 
     def _reads_on_arriving_keys(
         self, settled: Mapping[str, Value]
@@ -1760,7 +1776,7 @@ class ExecutionPlan:
                 _keep_absences(values, node_id, context)
                 to_the_horizon(flags, raised, _axes_of(record, values, produced))
             except DomainRefused as refused:
-                refusals.append(domain_refusal(node_id, refused))
+                refusals.append(domain_refusal(node_id, refused, book=prepared.frame))
         return values
 
     def stage_settle(self, prepared: Prepared, rows: np.ndarray) -> Settled:
@@ -1834,7 +1850,11 @@ class ExecutionPlan:
                     _keep_absences(settled, node_id, context)
                     to_the_horizon(flags, raised, _axes_of(record, settled, produced))
                 except DomainRefused as refused:
-                    refusals.append(domain_refusal(node_id, refused))
+                    refusals.append(
+                        domain_refusal(
+                            node_id, refused, book=prepared.inputs.frame, rows=rows
+                        )
+                    )
         if refusals:
             raise EngineRefusal(
                 RunReport(refusals=tuple(refusals), notes=tuple(self.notes))
@@ -2611,11 +2631,14 @@ class ExecutionPlan:
         # The host stage's own findings in front of every batch's: they were
         # knowable first, over the whole book at once, and a reader reads a
         # report in the order things became knowable.
-        found = merged_findings(
-            [
-                *(() if prepared is None else findings_of(prepared.flags)),
-                *streamed.findings,
-            ]
+        found = named_by_policy(
+            merged_findings(
+                [
+                    *(() if prepared is None else findings_of(prepared.flags)),
+                    *streamed.findings,
+                ]
+            ),
+            None if prepared is None else prepared.inputs.frame,
         )
         refusals = [one.refusal() for one in found if one.refuses]
         if refusals:
@@ -2687,7 +2710,7 @@ class ExecutionPlan:
             return from_nought(cast("BinOp", node), self._ordinary(node, context))
         return self._ordinary(node, context)
 
-    def _ordinary(  # noqa: PLR0911 -- one arm per member of the closed union
+    def _ordinary(  # noqa: C901, PLR0911 -- one arm per member of the closed union
         self, node: OpNode, context: LoweringContext
     ) -> Value:
         """Return the value one tree stands for, by its ordinary rule."""
@@ -2721,6 +2744,12 @@ class ExecutionPlan:
                 )
             case TimeIn() | AtEntry():
                 return clock_leaf(node, context.cells)
+            case Stay(state=state):  # pragma: no cover -- the fold splits it off
+                raise DomainRefused(
+                    what=f"the share of the lives that stay in {state!r}",
+                    move="read it through the state graph's payment that pays them",
+                    clause="17",
+                )
         assert_never(node)  # pragma: no cover -- the union above is closed
 
     def _in_steps(self, call: Call, steps: Steps, context: LoweringContext) -> Value:
@@ -3180,7 +3209,7 @@ def _records(document: Mapping[str, Any]) -> dict[str, NodeRecord]:
 # Where a key is named rather than written as an operand: 11.1.2's join states
 # its key in the ``on`` attribute (its node reads the key all the same), and the
 # two table reads carry theirs as operands.
-_KEYED_BY_OPERAND: Final = ("lookup", "mortality.at")
+_KEYED_BY_OPERAND: Final = ("lookup", "lookup.interpolated", "mortality.at")
 
 
 def _key_only_columns(
@@ -3223,10 +3252,37 @@ def _amount_only_columns(
     return frozenset(amounts - keys - values)
 
 
-def _reads_by_kind(
+def _seed_only_columns(
     records: Mapping[str, NodeRecord], order: Sequence[str]
+) -> frozenset[str]:
+    """Return the columns this run reads only as a start or a seed of a valuation.
+
+    A read of a product that takes each policy's start off a column (section
+    17.1) reads a seed only for the policies starting in a clocked state: a
+    policy starting in a state with no clock takes none, and its seed columns
+    may be null there. Such a column, read as itself and by nothing else, is
+    carried with its gaps -- a text gap as the absent code, a number's as a
+    NaN -- and the read refuses a gap by name on a policy whose start reads
+    it. A column a formula, a key or an amount reads as well is not in this
+    set: one other use of the value is enough for a null to need a meaning.
+    """
+    seeds: set[str] = set()
+    keys, amounts, values = _reads_by_kind(records, order, seeds=seeds)
+    return frozenset(seeds - keys - amounts - values)
+
+
+def _reads_by_kind(
+    records: Mapping[str, NodeRecord],
+    order: Sequence[str],
+    *,
+    seeds: set[str] | None = None,
 ) -> tuple[set[str], set[str], set[str]]:
-    """Return the columns a run reads as keys, as amounts, and as values."""
+    """Return the columns a run reads as keys, as amounts, and as values.
+
+    Where ``seeds`` is given, a column a read of each policy's start takes as
+    its start or a seed, written as the bare column, is put there rather than
+    among the values.
+    """
     keys: set[str] = set()
     amounts: set[str] = set()
     values: set[str] = set()
@@ -3234,7 +3290,12 @@ def _reads_by_kind(
         record = records[node_id]
         tree = record.expr
         if isinstance(tree, dict):
-            _reads_inside(tree, keys, values, _AmountReads(amounts, record.read_dtypes))
+            _reads_inside(
+                tree,
+                keys,
+                values,
+                _AmountReads(amounts, record.read_dtypes, seeds),
+            )
         if record.kind == STATE_GRAPH_KIND:
             values |= {
                 str(records[read].column)
@@ -3250,6 +3311,49 @@ class _AmountReads:
 
     columns: set[str]
     read_dtypes: Mapping[str, str]
+    # The columns read as a start or a seed by a read of each policy's start,
+    # where the caller collects them apart (:func:`_seed_only_columns`).
+    seeds: set[str] | None = None
+
+
+# The two reads of a product that carry a discount after their seeds.
+_DISCOUNTED_DOORS: Final[frozenset[str]] = frozenset(
+    {"state_graph.held", "state_graph.value0"}
+)
+
+
+def _reads_a_start_column(
+    tree: Mapping[str, Any],
+    keys: set[str],
+    values: set[str],
+    amounts: _AmountReads | None,
+) -> bool:
+    """Collect a read of each policy's start's operands, and say whether it was one.
+
+    Its first operand is the start, its second the listed starts, then the
+    seeds, then for a held reserve or a value at the start the discount. A
+    bare column as the start or a seed is collected apart; anything else is
+    read as it always is.
+    """
+    name = str(tree.get("name") or "")
+    if (
+        tree.get("op") != "call"
+        or name not in STATE_GRAPH_DOORS
+        or amounts is None
+        or amounts.seeds is None
+        or "given" in (tree.get("attrs") or {})
+    ):
+        return False
+    written = [one for one in (tree.get("args") or ()) if isinstance(one, dict)]
+    last = len(written) - (1 if name in _DISCOUNTED_DOORS else 0)
+    for at, argument in enumerate(written):
+        if at == 1:
+            continue
+        if (at == 0 or at < last) and argument.get("op") == "col":
+            amounts.seeds.add(str(argument.get("name")))
+        else:
+            _reads_inside(argument, keys, values, amounts)
+    return True
 
 
 def _reads_inside(
@@ -3264,7 +3368,9 @@ def _reads_inside(
     if kind == "col":
         values.add(name)
         return
-    if _reads_a_stream_term(tree, keys, values, amounts):
+    if _reads_a_stream_term(tree, keys, values, amounts) or _reads_a_start_column(
+        tree, keys, values, amounts
+    ):
         return
     written = [one for one in (tree.get("args") or ()) if isinstance(one, dict)]
     if kind == "call" and name in _KEYED_BY_OPERAND:

@@ -53,11 +53,12 @@ from reader.state_graph import occupancy_value
 from reader.state_graph_values import (
     cashflow_value,
     held_value,
+    movements_value,
     reads_a_stream,
     stream_term,
     value0_value,
 )
-from reader.tables import lookup_value, recording_value
+from reader.tables import interpolated_value, lookup_value, recording_value
 
 # Dispatch is closed and grouped by the value clauses it implements.
 _CALL_GROUPS = [
@@ -106,6 +107,7 @@ _STATE_GRAPH_VALUES = {
     "state_graph.cashflow": cashflow_value,
     "state_graph.held": held_value,
     "state_graph.value0": value0_value,
+    "state_graph.movements": movements_value,
 }
 
 
@@ -270,6 +272,8 @@ class Reader:
             return schedule_value(name, self.inputs, attrs, self.assumptions)
         if name in {"lookup", "mortality.at"}:
             return lookup_value(name, operands, attrs, self.assumptions)
+        if name == "lookup.interpolated":
+            return interpolated_value(operands, attrs, self.assumptions)
         if name not in _CALLS:
             raise DomainRefusal(f"unsupported-operation:{name}")
         return _CALLS[name](name, operands, attrs)

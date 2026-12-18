@@ -101,6 +101,7 @@ filesystem error naming somebody's pasted document as a filename.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import itertools
 import json
@@ -132,6 +133,7 @@ from .artifact import (
     document_digest_of,
 )
 from .assumptions import _NAME_DIGITS, ArtefactKind
+from .edges import STATE_GRAPH_EXTRACTIONS
 from .fingerprint import (
     HANDED_OVER_FORMULAS_LOCAL,
     HEX_WIDTH,
@@ -155,6 +157,7 @@ from .graph_models import (
 )
 from .op_json import op_node_from_json
 from .rollforward_ir import compilation_disagreements, schedule_disagreements
+from .selection import selection_no_replay_can_make
 from .tiers import _KINDS_THAT_COMPUTE, tier_of
 from .trace_generator import _minimal_clean
 
@@ -681,6 +684,7 @@ def validate_artifact(
     ]
     if deep:
         findings += _identity_findings(document)
+        findings += _replay_findings(document)
     # Handing over the book is the request to check it: a caller who passed
     # the in-force file and not ``deep`` was told ``ok`` over the wrong book.
     if book is not None:
@@ -1755,6 +1759,56 @@ def _masked_selection(
     return masked
 
 
+def _replay_findings(document: dict[str, Any]) -> list[Finding]:
+    """Return a refusal where an executable file records a selection no replay applies.
+
+    A replay applies the recorded selection to the book itself before it
+    projects (:func:`~.selection.selection_no_replay_can_make`), so a file
+    whose selection reads what no replay can -- an assumption table, a
+    condition outside the core vocabulary, a column the model calculated --
+    validates and then does not run. The export refuses to write one; a file
+    written before it did is refused here, in the export's words. An audit
+    file is not replayed, so it is not asked.
+    """
+    if document.get("profile") == _PROFILE_AUDIT:
+        return []
+    steps = _selection_steps(document)
+    if not steps:
+        return []
+    nodes = _objects(document.get("nodes"))
+    if not all(_read_as_published(one) for one in (*steps, *nodes)):
+        # A step or a node whose members are not the shapes section 7 states is
+        # reported by the schema layer and the selection's own findings; the
+        # replay is asked only of a document it can read.
+        return []
+    cannot = selection_no_replay_can_make(steps, nodes)
+    if cannot is None:
+        return []
+    return [
+        Finding(section="semantic", severity="error", where=_SELECTION, message=cannot)
+    ]
+
+
+def _read_as_published(record: dict[str, Any]) -> bool:
+    """Return whether a step's or a node's members the replay reads hold their shapes.
+
+    ``reads`` is a list of ids, ``id`` and ``tier`` text where present, ``expr`` a
+    tree or absent: what the replay walks to ask whether it could apply a step.
+    """
+    reads = record.get("reads")
+    if reads is not None and (
+        not isinstance(reads, list) or not all(isinstance(one, str) for one in reads)
+    ):
+        return False
+    if any(
+        record.get(key) is not None and not isinstance(record.get(key), str)
+        for key in ("id", "tier", "column", "kind", "provenance")
+    ):
+        return False
+    expr = record.get("expr")
+    return expr is None or isinstance(expr, dict)
+
+
 def _selection_findings(document: dict[str, Any], known: set[str]) -> list[Finding]:
     """Return what is wrong with the document's account of which rows it valued.
 
@@ -2343,7 +2397,163 @@ def _payload_tree_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]
         *findings,
         *_transition_tree_findings(node_id, graph, clocked, entries),
         *_payment_tree_findings(node_id, graph, clocked, entries),
+        *_stay_findings(node_id, graph),
+        *_move_timing_findings(node_id, graph),
     ]
+
+
+def _move_timing_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every payment on a move not made at the period's end.
+
+    Section 17: a stream on a move is paid at the end of the period, on the
+    lives that made the move. Only a stream paid while in a state is paid at
+    the start or mid-period.
+    """
+    return [
+        _cell_finding(
+            node_id,
+            f"In node {node_id!r}, the payment {payment.get('name')!r} is made on "
+            f"a move at {payment.get('timing')!r}. A payment on a move is made "
+            "at the end of the period, on the lives that made the move, so its "
+            "timing is end_of_period (section 17). A payment at the start or "
+            "in the middle of each period is made while in a state.",
+        )
+        for payment in _objects(graph.get("payments"))
+        if payment.get("on") is not None
+        and payment.get("timing") in {"beginning_of_period", "mid_period"}
+    ]
+
+
+def _is_stay(node: object) -> bool:
+    return isinstance(node, dict) and node.get("op") == "stay"
+
+
+def _stay_where_written(pattern: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the ``stay`` a pattern holds where section 17 places it, or ``None``.
+
+    The pattern is the leaf itself, or a multiplication whose left operand is
+    the leaf.
+    """
+    if _is_stay(pattern):
+        return pattern
+    if pattern.get("op") == "binop" and pattern.get("kind") == "mul":
+        left = pattern.get("left")
+        if _is_stay(left):
+            return left if isinstance(left, dict) else None
+    return None
+
+
+def _stay_findings(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every ``stay`` a state graph's trees hold wrongly.
+
+    Section 17 places the leaf only in the pattern of a payment made while
+    in the state it names, as the pattern itself or the left operand of its
+    top multiplication, once, and only in a payment made at the period's end:
+    the lives still in the state when the period closes are known only then.
+    """
+    findings = _stays_off_the_payments(node_id, graph)
+    # A state written as anything but text is the schema layer's finding.
+    left: set[object] = {
+        source
+        for move in _objects(graph.get("transitions"))
+        if isinstance(source := move.get("from"), str)
+    }
+    for payment in _objects(graph.get("payments")):
+        found = _a_payment_s_stay(node_id, payment, left)
+        if found is not None:
+            findings.append(found)
+    return findings
+
+
+def _stays_off_the_payments(node_id: str, graph: dict[str, Any]) -> list[Finding]:
+    """Return a finding for every ``stay`` in a state graph's rates and entries."""
+    elsewhere: list[tuple[str, dict[str, Any]]] = []
+    for move in _objects(graph.get("transitions")):
+        said = f"the rate of the move from {move.get('from')!r} to {move.get('to')!r}"
+        elsewhere.extend(
+            (said, rate)
+            for rate in (move.get("intensity"), move.get("probability"))
+            if isinstance(rate, dict)
+        )
+    for entry in _objects(graph.get("entries")):
+        value = entry.get("expr")
+        if isinstance(value, dict):
+            elsewhere.append((f"the value at entry {entry.get('name')!r}", value))
+    return [
+        _cell_finding(
+            node_id,
+            f"In node {node_id!r}, {place} reads stay({leaf.get('state')!r}). "
+            "The share of a state's lives still in it at a period's end "
+            "stands only in the pattern of a payment made while in that "
+            "state (section 17).",
+        )
+        for place, tree in elsewhere
+        for leaf in _subtrees(tree)
+        if _is_stay(leaf)
+    ]
+
+
+def _a_payment_s_stay(
+    node_id: str, payment: dict[str, Any], left: set[object]
+) -> Finding | None:
+    """Return a finding for a ``stay`` one payment holds wrongly, or ``None``.
+
+    ``left`` are the states some move leaves: a stay in any other is refused,
+    as a payment while in a state no move leaves is.
+    """
+    pattern = payment.get("pattern")
+    if not isinstance(pattern, dict):
+        return None
+    stays = [leaf for leaf in _subtrees(pattern) if _is_stay(leaf)]
+    if not stays:
+        return None
+    place = f"In node {node_id!r}, the pattern of the payment {payment.get('name')!r}"
+    placed = _stay_where_written(pattern)
+    state = payment.get("while_in")
+    if placed is None or len(stays) > 1:
+        message = (
+            f"{place} reads stay where section 17 does not place it. The leaf "
+            "is the pattern itself or the left operand of its top "
+            "multiplication, once: the stream is paid the share of the lives "
+            "still in the state, times the rest of the pattern."
+        )
+    elif not isinstance(state, str):
+        message = (
+            f"{place} reads stay({placed.get('state')!r}), but the payment is "
+            "made on a move, and the lives making a move do not stay. The leaf "
+            "stands only in a payment made while in a state (section 17)."
+        )
+    elif placed.get("state") != state:
+        message = (
+            f"{place} reads stay({placed.get('state')!r}), but the payment is "
+            f"made while in {state!r}. A payment pays the lives still in its "
+            f"own state (section 17): name {state!r}."
+        )
+    elif state not in left:
+        message = (
+            f"{place} reads stay({state!r}), but no move leaves {state!r}: every "
+            "life in it stays to the end of the projection, and a payment made "
+            "there each period is refused (section 17). A payment on entering "
+            f"{state!r} is made on the moves into it."
+        )
+    elif payment.get("timing") == "mid_period":
+        message = (
+            f"{place} reads stay({state!r}) and is paid at 'mid_period', which "
+            "is already paid on the mean of the lives at the period's start and "
+            "those still in the state at its end: a stay in its pattern would "
+            "count the staying lives twice. Drop the stay, or pay the lives "
+            "that stay at 'end_of_period' (section 17)."
+        )
+    elif payment.get("timing") != "end_of_period":
+        message = (
+            f"{place} reads stay({state!r}) and is paid at "
+            f"{payment.get('timing')!r}. The lives still in the state are known "
+            "only at the period's end, so such a payment is end_of_period "
+            "(section 17)."
+        )
+    else:
+        return None
+    return _cell_finding(node_id, message)
 
 
 def _entry_tree_findings(
@@ -2470,12 +2680,14 @@ def _state_graph_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
     operations section 11.1 marks as acting on one value.
     """
     findings: list[Finding] = []
+    states_of = _states_by_product(nodes)
     for node in nodes:
         node_id = node.get("id")
         if not isinstance(node_id, str):
             continue
         tree = node.get("expr")
         if isinstance(tree, dict):
+            findings.extend(_start_operand_findings(node_id, tree, states_of))
             findings.extend(
                 _cell_finding(
                     node_id,
@@ -2491,10 +2703,122 @@ def _state_graph_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
                 for leaf in _subtrees(tree)
                 if _is_cell_leaf(leaf)
             )
+            findings.extend(
+                _cell_finding(
+                    node_id,
+                    f"Node {node_id!r} reads stay({leaf.get('state')!r}) in its "
+                    "own operation tree. The share of a state's lives still in "
+                    "it at a period's end stands only in the pattern of a "
+                    "payment made while in that state, inside the state_graph "
+                    "payload (section 17). Value the stream through the state "
+                    "graph's cashflow or reserve instead.",
+                )
+                for leaf in _subtrees(tree)
+                if _is_stay(leaf)
+            )
         graph = node.get("state_graph")
         if isinstance(graph, dict):
             findings.extend(_payload_tree_findings(node_id, graph))
     return findings
+
+
+def _states_by_product(nodes: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Return each state graph's states, by the fingerprint a read names it by.
+
+    The fingerprint its own call states, where it has one, and the one its
+    payload takes, where that can be taken: a payload that takes none is
+    refused by its identity check, not here.
+    """
+    states_of: dict[str, list[str]] = {}
+    for node in nodes:
+        product = node.get("state_graph")
+        if node.get("kind") != "state_graph" or not isinstance(product, dict):
+            continue
+        states = product.get("states")
+        if not isinstance(states, list):
+            continue
+        named = {_stated_product_fingerprint(node)}
+        with contextlib.suppress(KeyError, TypeError, ValueError, RecursionError):
+            named.add(state_graph_fingerprint(product))
+        states_of.update({name: states for name in named if name is not None})
+    return states_of
+
+
+def _start_operand_findings(
+    node_id: str, tree: dict[str, Any], states_of: dict[str, list[str]]
+) -> Iterator[Finding]:
+    """Yield a finding for every read of a state graph whose start is written wrongly.
+
+    A read names one start with ``given``, or reads each policy's start off
+    its first operand and lists the starts it may name as its second, a
+    literal sequence, each a state of the product once (section 17.1). A read
+    carrying both, or neither, or listing a start the product does not hold,
+    would be valued from a start the line did not mean.
+    """
+    for call in _subtrees(tree):
+        name = call.get("name")
+        if call.get("op") != "call" or name not in STATE_GRAPH_EXTRACTIONS:
+            continue
+        held_attrs, held_args = call.get("attrs"), call.get("args")
+        attrs: dict[str, Any] = held_attrs if isinstance(held_attrs, dict) else {}
+        args: list[Any] = held_args if isinstance(held_args, list) else []
+        said = _start_operands_said(node_id, str(name), attrs, args, states_of)
+        if said is not None:
+            yield _semantic_finding(node_id, said)
+
+
+def _start_operands_said(
+    node_id: str,
+    name: str,
+    attrs: dict[str, Any],
+    args: list[Any],
+    states_of: dict[str, list[str]],
+) -> str | None:
+    """Say what is wrong with how one read of a state graph writes its start."""
+    lists = [
+        arg
+        for arg in args
+        if isinstance(arg, dict) and arg.get("op") == "lit" and "values" in arg
+    ]
+    moved = "Export the model again rather than editing the record here."
+    if "given" in attrs:
+        if not lists:
+            return None
+        return (
+            f"Node {node_id!r} calls {name} naming given={attrs['given']!r} and "
+            f"carrying a list of starts {lists[0]['values']!r}. A read naming one "
+            "start carries no list, and a read of each policy's start off a "
+            "column carries no given (section 17.1), so a reader cannot tell "
+            f"where the line starts its lives. {moved}"
+        )
+    second = args[1] if len(args) > 1 else None
+    listed = second.get("values") if isinstance(second, dict) else None
+    if (
+        not isinstance(second, dict)
+        or second.get("op") != "lit"
+        or not isinstance(listed, list)
+        or not listed
+        or not all(isinstance(state, str) for state in listed)
+    ):
+        return (
+            f"Node {node_id!r} calls {name} with no given and no list of starts "
+            "as its second operand. A read of each policy's start off a column "
+            "carries the column first, then the starts it lists (section 17.1), "
+            "and a reader that cannot read them must not value every policy "
+            f"from one state. {moved}"
+        )
+    states = states_of.get(str(attrs.get("fingerprint")))
+    unknown = [] if states is None else [s for s in listed if s not in states]
+    if not unknown and len(set(listed)) == len(listed):
+        return None
+    known = "" if states is None else f" Its states are {states!r}."
+    return (
+        f"Node {node_id!r} calls {name} listing the starts {listed!r}, which "
+        f"are not each a state of the product it reads, once (section 17.1).{known} "
+        "A policy "
+        "whose start is not listed is refused, so a list naming no state, or "
+        f"one state twice, values policies the line did not mean. {moved}"
+    )
 
 
 def _leaf_tier_findings(nodes: list[dict[str, Any]]) -> list[Finding]:
@@ -3308,6 +3632,7 @@ _QUANTITY_SHAPES: Final[dict[str, tuple[bool, bool]]] = {
     "cashflow": (False, True),
     "held": (True, True),
     "value0": (False, True),
+    "movements": (False, False),
 }
 # The rule each quantity's shape follows, as a refusal says it.
 _QUANTITY_RULES: Final[dict[str, str]] = {
@@ -3327,6 +3652,10 @@ _QUANTITY_RULES: Final[dict[str, str]] = {
         "a stream's value at the start is the product's whole, struck in no "
         "one state: value0 names a stream and no state"
     ),
+    "movements": (
+        "the lives making a move are counted, and no stream's: movements names "
+        "its move and neither a state nor a stream"
+    ),
 }
 
 
@@ -3343,15 +3672,15 @@ def _quantity_said(extraction: dict[str, Any]) -> str | None:
     state, payment = extraction.get("state"), extraction.get("payment")
     within = f" in {state!r}" if isinstance(state, str) else ""
     stream = repr(payment) if isinstance(payment, str) else "a stream"
-    if quantity == "occupancy":
-        return f"the lives{within}"
-    if quantity == "held":
-        return f"the reserve held{within} for {stream}"
-    if quantity == "cashflow":
-        return f"the cash of {stream}"
-    if quantity == "value0":
-        return f"the value at the start of {stream}"
-    return f"the quantity {quantity!r}"
+    said = {
+        "occupancy": f"the lives{within}",
+        "held": f"the reserve held{within} for {stream}",
+        "cashflow": f"the cash of {stream}",
+        "value0": f"the value at the start of {stream}",
+        "movements": f"the lives making the move {extraction.get('move')!r}",
+    }
+    named = said.get(quantity) if isinstance(quantity, str) else None
+    return named or f"the quantity {quantity!r}"
 
 
 def _a_product_s_extraction_findings(
@@ -3394,6 +3723,21 @@ def _a_product_s_extraction_findings(
     findings: list[Finding] = []
     said = _quantity_said(extraction) or ""
     declared = product.get("states")
+    move = extraction.get("move")
+    if (quantity == "movements") != (move is not None):
+        return [
+            _semantic_finding(
+                where,
+                f"This column states that it holds {said or 'a quantity'} of the "
+                f"state graph {compilation!r}, and a move is named with movements "
+                f"and with no other quantity: movements counts the lives making "
+                f"one move, written [from, to]. Export the model again rather "
+                f"than editing the record here.",
+            )
+        ]
+    if quantity == "movements":
+        findings.extend(_a_move_s_findings(move, product, compilation, where, said))
+        return findings
     if names_a_state and isinstance(declared, list) and state not in declared:
         findings.append(
             _semantic_finding(
@@ -3420,6 +3764,51 @@ def _a_product_s_extraction_findings(
             )
         )
     return findings
+
+
+def _a_move_s_findings(
+    move: object,
+    product: dict[str, Any],
+    compilation: str,
+    where: str,
+    said: str,
+) -> list[Finding]:
+    """Hold a counted move to the product: its states declared, the move made."""
+    states = _strings(product.get("states") or [])
+    moves = [
+        (one.get("from"), one.get("to"))
+        for one in product.get("transitions") or []
+        if isinstance(one, dict)
+    ]
+    if (
+        not isinstance(move, list | tuple)
+        or len(move) != 2  # noqa: PLR2004 -- a move's two sides
+        or move[0] == move[1] == "*"
+        or any(side != "*" and side not in states for side in move)
+    ):
+        known = ", ".join(repr(state) for state in states)
+        return [
+            _semantic_finding(
+                where,
+                f"This column states that it holds {said} of the state graph "
+                f"{compilation!r}. A counted move is [from, to], each a state the "
+                f"product declares ({known}) or '*' for any state on that side, "
+                f"never both. Export the model again rather than editing the "
+                f"record here.",
+            )
+        ]
+    src, dst = move
+    if any(src in ("*", one) and dst in ("*", two) for one, two in moves):
+        return []
+    return [
+        _semantic_finding(
+            where,
+            f"This column states that it holds {said} of the state graph "
+            f"{compilation!r}, and the product declares no such move among its "
+            f"transitions. Export the model again rather than editing the record "
+            f"here.",
+        )
+    ]
 
 
 def _extracts_what_it_does_not_read(

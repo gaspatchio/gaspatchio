@@ -23,6 +23,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 _ROOT = Path(__file__).resolve().parents[4]
 _KIT = _ROOT / "bindings/python/gaspatchio/schemas/conformance"
 _CITATIONS = _KIT / "citations.json"
@@ -118,3 +120,88 @@ def test_the_reader_refuses_a_cited_corpus_that_was_edited(tmp_path: Path) -> No
     assert json.loads(result.stdout)["failures"]["cited document"] == [
         "document_digest"
     ]
+
+
+@pytest.mark.parametrize(
+    "cites",
+    [
+        "../corpus.json",
+        "elsewhere/corpus.json",
+        "/corpus.json",
+        "elsewhere\\corpus.json",
+        "C:corpus.json",
+        "..",
+        ".",
+        "",
+        "corpus.json\x00",
+        None,
+    ],
+)
+@pytest.mark.parametrize("packaged", [False, True])
+def test_the_reader_reads_only_a_cited_document_named_beside_the_bundle(
+    tmp_path: Path,
+    cites: str | None,
+    packaged: bool,  # noqa: FBT001 -- a parametrized case, not a caller's flag
+) -> None:
+    directory = shutil.copytree(_KIT, tmp_path / "kit" / "conformance")
+    shutil.copy(directory / "corpus.json", tmp_path / "kit" / "corpus.json")
+    (directory / "elsewhere").mkdir()
+    shutil.copy(directory / "corpus.json", directory / "elsewhere" / "corpus.json")
+    bundle = json.loads(_CITATIONS.read_text())
+    bundle["cites"] = cites
+    (directory / "citations.json").write_text(json.dumps(bundle))
+    reader = (
+        [str(directory / "reader.pyz"), "--citation"] if packaged else [str(_READER)]
+    )
+
+    result = _run(*reader, str(directory / "citations.json"))
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "`cites` must be the bare name of a file beside the bundle" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("packaged", [False, True])
+def test_the_reader_reads_beside_the_bundle_the_system_resolves(
+    tmp_path: Path,
+    packaged: bool,  # noqa: FBT001 -- a parametrized case, not a caller's flag
+) -> None:
+    # The bundle is reached through a directory link and then `..`. The
+    # system resolves the link before it climbs, so the bundle's directory is
+    # the kit; read as text, `link/..` is the link's own parent, where an
+    # edited corpus of the same name waits.
+    kit = shutil.copytree(_KIT, tmp_path / "real" / "conformance")
+    (kit / "inner").mkdir()
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "link").symlink_to(kit / "inner", target_is_directory=True)
+    edited = json.loads((kit / "corpus.json").read_text())
+    edited["created_at"] = "2026-11-02T00:00:00Z"
+    (other / "corpus.json").write_text(json.dumps(edited))
+    reader = [str(kit / "reader.pyz"), "--citation"] if packaged else [str(_READER)]
+
+    result = _run(*reader, str(other / "link" / ".." / "citations.json"))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout) == {"cases": 2, "failures": {}}
+
+
+@pytest.mark.parametrize("packaged", [False, True])
+def test_the_reader_follows_a_link_named_beside_the_bundle(
+    tmp_path: Path,
+    packaged: bool,  # noqa: FBT001 -- a parametrized case, not a caller's flag
+) -> None:
+    # A link beside the bundle is the reader's own file system, not the
+    # bundle's content: the corpus may be kept elsewhere and linked in.
+    kit = shutil.copytree(_KIT, tmp_path / "conformance")
+    kept = tmp_path / "kept" / "corpus.json"
+    kept.parent.mkdir()
+    (kit / "corpus.json").rename(kept)
+    (kit / "corpus.json").symlink_to(kept)
+    reader = [str(kit / "reader.pyz"), "--citation"] if packaged else [str(_READER)]
+
+    result = _run(*reader, str(kit / "citations.json"))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout) == {"cases": 2, "failures": {}}

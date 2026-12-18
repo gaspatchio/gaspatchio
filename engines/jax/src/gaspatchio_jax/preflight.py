@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any, Final
 import numpy as np
 import polars as pl
 
+from gaspatchio.engines.format import policy_named
 from gaspatchio.engines.report import Refusal
 
 from .checks import CHECKS, spelled_position
@@ -68,6 +69,21 @@ __all__ = [
 EXECUTABLE: Final = "executable"
 
 
+# Where validation finds a recorded selection no replay can apply, and the
+# move for it. The export refuses such a selection itself, so exporting again
+# is not a move there: the rows are chosen before the model runs instead.
+_SELECTION: Final = "/selection"
+_SELECTION_MOVE: Final = (
+    "choose the rows before the model runs -- filter the model points, then "
+    "run and export the model on them -- since the export refuses this "
+    "selection as written"
+)
+_EXPORT_MOVE: Final = (
+    "export the artifact again from the model that wrote it, so the document "
+    "and its digests agree"
+)
+
+
 def document_refusals(
     document: Mapping[str, Any], inspection: ExecutionInspection
 ) -> list[Refusal]:
@@ -78,10 +94,7 @@ def document_refusals(
             where=finding.where,
             count=None,
             what=finding.message,
-            move=(
-                "export the artifact again from the model that wrote it, so "
-                "the document and its digests agree"
-            ),
+            move=_SELECTION_MOVE if finding.where == _SELECTION else _EXPORT_MOVE,
             clause=finding.section,
         )
         for finding in inspection.validation.findings
@@ -140,6 +153,9 @@ _TYPES_CLAUSE: Final = "10"
 # The numeric types whose gaps section 17.2 lets an amount carry as a NaN, and
 # the clause that bounds a whole number converted to a double.
 _AMOUNT_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "bool"})
+# What a start or a seed read per policy's own start carries its gaps in: text
+# as the absent code, a number as a NaN, a date as the absent day (section 17.1).
+_SEED_CARRIED: Final[frozenset[str]] = frozenset({"f64", "i64", "str", "date"})
 _DOUBLE_RANGE_CLAUSE: Final = "11.1.25"
 
 
@@ -158,7 +174,13 @@ def input_missing(node_id: str, column: str) -> Refusal:
     )
 
 
-def domain_refusal(node_id: str, refused: Exception) -> Refusal:
+def domain_refusal(
+    node_id: str,
+    refused: Exception,
+    *,
+    book: pl.DataFrame | None = None,
+    rows: np.ndarray | None = None,
+) -> Refusal:
     """Return the refusal one domain refusal met while lowering stands for.
 
     The ``tree`` group by default: what was met is ordinarily a fact about
@@ -171,8 +193,21 @@ def domain_refusal(node_id: str, refused: Exception) -> Refusal:
     book it was knowable before anything was compiled, which is the inputs
     group, and where a calculation produced one it was not, which is
     completion. The lowering knows which and the report says which.
+
+    A refusal met over the book's values names the first row it caught; with
+    ``book`` handed in, that row is named by its policy as Polars names it --
+    ``policy_id=P002 (row 1)`` -- and by its row of the book: ``rows`` maps
+    the rows of a batch it was met over to the book's.
     """
     what = getattr(refused, "what", str(refused))
+    row = getattr(refused, "row", None)
+    if book is not None and isinstance(row, int):
+        in_the_book = row if rows is None else int(rows[row])
+        what = what.replace(
+            f"the first at row {row}",
+            f"the first at {policy_named(book, in_the_book)}",
+            1,
+        )
     move = getattr(refused, "move", "run this model on Polars")
     clause = getattr(refused, "clause", None)
     return Refusal(
@@ -214,6 +249,7 @@ def input_mismatch(
     *,
     keys_only: bool = False,
     amount_only: bool = False,
+    seed_only: bool = False,
 ) -> Refusal | None:
     """Return what is wrong with one arriving column, or None if nothing is.
 
@@ -250,6 +286,12 @@ def input_mismatch(
     missing = _absent_cells(series)
     if not missing:
         return None
+    if seed_only and stated in _SEED_CARRIED:
+        # A start or a seed of a valuation starting each policy in its own
+        # state (section 17.1): a policy whose start takes no seed reads none,
+        # so a gap is carried -- text as the absent code, a number as a NaN --
+        # and refused by name on a policy whose own start reads it.
+        return _an_integer_past_double(series) if stated == "i64" else None
     return _a_gap_refused(series, stated, missing, keys_only, amount_only)
 
 
@@ -691,6 +733,33 @@ def merged_findings(found: Sequence[Finding]) -> tuple[Finding, ...]:
             at=earliest.at,
         )
     return tuple(held.values())
+
+
+def named_by_policy(
+    found: Sequence[Finding], book: pl.DataFrame | None
+) -> tuple[Finding, ...]:
+    """Return ``found`` with each first cell's row named by its policy, as Polars does.
+
+    ``row 2, period 6`` is said ``policy_id=3 (row 2), period 6`` where the
+    book carries the column that names each policy
+    (:func:`gaspatchio.engines.format.policy_named`); the row stays beside it,
+    and a book with no such column is named by its rows as before. ``book``
+    is the book the rows count in: the policies the run values, after any
+    recorded selection.
+    """
+    if book is None:
+        return tuple(found)
+    named: list[Finding] = []
+    for one in found:
+        row = one.at[0]
+        said = f"row {row}"
+        if one.first == said or one.first.startswith(f"{said},"):
+            named.append(
+                replace(one, first=policy_named(book, row) + one.first[len(said) :])
+            )
+            continue
+        named.append(one)
+    return tuple(named)
 
 
 def completion_refusals(flags: FlagBook) -> list[Refusal]:

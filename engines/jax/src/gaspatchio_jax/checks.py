@@ -260,6 +260,21 @@ CHECKS: Final[dict[str, Check]] = dict(
             "extend the base, or state a miss policy the model means",
         ),
         _check(
+            "lookup.interpolated_nan_key",
+            "11.1.44",
+            "a NaN key on the column an interpolated read reads between its "
+            "pivots, which lies between no two pivots and past neither end",
+            "give the policies a key, or drop them",
+        ),
+        _check(
+            "lookup.interpolated_infinite_key",
+            "11.1.44",
+            'an infinite key under extrapolate="linear", whose end segment '
+            "carried on to it is an infinite rate",
+            'read it with extrapolate="flat", which holds the end pivot\'s '
+            "value, or without extrapolate=, which makes it a miss",
+        ),
+        _check(
             "lookup.key_range",
             "11.1.24",
             "a key read on a numeric column of the basis that is not a number "
@@ -430,6 +445,34 @@ CHECKS: Final[dict[str, Check]] = dict(
             "seed the life with a count of the periods it has already spent in "
             "the state, nought or more: a value standing for 'unknown' is not a "
             "count of periods",
+        ),
+        _check(
+            "state_graph.start_missing",
+            "17.1",
+            "a policy with no start: every policy starts in one of the states "
+            "the line lists in starts=",
+            "fill the column, or filter those policies out first",
+        ),
+        _check(
+            "state_graph.start_unknown",
+            "17.1",
+            "a policy starting in a state the product does not declare",
+            "fix the spelling, or add the state to states=[...] where the graph "
+            "is created",
+        ),
+        _check(
+            "state_graph.start_unlisted",
+            "17.1",
+            "a policy starting in a state the line's starts= does not list",
+            "list it in starts=, or correct the book",
+        ),
+        _check(
+            "state_graph.start_seed",
+            "17.1",
+            "a policy starting in a clocked state with no seed: a policy "
+            "starting in a clocked state needs the periods it has already spent "
+            "there, and each value fixed on entry to it",
+            "fill the column for those policies",
         ),
         _check(
             "state_graph.length",

@@ -239,7 +239,7 @@ def test_each_reader_names_the_vocabulary_it_reads_when_refusing_a_name() -> Non
     assert "['col', 'lit', 'binop', 'call', 'when_then', 'state', " in str(
         from_payload.value
     )
-    assert "'engine_native', 'time_in', 'at_entry']" in str(from_payload.value)
+    assert "'engine_native', 'time_in', 'at_entry', 'stay']" in str(from_payload.value)
 
 
 @pytest.mark.parametrize("leaf", [TimeIn("disabled"), AtEntry("age_at_claim")])

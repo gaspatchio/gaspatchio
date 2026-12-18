@@ -60,6 +60,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
 )
@@ -94,6 +95,7 @@ _STATE: Final[str] = "state"
 _ENGINE_NATIVE: Final[str] = "engine_native"
 _TIME_IN: Final[str] = "time_in"
 _AT_ENTRY: Final[str] = "at_entry"
+_STAY: Final[str] = "stay"
 
 _NODE_NAMES: Final[tuple[str, ...]] = (
     _COL,
@@ -111,7 +113,7 @@ _NODE_NAMES: Final[tuple[str, ...]] = (
 # reader of a node's own tree knows them so that a tree carrying one is told
 # where the leaf belongs rather than that the document came from another
 # vocabulary.
-_PAYLOAD_ONLY_NAMES: Final[tuple[str, ...]] = (_TIME_IN, _AT_ENTRY)
+_PAYLOAD_ONLY_NAMES: Final[tuple[str, ...]] = (_TIME_IN, _AT_ENTRY, _STAY)
 
 # The two closed vocabularies a document can get wrong in a way no amount of
 # well-formed JSON would catch. Read off the type aliases themselves, so that
@@ -120,7 +122,7 @@ _BINOP_KINDS: Final[frozenset[str]] = frozenset(get_args(BinOpKind))
 _ENGINE_NAMES: Final[frozenset[str]] = frozenset(get_args(EngineName))
 
 
-def op_node_to_json(node: OpNode) -> dict[str, Any]:
+def op_node_to_json(node: OpNode) -> dict[str, Any]:  # noqa: C901 -- a case per node type
     """Return ``node`` as a JSON-encodable object naming every field it carries.
 
     The final ``case`` is unreachable for any real node; it exists so that
@@ -181,6 +183,8 @@ def op_node_to_json(node: OpNode) -> dict[str, Any]:
             written = {"op": _TIME_IN, "state": state}
         case AtEntry(name=name):
             written = {"op": _AT_ENTRY, "name": name}
+        case Stay(state=state):
+            written = {"op": _STAY, "state": state}
         case EngineNative(engine=engine, text=text, deps=deps):
             written = {
                 "op": _ENGINE_NATIVE,
@@ -326,6 +330,8 @@ def _clock_leaf(payload: Mapping[str, Any], kind: object, *, leaves: bool) -> Op
         return TimeIn(state=_named_text(payload, "state", kind))
     if leaves and kind == _AT_ENTRY:
         return AtEntry(name=_named_text(payload, "name", kind))
+    if leaves and kind == _STAY:
+        return Stay(state=_named_text(payload, "state", kind))
     raise ValueError(_unknown_node_message(kind, leaves=leaves))
 
 
@@ -334,7 +340,7 @@ def _unknown_node_message(kind: object, *, leaves: bool) -> str:
 
     A leaf section 17 defines for a state graph's trees is not a foreign
     name, so it is told where it belongs instead. Where a payload's tree is
-    read, ``leaves`` is set and the two leaves are named among the nine the
+    read, ``leaves`` is set and the three leaves are named among the ten the
     reader holds, since that reader does read them.
     """
     if isinstance(kind, str) and kind in _PAYLOAD_ONLY_NAMES:
@@ -345,7 +351,7 @@ def _unknown_node_message(kind: object, *, leaves: bool) -> str:
             f"A state graph's payload tree {named}. Every node of a "
             "payload's tree carries an 'op' naming one of "
             f"{[*_NODE_NAMES, *_PAYLOAD_ONLY_NAMES]} -- the seven a node's "
-            "own tree holds and the two clock leaves section 17 adds -- and "
+            "own tree holds and the three leaves section 17 adds -- and "
             "nothing else is a node. A document using another name was "
             "written against a different vocabulary; read it under the "
             "schema its producer published."
@@ -362,10 +368,11 @@ def _unknown_node_message(kind: object, *, leaves: bool) -> str:
 def _payload_only_leaf_message(kind: str) -> str:
     """Explain that a state graph's clocked leaf stands in a node's own tree."""
     return (
-        f"An operation tree names {kind!r}, one of the two leaves section 17 "
-        "defines for a state graph's clocked states: 'time_in' is the number "
-        "of periods a life has spent in a clocked state, and 'at_entry' is a "
-        "value that state fixed when the life entered it. Both stand only "
+        f"An operation tree names {kind!r}, one of the three leaves section 17 "
+        "defines for a state graph's trees: 'time_in' is the number of "
+        "periods a life has spent in a clocked state, 'at_entry' is a value "
+        "that state fixed when the life entered it, and 'stay' is the share of "
+        "a state's lives still in it at a period's end. Each stands only "
         "inside a state_graph payload's rate and payment trees, where the "
         "state graph follows each life through its states, and never in a "
         "node's own tree, which follows no life through any state. Read the "

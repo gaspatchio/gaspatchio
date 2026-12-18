@@ -4,21 +4,28 @@
 
 """Write the published cases for a stream's cash, held reserve and value at the start.
 
-Eighteen cases join ``state-graph.json``. A disability product pays a benefit
+Twenty-five cases join ``state-graph.json``. A disability product pays a benefit
 at the end of each month on claim, collects a premium at the start of each
 month active, and pays a lump sum on every move into death. Its streams are
 read as cash, as a reserve held in a state, and as a value at the start; from
 lives starting active and from claims open at valuation, inside and past their
 benefit period; on a clock pooled at a rung the benefit's pattern proves;
 discounted at an annual effective rate, a rate per policy and a curve taken
-whole; and for a book of no policies, one case per call. Three more are the
+whole; and for a book of no policies, one case per call. Four more pay the
+benefit mid-period instead, on the mean of the lives on claim at the start and
+the end of each month and half a month discounted: as cash, held pooled and
+from claims open at valuation, and valued on the curve. Three more are the
 line a model writes, each stream's amount times its read, paid less collected:
 one with every amount a number, and two where a stream pays a policy nothing,
 whose amount is missing, NaN or negative and adds exactly 0.0. Four cases
 refuse: a stream the product does not declare, a rate per period, a rate of -1
 and a missing amount on a stream that pays. One more writes a product's moves,
 payments and each payment's moves in the reverse of the order the record holds
-them, under the same fingerprint, and must answer the same.
+them, under the same fingerprint, and must answer the same. The last three are
+section 17's newer reads: a count of every move into death, held to the lump
+sum's cash at an amount of one, with its book of no policies, and a stream's
+cash with each policy's start read off a column, an active life beside a claim
+open at valuation.
 
 Nothing here is typed by hand but the rule each case states. Every ``expr`` of
 one stream's read is the line the producer's executable record writes at an
@@ -98,6 +105,7 @@ from tests.multistate.make_occupancy_vectors import (  # noqa: E402
 from tests.multistate.referee import (  # noqa: E402
     BOP,
     EOP,
+    MID,
     RefModel,
     RefResult,
     Sojourn,
@@ -114,7 +122,12 @@ if TYPE_CHECKING:
 
 # The calls reading one stream, at an amount of 1.
 _STREAM_READS = frozenset(
-    {"state_graph.cashflow", "state_graph.held", "state_graph.value0"}
+    {
+        "state_graph.cashflow",
+        "state_graph.held",
+        "state_graph.value0",
+        "state_graph.movements",
+    }
 )
 # A rising curve, 3% at a year to 4.2% at thirty.
 RFR = Curve.from_zero_rates(
@@ -134,6 +147,7 @@ class Priced:
     product: Product
     declare: Callable[[ActuarialFrame], StateGraph]
     benefit: Callable[[Row, int, int | None, int | None], float]
+    benefit_timing: str = EOP
 
 
 @dataclass(frozen=True)
@@ -173,6 +187,7 @@ def _paying(
     benefit: Callable[[ActuarialFrame, StateGraph], object],
     *,
     amounts: bool = False,
+    benefit_timing: str = EOP,
 ) -> Callable[[ActuarialFrame], StateGraph]:
     """Return ``declare`` with the three streams, each at an amount of 1.
 
@@ -188,7 +203,7 @@ def _paying(
         g.pays(
             paid["benefit"],
             while_in="disabled",
-            timing="end_of_period",
+            timing=benefit_timing,
             name="benefit",
             pattern=benefit(af, g),
         )
@@ -235,6 +250,20 @@ AT_EACH_AMOUNT = Priced(
     _paying(POOLED.declare, _after_a_waiting_month, amounts=True),
     _waiting_month,
 )
+# The benefit paid mid-period: on the mean of the lives on claim at the start
+# of each month and those still on claim at its end, half a month discounted.
+POOLED_MID = Priced(
+    POOLED,
+    _paying(POOLED.declare, _after_a_waiting_month, benefit_timing=MID),
+    _waiting_month,
+    MID,
+)
+OPEN_MID = Priced(
+    FULL_GRID,
+    _paying(FULL_GRID.declare, _for_the_benefit_period, benefit_timing=MID),
+    _benefit_period,
+    MID,
+)
 
 
 # --- the discounts ------------------------------------------------------------
@@ -278,7 +307,10 @@ def _solved(
         v=(lambda _t: 1.0) if discount is None else (lambda t: discount.v(row, t)),
         sojourns=(
             Sojourn(
-                "benefit", "disabled", EOP, lambda t, d, e: priced.benefit(row, t, d, e)
+                "benefit",
+                "disabled",
+                priced.benefit_timing,
+                lambda t, d, e: priced.benefit(row, t, d, e),
             ),
             Sojourn("premium", "active", BOP, lambda _t, _d, _e: 1.0),
         ),
@@ -404,6 +436,79 @@ def reserve_case(
     if _a_negative_zero(answers):
         msg = f"{identifier}: the producer writes -0.0 in {answers!r}"
         raise ValueError(msg)
+    return _the_case(identifier, read, inputs, (collected, document), answers=answers)
+
+
+def _held_to_the_referee(
+    identifier: str, answers: list[Any], hand: list[Any], dtype: str
+) -> None:
+    """Refuse to write a case the producer answers otherwise than the referee.
+
+    Raises:
+        ValueError: If the values differ, or hold a negative zero.
+
+    """
+    if not _close(answers, hand):
+        msg = f"{identifier}: the producer answers {dtype} {answers!r}; the referee {hand!r}"
+        raise ValueError(msg)
+    if _a_negative_zero(answers):
+        msg = f"{identifier}: the producer writes -0.0 in {answers!r}"
+        raise ValueError(msg)
+
+
+def movements_case(identifier: str, priced: Priced, inputs: Inputs) -> dict[str, Any]:
+    """Return the case for a count of every move into death (section 17.3).
+
+    The count is the cash of a stream paying 1 on each move counted, so the
+    referee's answer is the lump sum's cash at an amount of one: the stream
+    the product pays on the same moves.
+    """
+    frame = _frame(inputs)
+    g = priced.declare(frame)
+    frame.answer = g.movements(frame, "*", "dead")
+    collected = frame.collect()
+    answers = collected["answer"].to_list()
+    document = json.loads(GraphExporter(frame).export(collected, profile="executable"))
+    hand = [
+        _solved(priced, row, given=STATES[0], discount=None).cashflow["death"]
+        for row in _rows(inputs)
+    ]
+    _held_to_the_referee(identifier, answers, hand, "list[f64]")
+    read = Read("state_graph.movements", "death")
+    return _the_case(identifier, read, inputs, (collected, document), answers=answers)
+
+
+def start_column_case(
+    identifier: str, priced: Priced, inputs: Inputs, starts: tuple[str, ...]
+) -> dict[str, Any]:
+    """Return the case for a stream's cash with each policy's start off a column.
+
+    Section 17.1, *A start per policy*: every policy is held to the referee
+    started where its own ``status`` says, a claim open at valuation seeded
+    with its own periods on claim, an active life with none.
+    """
+    frame = _frame(inputs)
+    g = priced.declare(frame)
+    frame.answer = g._unit_read(  # noqa: SLF001 -- one stream's call, as a line multiplies it
+        frame,
+        "state_graph.cashflow",
+        payment="benefit",
+        given=frame["status"],
+        starts=list(starts),
+        **_seeded(frame),
+    )
+    collected = frame.collect()
+    answers = collected["answer"].to_list()
+    document = json.loads(GraphExporter(frame).export(collected, profile="executable"))
+    hand = []
+    for row in _rows(inputs):
+        start = str(row["status"])
+        own = row if start == "disabled" else {**row, "months_on_claim": 0}
+        hand.append(
+            _solved(priced, own, given=start, discount=None).cashflow["benefit"]
+        )
+    _held_to_the_referee(identifier, answers, hand, "list[f64]")
+    read = Read("state_graph.cashflow", "benefit")
     return _the_case(identifier, read, inputs, (collected, document), answers=answers)
 
 
@@ -681,12 +786,21 @@ def reversed_order_case(of: dict[str, Any]) -> dict[str, Any]:
 
 
 def reserve_cases() -> list[dict[str, Any]]:
-    """Return the eighteen cases this generator writes into ``state-graph.json``."""
+    """Return the twenty-five cases this generator writes into ``state-graph.json``."""
     book = _book(2)
     open_claims: Inputs = {
         **_book(2),
         "months_on_claim": ("i64", [1, 4]),
         "age_at_claim": ("f64", [39.5, 45.0]),
+        "benefit_months": ("i64", [3, 3]),
+    }
+    # An active life beside a claim open at valuation: each starts where its
+    # status says, and the active life holds no seed, which it does not read.
+    starting: Inputs = {
+        **_book(2),
+        "status": ("str", ["active", "disabled"]),
+        "months_on_claim": ("i64", [None, 4]),
+        "age_at_claim": ("f64", [None, 45.0]),
         "benefit_months": ("i64", [3, 3]),
     }
     rated: Inputs = {**_book(2), "val_rate": ("f64", [0.02, 0.06])}
@@ -766,6 +880,37 @@ def reserve_cases() -> list[dict[str, Any]]:
         reserve_case(
             "state_graph-value0-a-benefit-on-a-curve-taken-whole",
             POOLED_PAYS,
+            book,
+            Read(value, "benefit", discount=ON_THE_CURVE),
+        ),
+        reserve_case(
+            "state_graph-cashflow-a-benefit-mid-period-on-the-mean-of-the-lives",
+            POOLED_MID,
+            book,
+            Read(cash, "benefit"),
+        ),
+        reserve_case(
+            "state_graph-held-a-benefit-mid-period-pooled-at-a-rung",
+            POOLED_MID,
+            book,
+            Read(held, "benefit", state="disabled", discount=_annual(0.04)),
+        ),
+        reserve_case(
+            "state_graph-held-claims-open-paid-mid-period",
+            OPEN_MID,
+            open_claims,
+            Read(
+                held,
+                "benefit",
+                state="disabled",
+                given="disabled",
+                discount=_annual(0.03),
+                seeded=True,
+            ),
+        ),
+        reserve_case(
+            "state_graph-value0-a-benefit-mid-period-on-a-curve-taken-whole",
+            POOLED_MID,
             book,
             Read(value, "benefit", discount=ON_THE_CURVE),
         ),
@@ -854,6 +999,18 @@ def reserve_cases() -> list[dict[str, Any]]:
             book,
             Read(value, "death", discount=_annual(-1.0)),
             refusal=("state-graph-discount-domain", "a rate of -1 or less"),
+        ),
+        movements_case(
+            "state_graph-movements-every-move-into-death-counted",
+            POOLED_PAYS,
+            book,
+        ),
+        movements_case("empty-portfolio-state_graph.movements", POOLED_PAYS, empty),
+        start_column_case(
+            "state_graph-cashflow-each-policy-starting-where-its-status-says",
+            OPEN_PAYS,
+            starting,
+            ("active", "disabled"),
         ),
     ]
 

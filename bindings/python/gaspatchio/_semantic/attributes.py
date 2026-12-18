@@ -79,6 +79,16 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     "log10": frozenset(),
     "log1p": frozenset(),
     "lookup": frozenset({"fill_value", "on_missing", "table", "table_fingerprint"}),
+    "lookup.interpolated": frozenset(
+        {
+            "extrapolate",
+            "fill_value",
+            "interpolate",
+            "on_missing",
+            "table",
+            "table_fingerprint",
+        }
+    ),
     "lt": frozenset(),
     "max": frozenset(),
     "mean": frozenset(),
@@ -155,6 +165,9 @@ ATTRIBUTE_KEYS: Final[Mapping[str, frozenset[str]]] = {
     ),
     "state_graph.held": frozenset(
         {"bases", "fingerprint", "given", "payment", "schedule", "state"}
+    ),
+    "state_graph.movements": frozenset(
+        {"bases", "dst", "fingerprint", "given", "schedule", "src"}
     ),
     "state_graph.occupancy": frozenset(
         {"bases", "fingerprint", "given", "schedule", "state"}

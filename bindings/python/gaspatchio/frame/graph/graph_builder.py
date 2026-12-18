@@ -170,6 +170,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     walk,
@@ -530,7 +531,7 @@ def _references(node: OpNode) -> Iterator[Reference]:
             yield from _references(cond)
             yield from _references(then)
             yield from _references(otherwise)
-        case Lit() | State() | TimeIn() | AtEntry():
+        case Lit() | State() | TimeIn() | AtEntry() | Stay():
             pass
         case _ as unreachable:
             assert_never(unreachable)
@@ -2102,7 +2103,10 @@ class CalcGraph:
                 version=None,
                 reads=(),
                 dtype=neutral_dtype(
-                    dtype, column=column, values=self._values.get(column)
+                    dtype,
+                    column=column,
+                    values=self._values.get(column),
+                    arrived=node_type is NodeType.INPUT,
                 ),
                 shape=shape_from_dtype(dtype),
                 provenance=provenance,
@@ -2332,11 +2336,22 @@ class CalcGraph:
         ``reads`` is: a formula naming one balance twice materialised one
         balance.
         """
-        found: dict[tuple[NodeId, str | None, str | None, str | None], Extraction] = {}
+        found: dict[tuple[object, ...], Extraction] = {}
         for reference in _references(node):
             if not isinstance(reference, Call):
                 continue
             quantity = STATE_GRAPH_QUANTITIES.get(reference.name)
+            if quantity == "movements":
+                product = self._state_graphs[_state_graph_run_of(reference)]
+                move = (
+                    _string_attr(reference, "src"),
+                    _string_attr(reference, "dst"),
+                )
+                found.setdefault(
+                    (product, quantity, move),
+                    Extraction(compilation=product, quantity=quantity, move=move),
+                )
+                continue
             if quantity is not None:
                 product = self._state_graphs[_state_graph_run_of(reference)]
                 state = (

@@ -43,7 +43,7 @@ import keyword
 import math
 import numbers
 import textwrap
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from difflib import get_close_matches
 from typing import TYPE_CHECKING, Final, Literal
@@ -63,6 +63,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
     cell_leaves,
@@ -70,6 +71,7 @@ from gaspatchio._semantic.ir import (
     walk,
 )
 from gaspatchio._semantic.vocabulary import VOCABULARY
+from gaspatchio._warning import warn
 from gaspatchio.column.column_proxy import ColumnProxy
 from gaspatchio.column.condition_expression import ConditionExpression
 from gaspatchio.column.expression_proxy import ExpressionProxy
@@ -88,7 +90,7 @@ from gaspatchio.frame.lowering.state_graph_spec import (
 from gaspatchio.frame.lowering.value_reads import hidden_reads
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
     from gaspatchio._semantic.ir import AttrValue, OpNode
     from gaspatchio.frame.base import ActuarialFrame
@@ -97,14 +99,18 @@ if TYPE_CHECKING:
 # What a rate, an amount or a pattern may be written as: an expression, a
 # frame column (or arithmetic or a condition on one), or a number.
 type IntoValue = pl.Expr | ColumnProxy | ExpressionProxy | ConditionExpression | float
-type Timing = Literal["beginning_of_period", "end_of_period"]
+type Timing = Literal["beginning_of_period", "end_of_period", "mid_period"]
 type EdgeKind = Literal["probability", "intensity"]
 type Sign = Literal[1, -1]
 
 # The source state in ``on=("*", dst)``: a move into ``dst`` from any state.
 WILDCARD: Final = "*"
 
-_TIMINGS: Final[tuple[Timing, ...]] = ("beginning_of_period", "end_of_period")
+_TIMINGS: Final[tuple[Timing, ...]] = (
+    "beginning_of_period",
+    "end_of_period",
+    "mid_period",
+)
 # A move is named by its pair of states, (src, dst).
 _PAIR: Final = 2
 # A product held in one state has no move to value.
@@ -275,6 +281,8 @@ class StateGraph:
         # Every run a valuation of this declaration filed, so a tree that reads
         # the product's own lives is told apart from one reading another's.
         self._valued: set[tuple[str, str, str]] = set()
+        # The states whose exits g.probabilities_in_order declared, each whole.
+        self._in_order: set[str] = set()
 
     # --- clocks and their values --------------------------------------------------
 
@@ -459,9 +467,191 @@ class StateGraph:
         """
         self._add_edge(src, dst, expr, kind="intensity")
 
-    def _add_edge(self, src: str, dst: str, expr: IntoValue, *, kind: EdgeKind) -> None:
+    def probabilities_in_order(
+        self, src: str, stages: Sequence[Mapping[str, IntoValue]]
+    ) -> None:
+        """Declare every exit from ``src`` as decrements applied one after another.
+
+        When to use: the basis gives each decrement as a probability among the
+        lives the decrements before it leave -- death first, then lapse among
+        the survivors, then inception among the survivors of both. Each stage
+        is a dict of moves to their per-period rates; the stages apply in the
+        order listed, and the moves within one stage are dependent rates, as
+        :meth:`probability` declares them.
+
+        Each move becomes a :meth:`probability` whose rate is the composition
+        written out: its own rate times, for each stage before it, one less
+        that stage's rates summed. So the product records ordinary moves, and
+        a reviewer reads the composition in its rates::
+
+            g.probabilities_in_order(
+                "active", [{"dead": af.q}, {"lapsed": af.w}, {"sick": af.i}]
+            )
+            # declares, in one place:
+            #   active -> dead    q
+            #   active -> lapsed  (1 - q) * w
+            #   active -> sick    (1 - q) * (1 - w) * i
+
+        A stage of several moves shares the survivors of the stages before
+        it: death first, then recovery and worsening competing among the
+        survivors, is ``[{"dead": qx}, {"well": r, "worse": s}]``, which gives
+        ``well`` the rate ``(1 - qx) * r``.
+
+        The exits from ``src`` are declared here whole: a state with an exit
+        declared by :meth:`probability` or :meth:`intensity` is refused, and
+        so is either of those on ``src`` once this has declared it. The order
+        is one of probabilities: annual forces out of one state compete
+        rather than apply in turn (:meth:`intensity`), so a state of forces
+        has no order to declare. Each rate may read ``src``'s clock as a rate
+        declared with :meth:`probability` may.
+
+        Args:
+            src: The state the lives leave.
+            stages: The decrements in the order they apply, each a dict of
+                the states entered to the per-period probability of moving
+                there, among the lives the earlier stages leave.
+
+        """
+        src = self._require_state(src, parameter="src")
+        moves = [
+            {dst: self._rate_in_order(src, dst, rate) for dst, rate in stage.items()}
+            for stage in self._stages_of(src, stages)
+        ]
+        before = len(self.edges)
+        try:
+            survivors: IntoValue | None = None
+            for stage in moves:
+                for dst, rate in stage.items():
+                    composed = rate if survivors is None else survivors * rate
+                    self._add_edge(
+                        src, dst, composed, kind="probability", in_order=True
+                    )
+                leaving = _summed(list(stage.values()))
+                remaining = 1.0 - leaving
+                survivors = remaining if survivors is None else survivors * remaining
+        except BaseException:
+            # All or nothing: a move refused part-way takes back the ones
+            # before it, so the corrected call declares the state afresh.
+            del self.edges[before:]
+            raise
+        self._in_order.add(src)
+
+    def _rate_in_order(self, src: str, dst: str, rate: object) -> IntoValue:
+        """Return a stage's rate as the composition can do arithmetic on.
+
+        A number stays a number, so a rate of numbers composes to the number a
+        modeller would write. Anything else -- a column by name, an expression
+        -- is read as :meth:`probability` reads a rate, and refused here as it
+        would be there, before any move is declared.
+        """
+        if isinstance(rate, numbers.Real) and not isinstance(rate, bool | np.bool_):
+            return float(rate)
+        node = _as_node(
+            rate,
+            role=f"the rate on the edge '{src}' -> '{dst}'",
+            a_list_is_per_period=True,
+            own=frozenset(self._valued),
+        )
+        return deferred(node, None)
+
+    def _stages_of(self, src: str, stages: object) -> list[dict[str, IntoValue]]:
+        """Return ``stages`` as checked dicts, or refuse them naming the fix."""
+        call = f"g.probabilities_in_order('{src}', ...)"
+        shape = _order_shape(call)
+        declared = [edge for edge in self.edges if edge.src == src]
+        if src in self._in_order or declared:
+            how = (
+                f"by an earlier g.probabilities_in_order('{src}', ...)"
+                if src in self._in_order
+                else f"with g.{declared[0].kind}('{src}', '{declared[0].dst}', ...)"
+            )
+            msg = (
+                f"{call}: the exits from '{src}' are already declared, {how}. "
+                f"Declare every exit from '{src}' in the one call -- the order "
+                f"is a fact about all of them -- and drop the other declaration."
+            )
+            if declared and declared[0].kind == "intensity":
+                msg += (
+                    f" '{src}' is declared with annual forces, which compete "
+                    f"rather than apply in turn, so it has no order to declare; "
+                    f"keep g.intensity() for it."
+                )
+            raise ValidationError(msg, parameter_name="src", provided_value=src)
+        if isinstance(stages, str | Mapping) or not isinstance(stages, list | tuple):
+            msg = f"{shape}; got {type(stages).__name__}."
+            raise ValidationError(msg, parameter_name="stages", provided_value=stages)
+        if not stages:
+            msg = f"{shape}; got an empty list, which declares no exit."
+            raise ValidationError(msg, parameter_name="stages", provided_value=stages)
+        seen: dict[str, int] = {}
+        return [
+            self._stage_checked(stage, k, seen, src=src, call=call)
+            for k, stage in enumerate(stages, start=1)
+        ]
+
+    def _stage_checked(
+        self,
+        stage: object,
+        k: int,
+        seen: dict[str, int],
+        *,
+        src: str,
+        call: str,
+    ) -> dict[str, IntoValue]:
+        """Return stage ``k`` as a dict of moves, or refuse it naming the fix."""
+        shape = _order_shape(call)
+        if not isinstance(stage, Mapping):
+            msg = f"{shape}; stage {k} is {type(stage).__name__}, not a dict."
+            raise ValidationError(msg, parameter_name="stages", provided_value=stage)
+        if not stage:
+            msg = (
+                f"{shape}; stage {k} is empty. Drop it, or name the moves "
+                f"that apply at that point."
+            )
+            raise ValidationError(msg, parameter_name="stages", provided_value=stage)
+        for dst in stage:
+            if not isinstance(dst, str):
+                msg = (
+                    f"{shape}; stage {k} keys a rate by {dst!r}, where each "
+                    f"key names the state entered."
+                )
+                raise ValidationError(msg, parameter_name="stages", provided_value=dst)
+            self._require_state(dst, parameter="stages")
+            if dst == src:
+                msg = (
+                    f"{call}: stage {k} names '{src}' itself. Staying in "
+                    f"'{src}' is what its exits leave, so it is never "
+                    f"declared: name only the states the lives move to."
+                )
+                raise ValidationError(msg, parameter_name="stages", provided_value=dst)
+            if dst in seen:
+                msg = (
+                    f"{call}: '{dst}' is named in stage {seen[dst]} and again "
+                    f"in stage {k}. One move carries one rate: combine the "
+                    f"causes into one rate in one stage."
+                )
+                raise ValidationError(msg, parameter_name="stages", provided_value=dst)
+            seen[dst] = k
+        return dict(stage)
+
+    def _add_edge(
+        self,
+        src: str,
+        dst: str,
+        expr: IntoValue,
+        *,
+        kind: EdgeKind,
+        in_order: bool = False,
+    ) -> None:
         src = self._require_state(src, parameter="src")
         dst = self._require_state(dst, parameter="dst")
+        if src in self._in_order and not in_order:
+            msg = (
+                f"g.{kind}('{src}', '{dst}', ...): the exits from '{src}' are "
+                f"declared by g.probabilities_in_order('{src}', ...), whole. Add "
+                f"the move to that call, in the stage where it applies."
+            )
+            raise ValidationError(msg, parameter_name="src", provided_value=src)
         if src == dst:
             msg = (
                 f"g.{kind}('{src}', '{src}', ...): staying in '{src}' is what its "
@@ -516,23 +706,64 @@ class StateGraph:
         timing: str | None = None,
         name: str | None = None,
         pattern: IntoValue | None = None,
+        lives: str = "starting",
     ) -> None:
         """Declare a payment the product makes, in a state or on a move.
 
         When to use: ``while_in=`` for a payment each period a life is in a
         state (a disability benefit), with ``timing=`` saying whether it is
-        made at the start (``"beginning_of_period"``) or end
-        (``"end_of_period"``) of the period -- there is no default.
+        made at the start (``"beginning_of_period"``), end
+        (``"end_of_period"``) or middle (``"mid_period"``) of the period --
+        there is no default.
         ``on=(src, dst)`` for a payment when a life moves (a death benefit
-        on ``("active", "dead")``, or ``("*", "dead")`` from any state); it is
-        made at the end of the period.
+        on ``("active", "dead")``, ``("*", "dead")`` from any state, or
+        ``("claim", "*")`` on every move out of ``claim``); it is made at the
+        end of the period.
+
+        A ``while_in=`` payment is made on the lives in the state at the
+        start of the period, whatever its timing: those who leave the state
+        during the period are paid for it too. ``timing=`` sets only when
+        within the period the cash falls, which is how it is discounted.
+
+        To pay only the lives still in the state at the period's end -- a
+        claim paid monthly in arrears to those still on claim -- pass
+        ``lives="staying"`` with ``timing="end_of_period"``. Each period's
+        payment is then made on the share of the lives that stay: one less
+        each move out of the state's probability in that period, a force
+        converted as the moves convert it, the stay the lives are moved on.
+        The product records it as the factor ``stay`` of the pattern, so a
+        changed rate moves the payment with the moves. A month paid in full
+        to those who stay and half to those who leave is two streams::
+
+            g.pays(
+                af.benefit,
+                while_in="claim",
+                timing="end_of_period",
+                lives="staying",
+                name="benefit_stay",
+            )
+            g.pays(0.5 * af.benefit, on=("claim", "*"), name="benefit_leave")
+
+        A benefit valued by the trapezium rule -- a disabled life reserve or
+        an annuity paid continuously, each period's amount on the mean of the
+        lives in the state at its start and at its end, discounted from the
+        middle of the period -- is ``timing="mid_period"``::
+
+            g.pays(af.benefit, while_in="claim", timing="mid_period", name="benefit")
+
+        Each period pays the pattern on half the lives in the state at the
+        start plus half those still in it at the end, the stay the lives are
+        moved on, and is discounted by ``sqrt(v)``: the period's discount
+        factor taken half way, the force constant within the period. It sets
+        both which lives and when, so it takes no ``lives=``.
 
         Args:
             amount: One value per policy, such as ``af.monthly_benefit``: the
                 line valuing the product multiplies the stream by it.
             while_in: The state the payment is made in.
             on: The ``(src, dst)`` move the payment is made on.
-            timing: Required with ``while_in=``; with ``on=`` only
+            timing: Required with ``while_in=``: ``"beginning_of_period"``,
+                ``"end_of_period"`` or ``"mid_period"``. With ``on=`` only
                 ``"end_of_period"`` applies.
             name: Names the stream, which the line valuing the product reads
                 it back by -- ``g.cashflow(af, 'benefit')``,
@@ -542,6 +773,9 @@ class StateGraph:
                 projection:
                 ``when(on_claim < af.benefit_period_months).then(1.0).otherwise(0.0)``.
                 With ``on=`` it is one value per period and reads no clock.
+            lives: ``"starting"`` (the default) pays the lives in the state at
+                the period's start; ``"staying"`` pays only those still in it
+                at its end, with ``while_in=`` and ``timing="end_of_period"``.
 
         """
         self._add_payment(
@@ -553,6 +787,7 @@ class StateGraph:
             timing=timing,
             name=name,
             pattern=pattern,
+            lives=lives,
         )
 
     def collects(  # noqa: PLR0913 -- the keywords of pays(), mirrored
@@ -564,11 +799,14 @@ class StateGraph:
         timing: str | None = None,
         name: str | None = None,
         pattern: IntoValue | None = None,
+        lives: str = "starting",
     ) -> None:
         """Declare an amount the product collects, such as a premium while active.
 
         When to use: premiums and other income. The arguments are those of
-        ``pays``; the stream enters the value with the opposite sign.
+        ``pays``; the stream enters the value with the opposite sign. A
+        ``while_in=`` amount is collected on the lives in the state at the
+        start of the period, whatever its timing, as ``pays`` describes.
         """
         self._add_payment(
             amount,
@@ -579,6 +817,7 @@ class StateGraph:
             timing=timing,
             name=name,
             pattern=pattern,
+            lives=lives,
         )
 
     def _add_payment(  # noqa: PLR0913 -- the pays()/collects() keywords, passed on whole
@@ -592,7 +831,9 @@ class StateGraph:
         timing: str | None,
         name: str | None,
         pattern: IntoValue | None,
+        lives: str = "starting",
     ) -> None:
+        _check_lives(lives, verb=verb, on=on, timing=timing)
         if while_in is None and on is None:
             msg = (
                 f"g.{verb}() needs while_in='state' for a payment each period a "
@@ -664,6 +905,10 @@ class StateGraph:
                     self._check_on_the_grid(
                         shape, state=state, where=f"the pattern of {call}"
                     )
+        if lives == _STAYING and state is not None:
+            # The lives that stay, as the factor of the pattern: the product
+            # records it, and the fold reads it off the state's own moves.
+            shape = Stay(state) if shape is None else BinOp("mul", Stay(state), shape)
 
         self.payments.append(
             PaymentSpec(
@@ -696,18 +941,37 @@ class StateGraph:
             raise ValidationError(msg, parameter_name="name", provided_value=name)
         return name
 
+    def _a_move(self) -> tuple[str, str]:
+        """Return a move to write a refusal's example in, in this graph's own states.
+
+        The first move declared, or the first state and the last before any is.
+        """
+        if self.edges:
+            return self.edges[0].src, self.edges[0].dst
+        return self.states[0], self.states[-1]
+
     def _require_move(self, on: object, *, verb: str) -> tuple[str, str]:
+        left, entered = self._a_move()
         if isinstance(on, str) or not isinstance(on, tuple | list) or len(on) != _PAIR:
             msg = (
                 f"g.{verb}(on=...) names one move as a pair of states, such as "
-                f"on=('active', 'dead'), or on=('*', 'dead') for a move into "
-                f"'dead' from any state; got {on!r}."
+                f"on=('{left}', '{entered}'), or on=('{WILDCARD}', '{entered}') "
+                f"for a move into '{entered}' from any state; got {on!r}."
             )
             raise ValidationError(msg, parameter_name="on", provided_value=on)
         src, dst = on
+        if src == WILDCARD and dst == WILDCARD:
+            msg = (
+                f"g.{verb}(on=('{WILDCARD}', '{WILDCARD}')) names no move: "
+                f"'{WILDCARD}' stands for any state on one side of a move. Name "
+                f"the state entered, on=('{WILDCARD}', '{entered}'), or the state "
+                f"left, on=('{left}', '{WILDCARD}')."
+            )
+            raise ValidationError(msg, parameter_name="on", provided_value=on)
         if src != WILDCARD:
             src = self._require_state(src, parameter="on")
-        dst = self._require_state(dst, parameter="on")
+        if dst != WILDCARD:
+            dst = self._require_state(dst, parameter="on")
         return (src, dst)
 
     def _refuse_leaves_on_a_move(self, pattern: OpNode, *, call: str) -> None:
@@ -821,6 +1085,15 @@ class StateGraph:
                     f"g.probability(src, '{dst}', ...), or remove the payment."
                 )
                 raise ValidationError(msg, parameter_name="on", provided_value=src)
+            if dst == WILDCARD:
+                if not any(edge.src == src for edge in self.edges):
+                    msg = (
+                        f"{call} is made when a life leaves '{src}', but no edge "
+                        f"leaves '{src}'. Declare the edges out of '{src}' with "
+                        f"g.probability('{src}', dst, ...), or remove the payment."
+                    )
+                    raise ValidationError(msg, parameter_name="on", provided_value=dst)
+                continue
             if src != WILDCARD and (src, dst) not in declared:
                 msg = (
                     f"{call} is made on the move from '{src}' to '{dst}', but no "
@@ -831,12 +1104,13 @@ class StateGraph:
 
     # --- valuing the product ------------------------------------------------------
 
-    def occupancy(
+    def occupancy(  # noqa: PLR0913 -- the valuation's members, each named
         self,
         af: ActuarialFrame,
         *,
         state: str,
-        given: str | None = None,
+        given: object = None,
+        starts: Sequence[str] | None = None,
         time_in: object = None,
         entry: Mapping[str, object] | None = None,
     ) -> ExpressionProxy:
@@ -888,8 +1162,12 @@ class StateGraph:
             af: The projected frame the product is valued on, holding every
                 column its rates and values at entry read.
             state: The state whose lives the column counts.
-            given: The state every life starts in; the product's first state
-                when not given.
+            given: The state every life starts in -- the product's first
+                state when not given -- or a column naming each policy's
+                start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own; a policy starting in any
+                other state is refused.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there -- months on a monthly projection: a
                 whole-number column, one value per policy, or one whole
@@ -913,8 +1191,14 @@ class StateGraph:
         # The valuation module imports this one for its declaration types.
         from gaspatchio.multistate._fold import prepare  # noqa: PLC0415 -- import cycle
 
-        prepared = prepare(af, self, given=given, time_in=time_in, entry=entry)
+        prepared = prepare(
+            af, self, given=given, starts=starts, time_in=time_in, entry=entry
+        )
         fingerprint, schedule, bases = prepared.run
+        # A start per policy carries no given attribute, ever (section 17.1).
+        given_attr: tuple[tuple[str, AttrValue], ...] = (
+            () if prepared.per_policy else (("given", prepared.spec.given),)
+        )
         return emit.call(
             "state_graph.occupancy",
             prepared.operands,
@@ -923,19 +1207,172 @@ class StateGraph:
                 ("fingerprint", fingerprint),
                 ("schedule", schedule),
                 ("bases", bases),
-                ("given", prepared.spec.given),
+                *given_attr,
                 ("state", state),
             ),
         )
 
+    def movements(  # noqa: PLR0913 -- the move, then the valuation's members
+        self,
+        af: ActuarialFrame,
+        src: str,
+        dst: str,
+        *,
+        given: object = None,
+        starts: Sequence[str] | None = None,
+        time_in: object = None,
+        entry: Mapping[str, object] | None = None,
+        discount: object = None,
+    ) -> ExpressionProxy:
+        """Return the expected lives making a move in each period: new claims, deaths.
+
+        When to use: an experience report, or a reconciliation to a source
+        model, needs the lives moving between two states -- new claims,
+        recoveries, deaths from each state, lapses -- period by period. Each
+        policy is one life starting in ``given`` (the product's first state
+        unless named), valued as ``g.occupancy`` values it. The answer is one
+        list per policy over its boundaries: the lives moving from ``src`` to
+        ``dst`` during period ``t`` at position ``t``, and 0.0 at the last
+        boundary. For a clocked ``src`` it is summed over the periods in the
+        state. ``('*', dst)`` counts every move into ``dst`` and ``(src, '*')``
+        every move out of ``src``, summed in the order of their states.
+
+        It is a count, not money: never discounted, and never valued by
+        ``g.reserve`` or ``g.held_reserve``. It equals a payment of 1.0 on the
+        move read by ``g.cashflow``, to the bit, without declaring one::
+
+            af.new_claims = g.movements(af, "active", "disabled")
+            af.deaths = g.movements(af, "*", "dead")
+
+        Args:
+            af: The projected frame the product is valued on.
+            src: The state the lives leave, or ``"*"`` for any.
+            dst: The state the lives enter, or ``"*"`` for any.
+            given: The state every life starts in, or a column naming each
+                policy's start with ``starts=``, as ``g.occupancy`` takes it.
+            starts: With a start column, the states a policy may start in.
+            time_in: For a clocked start, the periods each life has already
+                spent there, as ``g.occupancy`` takes it.
+            entry: For a clocked start, each value it fixes on entry.
+            discount: Refused: a count is not discounted.
+
+        Returns:
+            The lives making the move in each period, one list per policy.
+
+        Raises:
+            ValidationError: If the product does not declare the move, both
+                sides are ``"*"``, ``discount=`` is passed, or ``af``,
+                ``given`` or the seeds are refused as ``g.occupancy`` refuses
+                them.
+
+        """
+        self._require_frame(af, door="movements")
+        if discount is not None:
+            msg = (
+                f"g.movements counts lives moving, which are not money, so it takes "
+                f"no discount=. Value a payment on the move with g.pays(amount, "
+                f"on=({src!r}, {dst!r})) and g.reserve(..., discount=...), or "
+                f"discount the count yourself."
+            )
+            raise ValidationError(msg, parameter_name="discount")
+        src, dst = self._counted_move(src, dst)
+        # The valuation module imports this one for its declaration types.
+        from gaspatchio.multistate._fold import prepare  # noqa: PLC0415 -- import cycle
+
+        prepared = prepare(
+            af,
+            self,
+            given=given,
+            starts=starts,
+            time_in=time_in,
+            entry=entry,
+            door="movements",
+        )
+        fingerprint, schedule, bases = prepared.run
+        given_attr: tuple[tuple[str, AttrValue], ...] = (
+            () if prepared.per_policy else (("given", prepared.spec.given),)
+        )
+        return emit.call(
+            "state_graph.movements",
+            prepared.operands,
+            af,
+            (
+                ("fingerprint", fingerprint),
+                ("schedule", schedule),
+                ("bases", bases),
+                *given_attr,
+                ("src", src),
+                ("dst", dst),
+            ),
+        )
+
+    def _counted_move(self, src: object, dst: object) -> tuple[str, str]:
+        """Return the move ``g.movements`` counts, refusing a move never made."""
+        if src == WILDCARD and dst == WILDCARD:
+            left, entered = self._a_move()
+            msg = (
+                f"g.movements(af, '{WILDCARD}', '{WILDCARD}') names no move: "
+                f"'{WILDCARD}' stands for any state on one side of a move. Name "
+                f"the state entered, ('{WILDCARD}', '{entered}'), or the state "
+                f"left, ('{left}', '{WILDCARD}')."
+            )
+            raise ValidationError(msg, parameter_name="src", provided_value=src)
+        if src != WILDCARD:
+            src = self._require_state(src, parameter="src", argument=True)
+        if dst != WILDCARD:
+            dst = self._require_state(dst, parameter="dst", argument=True)
+        made = [
+            (edge.src, edge.dst)
+            for edge in self.edges
+            if src in (WILDCARD, edge.src) and dst in (WILDCARD, edge.dst)
+        ]
+        if made:
+            return str(src), str(dst)
+        call = f"g.movements(af, {src!r}, {dst!r})"
+        declare = (
+            f"Declare the move with g.probability({src!r}, {dst!r}, ...), or count "
+            f"one the product makes."
+        )
+        if src == WILDCARD:
+            msg = (
+                f"('{WILDCARD}', {dst!r}) counts the moves into {dst!r}, but no edge "
+                f"enters {dst!r}. Declare the edges into {dst!r} with "
+                f"g.probability(src, {dst!r}, ...), or count one the product makes."
+            )
+        elif dst == WILDCARD:
+            msg = (
+                f"({src!r}, '{WILDCARD}') counts the moves out of {src!r}, but no "
+                f"edge leaves {src!r}. Declare the edges out of {src!r} with "
+                f"g.probability({src!r}, dst, ...), or count one the product makes."
+            )
+        else:
+            out = sorted(edge.dst for edge in self.edges if edge.src == src)
+            into = sorted(edge.src for edge in self.edges if edge.dst == dst)
+            leaving = (
+                f"Its moves out of {src!r} are to {_listed(out)}"
+                if out
+                else f"It declares no move out of {src!r}"
+            )
+            entering = (
+                f"into {dst!r} from {_listed(into)}"
+                if into
+                else f"into {dst!r} there are none"
+            )
+            msg = (
+                f"{call} counts a move StateGraph '{self.name}' does not declare. "
+                f"{leaving}; {entering}. {declare}"
+            )
+        raise ValidationError(msg, parameter_name="src", provided_value=(src, dst))
+
     # --- valuing the product's payments -------------------------------------------
 
-    def cashflow(
+    def cashflow(  # noqa: PLR0913 -- the valuation's members, each named
         self,
         af: ActuarialFrame,
         payment: str,
         *,
-        given: str | None = None,
+        given: object = None,
+        starts: Sequence[str] | None = None,
         time_in: object = None,
         entry: Mapping[str, object] | None = None,
     ) -> ExpressionProxy:
@@ -979,8 +1416,12 @@ class StateGraph:
                 column its rates, patterns and amounts read.
             payment: The stream, by the ``name=`` its ``g.pays()`` or
                 ``g.collects()`` gave it.
-            given: The state every life starts in; the product's first state
-                when not given.
+            given: The state every life starts in -- the product's first
+                state when not given -- or a column naming each policy's
+                start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own; a policy starting in any
+                other state is refused.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1008,6 +1449,7 @@ class StateGraph:
             streams,
             state=None,
             given=given,
+            starts=starts,
             time_in=time_in,
             entry=entry,
             discount=None,
@@ -1019,7 +1461,8 @@ class StateGraph:
         *,
         state: str,
         discount: object,
-        given: str | None = None,
+        given: object = None,
+        starts: Sequence[str] | None = None,
         payments: Sequence[str] | None = None,
         time_in: object = None,
         entry: Mapping[str, object] | None = None,
@@ -1033,10 +1476,10 @@ class StateGraph:
         product pays, less the premiums it collects. Each policy is one life
         starting in ``given`` (the product's first state unless named). Each
         stream is discounted on its own timing -- a premium at the start of a
-        period, a benefit at its end, a lump sum at the end of the period the
-        life moves in -- and multiplied by its amount: the column is the paid
-        streams, summed, less the collected ones. ``payments=`` values only the
-        streams it names.
+        period, a benefit at its end or half way through it, a lump sum at the
+        end of the period the life moves in -- and multiplied by its amount:
+        the column is the paid streams, summed, less the collected ones.
+        ``payments=`` values only the streams it names.
 
         A disability reserve on a monthly projection of three months: a
         benefit of 100 at the end of each month on claim and a premium of 10
@@ -1089,10 +1532,17 @@ class StateGraph:
             discount: An annual effective rate, such as ``0.04``; a column of
                 one rate per policy; or a ``Curve``. ``0.0`` values the
                 payments undiscounted.
-            given: The state every life starts in; the product's first state
-                when not given.
+            given: The state every life starts in -- the product's first
+                state when not given -- or a column naming each policy's
+                start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own; a policy starting in any
+                other state is refused.
             payments: The streams to value, by name; every stream the product
-                declares when not given.
+                declares when not given. A stream paid a literal 1 on a move,
+                with no pattern, valued with others is warned of: it may be a
+                count of moves or a unit benefit, and naming the streams here
+                says which.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1122,6 +1572,7 @@ class StateGraph:
             self._streams(payments, door="held_reserve"),
             state=state,
             given=given,
+            starts=starts,
             time_in=time_in,
             entry=entry,
             discount=_require_discount(
@@ -1133,8 +1584,9 @@ class StateGraph:
         self,
         af: ActuarialFrame,
         *,
-        given: str,
+        given: object,
         discount: object,
+        starts: Sequence[str] | None = None,
         payments: Sequence[str] | None = None,
         time_in: object = None,
         entry: Mapping[str, object] | None = None,
@@ -1178,12 +1630,16 @@ class StateGraph:
         Args:
             af: The projected frame the product is valued on, holding every
                 column its rates, patterns and amounts read.
-            given: The state the life starts in.
+            given: The state the life starts in, or a column naming each
+                policy's start, read with ``starts``.
+            starts: With a column for ``given``, the states a policy may
+                start in, each valued on its own.
             discount: An annual effective rate, such as ``0.04``; a column of
                 one rate per policy; or a ``Curve``. ``0.0`` values the
                 payments undiscounted.
             payments: The streams to value, by name; every stream the product
-                declares when not given.
+                declares when not given, with the warning
+                ``g.held_reserve`` gives for a stream paid 1 on a move.
             time_in: For a clocked ``given``, the periods each life has
                 already spent there, as ``g.occupancy`` takes it.
             entry: For a clocked ``given``, each value it fixes on entry, by
@@ -1198,18 +1654,21 @@ class StateGraph:
 
         """
         self._require_frame(af, door="reserve")
-        given = self._require_state(given, parameter="given", argument=True)
+        if isinstance(given, str) or given is None:
+            given = self._require_state(given, parameter="given", argument=True)
+            call = f"g.reserve(af, given={given!r}, discount=...)"
+        else:
+            call = "g.reserve(af, given=..., starts=..., discount=...)"
         return self._valued_streams(
             af,
             "state_graph.value0",
             self._streams(payments, door="reserve"),
             state=None,
             given=given,
+            starts=starts,
             time_in=time_in,
             entry=entry,
-            discount=_require_discount(
-                discount, call=f"g.reserve(af, given={given!r}, discount=...)"
-            ),
+            discount=_require_discount(discount, call=call),
         )
 
     def grid(self, af: ActuarialFrame, *, of: str) -> pl.DataFrame:
@@ -1250,6 +1709,8 @@ class StateGraph:
         - ``rate__{src}__{dst}``, one per move: the probability the fold
           used in the cell, an intensity converted; null on another state's
           rows and at the last boundary, where nothing moves.
+        - ``stay``, for a ``lives="staying"`` stream: the share of the
+          cell's lives still in its state at the period's end.
         - ``entry__{name}``, one per ``g.at_entry`` value: the value fixed
           when the cell's lives entered (on a pooled rung, the latest
           entry's); null on other states' rows.
@@ -1322,7 +1783,8 @@ class StateGraph:
         *,
         payment: str,
         state: str | None = None,
-        given: str | None = None,
+        given: object = None,
+        starts: Sequence[str] | None = None,
         time_in: object = None,
         entry: Mapping[str, object] | None = None,
         discount: object = None,
@@ -1344,9 +1806,11 @@ class StateGraph:
         prepared = self._valuing(
             af,
             given=given,
+            starts=starts,
             time_in=time_in,
             entry=entry,
             discount=discount if identifier in DISCOUNTED_READS else None,
+            door=door,
         )
         call = _unit_call(prepared, identifier, payment=name, state=state)
         return emit.call(call.name, call.args, af, call.attrs)
@@ -1358,15 +1822,22 @@ class StateGraph:
         streams: Sequence[PaymentSpec],
         *,
         state: str | None,
-        given: str | None,
+        given: object,
         time_in: object,
         entry: Mapping[str, object] | None,
         discount: object,
+        starts: Sequence[str] | None = None,
     ) -> ExpressionProxy:
         """Return each stream's amount times its read, paid less collected."""
         self._check_amounts(af, streams)
         prepared = self._valuing(
-            af, given=given, time_in=time_in, entry=entry, discount=discount
+            af,
+            given=given,
+            starts=starts,
+            time_in=time_in,
+            entry=entry,
+            discount=discount,
+            door=STATE_GRAPH_DOORS[identifier],
         )
         return _recombined(
             af,
@@ -1379,21 +1850,30 @@ class StateGraph:
             ],
         )
 
-    def _valuing(
+    def _valuing(  # noqa: PLR0913 -- every member of a valuation, as each door passes it
         self,
         af: ActuarialFrame,
         *,
-        given: str | None,
+        given: object,
         time_in: object,
         entry: Mapping[str, object] | None,
         discount: object,
+        starts: Sequence[str] | None = None,
+        door: str = "occupancy",
     ) -> Prepared:
         """Check one valuation of the product on ``af`` and lay it out for the fold."""
         # The valuation module imports this one for its declaration types.
         from gaspatchio.multistate._fold import prepare  # noqa: PLC0415 -- import cycle
 
         return prepare(
-            af, self, given=given, time_in=time_in, entry=entry, discount=discount
+            af,
+            self,
+            given=given,
+            starts=starts,
+            time_in=time_in,
+            entry=entry,
+            discount=discount,
+            door=door,
         )
 
     def _require_payments(self, *, door: str) -> None:
@@ -1452,8 +1932,62 @@ class StateGraph:
         """
         self._require_payments(door=door)
         declared = {payment.name: payment for payment in self.payments}
+        if chosen is None:
+            self._warn_of_a_unit_stream_valued_with_others(door=door)
         names = list(declared) if chosen is None else self._names_chosen(chosen)
         return [declared[name] for name in sorted(names)]
+
+    def _warn_of_a_unit_stream_valued_with_others(self, *, door: str) -> None:
+        """Warn when a reserve of every stream adds a stream paid 1 on a move to others.
+
+        A stream paid exactly 1 on a move, with no pattern, is either a count
+        of the lives making it -- new claims, deaths from claim, read back
+        with ``g.cashflow`` -- or a unit benefit, the textbook assurance
+        factor. Valued alone it is valued as asked. Valued with the product's
+        other streams, a count would enter the reserve as money, and nothing
+        at declaration says which it is, so the line is told and asked to say
+        so in ``payments=``. Nothing is refused and the value is unchanged.
+        Only a literal amount is seen: a column holding 1.0 for every policy
+        is not.
+        """
+        if len(self.payments) < 2:  # noqa: PLR2004 -- the unit stream and one other
+            return
+        units = [payment for payment in self.payments if _pays_one_on_a_move(payment)]
+        if not units:
+            return
+        named = ", ".join(
+            f"'{payment.name}' (g.{_verb(payment)}(1.0, on=('{payment.on[0]}', "
+            f"'{payment.on[1]}')))"
+            for payment in units
+            if payment.on is not None
+        )
+        unit_names = {payment.name for payment in units}
+        others = sorted(
+            payment.name for payment in self.payments if payment.name not in unit_names
+        )
+        every = sorted(payment.name for payment in self.payments)
+        one = len(units) == 1
+        stream, verb = ("stream", "is") if one else ("streams", "are")
+        if others:
+            counts = "it is a count" if one else "they are counts"
+            choices = f"payments={others!r} if {counts}, "
+        else:
+            choices = ""
+        benefits = "it is a benefit" if one else "they are benefits"
+        message = (
+            f"g.{door}() was given no payments=, so {stream} {named} {verb} "
+            f"valued with the product's other streams. A stream paid 1 on a move "
+            f"may be a count of the lives making it or a unit benefit. Say which "
+            f"by naming the streams to value in payments=: {choices}"
+            f"payments={every!r} if {benefits}."
+        )
+        first = next((payment.on for payment in units if payment.on is not None), None)
+        if first is not None:
+            message += (
+                f" To count the lives making a move, read g.movements(af, "
+                f"'{first[0]}', '{first[1]}') instead; it is never valued."
+            )
+        warn(message)
 
     def _names_chosen(self, chosen: object) -> list[str]:
         """Return the names ``payments=`` passes, each the product's and each once."""
@@ -1823,6 +2357,21 @@ def _verb(payment: PaymentSpec) -> str:
     return "pays" if payment.sign > 0 else "collects"
 
 
+def _pays_one_on_a_move(payment: PaymentSpec) -> bool:
+    """Return whether ``payment`` is paid a literal 1 on a move, with no pattern.
+
+    A number passed as an amount is held as a float literal, so ``1`` and
+    ``1.0`` are the one case. A column of ones, or any expression, is not a
+    literal and is not seen; a pattern says the stream carries its own amount.
+    """
+    if payment.on is None or payment.pattern is not None:
+        return False
+    if not isinstance(payment.amount, Lit):
+        return False
+    value = payment.amount.value
+    return isinstance(value, float) and value == 1.0
+
+
 def _require_discount(discount: object, *, call: str) -> object:
     """Return ``discount``, refusing None: a reserve is valued at a discount."""
     if discount is not None:
@@ -1856,8 +2405,10 @@ def _unit_call(
         ("fingerprint", fingerprint),
         ("schedule", schedule),
         ("bases", bases),
-        ("given", prepared.spec.given),
     ]
+    if not prepared.per_policy:
+        # A start per policy carries no given attribute, ever (section 17.1).
+        attrs.append(("given", prepared.spec.given))
     if identifier == "state_graph.held":
         if state is None:
             msg = (
@@ -1910,7 +2461,8 @@ def _off_one_cell(node: OpNode) -> str | None:
     """Say what ``node`` does that one cell of a grid cannot, or ``None``.
 
     Only what is known to act on one value passes: an operation section 11.1
-    marks so, a column, a constant, a when, and the clock's own values. An
+    marks so, a column, a constant, a when, the clock's own values, and the
+    stay a payment to the lives staying is paid on (a value of the cell). An
     escape hatch's text is opaque, and a node of a kind this test does not
     know is not trusted either; each is refused as reading across periods.
     The fold repeats this test for a rate out of a state with no clock
@@ -1922,7 +2474,7 @@ def _off_one_cell(node: OpNode) -> str | None:
             pass
         case BinOp(op=op) if op in _ONE_VALUE:
             pass
-        case Col() | Lit() | WhenThen() | TimeIn() | AtEntry():
+        case Col() | Lit() | WhenThen() | TimeIn() | AtEntry() | Stay():
             pass
         case Call(name=name):
             what = (
@@ -1996,7 +2548,8 @@ def _checked_states(graph: str, states: object) -> tuple[str, ...]:
         if state == WILDCARD:
             msg = (
                 f"StateGraph '{graph}': '{WILDCARD}' is reserved — in "
-                f"on=('{WILDCARD}', dst) it means a move into dst from any state — "
+                f"on=('{WILDCARD}', dst) it means a move into dst from any state, "
+                f"and in on=(src, '{WILDCARD}') a move out of src to any state — "
                 f"so it cannot name a state."
             )
             raise ValidationError(msg, parameter_name="states", provided_value=state)
@@ -2071,18 +2624,22 @@ def _check_timing(timing: object, *, call: str, state: str) -> Timing:
         return "beginning_of_period"
     if timing == "end_of_period":
         return "end_of_period"
+    if timing == "mid_period":
+        return "mid_period"
     opening = (
         f"{call} needs timing="
         if timing is None
         else f"{call}: timing={timing!r} is not a payment timing; pass timing="
     )
     msg = (
-        f"{opening}'beginning_of_period' or timing='end_of_period'. With "
+        f"{opening}'beginning_of_period', 'end_of_period' or 'mid_period'. With "
         f"'beginning_of_period' the payment is made at the start of each period, "
         f"for each life in '{state}' then (premiums, benefits in advance); with "
         f"'end_of_period' it is made at the end of the period, for each life "
-        f"exposed during it (benefits in arrears). There is no default, because "
-        f"a wrong timing is a silent valuation error."
+        f"exposed during it (benefits in arrears); with 'mid_period' it is made "
+        f"in the middle of the period, on the mean of the lives in '{state}' at "
+        f"its start and at its end (a reserve by the trapezium rule). There is "
+        f"no default, because a wrong timing is a silent valuation error."
     )
     raise ValidationError(
         msg,
@@ -2105,6 +2662,78 @@ def _a_value_of_type(value: object) -> str:
         return "None"
     name = type(value).__name__
     return f"{'an' if name[:1].lower() in 'aeiou' else 'a'} {name}"
+
+
+def _order_shape(call: str) -> str:
+    """Say what ``g.probabilities_in_order`` takes, for a refusal of its stages."""
+    return (
+        f"{call} takes the decrements in the order they apply, as a list of "
+        f"dicts of the state entered to its rate, such as "
+        f"[{{'dead': af.q}}, {{'lapsed': af.w}}]"
+    )
+
+
+def _summed(rates: list[IntoValue]) -> IntoValue:
+    """Return ``rates`` added left to right: one stage's moves, as they leave."""
+    total = rates[0]
+    for rate in rates[1:]:
+        total = total + rate
+    return total
+
+
+_STARTING: Final = "starting"
+_STAYING: Final = "staying"
+
+
+def _check_lives(lives: object, *, verb: str, on: object, timing: object) -> None:
+    """Refuse a ``lives=`` a payment cannot be made on, naming the fix."""
+    if lives not in (_STARTING, _STAYING):
+        msg = (
+            f"g.{verb}(lives={lives!r}): lives= says which lives in the state are "
+            f"paid -- '{_STARTING}', those in it at the period's start (the "
+            f"default), or '{_STAYING}', only those still in it at its end."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="lives",
+            provided_value=lives,
+            valid_options=[_STARTING, _STAYING],
+        )
+    if lives != _STAYING:
+        return
+    if on is not None:
+        msg = (
+            f"g.{verb}(on=..., lives='{_STAYING}'): a payment on a move is made "
+            f"to the lives making the move, who do not stay. Pay the lives still "
+            f"in a state with while_in='state', lives='{_STAYING}'."
+        )
+        raise ValidationError(msg, parameter_name="lives", provided_value=lives)
+    if timing == "mid_period":
+        msg = (
+            f"g.{verb}(timing='mid_period', lives='{_STAYING}'): a mid-period "
+            f"payment is already made on the mean of the lives at the period's "
+            f"start and those still in the state at its end, so it takes no "
+            f"lives=. Drop lives= for that mean, or pass "
+            f"timing='end_of_period' to pay only the lives that stay."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="lives",
+            provided_value=lives,
+            valid_options=[_STARTING],
+        )
+    if timing == "beginning_of_period":
+        msg = (
+            f"g.{verb}(timing='beginning_of_period', lives='{_STAYING}'): the "
+            f"lives still in the state are known only at the period's end, so a "
+            f"payment to them is made then. Pass timing='end_of_period'."
+        )
+        raise ValidationError(
+            msg,
+            parameter_name="timing",
+            provided_value=timing,
+            valid_options=["end_of_period"],
+        )
 
 
 def _as_node(
@@ -2429,3 +3058,11 @@ __all__ = [
     "PaymentSpec",
     "StateGraph",
 ]
+
+
+def _listed(states: Sequence[str]) -> str:
+    """List states as a refusal says them: ``'dead'``, ``'dead' and 'lapsed'``."""
+    quoted = [f"'{state}'" for state in states]
+    if len(quoted) == 1:
+        return quoted[0]
+    return f"{', '.join(quoted[:-1])} and {quoted[-1]}"

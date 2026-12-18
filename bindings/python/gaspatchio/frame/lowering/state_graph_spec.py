@@ -44,12 +44,21 @@ STATE_GRAPH_DOORS: Final[Mapping[str, str]] = MappingProxyType(
         "state_graph.cashflow": "cashflow",
         "state_graph.held": "held_reserve",
         "state_graph.value0": "reserve",
+        "state_graph.movements": "movements",
     }
 )
-# The calls reading one payment stream: the lives read none.
+# The calls reading one payment stream: the lives and the moves read none.
 PAYMENT_READS: Final[frozenset[str]] = frozenset(STATE_GRAPH_DOORS) - {
-    "state_graph.occupancy"
+    "state_graph.occupancy",
+    "state_graph.movements",
 }
+# The stream a count of moves is read as inside its own fold: one life paid 1
+# on each move counted, never a stream of the product and never valued. Its
+# cash is the lives making those moves in each period, exactly as a payment of
+# 1.0 on them read by ``g.cashflow`` answers.
+MOVEMENTS_PAYMENT: Final = "__state_graph_movements"
+# Any state, on one side of a move a count or a payment names.
+WILDCARD: Final = "*"
 # The two of them that carry the discount as their last operand, after the
 # seeds. The lives and the cash read none.
 DISCOUNTED_READS: Final[frozenset[str]] = frozenset(
@@ -62,10 +71,11 @@ DOOR_CALLS: Final[Mapping[str, str]] = MappingProxyType(
         "cashflow": "g.cashflow(af, payment, given=...)",
         "held_reserve": "g.held_reserve(af, state=..., discount=..., given=...)",
         "reserve": "g.reserve(af, given=..., discount=...)",
+        "movements": "g.movements(af, src, dst, given=...)",
     }
 )
 
-type PaymentTiming = Literal["beginning_of_period", "end_of_period"]
+type PaymentTiming = Literal["beginning_of_period", "end_of_period", "mid_period"]
 # What one payment stream is read as: its cash for each period, the reserve
 # held in a state at each boundary, or its value at the start.
 type Quantity = Literal["cashflow", "held", "value0"]
@@ -78,6 +88,29 @@ STATE_GRAPH_PREFIX: Final = "__state_graph_"
 # the fold starts with, and never reaches the frame: the fold reads it and
 # answers without it.
 COHORT_COUNT: Final = "__state_graph_count"
+# The fields of a fold's answer as it leaves the fold, before each is gathered
+# onto the rows: the cohort each row is of, by its place among the cohorts
+# answered, and the fields of one type packed as one list (``answer_pack``).
+ANSWER_COHORT: Final = "__state_graph_cohort"
+
+
+_ANSWER_PACK: Final = f"{STATE_GRAPH_PREFIX}pack_"
+
+
+def answer_pack(at: int) -> str:
+    """Name the field of a fold's answer that packs the fields of its ``at``-th type."""
+    return f"{_ANSWER_PACK}{at}"
+
+
+def is_answer_pack(name: str) -> bool:
+    """Return whether ``name`` is a field of a fold's answer that packs one type."""
+    at = name.removeprefix(_ANSWER_PACK)
+    return at != name and at.isdecimal()
+
+
+# How many policies a cohort holds, beside it, when each policy's start is read
+# off a column: a start the line does not list is refused with its count.
+COHORT_POLICIES: Final = "__state_graph_policies"
 # How many hex characters of the run's and the valuation's digests a
 # valuation's name keeps.
 RUN_HEX: Final = 16
@@ -150,6 +183,21 @@ class FoldDiscount:
 
 
 @dataclass(frozen=True, slots=True)
+class FoldStart:
+    """Where each policy starts, read off a column: the valuation of one listed start.
+
+    ``column`` is the tree naming each policy's start, and ``starts`` the
+    states the line lists, in the order it wrote them. A fold laid out from it
+    values the policies starting in its ``given`` alone: every other policy
+    runs no period in it, and the line reads each policy's answer from the
+    fold of its own start.
+    """
+
+    column: OpNode
+    starts: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class FoldSpec:
     """One valuation of one product, as the fold reads it.
 
@@ -163,7 +211,9 @@ class FoldSpec:
     column of its own under that name (:func:`fold_column`). ``payments`` are
     the product's, in its payload's order, and every fold of a product sends
     all of them, whatever it is read for. ``discount`` is the valuation's:
-    ``None`` folds every period back at a factor of one.
+    ``None`` folds every period back at a factor of one. ``start`` is set when
+    each policy's start is read off a column: this fold then values the
+    policies starting in ``given`` alone (:class:`FoldStart`).
     """
 
     name: str
@@ -178,6 +228,7 @@ class FoldSpec:
     column: str
     payments: tuple[FoldPayment, ...] = ()
     discount: FoldDiscount | None = None
+    start: FoldStart | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,17 +292,38 @@ def struct_dtype(spec: FoldSpec) -> pl.Struct:
     held in each state at each boundary (``held_i_k``), and its value at the
     start, one number per policy (``v0_k``).
     """
+    return _struct_of(len(spec.states), len(kernel_payments(spec)))
+
+
+# Each fold's struct by its counts, and each valuation's hidden columns, built
+# once: a product of a few dozen states and streams has thousands of fields,
+# and every read of it asks for them.
+_STRUCTS: dict[tuple[int, int], pl.Struct] = {}
+_COLUMNS: dict[tuple[str, int, int], tuple[tuple[str, PolarsDataType], ...]] = {}
+
+
+def _struct_of(states: int, paid: int) -> pl.Struct:
+    """Return the struct of a fold of ``states`` states and ``paid`` kernel payments.
+
+    It is the counts' alone, so it is built once for each.
+    """
+    held = _STRUCTS.get((states, paid))
+    if held is not None:
+        return held
     lists = pl.List(pl.Float64)
-    states = range(len(spec.states))
-    paid = range(len(kernel_payments(spec)))
-    return pl.Struct(
+    _STRUCTS[states, paid] = pl.Struct(
         [
-            *(pl.Field(f"occ_{i}", lists) for i in states),
-            *(pl.Field(f"cf_{k}", lists) for k in paid),
-            *(pl.Field(f"held_{i}_{k}", lists) for i in states for k in paid),
-            *(pl.Field(f"v0_{k}", pl.Float64) for k in paid),
+            *(pl.Field(f"occ_{i}", lists) for i in range(states)),
+            *(pl.Field(f"cf_{k}", lists) for k in range(paid)),
+            *(
+                pl.Field(f"held_{i}_{k}", lists)
+                for i in range(states)
+                for k in range(paid)
+            ),
+            *(pl.Field(f"v0_{k}", pl.Float64) for k in range(paid)),
         ]
     )
+    return _STRUCTS[states, paid]
 
 
 def stream_fields(
@@ -309,10 +381,16 @@ def _no_payment_named(spec: FoldSpec, payment: str) -> str:
 
 
 def seed_reads(spec: FoldSpec) -> tuple[str, ...]:
-    """Return the columns one valuation's seeds read, ``time_in`` first."""
+    """Return the columns one valuation's seeds read, ``time_in`` first.
+
+    A valuation of one listed start also reads the column naming each
+    policy's start: it values only the policies that column starts there, so
+    a start column written again moves the valuation as a seed would.
+    """
     seeds = [
         *([] if spec.time_in is None else [spec.time_in]),
         *spec.seed_entries.values(),
+        *([] if spec.start is None else [spec.start.column]),
     ]
     return tuple(dict.fromkeys(name for tree in seeds for name in col_refs(tree)))
 
@@ -364,10 +442,20 @@ def fold_columns(spec: FoldSpec) -> dict[str, PolarsDataType]:
     Each is a column of its own, so a plan reading one of them joins that
     one onto every policy, and never the fields no line reads.
     """
-    return {
-        fold_column(spec.column, field.name): field.dtype
-        for field in struct_dtype(spec).fields
-    }
+    return dict(_columns_of(spec.column, len(spec.states), len(kernel_payments(spec))))
+
+
+def _columns_of(
+    valuation: str, states: int, paid: int
+) -> tuple[tuple[str, PolarsDataType], ...]:
+    """Return a valuation's hidden columns and their types, built once for each."""
+    key = (valuation, states, paid)
+    if key not in _COLUMNS:
+        _COLUMNS[key] = tuple(
+            (fold_column(valuation, field.name), field.dtype)
+            for field in _struct_of(states, paid).fields
+        )
+    return _COLUMNS[key]
 
 
 def field_said(spec: FoldSpec, name: str) -> str:

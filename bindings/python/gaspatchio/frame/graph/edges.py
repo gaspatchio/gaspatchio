@@ -249,6 +249,7 @@ from gaspatchio._semantic.ir import (
     EngineNative,
     Lit,
     State,
+    Stay,
     TimeIn,
     WhenThen,
 )
@@ -432,13 +433,15 @@ STATE_EXTRACTION: Final[str] = "rollforward.state"
 
 # The reads of a declared state graph, by call, and the quantity each holds
 # (section 17): its lives in a state, a stream's cash, the reserve held in a
-# state and a stream's value at the start. Each reads the product's node, as
+# state, a stream's value at the start, and the lives making a move. Each reads
+# the product's node, as
 # the rollforward's three read the compilation's; unlike theirs, its operands
 # are its own reads -- the seeds of a claim open at valuation, then the
 # discount a value is struck at -- which the product does not hold and another
 # valuation of it does not share (:func:`valuation_operands`).
-ExtractedQuantity = Literal["occupancy", "cashflow", "held", "value0"]
+ExtractedQuantity = Literal["occupancy", "cashflow", "held", "value0", "movements"]
 STATE_GRAPH_QUANTITIES: Final[dict[str, ExtractedQuantity]] = {
+    "state_graph.movements": "movements",
     "state_graph.occupancy": "occupancy",
     "state_graph.cashflow": "cashflow",
     "state_graph.held": "held",
@@ -529,7 +532,9 @@ _JOIN_ON: Final[str] = "on"
 # for one. Every node argument of either is a key -- the table's identity,
 # its miss policy and the mortality convention all travel as typed
 # attributes, which are not nodes and are not read here.
-_KEYED_READS: Final[frozenset[str]] = frozenset({"lookup", "mortality.at"})
+_KEYED_READS: Final[frozenset[str]] = frozenset(
+    {"lookup", "lookup.interpolated", "mortality.at"}
+)
 
 # The attribute `projection.at_period` states its distance in. It is the
 # one the executable profile's operation tree serialises, which is why the
@@ -951,7 +956,7 @@ def _classify(
             _classify(otherwise, context, found, period, reach)
         case Call() as call:
             _classify_call(call, context, found, period, reach)
-        case Lit() | State() | TimeIn() | AtEntry():
+        case Lit() | State() | TimeIn() | AtEntry() | Stay():
             pass
         case _ as unreachable:
             assert_never(unreachable)

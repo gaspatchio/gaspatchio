@@ -39,6 +39,7 @@ from gaspatchio.frame.lowering.state_graph_spec import (
 )
 from gaspatchio.multistate import StateGraph
 from gaspatchio.multistate._fold import Folded, fold, prepare
+from tests.multistate.collected import collected
 from tests.multistate.ip_book import ip_tables, policies, projected
 from tests.multistate.referee import BOP, EOP, RefModel, Sojourn, Transition, solve
 from tests.multistate.test_dlr_declaration import declare
@@ -108,9 +109,11 @@ def three_state(
 
 def read(folded: Folded, **exprs: pl.Expr) -> dict[int, dict[str, object]]:
     """Return each policy's ``exprs`` read off the folded plan, by policy."""
-    out = folded.plan.select(
-        "policy_id", *(expr.alias(name) for name, expr in exprs.items())
-    ).collect()
+    out = collected(
+        folded.plan.select(
+            "policy_id", *(expr.alias(name) for name, expr in exprs.items())
+        )
+    )
     assert_each_policy_once(out)
     return {row.pop("policy_id"): row for row in out.to_dicts()}
 

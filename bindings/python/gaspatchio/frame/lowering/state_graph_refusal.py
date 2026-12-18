@@ -27,8 +27,10 @@ import keyword
 import math
 import re
 import traceback
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
+from difflib import get_close_matches
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal
 
@@ -36,7 +38,12 @@ import polars as pl
 
 from gaspatchio._dtypes import I64_MAX
 from gaspatchio._semantic.ir import Call, TimeIn, walk
-from gaspatchio.frame.lowering.state_graph_spec import KernelPayment, kernel_payments
+from gaspatchio.frame.lowering.lookup import TABLE_READS
+from gaspatchio.frame.lowering.state_graph_spec import (
+    COHORT_POLICIES,
+    KernelPayment,
+    kernel_payments,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -160,11 +167,102 @@ class FoldRefusals:
     lane_months: pl.Expr
     seeds: tuple[Seed, ...]
     read_on_cells: frozenset[str] = frozenset()
+    # How the line passed each policy's start, ``given=af["start"]``, when it
+    # reads the start off a column (``None`` otherwise).
+    start_written: str | None = None
 
     @property
     def name(self) -> str:
         """Return the product's name, as every refusal opens with it."""
         return self.spec.name
+
+    def own_start(
+        self, cohorts: pl.DataFrame, column: str
+    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+        """Return the cohorts starting in this fold's state, and the rest.
+
+        A fold of one listed start values the policies starting there; every
+        other policy is valued by the fold of its own start. So a policy with
+        no start, one naming no state of the product, or one starting in a
+        state the line does not list, would be valued by no fold: each is
+        refused with how many policies it holds. So is a policy starting in a
+        clocked state with no seed: it has no periods in the state, or no value
+        fixed on entry, to start from. A policy starting in a state with no
+        clock is not read for seeds, which it does not take.
+        """
+        start = self.spec.start
+        if start is None:
+            return cohorts, cohorts.clear()
+        counts = (
+            cohorts.group_by(column, maintain_order=True)
+            .agg(pl.col(COHORT_POLICIES).sum())
+            .rows()
+        )
+        listed = ", ".join(f"'{state}'" for state in start.starts)
+        missing = sum(int(n) for value, n in counts if value is None)
+        if missing:
+            msg = (
+                f"{_policies(missing)} no start in {self.start_written}: every "
+                f"policy starts in one of starts=[{listed}]. Fill the column, or "
+                f"filter those policies out first.\n{self._located([(None, None)])}"
+            )
+            raise pl.exceptions.ComputeError(msg)
+        unknown = [(v, int(n)) for v, n in counts if v not in self.spec.states]
+        if unknown:
+            value, n = unknown[0]
+            near = get_close_matches(value, self.spec.states, n=1, cutoff=0.6)
+            hint = f" — did you mean '{near[0]}'?" if near else "."
+            known = ", ".join(f"'{state}'" for state in self.spec.states)
+            msg = (
+                f"{_policies(n, verb=('start', 'starts'))} in '{value}', which is "
+                f"no state of StateGraph '{self.name}'{hint} Its states are "
+                f"{known}. Fix the spelling, or add the state to states=[...] "
+                f"where the graph is created."
+            )
+            raise pl.exceptions.ComputeError(msg)
+        held = dict(counts)
+        unlisted = [
+            (state, int(held[state]))
+            for state in self.spec.states
+            if state in held and state not in start.starts
+        ]
+        if len(unlisted) == 1:
+            state, n = unlisted[0]
+            msg = (
+                f"starts=[{listed}] does not list '{state}', which "
+                f"{_policies(n, verb=('start', 'starts'))} in: list it in starts=, "
+                f"or correct the book.\n{self._located([(state, None)])}"
+            )
+            raise pl.exceptions.ComputeError(msg)
+        if unlisted:
+            named = [f"'{state}' ({_policies(n, verb=None)})" for state, n in unlisted]
+            msg = (
+                f"starts=[{listed}] does not list {', '.join(named[:-1])} or "
+                f"{named[-1]}: list them in starts=, or correct the book.\n"
+                f"{self._located([(state, None) for state, _ in unlisted])}"
+            )
+            raise pl.exceptions.ComputeError(msg)
+        given = self.spec.given
+        mine = cohorts.filter(pl.col(column) == given)
+        for seed in self.seeds:
+            if seed.column not in mine.columns:
+                continue
+            n = int(mine.filter(pl.col(seed.column).is_null())[COHORT_POLICIES].sum())
+            if not n:
+                continue
+            what = (
+                f"time_in= (the periods already spent in '{given}')"
+                if seed.periods
+                else f"entry= '{seed.entry}' (fixed on entry to '{given}')"
+            )
+            msg = (
+                f"{_policies(n, verb=None)} starting in '{given}' "
+                f"{'have' if n > 1 else 'has'} no {what}: a policy starting in a "
+                f"clocked state needs one. Fill the column for those policies.\n"
+                f"{self._located([(given, seed.column)])}"
+            )
+            raise pl.exceptions.ComputeError(msg)
+        return mine, cohorts.filter(pl.col(column) != given)
 
     def refuse_a_seed_out_of_range(self, rows: pl.DataFrame, count: int | None) -> None:
         """Refuse a seed no life can start from, naming it as the model passed it.
@@ -409,7 +507,7 @@ class FoldRefusals:
                 if line.strip()
             )
         named = "" if culprit is None else f"{self._rate(culprit, first)}: "
-        lines = [f"StateGraph '{self.name}': {named}{first}"]
+        lines = [f"StateGraph '{self.name}': {named}{_stopped(first)}"]
         missed = _LOOKUP_MISS.match(first)
         if culprit is not None and missed is not None:
             counts = self._counts_read(culprit, cohort)
@@ -596,11 +694,16 @@ class FoldRefusals:
         ]
         if first.endswith("outside [0, 1]"):
             moves.extend(
-                self._converted(edge)
+                self._converted(edge) if edge.kind == "intensity" else _a_share(edge)
                 for edge in self.spec.edges
-                if edge.kind == "intensity"
-                and f"rate on '{edge.src}' -> '{edge.dst}' at t=" in first
+                if f"rate on '{edge.src}' -> '{edge.dst}' at t=" in first
             )
+        moves.extend(
+            _shared_lives(state)
+            for state in self.spec.states
+            if first.startswith(f"the exits from '{state}' at t=")
+            and ", above 1 (edges " in first
+        )
         return moves
 
     def _converted(self, edge: FoldEdge) -> str:
@@ -645,6 +748,26 @@ class FoldRefusals:
             f"The policies it refuses are among those holding {held}; filter the "
             f"frame on those values, then tell the ones refused from the others by "
             f"{_and_joined(per_period)}, which they read per period."
+        )
+
+    def _located(self, starts: list[tuple[str | None, str | None]]) -> str:
+        """Say which policies a start refusal is about, as the frame holds them.
+
+        Each pair is a start, ``None`` for a missing one, and the seed column
+        that is missing beside it, or ``None``. Said in the words every fold
+        refusal locates its policies with, by the values a filter is written
+        with: the start column as the model passed it, and a seed as the
+        valuation was passed it.
+        """
+        written = (self.start_written or "").removeprefix("given=")
+        held = " or ".join(
+            f"{written}={_shown(start)}"
+            + ("" if seed is None else f" and {self._value(seed, None)}")
+            for start, seed in starts
+        )
+        return (
+            f"The policies it refuses include every one holding {held}; filter "
+            f"the frame on those values to find them."
         )
 
     def _value(self, key: str, value: object) -> str:
@@ -810,6 +933,92 @@ def _a_refusal(error: BaseException) -> bool:
     ).lstrip().startswith("raise")
 
 
+def _stopped(sentence: str) -> str:
+    """Return the fold's own sentence closed with a full stop, where a move follows it.
+
+    A rate outside [0, 1] and exits that sum above 1 are said by the fold
+    with no stop, and a line saying what to write instead follows each. Every
+    other refusal's first line is the engine's own, as it was.
+    """
+    stops = sentence.endswith("outside [0, 1]") or (
+        sentence.startswith("the exits from ") and sentence.endswith("sum to at most 1")
+    )
+    return f"{sentence}." if stops else sentence
+
+
+def _a_share(edge: FoldEdge) -> str:
+    """Say what a probability refused outside [0, 1] is, and the move."""
+    return (
+        f"'{edge.src}' -> '{edge.dst}' is a probability, declared with "
+        f"g.probability(): the share of the lives in '{edge.src}' at the period's "
+        f"start that move to '{edge.dst}' in it, so it lies in [0, 1]. Correct it "
+        f"where it is computed; a rate stated per year rather than per period is "
+        f"a force, declared with g.intensity()."
+    )
+
+
+def _shared_lives(state: str) -> str:
+    """Say the moves for exits from one state whose probabilities sum above 1."""
+    return (
+        f"Correct the probabilities out of '{state}' where they are computed. "
+        f"Where each applies to the lives the ones before it leave, declare them "
+        f"in that order with g.probabilities_in_order('{state}', [...]), which "
+        f"composes them so they cannot sum above 1; where they are annual forces "
+        f"that compete, declare each with g.intensity()."
+    )
+
+
+# What the fold last raised, as it said it. The fold runs inside an expression
+# of the plan, and the in-memory engine raises an error from one again with
+# the expression it failed in written beneath: here, the fold's struct of the
+# columns it reads, by their working names. The frame cuts that back to the
+# fold's own words (``in_the_fold_s_words``); the streaming engine raises the
+# fold's error as it was.
+_SAID: Final[deque[str]] = deque(maxlen=32)
+
+
+@contextmanager
+def said_by_the_fold() -> Iterator[None]:
+    """Remember the words of whatever the fold raises, as it raised them."""
+    try:
+        yield
+    except Exception as error:
+        _SAID.append(str(error))
+        raise
+
+
+def in_the_fold_s_words(error: BaseException) -> None:
+    """Cut the expression the engine wrote beneath a refusal the fold raised.
+
+    Only an error whose message is one the fold raised, with nothing after it
+    but the engine's heading and the expression beneath it, is cut; any other
+    is left as it is.
+    """
+    if len(error.args) != 1 or not isinstance(error.args[0], str):
+        return
+    text = error.args[0]
+    for said in reversed(_SAID):
+        if text == said or not text.startswith(said):
+            continue
+        if text[len(said) :].lstrip().startswith(_POLARS_CONTEXT):
+            error.args = (said,)
+            return
+
+
+@contextmanager
+def folds_in_their_own_words() -> Iterator[None]:
+    """Collect a plan holding folds, a refusal one raises in its own words.
+
+    For a collect outside the frame's own, which says a fold's refusal so
+    already: a door that folds a row of the frame's plan.
+    """
+    try:
+        yield
+    except Exception as error:
+        in_the_fold_s_words(error)
+        raise
+
+
 def _own_words(message: str) -> str:
     """Return a refusal raised on a slice without what Polars wraps it in.
 
@@ -916,7 +1125,7 @@ def _reads(tree: OpNode, table: str) -> bool:
     """Say whether ``tree`` looks a value up in the table named ``table``."""
     return any(
         isinstance(node, Call)
-        and node.name == "lookup"
+        and node.name in TABLE_READS
         and dict(node.attrs).get("table") == table
         for node in walk(tree)
     )
@@ -977,7 +1186,7 @@ def _keyed_on_the_clock(
     )
 
     for node in walk(tree):
-        if not (isinstance(node, Call) and node.name == "lookup"):
+        if not (isinstance(node, Call) and node.name in TABLE_READS):
             continue
         attrs = dict(node.attrs)
         fingerprint = attrs.get("table_fingerprint")
@@ -1059,3 +1268,15 @@ def _shown(value: object) -> str:
         first, second, last = (_shown(one) for one in (value[0], value[1], value[-1]))
         return f"[{first}, {second}, ..., {last}] ({len(value)} values)"
     return str(value)
+
+
+def _policies(n: int, *, verb: tuple[str, str] | None = ("have", "has")) -> str:
+    """Count policies as a refusal says it: ``3 policies have``, ``1 policy has``.
+
+    ``verb`` is the plural and singular of the verb that follows, or ``None``
+    for the count alone.
+    """
+    noun = "policy" if n == 1 else "policies"
+    if verb is None:
+        return f"{n} {noun}"
+    return f"{n} {noun} {verb[1] if n == 1 else verb[0]}"

@@ -516,6 +516,15 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         None,
         one_value=True,
     ),
+    Operation(
+        "lookup.interpolated",
+        "core",
+        "11.1.44",
+        "one value per row interpolated on {interpolate} in the {table} base at "
+        "{operands}, {on_missing}, {extrapolate}",
+        None,
+        one_value=True,
+    ),
     # Three of the four folds that reduce a policy's own periods to one
     # number; "sum", the present value that adds a whole discounted
     # cashflow up, stands at its own place in the alphabet below. The same
@@ -837,6 +846,16 @@ VOCABULARY: Final[tuple[Operation, ...]] = (
         "core",
         "17.2",
         "the reserve held in {state} at each boundary of the projection for the stream {payment} at a unit amount, every life starting in {given}, discounted and folded through {product} ({fingerprint})",  # noqa: E501
+        None,
+    ),
+    # The expected lives making one move, or every move a wildcard names, in
+    # each period: a count, read off a fold that pays 1 on those moves alone.
+    # Never a payment stream, so never valued.
+    Operation(
+        "state_graph.movements",
+        "core",
+        "17.3",
+        "the expected lives moving from {src} to {dst} in each period of the projection, every life starting in {given}, folded through {product} ({fingerprint})",  # noqa: E501
         None,
     ),
     Operation(

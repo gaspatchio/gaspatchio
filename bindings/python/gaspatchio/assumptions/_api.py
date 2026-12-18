@@ -34,7 +34,11 @@ from gaspatchio.assumptions._data import (
     _declared_text_columns,
     _normalise_on_missing,
 )
-from gaspatchio.frame.lowering.lookup import lookup_node
+from gaspatchio.frame.lowering.lookup import (
+    check_interpolation_arguments,
+    interpolated_lookup_node,
+    lookup_node,
+)
 from gaspatchio.scenarios.shocks import Shock
 
 if TYPE_CHECKING:
@@ -127,8 +131,8 @@ class Table(TableData):
             on_missing: What a lookup miss does - "raise" (default) errors at
                 collect() naming the table and the first missing keys; "nan"
                 returns NaN for missing keys (the pre-0.6 behaviour); a number
-                fills missing keys with that constant. Lookups are exact-match,
-                so a miss usually means a data or key-mapping defect. Note that
+                fills missing keys with that constant. Lookups are exact unless
+                ``interpolate=`` names a key, so a miss usually means a data or key-mapping defect. Note that
                 when/then/otherwise evaluates both branches, so a lookup guarded
                 by a condition still runs on the excluded rows - declare those
                 expected misses with on_missing="nan" on the lookup.
@@ -737,6 +741,9 @@ class Table(TableData):
         _dimensions: Mapping[str, str | pl.Expr | ColumnProxy | ExpressionProxy]
         | None = None,
         on_missing: str | float | None = None,
+        *,
+        interpolate: str | None = None,
+        extrapolate: str | None = None,
         **kwargs: str | pl.Expr | ColumnProxy | ExpressionProxy,
     ) -> pl.Expr | ExpressionProxy:
         """Create a lookup expression using dimension names.
@@ -783,6 +790,16 @@ class Table(TableData):
                 policy set on the Table. Use on_missing="nan" for lookups
                 inside when/then/otherwise guards: both branches evaluate, so
                 guarded rows still run the lookup and their misses are expected.
+            interpolate: The one numeric dimension to read between the table's
+                pivots, the other keys exact: a key between two pivots reads
+                the straight line between their values, a key on a pivot reads
+                its stored value exactly. Defaults to None, an exact read. The
+                pivots must be the same under every combination of the other
+                keys.
+            extrapolate: What an interpolated read does past its first or last
+                pivot: None (the default) is a miss under ``on_missing``,
+                ``"flat"`` holds the end pivot's value, ``"linear"`` carries the
+                end segment's line on. Only with ``interpolate``.
             **kwargs: Dimension name to column/expression mapping
 
         Returns:
@@ -841,6 +858,51 @@ class Table(TableData):
         │ P002      ┆ 40          ┆ 0.004          │
         │ P003      ┆ 50          ┆ 0.015          │
         └───────────┴─────────────┴────────────────┘
+        ```
+
+        **Scalar Example: Interpolated incidence**
+
+        A table published at five-year ages, read at any age between them: the
+        rate is the straight line between the two pivots either side, a key on a
+        pivot reads its stored rate exactly, and ``extrapolate="flat"`` holds the
+        last pivot's rate past the table (without it, 47 would be a miss).
+
+        ```python
+        from gaspatchio.assumptions import Table
+        from gaspatchio import ActuarialFrame
+        import polars as pl
+
+        # Disability incidence by age, published at five-year pivots
+        incidence = Table(
+            name="di_incidence",
+            source=pl.DataFrame(
+                {"age": [30, 35, 40, 45], "incidence": [0.010, 0.015, 0.025, 0.040]}
+            ),
+            dimensions={"age": "age"},
+            value="incidence",
+        )
+
+        af = ActuarialFrame(
+            {"policy_id": ["P001", "P002", "P003"], "age": [32.5, 40.0, 47.0]}
+        )
+
+        # Read between the pivots; hold the last pivot's rate past the table
+        af.incidence = incidence.lookup(age=af.age, interpolate="age", extrapolate="flat")
+
+        print(af.collect())
+        ```
+
+        ```text
+        shape: (3, 3)
+        ┌───────────┬──────┬───────────┐
+        │ policy_id ┆ age  ┆ incidence │
+        │ ---       ┆ ---  ┆ ---       │
+        │ str       ┆ f64  ┆ f64       │
+        ╞═══════════╪══════╪═══════════╡
+        │ P001      ┆ 32.5 ┆ 0.0125    │
+        │ P002      ┆ 40.0 ┆ 0.025     │
+        │ P003      ┆ 47.0 ┆ 0.04      │
+        └───────────┴──────┴───────────┘
         ```
 
         **Vector Example: Multi-Dimensional Lapse Lookup**
@@ -908,7 +970,19 @@ class Table(TableData):
         if rebound is not None:
             table, keys = rebound
         ctx = context_for_operands(keys.values())
-        node = lookup_node(table, keys, on_missing, ctx=ctx)
+        check_interpolation_arguments(self.name, interpolate, extrapolate)
+        node = (
+            lookup_node(table, keys, on_missing, ctx=ctx)
+            if interpolate is None
+            else interpolated_lookup_node(
+                table,
+                keys,
+                on_missing,
+                interpolate=interpolate,
+                extrapolate=extrapolate,
+                ctx=ctx,
+            )
+        )
         # Bound to the frame the keys came from, so a method chained on the
         # lookup means what it means on the column it would be assigned to.
         parent = None if ctx is None else ctx.frame

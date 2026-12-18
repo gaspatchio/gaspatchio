@@ -4,6 +4,92 @@
 
 **Added**
 
+- A `StateGraph` payment can be made mid-period:
+  `g.pays(af.monthly_benefit, while_in="disabled", timing="mid_period")`
+  pays the mean of the lives in the state at the period's start and those
+  still in it at its end -- the trapezium rule for a benefit paid
+  continuously while disabled -- and discounts it half a period, by the
+  square root of the period's discount factor. Its cashflow, held reserve
+  and reserve answer on Polars, on the JAX engine and in the reference
+  reader alike, on a clock, pooled or not, and on a claim open at
+  valuation. A transition payment (`on=`) is made at the period's end and
+  refuses `timing="mid_period"`, and so does `lives="staying"`, since the
+  mean already counts the lives that stay; `gspio audit validate` refuses
+  either written into a file by hand, and now also refuses any transition
+  payment recorded at a timing other than `end_of_period`, which section 17
+  already required. `prospective_value` is unchanged. A 1.0.0 validator
+  refuses a file carrying a mid-period payment, plain and `--deep`, at the
+  payment's `timing` ("'mid_period' is not one of ['beginning_of_period',
+  'end_of_period']"); a file without one reads as before. (#284)
+- `Table.lookup(..., interpolate="age")` reads a rate between a table's
+  pivots on one numeric key, the other keys exact: a table published at
+  ages 30, 35, 40 and 45 answers age 32.5 with the straight line between the
+  rates at 30 and 35, and a key on a pivot reads its stored rate exactly.
+  Past the first or last pivot the read misses under its own `on_missing`,
+  unless `extrapolate="flat"` holds the end pivot's rate or
+  `extrapolate="linear"` carries the end segment on. The pivots must be the
+  same under every combination of the other keys; a table whose pivots
+  differ, a text key, a table with one pivot and a NaN key are refused by
+  name, and a miss names the key the model wrote (32.5), not the pivot. It
+  works per policy and per period, in a `StateGraph`'s rates on the
+  periods in a state, under scenario shocks, and on the JAX engine; on
+  Polars it is read in the Rust lookup kernel, so a key written as a bare
+  Polars expression (`pl.col("ages")`) is read too, per policy or per period,
+  and a text or flag key is refused rather than read as a number. A new
+  core identifier, `lookup.interpolated` (section 11.1.44), so a 1.0.0 reader
+  never reads it as an exact lookup: its `audit validate --deep` and its JAX
+  `audit run` refuse the file through the formulas fingerprint ("Export the
+  model again") and compute nothing, while its plain `audit validate` passes,
+  as for `state_graph.movements`. (GSP-294)
+- A `StateGraph` can start each policy where its own status says:
+  `g.occupancy(af, "sick", given=af["status"], starts=["active", "sick"], time_in=af.months_on_claim)`.
+  Every door takes it -- `g.occupancy`, `g.cashflow`, `g.held_reserve`,
+  `g.reserve` and `g.movements` -- and each listed start is valued on its
+  own, each policy answered from the start its column names. `starts=` lists
+  the states a policy may start in, so a policy starting anywhere else, a
+  null start, and a policy starting in a clocked state with no `time_in=` or
+  value at entry are refused with the count of policies, and nothing is
+  valued. The audit record writes the column and the listed starts as the
+  door's first two operands and no `given` attribute (section 17.1); a 1.0.0
+  validator passes such a file with its leaf-fingerprint warning, and a 1.0.0
+  engine refuses it before it values any policy. (#258)
+- `g.movements(af, "active", "sick")` counts the expected lives making a move
+  in each period -- new claims, or with `("*", "dead")` every death. It is the
+  cash of a stream paying 1 at the period's end on the moves it names, by
+  construction, and is never valued: it takes no `discount=`. A reserve given
+  no `payments=` that values a stream paid 1 on a move with other streams now
+  says to read the count with `g.movements` instead. A new core identifier,
+  `state_graph.movements`, which a 1.0.0 reader refuses. (#258)
+- `g.probabilities_in_order(state, stages)` declares a state's decrements
+  applied one after another: death first, then lapse among the survivors,
+  then inception among the survivors of both is
+  `g.probabilities_in_order("active", [{"dead": af.q}, {"lapsed": af.w}, {"sick": af.i}])`.
+  A stage of several moves shares the survivors of the stages before it
+  (`[{"dead": qx}, {"well": r, "worse": s}]`). Each move is declared as an
+  ordinary `g.probability` whose rate is the composition written out --
+  `active -> sick` is `(1 - q) * (1 - w) * i` -- so the product records the
+  moves a modeller writes by hand, with the same fingerprint, and a reviewer
+  reads the order in the rates. The call declares a state's exits whole: a
+  state with an exit declared another way is refused, and so is another
+  exit added to one declared in order. A state of `g.intensity` forces is
+  refused, since forces compete rather than apply in turn.
+- A `StateGraph` payment can pay only the lives still in its state at the
+  period's end: `g.pays(af.benefit, while_in="claim", timing="end_of_period",
+  lives="staying", name="benefit")`. Each period it pays the share of the
+  lives that stay -- one less each move out of the state's probability, a
+  force converted as the moves convert it -- the stay the lives are moved on,
+  so a changed rate moves the payment with the moves. Before, a model wrote
+  that survival into the pattern by hand, where a rate changed in one place
+  left it silently out of step, and with forces it could not be written
+  without the period's length. `on=(src, "*")` pays every move out of a
+  state, as `("*", dst)` pays every move into one. The audit record writes
+  the stay as a new leaf of the payment's pattern, `stay` (section 17 of
+  the format), so a reader that predates it refuses such a file by name
+  rather than paying every life that started the period; no existing file
+  or digest moves. `g.grid()` shows each cell's stay beside its rates for
+  such a stream; its `lives` stay the lives at the period's start. Refused:
+  `lives="staying"` on a move, with `timing="beginning_of_period"`, and
+  `on=("*", "*")`.
 - A frame that holds 10 earlier versions of per-period columns says so, once.
   A model that writes one per-period column over and over keeps each earlier
   version whole for as long as the frame is in use (`collect()` keeps them
@@ -56,6 +142,108 @@
 
 **Fixed**
 
+- The conformance kit's citation reader (`reader.pyz --citation`) opens the
+  document a bundle cites only from the bundle's own directory. `cites` is the
+  bare name of a file there; a bundle whose `cites` is a path, relative or
+  absolute, was followed wherever it led and is now refused with a message
+  naming the value and the fix, before any other file is opened. The published
+  `citations.json` already names `corpus.json` this way and reads as before.
+- The JAX engine names the first policy a refusal caught as Polars does, by
+  the book's identifier and its row: `policy_id=P4 (row 3)`, where it said
+  `row 3`. Both engines and the runner choose the column by one rule
+  (`--policy-id-column`, else `policy_id`, `policy_number`, ...), and a book
+  with no such column is named by its rows. A refusal met while settling a
+  later batch named the row within that batch; it names the book's row.
+- A `StateGraph` rate outside [0, 1], and exits from one state summing above
+  1, end their sentence and say what to write: a probability is the share of
+  the state's lives that move in the period, and exits applied one after
+  another are declared with `g.probabilities_in_order`.
+- `projection.set()` said a term of zero "projects no periods". Such a policy
+  runs for its start alone -- month 0, and no period after it -- and the
+  refusals that mention it now say so.
+- A recorded filter whose condition reads an assumption table -- through
+  `Table.lookup` or `MortalityTable.at` -- is refused when the executable file
+  is written, and by `gspio audit validate --deep` in a file written before
+  (#243). A replay applies the recorded selection to the book before it
+  projects, and the file carries a table only for the calculations that read
+  it, so the file validated as executable and then stopped on its replay with
+  a raw `KeyError` advising the replaying process to build the table. Now the
+  export names the step, its line and the table, and says to filter on the
+  model-point columns the rate is looked up by -- the ones that table's read
+  takes, such as `af["age"]`, when each key is a column as written -- mask the cash flows with `when(...)`, or select
+  the model points before the run. The JAX engine, replaying such a file, says
+  to choose the rows before the model runs, where it said to export the file
+  again, which the export now refuses. The audit file still carries the step.
+  `validate --deep` now also refuses, in the export's words, an executable
+  file whose selection no replay can apply for the two reasons the export
+  already refused: a condition outside the core vocabulary, or one on a column
+  the model calculates.
+- A `StateGraph` with many states and streams runs in seconds where it took
+  minutes. Each valuation's fold answers one field per state per stream --
+  the lives, the cash, the value at the start and the reserve held in each
+  state -- and each field was then read out on its own, which cost Polars
+  time in the square of their number: a 54-state long-term care model with
+  7,390 fields a valuation spent 73 s of a 74 s in-memory collect there,
+  and 122 s streaming. The fields are now read out together, and the same
+  model collects in about 9 s in-memory and 12 s streaming. Every value is
+  the same to the bit. (#258)
+- A model valuing one `StateGraph` several ways -- reserves at several
+  discounts, or lives starting in several states -- folds each valuation
+  once. Each fold reads the plan the folds before it laid twice, once for
+  its cohorts and once to join its answer back, and nothing held that plan
+  once, so every earlier fold ran again for each later one: the first of
+  five valuations ran 8 times and of ten 256, 512 fold runs where 10 do.
+  A plan is now read once for both. Five valuations of 10,000 policies
+  collect in 0.3 s where they took 1.5 s; the 54-state long-term care model,
+  three valuations, in 42 s where it took 58 at 8 policies. Every value, and
+  every refusal's words, is the same. (#258)
+- Declaring many valuations of one `StateGraph` takes a fraction of a second
+  where it took minutes: 28 reserves of one product are assigned in 0.26 s,
+  where they took 553 s. Each valuation's fold read its cohorts off the plan
+  and joined its answer back onto the same plan, so the plan was read twice,
+  and each fold doubled what typing the plan -- as every assigned line does --
+  walked. The fold is now one expression over the plan, which reads the
+  columns its cohorts are told apart on, and each field of its answer is
+  gathered onto the policies in an expression of its own. A selection still
+  reads from the source only the columns its lines need, and folds no
+  valuation it does not read. The 54-state long-term care model's 10,000
+  policies peak at 6.7 GB streaming where they took 9.6 GB, in the same
+  time. On the in-memory engine the same model peaks higher, by 0.4 to
+  3.1 GB on its rows -- 1,000 policies in 100 cells take 6.7 GB where they
+  took 3.6 -- because each valuation's whole answer is held beside the
+  plan while the fields a line reads are gathered from it; and declaring
+  it takes about 1.5 s longer, 7.6 s where it took 6.1. Every value is the
+  same to the bit, and a refusal a fold raises keeps
+  its words. Two refusals change where a valuation is not read. A refusal
+  inside a valuation no selected line reads -- a probability of 1.2 in a
+  product whose reserve the selection leaves out -- is no longer raised,
+  since that valuation is not folded; it was raised before because every
+  fold ran. And `collect(engine="jax")` no longer runs the Polars fold first,
+  so a model the JAX engine refuses is refused in JAX's words, as an
+  `EngineRefusal`, where the Polars fold's `ComputeError` came first: a
+  probability outside [0, 1] and exits summing above 1 still name the cause
+  and the policy, and a horizon a line sets null is refused at that line,
+  which JAX does not run (`engine_native`), before any book is read. (#258)
+- The same long-term care model declares in 3.9 s where it took 7.6. Typing
+  a line tries a frame of only the columns it reads, then the frame's whole
+  plan; a line reading `pl.field()` outside a struct is refused on both, and
+  once a few state graphs are folded on the frame the whole plan is the
+  longest thing a declaration walks. That refusal now answers at once, with
+  the same answer. A model that makes no such probe declares as it did. (#258)
+- Declaring such a `StateGraph` takes seconds where it took minutes: the
+  same long-term care model's reads are assigned in about 8 s, where they
+  took 129 s. An exit declared with `g.intensity` is a probability converted
+  from every force out of its state, so it was lowered once per exit with
+  each force inside it, and each force checked a number once per exit:
+  work in the square of a state's exits. The fold already reads each exit
+  from the forces laid once, so an exit is now written out in full only
+  where a refusal is traced on it, and each state's forces are checked once
+  wherever its exits are read. A product read many times is also compiled
+  once until a line is added to it, and its fields are listed once. Every
+  value is the same to the bit, and every refusal names the same move in
+  the same words. `g.grid()` on such a product reads its cells out
+  together too, where one at a time took about 46 s at 7,390 fields.
+  (#258)
 - The refusal for a rollforward op that reads an expression over a running
   balance, and `gspio grade`'s I2 finding, name `StateGraph`
   (`gaspatchio.multistate`, worked through by
@@ -248,6 +436,19 @@
 
 **Changed**
 
+- `StateGraph.reserve` and `StateGraph.held_reserve` with no `payments=` warn
+  when a stream paid a literal 1 on a move, with no `pattern=`, is valued with
+  the product's other streams, such as
+  `g.pays(1.0, on=("disabled", "dead"), name="claims_ended")` beside a benefit.
+  A stream like that may be a count of the lives making the move, read back
+  with `g.cashflow`, or a unit benefit; valued with money streams, a count
+  enters the reserve as money, and 1.0.0 said nothing. The warning is a
+  `GaspatchioWarning` at the line that values the product, once per line,
+  and names the stream and the two `payments=` lists that say which it is.
+  Nothing is refused and no value changes. A product whose only stream is the
+  unit stream -- an assurance factor -- is valued as asked without a word, and
+  a stream with a pattern, paid while in a state, of another amount, or a
+  column of ones is not warned of: only a literal amount is seen. (#256)
 - A recorded mortality read that states no miss policy is lowered on Polars
   under `raise`, as the JAX engine already reads it, rather than under
   whatever table is registered under that name. No command meets this with

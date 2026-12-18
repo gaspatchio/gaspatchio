@@ -7,15 +7,15 @@
     "artifact-type-refusal": 1,
     "backend-capability-refusal": 15,
     "integrity-mutation": 14,
-    "portable-domain-refusal": 149,
+    "portable-domain-refusal": 151,
     "recording-door-value": 7,
     "selection-value": 8,
-    "value": 805
+    "value": 824
   },
-  "producer_checks": 921,
+  "producer_checks": 942,
   "boundary_review": {
     "path": "boundary-review.json",
-    "sha256": "d7865186dbdbfbca8c1f60e794ecfdeb85fb2bb903fad23d9eef04d2e3b316c4"
+    "sha256": "08f102521040aef83aee835ad45fcf138477c1fa80820bae4fefb4ec76e4cdc9"
   },
   "bundles": [
     {
@@ -67,6 +67,11 @@
       "path": "../vectors/integrity.json",
       "sha256": "11766ef4b487e6a1a197bbe1dfb16152ddb47cde25fd69fec3e1f95530cf775c",
       "cases": 8
+    },
+    {
+      "path": "../vectors/interpolated.json",
+      "sha256": "cf78087aaa04fa50776e313a5cc724346427e0625210846271a898d3a6dc6b8c",
+      "cases": 14
     },
     {
       "path": "../vectors/list-dates.json",
@@ -140,8 +145,8 @@
     },
     {
       "path": "../vectors/state-graph.json",
-      "sha256": "c7d92fc9d26c74134261ec0f0ab8f1817b5f90847912a4351fb0d7034655b3b1",
-      "cases": 28
+      "sha256": "e82446ef67659c6836b2fcf45834906286feb16512b9cee09843e0ea18493400",
+      "cases": 35
     },
     {
       "path": "../vectors/stepped.json",
@@ -536,6 +541,12 @@
           "clause": "11.1.24"
         },
         {
+          "identifier": "lookup.interpolated",
+          "status": "lowered",
+          "condition": "operands carried as a floating-point value, a whole number, text; on_missing=raise or nan or fill; extrapolate=flat or linear; table stated; table_fingerprint stated; on_missing stated; interpolate stated; extrapolate null, the default, makes a key past the pivots a miss; two reads of the basis, at the pivot below the key and the pivot above it, on the one key column the read names; the pivots are that column's distinct values and must be the same under every combination of the other keys",
+          "clause": "11.1.44"
+        },
+        {
           "identifier": "max",
           "status": "lowered",
           "condition": "1 operand; operands carried as a Boolean, a floating-point value, a whole number; operands carrying one value per period; answering one value per policy; the fold is one policy's own periods, and the denominator of a mean is that policy's own count",
@@ -766,25 +777,31 @@
         {
           "identifier": "state_graph.cashflow",
           "status": "lowered",
-          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
           "clause": "17.2"
         },
         {
           "identifier": "state_graph.held",
           "status": "lowered",
-          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; payment stated; state stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
           "clause": "17.2"
+        },
+        {
+          "identifier": "state_graph.movements",
+          "status": "lowered",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; src stated; dst stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "clause": "17.3"
         },
         {
           "identifier": "state_graph.occupancy",
           "status": "lowered",
-          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; state stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "condition": "answering one value per period; answering a floating-point value; fingerprint stated; schedule stated; bases stated; state stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
           "clause": "17.1"
         },
         {
           "identifier": "state_graph.value0",
           "status": "lowered",
-          "condition": "answering one value per policy; answering a floating-point value; fingerprint stated; schedule stated; bases stated; given stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a given the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
+          "condition": "answering one value per policy; answering a floating-point value; fingerprint stated; schedule stated; bases stated; payment stated; one read of a product's fold, run from the document's section 17 payload: a start the product does not declare, a tree that does not act on one value in a clocked state, a set per policy in such a tree, and a weekly or daily axis with a discount or an annual force are refused by name before the book is read",
           "clause": "17.2"
         },
         {
@@ -825,7 +842,7 @@
         }
       ],
       "counts": {
-        "lowered": 103,
+        "lowered": 105,
         "refused": 3,
         "lowered-off-trace": 2
       }
@@ -3887,6 +3904,84 @@
       "structural_examples": []
     },
     {
+      "identifier": "lookup.interpolated",
+      "clause": "11.1.44",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-between-pivots",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-on-each-pivot",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-on-the-end-pivots-under-linear",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-flat",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-linear",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-a-miss-under-nan",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-a-miss-under-fill",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-past-each-end-a-miss-under-raise",
+          "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-per-period-key",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "empty-portfolio-lookup.interpolated",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-flat-past-the-top-reads-the-stored-end-value",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-on-a-pivot-beside-a-blank-cell",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-beside-a-blank-cell-under-fill",
+          "kind": "value"
+        },
+        {
+          "bundle": "interpolated.json",
+          "id": "interpolated-uneven-pivots-refused",
+          "kind": "portable-domain-refusal"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
       "identifier": "lt",
       "clause": "11.1.26",
       "status": "bounded-value",
@@ -6397,6 +6492,13 @@
         "state_graph-occupancy-a-set-of-months-on-the-clock",
         "state_graph-occupancy-a-mapping-of-months-on-the-clock",
         "state_graph-occupancy-bands-of-months-on-the-clock",
+        "state_graph-movements-every-move-into-death-counted",
+        "state_graph-cashflow-each-policy-starting-where-its-status-says",
+        "empty-portfolio-state_graph.movements",
+        "state_graph-cashflow-a-benefit-mid-period-on-the-mean-of-the-lives",
+        "state_graph-held-a-benefit-mid-period-pooled-at-a-rung",
+        "state_graph-held-claims-open-paid-mid-period",
+        "state_graph-value0-a-benefit-mid-period-on-a-curve-taken-whole",
         "window-state_graph-occupancy",
         "window-state_graph-occupancy-moved"
       ]
@@ -6425,6 +6527,16 @@
           "bundle": "state-graph.json",
           "id": "state_graph-cashflow-a-stream-the-product-does-not-declare-refuses",
           "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-cashflow-each-policy-starting-where-its-status-says",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-cashflow-a-benefit-mid-period-on-the-mean-of-the-lives",
+          "kind": "value"
         }
       ],
       "structural_examples": []
@@ -6473,6 +6585,34 @@
           "bundle": "state-graph.json",
           "id": "state_graph-held-a-missing-amount-on-a-stream-that-pays-refuses",
           "kind": "portable-domain-refusal"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-a-benefit-mid-period-pooled-at-a-rung",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-held-claims-open-paid-mid-period",
+          "kind": "value"
+        }
+      ],
+      "structural_examples": []
+    },
+    {
+      "identifier": "state_graph.movements",
+      "clause": "17.3",
+      "status": "bounded-value",
+      "examples": [
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-movements-every-move-into-death-counted",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "empty-portfolio-state_graph.movements",
+          "kind": "value"
         }
       ],
       "structural_examples": []
@@ -6583,6 +6723,11 @@
         {
           "bundle": "state-graph.json",
           "id": "state_graph-value0-moves-and-payments-written-in-reverse-order",
+          "kind": "value"
+        },
+        {
+          "bundle": "state-graph.json",
+          "id": "state_graph-value0-a-benefit-mid-period-on-a-curve-taken-whole",
           "kind": "value"
         }
       ],

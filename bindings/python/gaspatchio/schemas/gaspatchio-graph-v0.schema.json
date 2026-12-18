@@ -1842,7 +1842,7 @@
       ],
       "properties": {
         "op": {
-          "description": "Which kind of node this is. The first seven are the whole vocabulary of a node's own tree; a document naming an eighth there was written against a different one. The last two, time_in and at_entry, stand only inside the trees of a state_graph payload's clocked states (§17), and a node's own tree never carries one.",
+          "description": "Which kind of node this is. The first seven are the whole vocabulary of a node's own tree; a document naming an eighth there was written against a different one. The next two, time_in and at_entry, stand only inside the trees of a state_graph payload's clocked states (§17), and the last, stay, only in the pattern of a payment made while in a state (§17); a node's own tree never carries any of the three.",
           "enum": [
             "col",
             "lit",
@@ -1852,7 +1852,8 @@
             "state",
             "engine_native",
             "time_in",
-            "at_entry"
+            "at_entry",
+            "stay"
           ]
         }
       },
@@ -2122,6 +2123,25 @@
               "minLength": 1
             }
           }
+        },
+        {
+          "title": "lives that stay",
+          "unevaluatedProperties": false,
+          "description": "The share of a state's lives at the start of a period still in it at its end: one less each move out of the state's per-period probability, subtracted in the order the payload writes its transitions, each force converted as §17 converts it (§17). It stands only in the pattern of an end_of_period payment made while in that state, as the pattern itself or the left operand of its top multiplication, once; never in a node's own tree.",
+          "required": [
+            "op",
+            "state"
+          ],
+          "properties": {
+            "op": {
+              "const": "stay"
+            },
+            "state": {
+              "description": "The state the payment is made in, by the name the payload's states give it.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       ]
     },
@@ -2378,8 +2398,19 @@
             "occupancy",
             "cashflow",
             "held",
-            "value0"
+            "value0",
+            "movements"
           ]
+        },
+        "move": {
+          "description": "Of a declared state graph's movements, the move the column counts, as [from, to]: the expected lives making it in each period, a count and never a stream, so never valued. Each side is a state the product declares in its payload's states, or * for any state on that side, never both; the validator's semantic layer checks both, and that the product declares a move it names. Written with movements and absent with every other quantity.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
         }
       }
     },
@@ -2562,10 +2593,11 @@
                 }
               },
               "timing": {
-                "description": "Whether the stream is paid at the start or the end of the period. A stream paid while in a state is paid on the lives in the state at the start of the period, whichever its timing: at the start for beginning_of_period, and at the end — the lives exposed during the period, one period's discount later — for end_of_period. A stream on a move is paid at the end of the period, on the lives that made the move.",
+                "description": "Whether the stream is paid at the start, the end or the middle of the period. A stream paid while in a state at the start or the end is paid on the lives in the state at the start of the period: at the start for beginning_of_period, and at the end — the lives exposed during the period, one period's discount later — for end_of_period. At mid_period it is paid on the mean of the lives in the state at the start of the period and those still in it at its end, half a period's discount later: the square root of the period's discount factor. A stream on a move is paid at the end of the period, on the lives that made the move.",
                 "enum": [
                   "beginning_of_period",
-                  "end_of_period"
+                  "end_of_period",
+                  "mid_period"
                 ]
               },
               "pattern": {

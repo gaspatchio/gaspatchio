@@ -22,6 +22,7 @@ from typing import Any
 # Each family's prefix matches the bare call as well where it has no dot.
 _MASKED_BY_NAME: dict[str, tuple[str, ...]] = {
     "lookup": ("table_fingerprint",),
+    "lookup.interpolated": ("table_fingerprint",),
     "join": ("right_fingerprint",),
     "mortality.at": ("mortality", "table_fingerprint"),
     "projection_set": ("schedule_source_sha",),

@@ -995,7 +995,11 @@ would be. **A step that reads a column the model calculates is refused from the 
 profile by this edition.** Its place between the calculations is recorded — its reads bind to
 the definitions live when it was taken — but a replay that applies the selection to the book
 before it projects has no value for that column yet, and this edition states no replay that
-interleaves the two.
+interleaves the two. **So is a step whose tree reads an assumption table** — a `lookup` or a
+`mortality.at` call: the document carries a table's rows for the nodes that read it, and a
+replay that makes the selection before it projects has no table to read the step's rate from.
+A reader asked to check a document deeply refuses an `executable` document carrying any step
+this paragraph refuses, in the producer's words.
 
 A step may read a compiled rollforward's state as a node may. Its tree carries the
 `rollforward.*` call (section 16), and its `reads` name the compilation's node, never the column
@@ -2171,6 +2175,7 @@ an extension domain or is not an operation.
 | `log10` | `core` | yes |
 | `log1p` | `core` | yes |
 | `lookup` | `core` | yes |
+| `lookup.interpolated` | `core` | yes |
 | `max` | `core` | no |
 | `mean` | `core` | no |
 | `min` | `core` | no |
@@ -2211,6 +2216,7 @@ an extension domain or is not an operation.
 | `state_graph` | `core` | no |
 | `state_graph.cashflow` | `core` | no |
 | `state_graph.held` | `core` | no |
+| `state_graph.movements` | `core` | no |
 | `state_graph.occupancy` | `core` | no |
 | `state_graph.value0` | `core` | no |
 | `str.to_date` | `core` | yes |
@@ -3241,6 +3247,7 @@ from the columns the call names.
 | `log10` | 1 — the value | none |
 | `log1p` | 1 — the value | none |
 | `lookup` | **one per key column of the processed table, in that table's own key-column order** — which is the payload's `columns` order with the `value` column removed, never its `dimensions`, which is a set of names rather than a sequence (11.1.24), and never the order the call's keywords were written — each a column reference, or a literal where a bare dimension value was written; inside a section 17 cell-domain tree a key may instead be any tree section 17 admits there, since a cell's months in state and its values at entry are not columns the frame holds | `table` (text) always; `table_fingerprint` (text) always; `on_missing` (text) always: `raise`, `nan` or `fill`; `fill_value` (decimal, nullable) always — null under `raise` and `nan`, which makes a null here the ordinary case |
+| `lookup.interpolated` | **as `lookup` above**, one per key column of the processed table, in that table's key-column order (11.1.44) | `table` (text) always; `table_fingerprint` (text) always; `on_missing` (text) always; `fill_value` (decimal, nullable) always — each as on `lookup`; `interpolate` (text) always: the processed key column read between its pivots; `extrapolate` (text, nullable) always: `flat` or `linear`, or null, which makes a key past the first or last pivot a miss under `on_missing` |
 | `max` | 1 — the per-period value | none |
 | `mean` | 1 — the per-period value | none |
 | `min` | 1 — the per-period value | none |
@@ -3279,10 +3286,11 @@ from the columns the call names.
 | `sign` | 1 — the value | none |
 | `sqrt` | 1 — the value | none |
 | `state_graph` | **none, always** | `fingerprint` (text) always: the product's own published identity, its logic alone (§17.1); `schedule` (text) always: the `source_sha` of the schedule the projection it is valued on runs on; `bases` (text) always: a digest of the identity of every table, curve, schedule and join its trees read, which the fingerprint masks |
-| `state_graph.cashflow` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always, written even where the line left it to the product's first state; `payment` (text) always: the stream's `name` in the product's `payments` |
-| `state_graph.held` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always; `state` (text) always: the state the reserve is held in; `payment` (text) always |
-| `state_graph.occupancy` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `state` (text) always; `given` (text) always, written even where the line left it to the product's first state |
-| `state_graph.value0` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always; `payment` (text) always |
+| `state_graph.cashflow` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always, written even where the line left it to the product's first state, except on a line reading each policy's start off a column, which never writes it (§17.1); `payment` (text) always: the stream's `name` in the product's `payments` |
+| `state_graph.held` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always but on a start per policy (§17.1); `state` (text) always: the state the reserve is held in; `payment` (text) always |
+| `state_graph.movements` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always but on a start per policy (§17.1); `src` and `dst` (text) always: the move counted, `*` on one side standing for every state (§17.3) |
+| `state_graph.occupancy` | the valuation's seeds — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `state` (text) always; `given` (text) always, written even where the line left it to the product's first state, except on a line reading each policy's start off a column, which never writes it (§17.1) |
+| `state_graph.value0` | the valuation's seeds, then the discount — see the note below | `fingerprint`, `schedule` and `bases` (text) always, as on `state_graph`; `given` (text) always but on a start per policy (§17.1); `payment` (text) always |
 | `sum` | 1 — the per-period value | none |
 | `str.to_date` | 1 — the text | `format` (text, nullable) always — null says the producer inferred it and the parse is unreproducible (11.1.7); `strict` (flag) always; `exact` (flag) always |
 | `to_float` | **1 — the value** | none |
@@ -3307,7 +3315,9 @@ two runs, and the pair is what names the run.
 `given` starts some periods into it: the periods each life has already spent there come first,
 then each value `given` fixes on entry, in the order the product's `entries` list them. A life
 starting in a state with no clock has no seed, and the run is empty. The valuation those seeds
-and `given` make is never written beside them as an attribute of its own (§17.1).
+and `given` make is never written beside them as an attribute of its own (§17.1). A line reading
+each policy's start off a column writes no `given`: its run opens with the start column and the
+listed starts as a sequence literal, before the seeds (§17.1, *A start per policy*).
 
 **A payment stream's three reads carry occupancy's run, and two of them the discount after
 it.** `state_graph.cashflow`'s operand run is the valuation's seeds, exactly as
@@ -5236,6 +5246,58 @@ zero multiplier is an ordinary value. Non-finite literals, mismatched list lengt
 policy, non-Float64 forms and a null outer list are outside this entry, as they are outside
 11.1.20.
 
+#### 11.1.44 `lookup.interpolated`
+
+`lookup.interpolated` reads one answer from a processed table **between its
+pivots on one key**, the other keys read exactly. Its operands, their binding to
+the key columns by position, the table's identity and the miss policy are
+§11.1.24's, word for word; the clause below says only what is different. It is
+its own identifier, rather than further attributes on `lookup`, so that a
+consumer which does not know it cannot read it as an exact `lookup` and answer a
+different number. (A 1.0.0 consumer refuses such a document through its
+`formulas_fingerprint`, which it cannot reproduce over an identifier it does not
+know, not by naming the identifier; its schema-level validation passes it.)
+
+**The interpolated key.** `interpolate` names one key column of the processed
+table. Its cells are numbers (`i64` or `f64`); a document naming a text key
+column is refused. The **pivots** are that column's distinct values, in
+ascending order, and there are at least two. They are the same under every
+combination of the other key columns' values; a document whose table holds
+different pivots under different combinations is refused, since one line per
+combination would then be drawn through different points without the model
+saying so.
+
+**The answer.** Write the pivots `p[0] < … < p[n-1]` and the query's
+interpolated key `x`, read as an `f64`. **A key equal to a pivot `p[j]` answers
+§11.1.24's exact read at that pivot**, the first and last included, whatever its
+neighbours hold. Any other key inside `(p[0], p[n-1])` lies in one segment,
+`i = search_sorted(p, x, side="right") - 1`, with ends `lo = p[i]` and
+`hi = p[i+1]` and weight `w = (x - lo) / (hi - lo)`; `v_lo` and `v_hi` are
+§11.1.24's exact answers at the query's keys with the interpolated key replaced
+by `lo` and by `hi`, and the answer is `v_lo + w * (v_hi - v_lo)`, computed in
+that order: the product rounded to a double before the sum. A miss at either end
+— no row for the other keys, or a blank answer cell — is the whole read's miss,
+answered under `on_missing` as §11.1.24 answers one (so a `fill` is the whole
+answer, never one end of a line).
+
+**Past the ends.** `extrapolate` says what a key below `p[0]` or above `p[n-1]`
+reads. Null: the exact read at `x` as written, which misses, so the answer is
+§11.1.24's miss under `on_missing`. `flat`: the key is held to `[p[0], p[n-1]]`
+first, so it reads the end pivot's stored value exactly. `linear`: the formula
+above on the end segment (`i = 0` below, `i = n - 2` above), with `w` outside
+`[0, 1]`. An infinite key is
+a miss under null and the end pivot's value under `flat`, and **is refused under
+`linear`**, whose answer there would be infinite.
+
+**What a miss names.** A miss — the other keys' combination absent from the
+table, or a key past the ends under a null `extrapolate` — is a miss of the
+query as written: a consumer that reports one under `raise` names the
+interpolated key the query carried (`32.5`), never the pivot an exact read was
+handed (`30`). A null key is a miss, as in §11.1.24. **A NaN key is refused**: it
+lies between no two pivots and past neither end, so no line answers it.
+
+A per-period key is read period by period, each element by the rule above.
+
 ### 11.2 Tiers
 
 A tier says how much of a node this specification can account for.
@@ -5684,8 +5746,8 @@ member or an unknown node member validates exactly as it did.
 | state reference | `0x06`, the state name as text |
 | engine-native | `0x07`, the engine name as text, the fragment as text, the counted run of the names it declares it reads |
 
-**`time_in` and `at_entry` have no bytes here.** They stand only inside a state-graph payload's
-trees (§17), and no node's tree may carry one — `gspio audit validate` refuses a document where one
+**`time_in`, `at_entry` and `stay` have no bytes here.** They stand only inside a state-graph
+payload's trees (§17), and no node's tree may carry one — `gspio audit validate` refuses a document where one
 does — so no digest this grammar takes ever meets either. The payload is identified by the
 declaration's own identity, the `fingerprint` §17.1 states, as a compilation's is (§16). The grammar, and with it `fingerprint_algorithm`, is unchanged by them.
 
@@ -10159,6 +10221,25 @@ across a change by a shim that was never written.
   not looked through. No member, value or encoding moved, no digest moves, and the token and
   the corpus of section 12.5 are unchanged; the compare report's grammar is unchanged. GitHub
   #230.
+- `v0-preview.3` — **A payment may pay only the lives that stay** (section 17). The trees of a
+  state graph gain a third leaf, `stay`, the share of a state's lives at the start of a period
+  still in it at its end, standing only as the factor of the pattern of an `end_of_period`
+  payment made while in that state. A model wrote that survival into the pattern by hand
+  before, where a changed rate left it silently out of step with the moves, and with forces it
+  could not be written without the period's length. A reader that predates it meets a node type
+  it does not know and refuses the document by name. No member, value or encoding of an
+  existing tree moves, and no digest of an existing file moves.
+- `v0-preview.3` — **A payment may be made mid-period** (section 17). A payment's `timing`
+  gains a third value, `mid_period`, for a stream paid while in a state: each period it is paid
+  on the mean of the lives in the state at the start and those still in it at the end, and
+  discounted half a period, by the square root of the period's discount factor. A reserve
+  valued by the trapezium rule — a disabled life reserve, an annuity paid continuously — could
+  be approached only as two streams, half at the start and half at the end to the lives that
+  stay, which gets the lives right and discounts each half from its own end of the period. A
+  stream on a move is not paid mid-period, and a `stay` never stands in a `mid_period` stream's
+  pattern. A reader that predates the value meets a timing it does not know and refuses the
+  stream by name. No member, value or encoding of an existing stream moves, no digest of an
+  existing file moves, and the value of every other stream is unchanged to the bit.
 - `v0-preview.3` — **`list.slice` joins the vocabulary** (11.1.42), with its signature in
   11.1.11, its tier in 11.2 and its reads in section 9. A window of a policy's periods had no
   core spelling: a producer refused `list.slice` and pointed at an engine fragment, which left
@@ -10187,6 +10268,23 @@ across a change by a shim that was never written.
   under the name. A record written earlier from a NaN or fill base therefore refuses a miss
   where it answered before; exporting it again writes the policy. No member or encoding moved,
   and the token and the corpus of section 12.5 are unchanged. GitHub #228.
+- `v0-preview.3` — **A state graph's reads may start each policy where a column says**
+  (§17.1, *A start per policy*). A book of lives active at valuation beside claims already open
+  was valued twice, once from each start, and a column picked one per policy. A door reading
+  each policy's start off a column now carries the column and the listed starts as its first two
+  operands, a sequence literal second, then the seeds, and never a `given` attribute; a reader
+  that does not read the start operand refuses the file rather than value every policy from one
+  state, and a 1.0.0 reader refuses it for want of `given`. A door naming one start writes what
+  it wrote, so no member, value or encoding of an existing record moved and no digest of an
+  existing file moves. The token and the corpus of section 12.5 are unchanged.
+- `v0-preview.3` — **`state_graph.movements` joins the vocabulary** (§17.3), and `movements`
+  joins `extracts`' quantities with its `move`. The lives making a move were read by declaring a
+  payment of 1 on it, which put a count among the product's money and into every reserve that
+  did not name its streams. The new identifier reads the count without a payment, equal to the
+  bit to that payment's cash. A reader that predates it meets an identifier it does not know and
+  refuses it by name (section 11). No member, value or encoding of an existing identifier moved,
+  no digest of an existing file moves, and the token and the corpus of section 12.5 are
+  unchanged. GitHub #256.
 
 ### 14.2 The change report
 
@@ -11273,6 +11371,22 @@ are *cell-domain trees*, and three rules hold in them and nowhere else:
   and an entry that state declares. A node's own tree never carries either, and nor does any
   tree of the payload that is not a cell-domain tree: those are evaluated per period of the
   projection, where no count exists.
+- **The leaf `stay`**, written `{"op": "stay", "state": s}`, is the share of the lives in state
+  *s* at the start of the period still in *s* at its end: one less each move out of *s*'s
+  per-period probability, subtracted one at a time in the order the payload writes its
+  transitions (by the state left, then the state entered), each probability the move's rate or,
+  for an intensity, the probability this section converts it to. It is the stay the lives are
+  moved on, read where they are: on a clocked state's grid at the cell's count and values at
+  entry, on the seed lane for lives that start there, and out of a state with no clock as a
+  value per period. It stands only in the pattern of a payment made while in *s*
+  (`while_in`: *s*), as the pattern itself or the left operand of the pattern's top
+  multiplication (`{"op": "binop", "kind": "mul", "left": {"op": "stay", "state": s},
+  "right": ...}`), once, and such a payment is `end_of_period`, since the lives still in the
+  state are known only when the period closes. A `mid_period` payment never carries it: it is
+  paid on those lives already, half of them with half of the lives at the start. A move's rate, an entry, a payment on moves and a
+  node's own tree never carry it. A producer writes a payment that pays only the lives still in
+  its state at the period's end as `stay` times its pattern, or as `stay` alone where it has no
+  pattern; `gspio audit validate` refuses a `stay` placed any other way, by name.
 - A frame column inside a cell-domain tree is its value at the cell's own period.
 - **Only operations that act on one value may appear** — the rows section 11.1 marks `yes`,
   together with `when_then` (§11.1.28), column references and literals. An operation that reads
@@ -11306,12 +11420,21 @@ or the stream.
 **What the product pays is part of the product.** Each entry of `payments` is one stream, named
 once: whether the product pays it (`sign` 1) or collects it (`sign` −1); where — `while_in` a
 state, each period a life is in it, or `on` a list of moves, as a life makes one; when —
-`timing`, the start or the end of the period, and always the end on a move; and `pattern`, a
-tree multiplying the stream period by period, or null. A stream paid while in a state is paid
-on the lives in the state at the start of the period, whichever its timing: at the start for
-`beginning_of_period`, and at the end — the lives exposed during the period, one period's
-discount later — for `end_of_period`. A stream on a move is paid at the end of the period, on
-the lives that made the move. A pattern on a clocked state is a cell-domain tree, so a benefit
+`timing`, the start, the end or the middle of the period, and always the end on a move; and
+`pattern`, a tree multiplying the stream period by period, or null. A stream paid while in a
+state at the start or the end is paid on the lives in the state at the start of the period: at
+the start for `beginning_of_period`, and at the end — the lives exposed during the period, one
+period's discount later — for `end_of_period`. A pattern whose factor is `stay` pays only the
+lives still in the state at the period's end, the rest of the pattern on each. **A stream paid
+`mid_period` is paid on the mean of the lives in the state at the start of the period and those
+still in it at its end**, each life (1 + p_stay) / 2 of the pattern, p_stay the stay the lives
+are moved on, and is discounted half a period: by √v(t), the square root of the period's
+discount factor, which is the force of interest held constant within the period, as this section
+holds a force of decrement constant to convert it. It is the trapezium rule of a reserve for a
+benefit paid while in a state — a disabled life reserve, an annuity paid continuously. It is
+paid only while in a state: a stream on a move at `mid_period` is refused, and so is a `stay` in
+a `mid_period` stream's pattern. A stream on a move is
+paid at the end of the period, on the lives that made the move. A pattern on a clocked state is a cell-domain tree, so a benefit
 that stops at the end of its benefit period reads the clock. **The amount is not in the
 payload**: it is a policy's own column, so one payload is one product for every policy holding
 it, whatever each insures. The line valuing the product is where each stream meets its amount:
@@ -11404,14 +11527,32 @@ fixes on entry, in the order `entries` lists them. A life starting in a state wi
 none. The valuation is these members, never written beside them, and every line reading one
 product with one valuation reads one fold.
 
+**A start per policy.** A line may read each policy's start off a column, listing the states a
+policy may start in. A door read with a start column writes no given attribute. Its first
+operand is the start column, its second the literal sequence of the listed starts; the seeds
+follow. A reader that finds no given attribute and does not read the start operand refuses the
+file: it must never value every policy from one state. A 1.0.0 validator does not: it passes
+such a file with only its leaf-fingerprint warning, because validation values nothing. It is
+a 1.0.0 engine that refuses the file, by the given attribute its door requires, before it
+values any policy. The seeds are the periods each life has
+already spent in its clocked start, then each value fixed on entry to any clocked state the list
+names, in the order `entries` lists them; a list naming no clocked state carries none. Each
+listed start is valued as a line naming it as `given` would value it, with the seeds its own
+state takes, and each policy's answer is its own start's. A policy whose start the list does not
+name, or which has none, is refused by name and count when the plan runs, never valued; so is a
+policy starting in a clocked state with no seed. A policy starting in a state with no clock reads
+no seed, whatever its seed columns hold. This applies to `state_graph.occupancy` and to the three
+reads of §17.2 alike.
+
 **The value.** For a policy whose projection lays *T* periods, the call answers *T* + 1 numbers,
 a `list[f64]`: at boundary *t*, the expected number of lives in `state`, from one life in
 `given` at boundary 0 — 1 in `given` there, and 0 in every other state. Over period *t* < *T*
 the lives in a state leave by its exits, a `probability` as it stands and an `intensity`
 converted on the length of a period as this section states above, and stay with what is left;
-a rate is read only at the periods a life is in its state, so a table a rate looks up need
-cover only those — a state with no clock reads a rate built of operations that act on one value
-at the periods its lives are in, and one that reads across periods over the whole run;
+a rate is read only at the periods a life can be in its state by the declared moves, whatever
+their rates, so a table a rate looks up need cover only those — a state with no clock reads a
+rate built of operations that act on one value at the periods its lives can be in, and one that
+reads across periods over the whole run;
 a life that moves into a clocked state is counted in it from boundary *t* + 1, at count 0, and
 a seeded life keeps a lane of its own, so a claim open at valuation never shares a count with
 one the projection opened. The lives in a state are the sum over its counts and lanes, and a
@@ -11510,12 +11651,15 @@ projection lays *T* periods the call answers *T* + 1 numbers, a `list[f64]`. Pos
 *T* holds the stream's cash **for period *t***, undiscounted, whatever its timing: a stream
 paid while in a state, on the expected lives in that state at boundary *t*, times its pattern
 on each of their cells — paid at boundary *t* for `beginning_of_period` and at boundary *t* +
-1 for `end_of_period`, and written at position *t* for both; a stream on a move, on the
+1 for `end_of_period`, and written at position *t* for both; a `mid_period` stream on the mean
+of those lives and the ones still in the state at boundary *t* + 1, cell by cell (1 + p_stay) / 2
+of each life, paid half way through the period and written at position *t* too; a stream on a move, on the
 expected lives making the move during period *t*, times its pattern at period *t*, paid at
 boundary *t* + 1 and written at position *t*. Position *T* holds 0. The position is the
 period the cash is for, not the boundary it is paid at, so a consumer discounting a cash line
 itself discounts each stream on its own timing: an `end_of_period` stream's position *t* is
-one period's discount further out than a `beginning_of_period` stream's.
+one period's discount further out than a `beginning_of_period` stream's, and a `mid_period`
+stream's √v(t) further out.
 
 **`state_graph.held` is the reserve held in a state.** It answers *T* + 1 numbers, a
 `list[f64]`: at boundary *t*, the expected value at boundary *t* of the stream's payments from
@@ -11526,9 +11670,11 @@ lanes and the pooled rung — each cell's value folds backward from 0 at boundar
     V(t, c) = bop(t, c) + v(t) · ( eop(t, c)
               + Σₑ pₑ(t, c) · ( bₑ(t) + V(t + 1, entry(e)) )
               + p_stay(t, c) · V(t + 1, next(c)) )
+              + √v(t) · ( (1 + p_stay(t, c)) / 2 · mid(t, c) )
 
-where bop and eop are the stream's pattern on cell *c* where it is paid in *c*'s state at
-that timing and 0 elsewhere, bₑ the pattern of a stream paid on move *e*, pₑ the move's chance
+the last term added, in that order, only for a `mid_period` stream, so no other stream's value
+moves by a bit; where bop, eop and mid are the stream's pattern on cell *c* where it is paid in
+*c*'s state at that timing and 0 elsewhere, bₑ the pattern of a stream paid on move *e*, pₑ the move's chance
 at *c* as §17.1 reads it, p_stay what the exits leave, entry(*e*) the cell a life making *e*
 enters, and next(*c*) the cell a life staying moves to. The held value is the sum over
 `state`'s cells of the expected lives in the cell times its value. Position *T* holds 0.
@@ -11591,6 +11737,28 @@ a producer refuses it by the move and the state the model declared. An engine va
 from the payload, the parent node's reads and the call, as occupancy's fold is read; a consumer
 reproduces each value from them too, as the conformance kit's reader does, and an engine that
 does not fold one refuses all three identifiers by name.
+
+### 17.3 `state_graph.movements`
+
+**The lives making a move are a count, read off the product beside its lives.** A line reading
+`state_graph.movements` is an ordinary `computed` node reading the product's node, and its
+`extracts` names that node, the quantity `movements` and the `move` it counts, `[from, to]`. The
+call carries the product's `fingerprint`, `schedule` and `bases`; `src` and `dst`, the states
+the move leaves and enters, either of them `*` for any state on that side and never both; and
+`given` as occupancy carries it, or the start column and the listed starts as its first two
+operands with no `given` attribute, as §17.1's *A start per policy* states, the same first two
+operands and no given attribute. Its seeds are occupancy's. It carries no discount, ever: a count
+is not money and is never valued.
+
+**The value.** For a policy whose projection lays *T* periods, the call answers *T* + 1
+numbers, a `list[f64]`: at position *t* < *T*, the expected number of lives making the move
+during period *t*, from one life in `given` at boundary 0, and 0.0 at position *T*. Out of a
+clocked state it is summed over the periods in the state. `(*, dst)` counts every declared move
+into `dst` and `(src, *)` every declared move out of `src`, each move counted as one and the
+moves summed in the order of their `(from, to)` states. The answer is, to the bit, what
+§17.2's `cashflow` answers for a stream paying 1 on the same move or moves with no pattern; a
+producer need not declare such a stream to read it, and a product's `payments` are untouched.
+A call counting a move the product does not declare is refused by name.
 
 ## Annex A. Solvency II
 

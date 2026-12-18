@@ -136,13 +136,15 @@
     "sqrt": 0.0,
     "state_graph.cashflow": 0.0,
     "state_graph.held": 0.0,
+    "state_graph.movements": 0.0,
     "state_graph.occupancy": 0.0,
     "state_graph.value0": 0.0,
     "sub": 0.0,
     "sum": 0.0,
     "to_float": 0.0,
     "to_integer": 0.0,
-    "when_then": 0.0
+    "when_then": 0.0,
+    "lookup.interpolated": 0.0
   },
   "_reference_precision": {
     "rollforward-structural-floor-that-never-bites": {

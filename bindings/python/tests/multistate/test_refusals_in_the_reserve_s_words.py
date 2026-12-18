@@ -96,6 +96,7 @@ def test_each_door_is_named_by_the_call_it_writes() -> None:
         "state_graph.cashflow": "cashflow",
         "state_graph.held": "held_reserve",
         "state_graph.value0": "reserve",
+        "state_graph.movements": "movements",
     }
     assert set(DOOR_CALLS) == set(STATE_GRAPH_DOORS.values())
     for door, call in DOOR_CALLS.items():
@@ -199,7 +200,8 @@ def test_a_read_from_another_process_names_every_door_that_values_a_product() ->
         artefacts.state_graph_fold_for("__state_graph_laid_nowhere")
     for refused in (unfiled, unlaid):
         message = str(refused.value)
-        assert "g.occupancy, g.cashflow, g.held_reserve or g.reserve" in message, (
+        doors = "g.occupancy, g.cashflow, g.held_reserve, g.reserve or g.movements"
+        assert doors in message, (
             message
         )
 

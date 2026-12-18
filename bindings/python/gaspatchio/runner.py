@@ -26,8 +26,8 @@ from gaspatchio import ActuarialFrame
 from gaspatchio import run_model as dsl_run_model
 from gaspatchio._beside import importable_beside
 from gaspatchio._dtypes import with_integers_as_i64
+from gaspatchio._policy_id import POLICY_ID_CANDIDATES, telling_the_policy_id_column
 from gaspatchio.engines.protocol import _BLOCK_BYTES
-from gaspatchio.errors.policy_locator import telling_the_policy_id_column
 from gaspatchio.frame._across_rows import (
     ReadAcrossRowsError,
     frame_is_not_the_book,
@@ -1932,15 +1932,7 @@ def _cast_policy_id(policy_id: str, col_dtype: pl.DataType) -> int | str:
 
 # Common names for the policy-identifier column, tried in order when the caller
 # does not name one explicitly. Matched case-insensitively against the data.
-_ID_COLUMN_CANDIDATES = (
-    "policy_id",
-    "policy_number",
-    "policy number",
-    "policyid",
-    "pol_id",
-    "point_id",
-    "id",
-)
+_ID_COLUMN_CANDIDATES = POLICY_ID_CANDIDATES
 
 
 def _resolve_id_column(available: list[str], requested: str | None) -> str:

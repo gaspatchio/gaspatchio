@@ -181,6 +181,7 @@ def test_every_read_of_a_product_is_an_extraction_of_one_quantity() -> None:
         "state_graph.cashflow": "cashflow",
         "state_graph.held": "held",
         "state_graph.value0": "value0",
+        "state_graph.movements": "movements",
     }
     assert STATE_GRAPH_EXTRACTIONS == frozenset(STATE_GRAPH_DOORS)
     assert STATE_GRAPH_EXTRACTIONS <= EXTRACTIONS

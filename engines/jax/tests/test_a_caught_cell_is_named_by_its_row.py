@@ -2,12 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""A refusal at completion names the cell it caught by the book's own row.
+"""A refusal at completion names the cell it caught by its policy and its row.
 
-The number is the zero-based row of the book the engine ran, which a
-per-policy check already calls a row. It is not a policy id: after a filter
-the two part company, and a reader told "policy 1" would look up a policy the
-book no longer holds.
+As Polars does: ``policy_id=3 (row 2), period 6``. The id is read from the
+column that names each policy, and the row is the zero-based row of the book
+the engine ran, which a per-policy check already calls a row. After a filter
+the two part company, so both are said: the policy is the same, its row the
+row of the book the filter kept. A book with no such column is named by its
+rows alone.
 """
 
 from __future__ import annotations
@@ -44,11 +46,22 @@ def _refusal(*, filtered: bool) -> str:
 @pytest.mark.parametrize(
     ("filtered", "row"), [(False, 2), (True, 1)], ids=["whole-book", "filtered"]
 )
-def test_a_floor_above_its_cap_is_named_by_its_row(*, filtered: bool, row: int) -> None:
+def test_a_floor_above_its_cap_is_named_by_its_policy(
+    *, filtered: bool, row: int
+) -> None:
     """policy_id 3 is row 2 of the whole book and row 1 once policy 1 is gone."""
     message = _refusal(filtered=filtered)
-    assert f"first at row {row}, period 6" in message, message
-    assert "policy" not in message, message
+    assert f"first at policy_id=3 (row {row}), period 6" in message, message
+
+
+def test_a_book_with_no_policy_id_is_named_by_its_rows() -> None:
+    af = ActuarialFrame(_BOOK.rename({"policy_id": "contract"}))
+    af.v = af.x.projection.accumulate(
+        initial=0.0, multiplier=1.0, addend=af.x, floor=af.fl, cap=af.cp, reverse=True
+    )
+    with pytest.raises(Exception, match=r"accumulate_steps\.bounds") as refused:
+        af.collect(engine="jax")
+    assert "first at row 2, period 6" in str(refused.value), str(refused.value)
 
 
 @pytest.mark.parametrize(

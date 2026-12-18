@@ -71,7 +71,7 @@ _NODE_SHAPES = ("col", "lit", "binop", "call", "when_then", "state", "engine_nat
 # The two shapes section 17 adds, which stand only inside a state-graph
 # payload's trees and never in a node's own: the schema defines them, and no
 # export's node trees reach them.
-_PAYLOAD_ONLY_SHAPES = ("time_in", "at_entry")
+_PAYLOAD_ONLY_SHAPES = ("time_in", "at_entry", "stay")
 
 
 def _two_column_model() -> ActuarialFrame:

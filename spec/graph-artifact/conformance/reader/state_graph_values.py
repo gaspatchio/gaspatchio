@@ -17,14 +17,18 @@ period's cells and chances, and folded back from the end of its run, V(T) = 0:
 
     V(t, c) = bop(t, c) + v(t) (eop(t, c) + sum_e p_e (b_e(t) + V(t + 1, entry(e)))
                                 + p_stay V(t + 1, next(c)))
+              + sqrt(v(t)) ((1 + p_stay) / 2 mid(t, c))
 
-on the same cells, the seeded lane its own. A stream paid while in a state is
-paid on the lives in it at the start of the period, at the start or one
-period's discount later; a stream on a move at the end of the period, on the
-lives that made it. A pattern multiplies the stream where it is paid: on a
-clocked state's cells it reads the clock; anywhere else it is read as a rate
-out of a state with no clock is, at the periods a life is there where it acts
-on one value and over the policy's whole run where it reads across periods.
+on the same cells, the seeded lane its own, the last term added only for a
+stream paid mid-period. A stream paid while in a state at the start or the end
+is paid on the lives in it at the start of the period, at the start or one
+period's discount later; at mid_period on the mean of those lives and the
+ones still in the state at the period's end, half a period's discount later;
+a stream on a move at the end of the period, on the lives that made it. A
+pattern multiplies the stream where it is paid: on a clocked state's cells
+it reads the clock; anywhere else it is read as a rate out of a state with
+no clock is, at the periods a life is there where it acts on one value and
+over the policy's whole run where it reads across periods.
 
 The cash at position t is period t's, whatever its timing; the reserve held in
 a state at boundary t is the sum over its cells of lives times value, this
@@ -59,17 +63,19 @@ from .state_graph import (
     _axis_years,
     _boundaries,
     _check_columns,
-    _check_seeds,
     _Fold,
     _period_years,
     _product,
-    _start,
+    starts,
 )
 
 _AT_THE_START = "beginning_of_period"
+_MID_PERIOD = "mid_period"
 _CURVE = "curve.discount_factor"
 _HELD = "state_graph.held"
+_MOVEMENTS = "state_graph.movements"
 _STREAM_READS = frozenset({"state_graph.cashflow", _HELD, "state_graph.value0"})
+_ANY_STATE = "*"
 
 
 def reads_a_stream(tree: dict) -> bool:
@@ -114,6 +120,24 @@ def cashflow_value(
 
     Position t holds period t's cash whatever its timing, and T holds 0.0. A
     policy whose projection lays no boundary answers an empty list.
+    """
+    valued = _each_policy(tree, inputs, compilations, evaluate, discounted=False)
+    return Column("list[f64]", [[] if one is None else one.cash for one in valued])
+
+
+def movements_value(
+    tree: dict,
+    inputs: dict[str, Column],
+    compilations: dict,
+    evaluate: Evaluate,
+) -> Column:
+    """Return the expected lives making the counted moves at t = 0..T, per policy.
+
+    Section 17.3: the cash of a stream paying 1 at the end of each period on
+    each move counted, with no pattern -- ``src`` and ``dst`` name the move,
+    ``*`` on one side standing for every state -- so it is that stream's
+    cash, read as a count. T holds 0.0; a policy with no boundary answers an
+    empty list.
     """
     valued = _each_policy(tree, inputs, compilations, evaluate, discounted=False)
     return Column("list[f64]", [[] if one is None else one.cash for one in valued])
@@ -173,12 +197,9 @@ def _each_policy(
     product = _product(tree, compilations)
     _check_columns(product, tree, inputs)
     attrs = tree["attrs"]
-    given = attrs.get("given")
-    if given not in product["states"]:
-        raise DomainRefusal("state-graph-valuation")
     if tree["name"] == _HELD and attrs.get("state") not in product["states"]:
         raise DomainRefusal("state-graph-valuation")
-    stream = _stream(attrs, product)
+    stream = _stream(tree, product)
     operands = list(tree.get("args") or [])
     discount = None
     if discounted:
@@ -189,8 +210,7 @@ def _each_policy(
     years = _axis_years(product["time_axis"])
     if discounted and years is None:
         raise DomainRefusal("state-graph-axis-capability")
-    seeds = [evaluate(arg, inputs) for arg in operands]
-    _check_seeds(product, given, seeds)
+    start_of = starts(tree, product, inputs, evaluate, operands)
     rates = None if discount is None else evaluate(discount, inputs)
     if discount is not None and rates is not None:
         _check_discount_form(discount, rates)
@@ -200,7 +220,7 @@ def _each_policy(
         count = boundaries.values[row]
         if type(count) is not int or count < 0:
             raise DomainRefusal("state-graph-horizon")
-        start = _start(product, given, seeds, row)
+        start = start_of(row)
         if count == 0:
             answer.append(None)
             continue
@@ -219,8 +239,29 @@ def _each_policy(
     return answer
 
 
-def _stream(attrs: dict, product: dict) -> dict:
-    """Return the payment the call values, by the name it carries."""
+def _stream(tree: dict, product: dict) -> dict:
+    """Return the payment the call values: by the name it carries, or a count's.
+
+    A count of moves values a stream of its own, paying 1 on each declared
+    move ``src`` and ``dst`` name, and is refused where they name none.
+    """
+    attrs = tree["attrs"]
+    if tree["name"] == _MOVEMENTS:
+        src, dst = attrs.get("src"), attrs.get("dst")
+        moves = sorted(
+            (move["from"], move["to"])
+            for move in product.get("transitions") or []
+            if src in (_ANY_STATE, move["from"]) and dst in (_ANY_STATE, move["to"])
+        )
+        if (src, dst) == (_ANY_STATE, _ANY_STATE) or not moves:
+            raise DomainRefusal("state-graph-valuation")
+        return {
+            "name": None,
+            "while_in": None,
+            "on": [{"from": one, "to": other} for one, other in moves],
+            "timing": "end_of_period",
+            "pattern": None,
+        }
     name = attrs.get("payment")
     for payment in product.get("payments") or []:
         if payment["name"] == name:
@@ -297,6 +338,7 @@ class _Paid:
         self.fold = fold
         self.state = stream.get("while_in")
         self.at_the_start = stream["timing"] == _AT_THE_START
+        self.mid_period = stream["timing"] == _MID_PERIOD
         self.moves = {(move["from"], move["to"]) for move in stream.get("on") or []}
         self.pattern = stream.get("pattern")
         self.read: dict[tuple, float] = {}
@@ -308,8 +350,14 @@ class _Paid:
 
     def timed(self, t: int, cell: tuple) -> tuple[float, float]:
         """Return the cash paid in ``cell`` at the start and at the end of ``t``."""
+        if self.mid_period:
+            return (0.0, 0.0)
         cash = self.in_cell(t, cell)
         return (cash, 0.0) if self.at_the_start else (0.0, cash)
+
+    def mid(self, t: int, cell: tuple, stay: float) -> float:
+        """Return the cash paid in ``cell`` mid-period in ``t``, on the mean lives."""
+        return (0.5 * (1.0 + stay)) * self.in_cell(t, cell)
 
     def on_move(self, t: int, cell: tuple, target: str) -> float:
         """Return the cash paid on the move out of ``cell`` into ``target`` in ``t``."""
@@ -327,6 +375,14 @@ class _Paid:
                 self.pattern, state, d, lane, t, self.fold.seeded
             )
         return self.read[key]
+
+
+def _stay(fold: _Fold, t: int, cell: tuple) -> float:
+    """Return the share of ``cell``'s lives still in its state at the end of ``t``."""
+    stay = 1.0
+    for _, chance in fold.made[t, cell]:
+        stay -= chance
+    return stay
 
 
 def _value(
@@ -347,7 +403,10 @@ def _value(
     for t in range(horizon):
         total = 0.0
         for cell, mass in walked[t].items():
-            total += mass * paid.in_cell(t, cell)
+            if paid.mid_period:
+                total += mass * paid.mid(t, cell, _stay(fold, t, cell))
+            else:
+                total += mass * paid.in_cell(t, cell)
             for target, chance in fold.made[t, cell]:
                 total += mass * chance * paid.on_move(t, cell, target)
         cash.append(total + 0.0)
@@ -367,7 +426,10 @@ def _value(
                 tail += chance * (paid.on_move(t, cell, target) + landed)
             tail += stay * after.get(fold.kept(cell), 0.0)
             bop, eop = paid.timed(t, cell)
-            values[t][cell] = bop + factors[t] * (eop + tail)
+            value = bop + factors[t] * (eop + tail)
+            if paid.mid_period:
+                value += math.sqrt(factors[t]) * paid.mid(t, cell, stay)
+            values[t][cell] = value
     held: dict[str, list[float]] = {state: [] for state in states}
     for t in range(horizon):
         for state in states:

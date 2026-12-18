@@ -7115,13 +7115,24 @@ class ActuarialFrame(_CalculationLogMixin):
         if resolved is None:
             return pl.Schema()
         hidden = _working_prefixes()
-        return pl.Schema(
+        # Filtered once for each schema the plan resolves to: the plan's own
+        # schema is replaced, never changed in place, whenever a column moves,
+        # and a model of a few state graphs holds thousands of hidden columns,
+        # which the filter would otherwise test on every read of the schema.
+        held = object.__getattribute__(self, "__dict__").get("_schema_seen")
+        # Each read is handed a copy of its own: a caller that changes the
+        # schema it was given changes nothing a later read sees.
+        if held is not None and held[0] is resolved and held[1] == hidden:
+            return pl.Schema(held[2])
+        schema = pl.Schema(
             {
                 name: dtype
                 for name, dtype in resolved.items()
                 if not name.startswith(hidden)
             }
         )
+        object.__setattr__(self, "_schema_seen", (resolved, hidden, schema))
+        return pl.Schema(schema)
 
     @property
     def dtypes(self) -> list[pl.DataType]:

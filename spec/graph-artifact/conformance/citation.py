@@ -19,8 +19,9 @@ Run: python -I citation.py path/to/citations.json
 from __future__ import annotations
 
 import json
+import os.path
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 # Script mode under -I omits its directory from sys.path. Add only this
@@ -60,10 +61,45 @@ def findings_of(record: dict[str, Any], document: dict[str, Any]) -> list[str]:
     return findings
 
 
+def cited_path(bundle_path: Path, cites: object) -> Path:
+    """Return the path of the document a bundle cites: a file beside it.
+
+    A bundle names the document it cites, and this reader opens what it names.
+    The name is therefore held to one meaning, a file in the bundle's own
+    directory, on whichever platform reads it; a name that is a path, on
+    either, is refused rather than followed.
+    """
+    bare = (
+        isinstance(cites, str)
+        and cites not in {"", ".", ".."}
+        and "\x00" not in cites
+        and PurePosixPath(cites).name == cites
+        and PureWindowsPath(cites).name == cites
+    )
+    message = (
+        "`cites` must be the bare name of a file beside the bundle, "
+        f"and this bundle has {cites!r}. Put the cited document in the "
+        "bundle's own directory and name it there without a path."
+    )
+    if not bare:
+        raise SystemExit(message)
+    # The same rule held a second way, on the path itself rather than on the
+    # name: what will be opened lies in the bundle's directory. That directory
+    # is the one the system resolves, links first and `..` after, never the
+    # bundle's path collapsed as text, which can name another directory. The
+    # name itself is joined as written, so a link beside the bundle is followed.
+    # os.path, not pathlib, because the test is a prefix test on normalized text.
+    directory = os.path.realpath(bundle_path.parent)
+    cited = os.path.normpath(os.path.join(directory, str(cites)))  # noqa: PTH118
+    if not cited.startswith(directory.rstrip(os.sep) + os.sep):
+        raise SystemExit(message)
+    return Path(cited)
+
+
 def main() -> None:
     path = Path(sys.argv[1])
     bundle = json.loads(path.read_text())
-    document = json.loads((path.parent / bundle["cites"]).read_text())
+    document = json.loads(cited_path(path, bundle.get("cites")).read_text())
     failures: dict[str, Any] = {}
     # The cited document must itself be the corpus whose identities the
     # identity reader recomputes; a citation of a tampered corpus proves nothing.

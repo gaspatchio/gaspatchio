@@ -46,12 +46,14 @@ from gaspatchio.frame.lowering.artefacts import state_graph_for
 from gaspatchio.frame.lowering.columns import column_reference
 from gaspatchio.frame.lowering.context import LoweringContext
 from gaspatchio.frame.lowering.polars import lower_polars
-from gaspatchio.frame.lowering.rules.state_graph import _run, _valuation
+from gaspatchio.frame.lowering.rules.state_graph import _run, _valuations
 from gaspatchio.frame.lowering.state_graph_fold import (
     HORIZON_COLUMN,
     FoldCells,
     fold_cells,
     product_reads,
+    seed_as_passed,
+    staying,
 )
 from gaspatchio.frame.lowering.state_graph_spec import (
     PAYMENT_READS,
@@ -141,7 +143,7 @@ def _cells_behind(graph: StateGraph, af: ActuarialFrame, of: str) -> pl.DataFram
         _refuse_rows(of, rows)
     answer, at = _answer_named(graph, af, of)
     run = _run(answer.call)
-    spec = _valuation(answer.call, run)
+    spec = _own_valuation(plan, answer.call, run, af)
     _refuse_inputs_gone(plan, answer, spec, run)
     _refuse_inputs_moved(af, answer, at, spec, run)
     on_frame = LoweringContext(frame=af)
@@ -156,6 +158,44 @@ def _cells_behind(graph: StateGraph, af: ActuarialFrame, of: str) -> pl.DataFram
     grid = _Decoded(graph, folded, answer).table()
     _tie_out(graph, grid, folded, answer)
     return grid
+
+
+def _own_valuation(
+    plan: pl.LazyFrame, call: Call, run: tuple[str, str, str], af: ActuarialFrame
+) -> FoldSpec:
+    """Return the fold behind the one policy's answer: of its own start.
+
+    A call naming ``given`` reads one fold. A call reading each policy's start
+    off a column reads one fold per start it lists, and the policy's answer
+    is its own start's, so its cells are that fold's. A start the call does
+    not list, or none, is refused as the plan refuses it when it runs.
+    """
+    folds = _valuations(call, run)
+    first = folds[0]
+    if first.start is None:
+        return first
+    start = (
+        plan.select(lower_polars(first.start.column, LoweringContext(frame=af)))
+        .collect()
+        .item()
+    )
+    for spec in folds:
+        if spec.given == start:
+            return spec
+    listed = ", ".join(f"'{state}'" for state in first.start.starts)
+    if start is None:
+        msg = (
+            f"1 policy has no start in "
+            f"{seed_as_passed('given=', first.start.column)}: every policy starts "
+            f"in one of starts=[{listed}]. Fill the column, or filter those "
+            f"policies out first."
+        )
+    else:
+        msg = (
+            f"starts=[{listed}] does not list {start!r}, which 1 policy starts "
+            f"in: list it in starts=, or correct the book."
+        )
+    raise ValidationError(msg, parameter_name="of", provided_value=start)
 
 
 # --- what of= names ---------------------------------------------------------------
@@ -474,6 +514,16 @@ class _Decoded:
         self.spec = folded.spec
         self.horizon = folded.horizon or 0
         self.lists = folded.lists
+        # A stream paid only to the lives that stay, or mid-period on the
+        # mean of the lives at the start and those staying, shows each
+        # cell's stay.
+        streams = {term.stream for term in answer.terms}
+        self.shows_stay = any(
+            staying(part.payment.pattern)[0] is not None
+            or part.payment.timing == "mid_period"
+            for part in folded.parts
+            if part.payment.name in streams
+        )
 
     def _beside(self, name: str) -> object:
         """Return the policy's value of a column collected beside the fold."""
@@ -491,6 +541,8 @@ class _Decoded:
         }
         for edge in self.graph.edges:
             columns[f"rate__{edge.src}__{edge.dst}"] = pl.Float64()
+        if self.shows_stay:
+            columns["stay"] = pl.Float64()
         for name in self.graph.entries:
             columns[f"entry__{name}"] = None
         if self.answer.door == _CASHFLOW:
@@ -656,7 +708,26 @@ class _Decoded:
             values = np.full(t.size, np.nan)
             values[read] = sent[at[read]]
             out[f"rate__{edge.src}__{edge.dst}"] = pl.Series(values).fill_nan(None)
+        if self.shows_stay:
+            out["stay"] = pl.Series(self._stay(s, at, t, lane=lane)).fill_nan(None)
         return out
+
+    def _stay(
+        self, s: int, at: NDArray[np.int64], t: NDArray[np.int64], *, lane: bool
+    ) -> NDArray[np.float64]:
+        """Return the share of the cells' lives still in ``s`` at the period's end.
+
+        As the fold moves the lives: one less each move's probability, in the
+        product's order of its moves. NaN at the last boundary.
+        """
+        read = t < self.horizon
+        stay = np.full(t.size, np.nan)
+        stay[read] = 1.0
+        for e, edge in enumerate(self.spec.edges):
+            if edge.src == self.spec.states[s]:
+                sent = self.lists[f"edge_lane_{e}" if lane else f"edge_{e}"]
+                stay[read] = stay[read] - sent[at[read]]
+        return stay
 
     def _cash(
         self,
@@ -669,9 +740,11 @@ class _Decoded:
     ) -> list[NDArray[np.float64]]:
         """Return each payment's cash at a unit amount in the cells, as the fold does.
 
-        A payment while in state ``s`` is the lives times its pattern; one on
-        a move out of it, the lives times the move's probability times the
-        pattern in the period. Nothing is paid at the last boundary.
+        A payment while in state ``s`` is the lives times its pattern, and a
+        mid-period one the lives times the mean of 1 and the stay times its
+        pattern; one on a move out of it, the lives times the move's
+        probability times the pattern in the period. Nothing is paid at the
+        last boundary.
         """
         read = np.flatnonzero(t < self.horizon)
         moves = {(edge.src, edge.dst): e for e, edge in enumerate(self.spec.edges)}
@@ -680,7 +753,11 @@ class _Decoded:
             cash = np.zeros(t.size)
             if part.state == self.spec.states[s] and part.move is None:
                 pattern = self.lists[f"pay_lane_{p}" if lane else f"pay_{p}"]
-                cash[read] = lives[read] * pattern[at[read]]
+                paid = pattern[at[read]]
+                if part.payment.timing == "mid_period":
+                    stay = self._stay(s, at, t, lane=lane)[read]
+                    paid = (0.5 * (1.0 + stay)) * paid
+                cash[read] = lives[read] * paid
             elif part.state == self.spec.states[s] and part.move is not None:
                 e = moves[part.move]
                 sent = self.lists[f"edge_lane_{e}" if lane else f"edge_{e}"]

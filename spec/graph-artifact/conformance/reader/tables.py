@@ -267,3 +267,84 @@ def recording_value(case: dict, inputs: dict[str, Column]) -> Column:
             raise DomainRefusal("join-unmatched")
         result.extend(matches or [None])
     return Column(payload["columns"][answer]["dtype"], result)
+
+
+def interpolated_value(
+    operands: list[Column], attrs: dict, assumptions: list[dict]
+) -> Column:
+    """Answer a read between a table's pivots on one key (11.1.44)."""
+    payload = table_payload(attrs, assumptions)
+    positions, answer = lookup_layout(payload, operands)
+    values = lookup_rows(payload, positions, answer)
+    lookup_missing_contract(attrs)
+    # 11.1.11: the attribute is always written; null is a miss past the ends.
+    if "extrapolate" not in attrs:
+        raise DomainRefusal("interpolated-extrapolate")
+    extrapolate = attrs["extrapolate"]
+    if extrapolate not in {None, "flat", "linear"}:
+        raise DomainRefusal("interpolated-extrapolate")
+    names = [payload["columns"][position]["name"] for position in positions]
+    if attrs.get("interpolate") not in names:
+        raise DomainRefusal("interpolated-key-not-a-dimension")
+    k = names.index(attrs["interpolate"])
+    if payload["columns"][positions[k]]["dtype"] not in {"i64", "f64"}:
+        raise DomainRefusal("interpolated-key-not-a-number")
+    if operands[k].inner not in {"i64", "f64"}:
+        raise DomainRefusal("lookup-key-type")
+    # The pivots are the column's distinct values, the same under every
+    # combination of the other keys.
+    under: dict[tuple, set] = {}
+    for key in values:
+        under.setdefault(key[:k] + key[k + 1 :], set()).add(float(key[k]))
+    pivots = sorted(set().union(*under.values()))
+    if len(pivots) < 2:
+        raise DomainRefusal("interpolated-one-pivot")
+    if any(sorted(held) != pivots for held in under.values()):
+        raise DomainRefusal("interpolated-uneven-pivots")
+    if any(
+        column.listed and any(row is None for row in column.values)
+        for column in operands
+    ):
+        raise DomainRefusal("lookup-null-key-list")
+
+    def exact(key: tuple) -> float | None:
+        found = values.get(key)
+        if found is None:
+            found = (
+                values.get(key[:k] + (int(key[k]),) + key[k + 1 :])
+                if float(key[k]).is_integer()
+                else None
+            )
+        return found
+
+    def cell(*key: float | int | str | None) -> float:
+        others = key[:k] + key[k + 1 :]
+        if any(lookup_key(value) for value in others):
+            return lookup_miss(attrs)
+        x = key[k]
+        if x is None:
+            return lookup_miss(attrs)
+        x = float(x)
+        if math.isnan(x):
+            raise DomainRefusal("interpolated-nan-key")
+        first, last = pivots[0], pivots[-1]
+        if x < first or x > last:
+            if extrapolate is None:
+                return lookup_miss(attrs)
+            if extrapolate == "flat":
+                x = first if x < first else last
+            elif math.isinf(x):
+                raise DomainRefusal("interpolated-infinite-key")
+        # A key on a pivot reads that pivot's stored value, and nothing else.
+        if x in pivots:
+            v = exact(key[:k] + (x,) + key[k + 1 :])
+            return lookup_miss(attrs) if v is None else v
+        i = min(max(sum(1 for p in pivots if p <= x) - 1, 0), len(pivots) - 2)
+        lo, hi = pivots[i], pivots[i + 1]
+        v_lo = exact(key[:k] + (lo,) + key[k + 1 :])
+        v_hi = exact(key[:k] + (hi,) + key[k + 1 :])
+        if v_lo is None or v_hi is None:
+            return lookup_miss(attrs)
+        return v_lo + (x - lo) / (hi - lo) * (v_hi - v_lo)
+
+    return map_values(cell, operands, "f64")
