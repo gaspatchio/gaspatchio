@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-18
+
 **Added**
 
 - A `StateGraph` payment can be made mid-period:
