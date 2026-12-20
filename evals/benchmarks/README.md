@@ -78,32 +78,34 @@ Each job uses `benchmark-action/github-action-benchmark` to push results
 to the `gh-pages` branch. Linux keeps the historical paths; Windows uses
 sibling paths so the baselines stay OS-specific:
 
-- `dev/model-bench/` → https://opioinc.github.io/gaspatchio-core/dev/model-bench/
-- `dev/model-bench-windows/` → https://opioinc.github.io/gaspatchio-core/dev/model-bench-windows/
-- `dev/comparison/`  → https://opioinc.github.io/gaspatchio-core/dev/comparison/
-- `dev/comparison-windows/` → https://opioinc.github.io/gaspatchio-core/dev/comparison-windows/
-- `dev/bench/`       → https://opioinc.github.io/gaspatchio-core/dev/bench/ (Rust criterion)
-- `dev/bench-windows/` → https://opioinc.github.io/gaspatchio-core/dev/bench-windows/ (Rust criterion on Windows)
-- `dev/evals/`       → https://opioinc.github.io/gaspatchio-core/dev/evals/ (skill evals)
-- `dev/scenario-bench/` → https://opioinc.github.io/gaspatchio-core/dev/scenario-bench/ (scenario throughput & memory)
-- `dev/scenario-bench-windows/` → https://opioinc.github.io/gaspatchio-core/dev/scenario-bench-windows/ (scenario throughput & memory on Windows)
+- `dev/model-bench/` → https://gaspatchio.github.io/gaspatchio/dev/model-bench/
+- `dev/model-bench-windows/` → https://gaspatchio.github.io/gaspatchio/dev/model-bench-windows/
+- `dev/comparison/`  → https://gaspatchio.github.io/gaspatchio/dev/comparison/
+- `dev/comparison-windows/` → https://gaspatchio.github.io/gaspatchio/dev/comparison-windows/
+- `dev/bench/`       → https://gaspatchio.github.io/gaspatchio/dev/bench/ (Rust criterion)
+- `dev/bench-windows/` → https://gaspatchio.github.io/gaspatchio/dev/bench-windows/ (Rust criterion on Windows)
+- `dev/evals/`       → https://gaspatchio.github.io/gaspatchio/dev/evals/ (skill evals; no run has published
+  here yet, so the page does not exist)
+- `dev/scenario-bench/` → https://gaspatchio.github.io/gaspatchio/dev/scenario-bench/ (scenario throughput & memory)
+- `dev/scenario-bench-windows/` → https://gaspatchio.github.io/gaspatchio/dev/scenario-bench-windows/ (scenario throughput & memory on Windows)
+- `dev/aggregated-bench/` → https://gaspatchio.github.io/gaspatchio/dev/aggregated-bench/
+- `dev/batch-bench/` → https://gaspatchio.github.io/gaspatchio/dev/batch-bench/
 
 The dashboards are time-series charts keyed by commit SHA. The raw JSON
 sits alongside in `data.js` on the `gh-pages` branch — useful for
 scripted analysis.
 
-## Windows larger runner
+## Runners
 
-Windows benchmark lanes target the GitHub-hosted larger runner named
-`windows-m` (16 cores / 64 GB RAM). GitHub assigns larger runners a workflow
-label that matches the runner name, so the workflow uses `runs-on: windows-m`.
+Every benchmark lane runs on GitHub's standard hosted runners: `ubuntu-latest` for
+Linux and `windows-latest` for Windows. For a public repository both are 4 cores and
+16 GB, so a Linux-against-Windows figure compares operating systems on matched
+hardware, but neither is the 16-core machine a laptop figure in these docs may come
+from. Read an absolute time here as a figure for that runner, and compare like with
+like: one series over time, or Linux with Windows at the same commit.
 
-This is deliberately core- and RAM-matched to the Linux lane's
-`ubuntu-latest-m` (16 cores / ~62.8 GB) so Linux-vs-Windows numbers are an
-apples-to-apples OS comparison rather than a hardware-tier comparison. (The
-earlier `windows-large`, 8 cores / 32 GB, made multi-core gaspatchio runs look
-~2× slower purely from the core-count gap; single-threaded lifelib still showed
-the true per-core OS penalty of ~1.2×.)
+An earlier version of this page named the larger runners `ubuntu-latest-m` and
+`windows-m` (16 cores). The workflow no longer uses them.
 
 These jobs run directly on the Windows host, not in Docker. GitHub's
 Windows images include Docker for Windows-container workloads, but they
