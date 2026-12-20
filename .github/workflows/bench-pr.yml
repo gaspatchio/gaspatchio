@@ -45,10 +45,13 @@ jobs:
       # under core/: the old actions/cache step hashed core/Cargo.lock (absent,
       # so the key never changed) and cached core/target (absent, so only the
       # registry was kept and every run compiled Polars). rust-cache finds the
-      # workspace itself, as evals.yml already uses it (#297).
+      # workspace itself. It restores the cache evals.yml's Criterion job saves
+      # on main (the same shared-key), and saves none of its own: a pull
+      # request's cache warms only that pull request (#297).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2
         with:
-          key: bench-pr-${{ runner.os }}
+          shared-key: criterion-linux
+          save-if: false
       # rust-cache prunes old files in target/ by age, which can leave a
       # Criterion baseline without its sample.json; nothing reads the local
       # baselines (the comparison is against gh-pages), so start without them.
