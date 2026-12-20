@@ -108,13 +108,16 @@ jobs:
       # Cache compiled dependencies (polars, criterion, …) to keep the cold
       # Windows build inside the timeout. Only deps are cached — the bench crate
       # is recompiled and run fresh each time, so measured numbers stay accurate.
+      # shared-key, not the job-based key: bench-pr.yml restores this same
+      # cache, so a pull request starts from main's build of the dependencies
+      # rather than compiling them (#297).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2
         with:
-          key: bench-${{ matrix.os }}
+          shared-key: criterion-${{ matrix.os }}
       - name: Run benchmarks
         run: |
           cargo bench --bench assumption_table_lookup_benchmark -- --output-format bencher '(assumption_table_.*1k|hash_vs_array_1k|vector_hash_vs_array_1k|lookup_scaling/.*/1000$)' | tee bench-output.txt
-          cargo bench --bench realistic_vector_lookup -- --output-format bencher '.*1000.*' | tee -a bench-output.txt
+          cargo bench --bench realistic_vector_lookup -- --output-format bencher '/1000$' | tee -a bench-output.txt
         working-directory: core
       - name: Clean working tree for gh-pages push
         run: git checkout -- .

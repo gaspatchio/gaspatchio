@@ -697,8 +697,9 @@ before read 33.3 and 33.4 there. The frame-time step's comments in
 Not a ratchet — there is no recorded number here to raise, and nothing in this
 file to keep in step with one. It is written down because it is the other
 thing that can fail a pull request. On a PR touching `core/**`, `bench-pr.yml`
-runs `realistic_vector_lookup` at 1,000 and 10,000 policies (the `.*1000.*`
-filter matches both) beside its `assumption_table_lookup_benchmark` filter —
+runs `realistic_vector_lookup` at 1,000 policies only (the `/1000$` filter;
+the 10,000-policy cases are not run, here or on main) beside its
+`assumption_table_lookup_benchmark` filter —
 the target `core/AGENTS.md` calls authoritative for lookup performance — and
 compares both against the last point pushed to `gh-pages` under `dev/bench`.
 A case 1.3x slower than that point is commented on; a case 1.5x slower fails

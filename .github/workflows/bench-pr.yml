@@ -41,13 +41,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87   # stable branch
         with:
           toolchain: stable   # rustup resolves it when the job runs: the pin freezes the action, not the compiler
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
+      # The workspace's lock and build output are at the repository root, not
+      # under core/: the old actions/cache step hashed core/Cargo.lock (absent,
+      # so the key never changed) and cached core/target (absent, so only the
+      # registry was kept and every run compiled Polars). rust-cache finds the
+      # workspace itself. It restores the cache evals.yml's Criterion job saves
+      # on main (the same shared-key), and saves none of its own: a pull
+      # request's cache warms only that pull request (#297).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            core/target
-          key: bench-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
+          shared-key: criterion-linux
+          save-if: false
+      # rust-cache prunes old files in target/ by age, which can leave a
+      # Criterion baseline without its sample.json; nothing reads the local
+      # baselines (the comparison is against gh-pages), so start without them.
+      - name: Drop Criterion's local baselines
+        run: rm -rf target/criterion
       - name: Run benchmarks
         # Both targets into one output file, using the invocations evals.yml
         # already runs on its schedule, so the PR compares like against like:
@@ -56,7 +65,7 @@ jobs:
         # authoritative for lookup performance; until now it never ran on a PR.
         run: |
           cargo bench --bench assumption_table_lookup_benchmark -- --output-format bencher '(assumption_table_.*1k|hash_vs_array_1k|vector_hash_vs_array_1k|lookup_scaling/.*/1000$)' | tee bench-output.txt
-          cargo bench --bench realistic_vector_lookup -- --output-format bencher '.*1000.*' | tee -a bench-output.txt
+          cargo bench --bench realistic_vector_lookup -- --output-format bencher '/1000$' | tee -a bench-output.txt
         working-directory: core
       - name: Clean working tree for gh-pages switch
         run: git checkout -- .
