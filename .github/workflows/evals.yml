@@ -111,6 +111,15 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2
         with:
           key: bench-${{ matrix.os }}
+      # The cache restores target/, and rust-cache's cleanup prunes old files
+      # in it by age (since 2.9.3), which can leave a Criterion baseline
+      # directory without its sample.json. Criterion then fails each
+      # benchmark instead of printing it, and the store step finds no result
+      # (#294). Nothing reads these local baselines: the comparison is against
+      # the history on gh-pages. So every run starts without them.
+      - name: Drop Criterion's local baselines
+        shell: bash
+        run: rm -rf target/criterion
       - name: Run benchmarks
         run: |
           cargo bench --bench assumption_table_lookup_benchmark -- --output-format bencher '(assumption_table_.*1k|hash_vs_array_1k|vector_hash_vs_array_1k|lookup_scaling/.*/1000$)' | tee bench-output.txt
