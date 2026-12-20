@@ -148,8 +148,12 @@ _l5_model = _load_model_module(
 )
 
 
-def _measure_peak_rss_mb() -> float:
-    """Get current process RSS in MB. Falls back to tracemalloc if psutil unavailable."""
+def _measure_rss_mb() -> float:
+    """Return the process's resident set size now, in MB; 0.0 without psutil.
+
+    One reading at the moment of the call, not a peak: memory a run allocates
+    and frees before the reading is not in it.
+    """
     if HAS_PSUTIL:
         return psutil.Process().memory_info().rss / 1024 / 1024
     return 0.0
@@ -177,7 +181,7 @@ def bench_l4(mp_path: Path) -> dict:
 
     cpu = CpuMonitor()
     gc.collect()
-    rss_before = _measure_peak_rss_mb()
+    rss_before = _measure_rss_mb()
     cpu.start()
     start = time.perf_counter()
 
@@ -186,7 +190,7 @@ def bench_l4(mp_path: Path) -> dict:
     result_df = result_af.collect()
 
     elapsed = time.perf_counter() - start
-    rss_after = _measure_peak_rss_mb()
+    rss_after = _measure_rss_mb()
     cpu_stats = cpu.stop()
     data_mb = _measure_data_mb(result_df)
 
@@ -202,7 +206,7 @@ def bench_l5(mp_path: Path) -> dict:
 
     cpu = CpuMonitor()
     gc.collect()
-    rss_before = _measure_peak_rss_mb()
+    rss_before = _measure_rss_mb()
     cpu.start()
     start = time.perf_counter()
 
@@ -212,7 +216,7 @@ def bench_l5(mp_path: Path) -> dict:
     result_df = result_af.collect()
 
     elapsed = time.perf_counter() - start
-    rss_after = _measure_peak_rss_mb()
+    rss_after = _measure_rss_mb()
     cpu_stats = cpu.stop()
     data_mb = _measure_data_mb(result_df)
 

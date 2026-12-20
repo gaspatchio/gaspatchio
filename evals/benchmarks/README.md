@@ -7,15 +7,17 @@ historical jumps are deliberate trades rather than regressions.
 ## What runs
 
 `run_model_benchmarks.py` executes the L4 (lifelib base) and L5
-(scenarios) tutorial models at 8 / 1K / 10K / 100K model points and
-records per-size:
+(scenarios) tutorial models at 8 / 1K / 10K / 100K model points, once each
+(no repeats), all in one process, and records per-size:
 
 - `points` — wall-clock seconds for one full projection
 - `throughput` — points per second
 - `data-mb` — sum of `List(Float64)` cell counts × 8 bytes (the actual
   per-policy column footprint, independent of Python/Polars overhead)
-- `memory` — Python-allocated bytes around the run
-- `rss` — peak process resident set size
+- `memory` — how far the process's resident set size grew across the run:
+  one reading after the run less one before it
+- `rss` — the process's resident set size, read once after the run. Not a
+  peak: memory allocated and freed during the run is not in either figure
 - `cores`, `cpu-avg` — per-core utilisation sampled at 10 Hz
 
 `run_comparison_benchmarks.py` runs gaspatchio against `lifelib` on the
