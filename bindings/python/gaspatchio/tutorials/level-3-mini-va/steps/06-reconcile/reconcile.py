@@ -231,7 +231,7 @@ def main() -> int:
         print(
             "  uv run gspio run "
             "steps/06-reconcile/model_with_gaps.py "
-            "../level-4-lifelib/model_points.parquet --policies 1 "
+            f"{MODEL_POINTS_PATH} --policies 1 "
             "-o /tmp/debug.parquet"
         )
     print("=" * 80)
