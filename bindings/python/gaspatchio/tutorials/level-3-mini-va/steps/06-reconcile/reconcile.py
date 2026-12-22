@@ -22,6 +22,7 @@ Usage:
 Exit code 0 if all points pass, 1 if any fail.
 """
 
+import shlex
 import sys
 from pathlib import Path
 
@@ -231,7 +232,7 @@ def main() -> int:
         print(
             "  uv run gspio run "
             "steps/06-reconcile/model_with_gaps.py "
-            f"{MODEL_POINTS_PATH} --policies 1 "
+            f"{shlex.quote(str(MODEL_POINTS_PATH))} --policies 1 "
             "-o /tmp/debug.parquet"
         )
     print("=" * 80)
