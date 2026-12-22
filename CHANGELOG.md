@@ -33,7 +33,7 @@
   (#306)
 - `gspio tutorial init` refuses a destination inside the tutorial it is copying,
   and writes nothing. The copy met the directory it was writing and nested
-  copies of itself until the command failed.
+  copies of itself until the command failed. (#308)
 
 ## [1.1.0] — 2026-12-18
 
