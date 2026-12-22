@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797847164264,
+  "lastUpdate": 1797976841093,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Rust Benchmarks": [
@@ -17379,6 +17379,222 @@ window.BENCHMARK_DATA = {
             "name": "realistic_vector/combined_model/hash_10000/10000",
             "value": 214396645,
             "range": "± 1792581",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "606ff2f4576ee1f3822ce8c6263436b9f29f0e28",
+          "message": "fix(tutorials): right totals in levels 1 and 2, and init copies the whole level (#306)\n\n* fix(tutorials): tutorial init copies the whole level\n\nA learner who ran tutorial init got the base model alone: no guide, no steps\nand, at levels 1 to 3, no model-points file to hand to gspio run or audit\nexport. The copy now holds the level's guide and steps beside its base model,\neach level goes to a folder of its own by default, and levels 1 to 3 ship the\npoints their models list in code.\n\n* fix(tutorials): levels 1 and 2 total twelve months, not thirteen\n\nA projection of twelve months has thirteen boundaries, and the models put a\npremium, a claim and an expense on every one, so their totals held one month\ntoo many. The closing boundary now carries no cashflow.\n\nLevel 1 step 03 also counted the first month's deaths twice: it filled the\nprevious period with 1.0 in front of a cohort that already starts at 1.0. It\nnow fills with 0.0, and claims fall at the end of the month.\n\nThe total the models called pv_net_cf was never discounted; it is now\ntotal_net_cf. Each model is held to a plain month-by-month loop in\ntests/test_tutorial_cashflows.py.\n\n* docs(changelog): number the tutorial entries\n\n* fix(tutorials): the level 3 reconcile hint names the points file it read\n\n* fix(tutorials): quote the points path in the level 3 reconcile hint",
+          "timestamp": "2026-12-23T10:53:42+13:00",
+          "tree_id": "3b688230eaf06d0e3c9ea0b79f830160ea62815a",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/606ff2f4576ee1f3822ce8c6263436b9f29f0e28"
+        },
+        "date": 1797976838892,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "assumption_table_lookup_1k/mortality_assumption_table_lookup_1k",
+            "value": 27760202,
+            "range": "± 285061",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "assumption_table_vector_lookup_1k/mortality_assumption_table_vector_lookup_1k",
+            "value": 27637086,
+            "range": "± 39031",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/hash_lookup_1k",
+            "value": 27606304,
+            "range": "± 63168",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/array_lookup_1k",
+            "value": 3734610,
+            "range": "± 12341",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/hash_vector_lookup_1k",
+            "value": 27758746,
+            "range": "± 84322",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/array_vector_lookup_1k",
+            "value": 3742563,
+            "range": "± 41260",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/hash/1000",
+            "value": 27754743,
+            "range": "± 167852",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/array/1000",
+            "value": 3733928,
+            "range": "± 38542",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_1000/1000",
+            "value": 420328,
+            "range": "± 693",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_1000/1000",
+            "value": 8226193,
+            "range": "± 4587",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_10000/10000",
+            "value": 9222920,
+            "range": "± 64221",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_10000/10000",
+            "value": 82939931,
+            "range": "± 152885",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_1000/1000",
+            "value": 301615,
+            "range": "± 1239",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_1000/1000",
+            "value": 4970118,
+            "range": "± 9693",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_10000/10000",
+            "value": 3138528,
+            "range": "± 7035",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_10000/10000",
+            "value": 50165018,
+            "range": "± 360468",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_1000/1000",
+            "value": 731431,
+            "range": "± 3389",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_1000/1000",
+            "value": 4450293,
+            "range": "± 7264",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_10000/10000",
+            "value": 7136553,
+            "range": "± 35310",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_10000/10000",
+            "value": 44755719,
+            "range": "± 80545",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_1000/1000",
+            "value": 300111,
+            "range": "± 1164",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_1000/1000",
+            "value": 4950687,
+            "range": "± 4930",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_10000/10000",
+            "value": 3124759,
+            "range": "± 37489",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_10000/10000",
+            "value": 50821779,
+            "range": "± 437345",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_1000/1000",
+            "value": 381613,
+            "range": "± 981",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_1000/1000",
+            "value": 5340422,
+            "range": "± 4593",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_10000/10000",
+            "value": 3976304,
+            "range": "± 15102",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_10000/10000",
+            "value": 54034185,
+            "range": "± 121162",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_1000/1000",
+            "value": 1417988,
+            "range": "± 2355",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_1000/1000",
+            "value": 23613402,
+            "range": "± 46336",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_10000/10000",
+            "value": 28395167,
+            "range": "± 329152",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_10000/10000",
+            "value": 252532082,
+            "range": "± 1433187",
             "unit": "ns/iter"
           }
         ]
