@@ -82,10 +82,10 @@ Notice: claims are now broken out by type (death, lapse). Lapse claims are reduc
 
 ```bash
 # Standalone
-uv run python tutorial/level-3-mini-va/steps/03-guarantees/model.py
+uv run python steps/03-guarantees/model.py
 
 # Via CLI
-uv run gspio run tutorial/level-3-mini-va/steps/03-guarantees/model.py tutorial/level-3-mini-va/steps/03-guarantees/data/model_points.parquet --policies 1
+uv run gspio run steps/03-guarantees/model.py steps/03-guarantees/data/model_points.parquet --policies 1
 ```
 
 ## When a user asks about this

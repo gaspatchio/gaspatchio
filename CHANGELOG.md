@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+**Fixed**
+
+- `gspio tutorial init` copies a level's README, its `steps/` and, for level
+  4, its reconciliation scripts and reference results, with the base model at
+  the top of the copy as before. It copied the base model alone, so the steps
+  each level is taught through stayed in the installed package. The commands
+  in each level's README now run from the copy; levels 3 and 5, which had no
+  README, have one. (#NNN)
+- Without `-o`, `gspio tutorial init` copies into a folder named for the
+  tutorial, such as `level-1-hello-world`. Every tutorial went to
+  `my-first-model`, so the second one stopped with "Destination already
+  exists". A script that relied on the old name passes `-o my-first-model`.
+  (#NNN)
+- Tutorial levels 1 to 3 carry `model_points.parquet` beside `model.py`, the
+  same policies the model lists, so `gspio run` and `gspio audit export` work
+  on them; each README has the commands. (#NNN)
+- `python model.py` runs in a copy of tutorial level 5. It looked for its
+  model points in the package's folder layout and stopped with
+  `FileNotFoundError`. (#NNN)
+
 ## [1.1.0] — 2026-12-18
 
 **Added**

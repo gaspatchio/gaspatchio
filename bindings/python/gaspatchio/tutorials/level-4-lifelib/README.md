@@ -32,23 +32,27 @@ See `reconciliation_report.md` for the full breakdown including upstream bugs fo
 
 ## Running the model
 
+Run these from the folder `uv run gspio tutorial init level-4` made. In a checkout of
+the repository the level is `tutorial/level-4-lifelib/`, and the base model is one folder
+down, in `base/`.
+
 ```bash
 # Single policy (2023Q4IF)
-uv run gspio run tutorial/level-4-lifelib/base/model.py \
-    tutorial/level-4-lifelib/base/model_points.parquet --policies 1
+uv run gspio run model.py \
+    model_points.parquet --policies 1
 
 # All 8 policies
-uv run gspio run tutorial/level-4-lifelib/base/model.py \
-    tutorial/level-4-lifelib/base/model_points.parquet
+uv run gspio run model.py \
+    model_points.parquet
 
 # With output file for analysis
-uv run gspio run tutorial/level-4-lifelib/base/model.py \
-    tutorial/level-4-lifelib/base/model_points.parquet --policies 1 \
+uv run gspio run model.py \
+    model_points.parquet --policies 1 \
     -o /tmp/result.parquet
 
 # 2022Q4IF model points (all male, underwater AVs)
-uv run gspio run tutorial/level-4-lifelib/base/model.py \
-    tutorial/level-4-lifelib/base/model_points_2022Q4IF.parquet
+uv run gspio run model.py \
+    model_points_2022Q4IF.parquet
 ```
 
 ## Reconciliation
@@ -56,22 +60,22 @@ uv run gspio run tutorial/level-4-lifelib/base/model.py \
 **Quick PV check (original script):**
 
 ```bash
-uv run python tutorial/level-4-lifelib/reconcile.py
+uv run python reconcile.py
 ```
 
 **Full reconciliation (PVs + 25 intermediate variables per point per timestep):**
 
 ```bash
 # 2023Q4IF — default
-uv run python tutorial/level-4-lifelib/reconcile_full.py
+uv run python reconcile_full.py
 
 # 2022Q4IF
-uv run python tutorial/level-4-lifelib/reconcile_full.py \
+uv run python reconcile_full.py \
     --gaspatchio-output /tmp/result.parquet \
-    --reference tutorial/level-4-lifelib/reference/lifelib_reference_2022Q4IF.parquet
+    --reference reference/lifelib_reference_2022Q4IF.parquet
 
 # Per-timestep detail for a specific point
-uv run python tutorial/level-4-lifelib/reconcile_full.py --detail 1
+uv run python reconcile_full.py --detail 1
 ```
 
 For the 202401NB reconciliation, the lifelib reference must be generated from `gaspatchio-models` using a patched lifelib (see `reconciliation_report.md` for details).
@@ -96,4 +100,4 @@ For the 202401NB reconciliation, the lifelib reference must be generated from `g
 
 ## Next: Level 5 — Scenarios
 
-Level 5 adds scenario analysis: run this model across BASE/UP/DOWN interest rate scenarios, apply parameter shocks, and compare results. See `tutorial/level-5-scenarios/`.
+Level 5 adds scenario analysis: run this model across BASE/UP/DOWN interest rate scenarios, apply parameter shocks, and compare results. Copy it with `uv run gspio tutorial init level-5`.

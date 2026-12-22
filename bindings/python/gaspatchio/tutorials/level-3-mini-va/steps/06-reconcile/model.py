@@ -18,6 +18,7 @@ Fixes applied:
 import datetime
 from pathlib import Path
 
+import gaspatchio
 import polars as pl
 from gaspatchio import ActuarialFrame, when
 from gaspatchio.assumptions import Table
@@ -27,7 +28,9 @@ from gaspatchio.assumptions import Table
 # =========================================================================
 
 STEP_DIR = Path(__file__).resolve().parent
-L4_DIR = STEP_DIR.parent.parent.parent / "level-4-lifelib"
+# Level 4's data is read from the installed package, so this step runs from a
+# copy of level 3 on its own.
+L4_DIR = Path(gaspatchio.__file__).parent / "tutorials" / "level-4-lifelib"
 ASSUMPTIONS_DIR = L4_DIR / "base" / "assumptions"
 
 INFLATION_RATE = 0.01

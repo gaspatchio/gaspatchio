@@ -11,13 +11,13 @@ aggregates. Uses the comprehensive reference parquet extracted from lifelib.
 
 Usage:
     # Run full reconciliation (runs the model, then compares everything)
-    uv run python tutorial/level-4-lifelib/reconcile_full.py
+    uv run python reconcile_full.py
 
     # Compare against a pre-computed gaspatchio output
-    uv run python tutorial/level-4-lifelib/reconcile_full.py --gaspatchio-output /tmp/result.parquet
+    uv run python reconcile_full.py --gaspatchio-output /tmp/result.parquet
 
     # Show detailed per-variable breakdown for a specific point
-    uv run python tutorial/level-4-lifelib/reconcile_full.py --detail 1
+    uv run python reconcile_full.py --detail 1
 
 Exit code 0 if all checks pass, 1 if any fail.
 """
@@ -28,6 +28,9 @@ from pathlib import Path
 import polars as pl
 
 MODEL_DIR = Path(__file__).parent
+# The base model is in base/ in the repository, and at the top of a copy that
+# `gspio tutorial init` made.
+BASE_DIR = MODEL_DIR / "base" if (MODEL_DIR / "base").is_dir() else MODEL_DIR
 REFERENCE_FULL_PATH = MODEL_DIR / "reference" / "lifelib_reference_full.parquet"
 REFERENCE_PV_PATH = MODEL_DIR / "reference" / "lifelib_reference.parquet"
 
@@ -88,10 +91,10 @@ def run_model() -> pl.DataFrame:
     """Run the Level 4 model and return collected results."""
     from gaspatchio import ActuarialFrame
 
-    sys.path.insert(0, str(MODEL_DIR / "base"))
+    sys.path.insert(0, str(BASE_DIR))
     import model  # noqa: PLC0415
 
-    mp = pl.read_parquet(MODEL_DIR / "base" / "model_points.parquet")
+    mp = pl.read_parquet(BASE_DIR / "model_points.parquet")
     af = ActuarialFrame(mp)
     result_af = model.main(af)
     return result_af.collect()

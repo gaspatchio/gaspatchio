@@ -11,13 +11,13 @@ known-good output.
 
 Usage:
     # Run with gapped model (default) — expect failures
-    uv run python tutorial/level-3-mini-va/steps/06-reconcile/reconcile.py
+    uv run python steps/06-reconcile/reconcile.py
 
     # Run with fixed model — expect all pass
-    uv run python tutorial/level-3-mini-va/steps/06-reconcile/reconcile.py --model fixed
+    uv run python steps/06-reconcile/reconcile.py --model fixed
 
     # Compare pre-computed output
-    uv run python tutorial/level-3-mini-va/steps/06-reconcile/reconcile.py --gaspatchio-output /tmp/result.parquet
+    uv run python steps/06-reconcile/reconcile.py --gaspatchio-output /tmp/result.parquet
 
 Exit code 0 if all points pass, 1 if any fail.
 """
@@ -25,10 +25,13 @@ Exit code 0 if all points pass, 1 if any fail.
 import sys
 from pathlib import Path
 
+import gaspatchio
 import polars as pl
 
 STEP_DIR = Path(__file__).resolve().parent
-L4_DIR = STEP_DIR.parent.parent.parent / "level-4-lifelib"
+# Level 4's data is read from the installed package, so this step runs from a
+# copy of level 3 on its own.
+L4_DIR = Path(gaspatchio.__file__).parent / "tutorials" / "level-4-lifelib"
 REFERENCE_PATH = L4_DIR / "reference" / "lifelib_reference.parquet"
 MODEL_POINTS_PATH = L4_DIR / "base" / "model_points.parquet"
 
@@ -227,8 +230,8 @@ def main() -> int:
         print("Investigate mismatches using gspio run --policies:")
         print(
             "  uv run gspio run "
-            "tutorial/level-3-mini-va/steps/06-reconcile/model_with_gaps.py "
-            "tutorial/level-4-lifelib/base/model_points.parquet --policies 1 "
+            "steps/06-reconcile/model_with_gaps.py "
+            "../level-4-lifelib/model_points.parquet --policies 1 "
             "-o /tmp/debug.parquet"
         )
     print("=" * 80)
