@@ -12,10 +12,10 @@ This step uses Level 4's real assumption data (8 model points, 14 assumption fil
 
 ```bash
 # Run the starting model with gaps — see reconciliation failures
-uv run python tutorial/level-3-mini-va/steps/06-reconcile/reconcile.py --model gaps
+uv run python steps/06-reconcile/reconcile.py --model gaps
 
 # Run the fixed model — see all points pass
-uv run python tutorial/level-3-mini-va/steps/06-reconcile/reconcile.py --model fixed
+uv run python steps/06-reconcile/reconcile.py --model fixed
 ```
 
 **Expected output (gapped model):**
@@ -52,7 +52,7 @@ RESULT: ALL POINTS PASS
 | `reconcile.py` | Comparison script — runs either model against lifelib reference |
 | `README.md` | This walkthrough |
 
-No data files — this step references Level 4's data directly at `tutorial/level-4-lifelib/base/`.
+No data files — this step reads Level 4's model points, assumptions and lifelib reference from the installed gaspatchio package.
 
 ## What changed from Step 05 (data pipeline)
 
@@ -238,8 +238,11 @@ The reconciliation script compares 10 PV aggregate variables. When a PV fails:
 3. Run a single policy and inspect intermediates:
 
 ```bash
-uv run gspio run tutorial/level-3-mini-va/steps/06-reconcile/model_with_gaps.py \
-    tutorial/level-4-lifelib/base/model_points.parquet --policies 1 \
+# Level 4's model points, in a copy of your own beside this one
+uv run gspio tutorial init level-4 -o ../level-4-lifelib
+
+uv run gspio run steps/06-reconcile/model_with_gaps.py \
+    ../level-4-lifelib/model_points.parquet --policies 1 \
     -o /tmp/debug.parquet
 ```
 
@@ -256,7 +259,7 @@ For each gap:
 
 ### Matching intermediates, not just PVs
 
-A model can give the right PVs for the wrong reasons. Gaps 1 and 2 may not change PV values for IF business, but they change intermediate variables (`av_pp_bef_fee`, `pols_if_bef_decr`). The full L4 reconciliation (`tutorial/level-4-lifelib/reconcile_full.py`) compares 25 intermediate variables per point per timestep — passing PVs is necessary but not sufficient.
+A model can give the right PVs for the wrong reasons. Gaps 1 and 2 may not change PV values for IF business, but they change intermediate variables (`av_pp_bef_fee`, `pols_if_bef_decr`). The full L4 reconciliation (`reconcile_full.py`, in `gspio tutorial init level-4`) compares 25 intermediate variables per point per timestep — passing PVs is necessary but not sufficient.
 
 ## What's next: Level 4
 
@@ -266,4 +269,4 @@ With all 4 gaps fixed, your Step 06 `model.py` produces the same results as Leve
 - Support for multiple datasets (2022Q4IF, 202401NB with 1,000 points)
 - `accumulate()` handling both IF and NB in a single formula
 
-See `tutorial/level-4-lifelib/README.md` for the full production model and `tutorial/level-4-lifelib/reconciliation_report.md` for the complete reconciliation results across 1,016 model points and 35 variables.
+Copy it with `uv run gspio tutorial init level-4`: its `README.md` describes the full production model and its `reconciliation_report.md` has the complete reconciliation results across 1,016 model points and 35 variables.

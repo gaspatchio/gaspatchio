@@ -174,7 +174,7 @@ Once the user has a running model, route to the appropriate skill:
 | Match output against a reference (Excel, lifelib) | `gaspatchio-model-reconciliation` |
 
 Also point the user to:
-- **Tutorial steps**: Each level has a `steps/` directory with progressive enhancements (e.g., `tutorial/level-1-hello-world/steps/01-projections/`).
+- **Tutorial steps**: Each level has a `steps/` directory with progressive enhancements (e.g., `steps/01-projections/` in the folder `init` made).
 - **`gspio docs`**: Search the API documentation from the command line.
 - **`gspio knowledge`**: Look up actuarial concepts and regulatory frameworks.
 

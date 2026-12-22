@@ -28,7 +28,7 @@ NOT `mort_mth + lapse_mth` — that would double-count policies that die and lap
 
 ## Cumulative survival
 
-`.projection.cumulative_survival()` converts a per-period decrement rate into the fraction of policies still in force at each period:
+Apply the monthly decrement again and again and you have the fraction of policies still in force at each month boundary:
 
 ```
 t=0:  1.000  (start — everyone in force)
@@ -52,13 +52,17 @@ Level 2 introduces `.projection.cumulative_survival()` — the general API for t
 
 ## Using pols_if
 
-Once you have `pols_if`, weight any per-policy quantity by it to get the portfolio total for that period:
+`pols_if` has 13 values, because twelve months have thirteen boundaries. A month starts at each of 0 to 11; boundary 12 only closes the last month. Premiums and claims belong to months, so weight them by the policies that start a month, and put nothing at the closing boundary:
 
 ```python
-af.premium_income = af.monthly_premium * af.pols_if  # only active policies pay
-af.expected_claims = af.sum_assured * af.mort_rate_mth * af.pols_if
+af.pols_start = when(af.month < PROJECTION_MONTHS).then(af.pols_if).otherwise(0.0)
+
+af.premium_income = af.monthly_premium * af.pols_start  # only active policies pay
+af.expected_claims = af.sum_assured * af.mort_rate_mth * af.pols_start
 ```
+
+Weight by `pols_if` itself and `total_premium` adds up thirteen premiums for twelve months. Nothing fails; the total is just too big.
 
 ## Next step
 
-Step 03 introduces `.projection.previous_period()` — shifting `pols_if` by one period to get the correct starting cohort for deaths and lapses in each period.
+Step 03 introduces `.projection.previous_period()` — to put each month's deaths and lapses at the boundary where the month ends.

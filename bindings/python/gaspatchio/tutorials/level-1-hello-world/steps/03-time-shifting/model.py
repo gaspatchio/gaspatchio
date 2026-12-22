@@ -7,7 +7,7 @@ Level 1 → Step 03: Time Shifting
 
 Delta from Step 02:
   - SECTION 5: Add per-period death and lapse counts using previous_period (NEW)
-  - SECTION 5: Add claims_death and net_cf
+  - SECTION 5: Add claims_death and net_cf; claims move to the end of the month
   - Remove total_premium/total_claims summary (they're now derived more precisely)
 
 New concepts introduced here:
@@ -17,23 +17,29 @@ New concepts introduced here:
       [v0, v1, v2, ...] → [fill_value, v0, v1, ...]
     This is gaspatchio's vectorised "look back one period" — equivalent to
     "=B2" in Excel (referencing the cell above) or pols_if(t-1) in lifelib.
-    All 13 periods are computed simultaneously; no recursion.
+    All 13 boundaries are computed simultaneously; no recursion.
 
-  - Why previous_period for death counts? Deaths in period t happen to the
-    policies that were alive at the START of period t (i.e., pols_if at t-1,
-    not pols_if at t). Using pols_if directly would undercount deaths because
+  - Which boundary carries which cashflow? Twelve months have thirteen
+    boundaries, 0 to 12:
+      premiums and expenses   start of the month   boundaries 0 to 11
+      deaths and claims       end of the month     boundaries 1 to 12
+    Every row of cashflows below adds up twelve months, never thirteen.
+
+  - Why previous_period for death counts? The month that ends at boundary t
+    started at t-1, so its deaths come from the policies in force at t-1.
     pols_if at t has already had those deaths removed.
 
-  - Death/lapse ordering: deaths are applied first, then lapses:
+  - fill_value=0.0 for pols_if_prev: no month ends at boundary 0, so nobody
+    can have died or lapsed by then. pols_if already starts at 1.0; a fill
+    of 1.0 would put a second full cohort in front of it and count the
+    first month's deaths twice.
+
+  - Order of decrements: deaths are taken first, then lapses from the
+    policies that are left:
       pols_death = pols_if_prev * mort_rate_mth
       pols_lapse = (pols_if_prev - pols_death) * lapse_rate_mth
-    This "UDD" (Uniform Distribution of Deaths) assumption is standard in
-    most actuarial models.
-
-  - fill_value=1.0 for pols_if_prev: at t=0 there is no prior period. The
-    fill_value represents the initial "policies in force" at inception.
-    Setting it to 1.0 means the first month's deaths are calculated from
-    a full cohort of 1 policy — the correct starting assumption.
+    With this order every policy is accounted for at every later boundary:
+      pols_if = pols_if_prev - pols_death - pols_lapse
 
   - Net cashflow: the simplest actuarial profit measure.
       net_cf = premiums collected - death claims paid - expenses
@@ -52,7 +58,7 @@ How to run:
 
 import datetime
 
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, when
 
 # =========================================================================
 # SECTION 1: INLINE DATA & CONSTANTS
@@ -104,7 +110,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.projection_date = af.projection.period_dates()
 
     # projection.set() has already stamped af.month -- elapsed whole months
-    # from the valuation date, 0, 1, 2, ... one per projection period.
+    # from the valuation date: 0, 1, ... 12. Twelve months have thirteen
+    # boundaries. A month starts at each of 0 to 11; 12 only closes the last.
 
     # =====================================================================
     # SECTION 3: MONTHLY RATES
@@ -119,7 +126,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
 
     af.combined_decrement = 1 - (1 - af.mort_rate_mth) * (1 - af.lapse_rate_mth)
 
-    # Policies in force at beginning of each period (starts at 1.0).
+    # Policies in force at each boundary (starts at 1.0).
     # See Step 02 for the geometric closed form (1 - d)**t.
     af.pols_if = (1.0 - af.combined_decrement) ** af.month
 
@@ -127,34 +134,39 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 5: PER-PERIOD COUNTS & CASHFLOWS
     # =====================================================================
 
-    # Previous-period policies in force: what the cohort looked like at the
-    # START of each period (before this period's decrements).
-    # .projection.previous_period(fill_value=1.0) shifts pols_if right by one:
-    #   [1.0, 0.996, 0.991, ...] → [1.0, 1.0, 0.996, ...]
-    # fill_value=1.0 because at t=0 we start with a full cohort (1 policy).
-    af.pols_if_prev = af.pols_if.projection.previous_period(fill_value=1.0)
+    # Policies in force where the month that ends here started.
+    # .projection.previous_period(fill_value=0.0) shifts pols_if right by one:
+    #   [1.0, 0.996, 0.991, ...] → [0.0, 1.0, 0.996, ...]
+    # fill_value=0.0 because no month ends at boundary 0.
+    af.pols_if_prev = af.pols_if.projection.previous_period(fill_value=0.0)
 
-    # Deaths: fraction of the prior-period cohort that dies this period
+    # Deaths in the month that ends at each boundary (1 to 12)
     af.pols_death = af.pols_if_prev * af.mort_rate_mth
 
-    # Lapses: fraction of survivors (after death) that lapse this period
+    # Lapses in the same month, from the policies left after deaths
     af.pols_lapse = (af.pols_if_prev - af.pols_death) * af.lapse_rate_mth
 
-    # Death claims: full sum assured paid for each death
+    # Death claims: full sum assured, paid at the end of the month of death
     af.claims_death = af.sum_assured * af.pols_death
 
-    # Premium income: monthly premium for policies still active
+    # Policies at the start of each month. Months start at boundaries 0 to 11.
+    # Boundary 12 closes the projection: no month starts there, so it carries
+    # no premium. Without this line twelve months would collect thirteen.
+    af.pols_start = when(af.month < PROJECTION_MONTHS).then(af.pols_if).otherwise(0.0)
+
+    # Premium income: paid at the start of each month
     af.monthly_premium = af.annual_premium / 12.0
-    af.premium_income = af.monthly_premium * af.pols_if
+    af.premium_income = af.monthly_premium * af.pols_start
 
     # Expenses: percentage of premium income
     af.expenses = af.premium_income * af.expense_rate
 
-    # Net cashflow: inflows minus outflows per period
+    # Net cashflow at each boundary: the premium of the month that starts
+    # there, less the claims of the month that ends there
     af.net_cf = af.premium_income - af.claims_death - af.expenses
 
     # Aggregate over projection: undiscounted totals
-    af.pv_net_cf = af.net_cf.list.sum()
+    af.total_net_cf = af.net_cf.list.sum()
     af.total_deaths = af.pols_death.list.sum()
 
     return af
@@ -170,11 +182,14 @@ if __name__ == "__main__":
     result = result_af.collect()
 
     print(
-        result.select(["policy_id", "pols_if", "net_cf", "pv_net_cf", "total_deaths"])
+        result.select(
+            ["policy_id", "pols_if", "net_cf", "total_net_cf", "total_deaths"]
+        )
     )
 
     # pols_if and net_cf are list columns (13 elements each).
-    # pv_net_cf and total_deaths are scalar summaries over the projection.
+    # total_net_cf and total_deaths are scalar sums over the twelve months,
+    # undiscounted.
     #
     # From here, Level 2 replaces the hardcoded mortality_rate with a
     # Table lookup that varies by age — the same model, with real assumptions.

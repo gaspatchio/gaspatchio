@@ -39,8 +39,8 @@ New concept — when/then/otherwise on list columns:
         .otherwise(0.0)
     )
   af.month is a list [0, 1, 2, ..., 24] — the timeline materialises the
-  24-month boundary inclusive. Months 0–11 pay 50% commission, months
-  12–24 pay nothing.
+  24-month boundary inclusive. Months 0–11 pay 50% commission, later
+  months pay nothing.
 
 Why maturity matters:
   A 10-year term policy expires after 120 months. Without zeroing pols_if
@@ -126,7 +126,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.projection_date = af.projection.period_dates()
 
     # projection.set() has already stamped af.month -- elapsed whole months
-    # from the valuation date, 0, 1, 2, ... one per projection period.
+    # from the valuation date: 0, 1, ... 24. A month starts at each
+    # of 0 to 23; 24 only closes the last.
 
     af.duration_mth_t = af.duration_mth_init + af.month
     af.duration_yr = af.duration_mth_t // 12
@@ -173,8 +174,14 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 5: CASHFLOWS
     # =====================================================================
 
-    af.premium_income = af.annual_premium / 12.0 * af.pols_if
-    af.claims = af.sum_assured * af.pols_if * af.qx_monthly
+    # Policies at the start of each month. Months start at boundaries 0 to 23.
+    # Boundary 24 closes the projection: no month starts there, so it carries
+    # no premium. A policy that matures sooner is already zero from its
+    # maturity on; this line is for one still in force at the end.
+    af.pols_start = when(af.month < PROJECTION_MONTHS).then(af.pols_if).otherwise(0.0)
+
+    af.premium_income = af.annual_premium / 12.0 * af.pols_start
+    af.claims = af.sum_assured * af.pols_start * af.qx_monthly
     af.expenses = af.premium_income * af.expense_rate
 
     # First-year commissions only: 50% of premium income in months 0–11, 0% after.
@@ -184,7 +191,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.commissions = when(af.month < 12).then(af.premium_income * 0.50).otherwise(0.0)
 
     af.net_cf = af.premium_income - af.claims - af.expenses - af.commissions
-    af.pv_net_cf = af.net_cf.list.sum()
+    af.total_net_cf = af.net_cf.list.sum()
 
     return af
 
@@ -199,17 +206,17 @@ if __name__ == "__main__":
     result_af = main(af)
     result = result_af.collect()
 
-    print(result.select(["policy_id", "sex", "policy_term", "pv_net_cf"]))
+    print(result.select(["policy_id", "sex", "policy_term", "total_net_cf"]))
 
     # Expected output (POL001 term=1 yr matures at projection month 12;
     # POL003, issued 22 months before valuation, matures at projection
-    # month 2 — its small pv_net_cf is maturity truncation, not claims):
-    # ┌───────────┬─────┬─────────────┬────────────┐
-    # │ policy_id ┆ sex ┆ policy_term ┆ pv_net_cf  │
-    # │ ---       ┆ --- ┆ ---         ┆ ---        │
-    # │ str       ┆ str ┆ i64         ┆ f64        │
-    # ╞═══════════╪═════╪═════════════╪════════════╡
-    # │ POL001    ┆ M   ┆ 1           ┆ 133.475085 │
-    # │ POL002    ┆ F   ┆ 2           ┆ 789.667273 │
-    # │ POL003    ┆ M   ┆ 2           ┆ 159.906187 │
-    # └───────────┴─────┴─────────────┴────────────┘
+    # month 2 — its small total_net_cf is maturity truncation, not claims):
+    # ┌───────────┬─────┬─────────────┬──────────────┐
+    # │ policy_id ┆ sex ┆ policy_term ┆ total_net_cf │
+    # │ ---       ┆ --- ┆ ---         ┆ ---          │
+    # │ str       ┆ str ┆ i64         ┆ f64          │
+    # ╞═══════════╪═════╪═════════════╪══════════════╡
+    # │ POL001    ┆ M   ┆ 1           ┆ 133.475085   │
+    # │ POL002    ┆ F   ┆ 2           ┆ 789.667273   │
+    # │ POL003    ┆ M   ┆ 2           ┆ 159.906187   │
+    # └───────────┴─────┴─────────────┴──────────────┘
