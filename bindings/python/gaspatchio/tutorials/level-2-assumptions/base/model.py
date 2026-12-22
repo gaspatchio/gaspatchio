@@ -40,7 +40,8 @@ Key concepts introduced here:
     in Step 03. Scalars broadcast automatically in gaspatchio arithmetic.
 
 Projection structure:
-  - 12 months (t=0..11)
+  - 12 months, so 13 boundaries (t=0..12). Each row holds the cashflows of
+    the month that starts there; t=12 closes the projection and holds none
   - .projection.cumulative_survival() turns the combined decrement into
     beginning-of-period survival probabilities in one step
   - net_cf = premium_income - claims - expenses
@@ -59,7 +60,7 @@ How to run:
 import datetime
 
 import polars as pl
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, when
 from gaspatchio.assumptions import Table
 
 # =========================================================================
@@ -135,7 +136,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.projection_date = af.projection.period_dates()
 
     # projection.set() has already stamped af.month -- elapsed whole months
-    # from the valuation date, 0, 1, 2, ... one per projection period.
+    # from the valuation date: 0, 1, ... 12. Twelve months have thirteen
+    # boundaries. A month starts at each of 0 to 11; 12 only closes the last.
 
     # Duration in years at each projection month — used to compute attained age
     af.duration_mth_t = af.duration_mth_init + af.month
@@ -180,11 +182,17 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 5: CASHFLOWS
     # =====================================================================
 
-    # Monthly premium income per policy
-    af.premium_income = af.annual_premium / 12.0 * af.pols_if
+    # Policies at the start of each month. Months start at boundaries 0 to 11.
+    # Boundary 12 closes the projection: no month starts there, so it carries
+    # no premium. Without this line twelve months would collect thirteen.
+    af.pols_start = when(af.month < PROJECTION_MONTHS).then(af.pols_if).otherwise(0.0)
 
-    # Monthly death claims: sum assured × probability of dying this month
-    af.claims = af.sum_assured * af.pols_if * af.qx_monthly
+    # Monthly premium income per policy
+    af.premium_income = af.annual_premium / 12.0 * af.pols_start
+
+    # Monthly death claims: sum assured × probability of dying in the
+    # month that starts here
+    af.claims = af.sum_assured * af.pols_start * af.qx_monthly
 
     # Expenses: % of monthly premium
     af.expenses = af.premium_income * af.expense_rate
@@ -192,8 +200,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # Net cashflow: premiums collected minus outgo
     af.net_cf = af.premium_income - af.claims - af.expenses
 
-    # Present value of net cashflow (simple sum over projection)
-    af.pv_net_cf = af.net_cf.list.sum()
+    # Total net cashflow: the undiscounted sum over the twelve months
+    af.total_net_cf = af.net_cf.list.sum()
 
     return af
 
@@ -210,15 +218,15 @@ if __name__ == "__main__":
     result_af = main(af)
     result = result_af.collect()
 
-    print(result.select(["policy_id", "pv_net_cf"]))
+    print(result.select(["policy_id", "total_net_cf"]))
 
     # Expected output (12-month projection, mortality from Table):
-    # ┌───────────┬─────────────┐
-    # │ policy_id ┆ pv_net_cf   │
-    # │ ---       ┆ ---         │
-    # │ str       ┆ f64         │
-    # ╞═══════════╪═════════════╡
-    # │ POL001    ┆ 384.59208   │
-    # │ POL002    ┆ 1029.756785 │
-    # │ POL003    ┆ 2507.831412 │
-    # └───────────┴─────────────┘
+    # ┌───────────┬──────────────┐
+    # │ policy_id ┆ total_net_cf │
+    # │ ---       ┆ ---          │
+    # │ str       ┆ f64          │
+    # ╞═══════════╪══════════════╡
+    # │ POL001    ┆ 356.054952   │
+    # │ POL002    ┆ 954.076594   │
+    # │ POL003    ┆ 2318.201834  │
+    # └───────────┴──────────────┘

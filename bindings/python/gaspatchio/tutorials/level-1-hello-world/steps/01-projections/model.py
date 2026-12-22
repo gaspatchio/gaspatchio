@@ -31,9 +31,10 @@ New concepts introduced here:
     af.projection_date.polars_native().list.eval(pl.element().dt.year())
     or af.projection_date.polars_native().list.eval(pl.element().dt.month()).
 
-  - Month index: af.projection.set() does not produce a month counter
-    automatically. Derive it from the projection date and valuation date:
-      month = (year - val_year) * 12 + (month - val_month)
+  - Month index: af.projection.set() stamps af.month for you: whole months
+    since the valuation date, 0, 1, ... 12. Twelve months have thirteen
+    boundaries, so the list has 13 elements: a month starts at each of 0 to
+    11, and 12 only closes the last one.
 
 Sections:
   1. Inline Data & Constants
@@ -105,7 +106,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
 
     # There is no month index to write. af.projection.set() has already
     # stamped `month` at monthly frequency: elapsed whole months from the
-    # valuation date, 0, 1, 2, ... one per projection period.
+    # valuation date: 0, 1, ... 12. Twelve months have thirteen boundaries.
 
     # =====================================================================
     # SECTION 3: MONTHLY PROJECTIONS
@@ -157,6 +158,6 @@ if __name__ == "__main__":
         )
     )
 
-    # Each row is one policy; month, expected_claims_monthly, and
-    # net_premium_monthly are list columns with 13 elements each
-    # (months 0 through 12).
+    # Each row is one policy; expected_claims_monthly and
+    # net_premium_monthly are the amounts for one month. month has 13 elements,
+    # the boundaries 0 through 12 of the twelve months.

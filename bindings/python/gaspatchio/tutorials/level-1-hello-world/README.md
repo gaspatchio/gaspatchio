@@ -70,11 +70,11 @@ carries the first policy's values unless you add `--policies all`.
 
 **Base model:** three rows, all scalar columns. POL001 is loss-making (high mortality for its premium), POL002 and POL003 are profitable. The `is_profitable` column shows "Yes"/"No" — this is `when/then/otherwise` at work.
 
-**Step 01:** `month` is a list column — 13 elements, one per projection month (0 through 12). `expected_claims_monthly` and `net_premium_monthly` are still scalar because they derive only from scalar inputs. They would broadcast automatically in list arithmetic.
+**Step 01:** `month` is a list column — 13 elements, one per month boundary: twelve months have thirteen (0 through 12). `expected_claims_monthly` and `net_premium_monthly` are still scalar because they derive only from scalar inputs. They would broadcast automatically in list arithmetic.
 
-**Step 02:** `pols_if` is a list starting at 1.0 and declining as policies exit by death or lapse. `total_premium` and `total_claims` are the undiscounted sums over 12 months.
+**Step 02:** `pols_if` is a list starting at 1.0 and declining as policies exit by death or lapse. `pols_start` is the same list with zero at the closing boundary, where no month starts. `total_premium` and `total_claims` are the undiscounted sums over 12 months.
 
-**Step 03:** `net_cf` is a list — the profit or loss in each month. `pv_net_cf` is the total over the projection. POL001 is loss-making (sum assured large relative to premium); POL002 and POL003 are profitable.
+**Step 03:** `net_cf` is a list — premiums sit where a month starts, claims where it ends. `total_net_cf` is the undiscounted total over the projection. POL001 is loss-making (sum assured large relative to premium); POL002 and POL003 are profitable.
 
 ## Next steps
 

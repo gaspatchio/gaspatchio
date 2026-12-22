@@ -35,7 +35,7 @@ each month. Months before maturity get `survival_bop`; months at or after get
 af.commissions = when(af.month < 12).then(af.premium_income * 0.50).otherwise(0.0)
 ```
 
-`af.month` is the projection month index `[0, 1, ..., 23]`. The comparison
+`af.month` is the projection month index `[0, 1, ..., 24]`. The comparison
 `af.month < 12` produces a boolean list. Months 0–11 pay 50% commission;
 months 12–24 pay nothing.
 
@@ -62,13 +62,13 @@ The API is identical — gaspatchio handles both cases transparently.
 
 - **POL001** (term=1 year, issued at valuation): zero policies in force from
   projection month 12 onward. Only 12 months of cash flows contribute to
-  `pv_net_cf`.
+  `total_net_cf`.
 - **POL002** (term=2 years, issued Jun 2023): already 7 months into its term
   at valuation, so it matures at projection month 17 — months 0–16 contribute,
   with 50% commissions dragging on months 0–11.
 - **POL003** (term=2 years, issued Mar 2022): already 22 months into its term,
   so it matures at projection month 2 — **only months 0–1 contribute**. Its
-  small `pv_net_cf` is maturity truncation, not claims experience (claims
+  small `total_net_cf` is maturity truncation, not claims experience (claims
   total ~25.6 against ~231.9 of commissions over those two months).
 
 ## Data directory

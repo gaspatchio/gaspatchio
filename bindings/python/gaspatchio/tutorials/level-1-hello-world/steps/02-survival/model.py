@@ -44,8 +44,10 @@ New concepts introduced here:
     For our constant-rate case the geometric closed form above is
     simpler. Both compute the same numbers when d is constant.
 
-  - Once you have pols_if, multiply any per-policy quantity by pols_if to
-    weight it by the fraction of policies still active in that period.
+  - Boundaries and months: twelve months have thirteen boundaries, and
+    pols_if has a value at each. A cashflow belongs to a month, so it is
+    weighted by pols_start: pols_if where a month starts (0 to 11), and
+    zero at boundary 12, which only closes the projection.
 
 Sections:
   1. Inline Data & Constants
@@ -60,7 +62,7 @@ How to run:
 
 import datetime
 
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, when
 
 # =========================================================================
 # SECTION 1: INLINE DATA & CONSTANTS
@@ -112,7 +114,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.projection_date = af.projection.period_dates()
 
     # projection.set() has already stamped af.month -- elapsed whole months
-    # from the valuation date, 0, 1, 2, ... one per projection period.
+    # from the valuation date: 0, 1, ... 12. Twelve months have thirteen
+    # boundaries. A month starts at each of 0 to 11; 12 only closes the last.
 
     # =====================================================================
     # SECTION 3: MONTHLY RATES (ACTUARIALLY CORRECT)
@@ -143,15 +146,20 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 5: WEIGHTED CLAIMS & PREMIUMS
     # =====================================================================
 
-    # Monthly premium income: weighted by fraction of policies still active
-    af.monthly_premium = af.annual_premium / 12.0
-    af.premium_income = af.monthly_premium * af.pols_if
+    # Policies at the start of each month. Months start at boundaries 0 to 11.
+    # Boundary 12 closes the projection: no month starts there, so it carries
+    # no premium. Without this line twelve months would collect thirteen.
+    af.pols_start = when(af.month < PROJECTION_MONTHS).then(af.pols_if).otherwise(0.0)
 
-    # Expected monthly claims: only surviving policies generate claims
-    af.expected_claims = af.sum_assured * af.mort_rate_mth * af.pols_if
+    # Monthly premium income: paid at the start of the month by policies in force
+    af.monthly_premium = af.annual_premium / 12.0
+    af.premium_income = af.monthly_premium * af.pols_start
+
+    # Expected claims of the month that starts at each boundary
+    af.expected_claims = af.sum_assured * af.mort_rate_mth * af.pols_start
 
     # Monthly expenses
-    af.expenses = af.monthly_premium * af.expense_rate * af.pols_if
+    af.expenses = af.monthly_premium * af.expense_rate * af.pols_start
 
     # Total over projection (undiscounted) — list.sum() aggregates the list
     af.total_premium = af.premium_income.list.sum()
@@ -173,5 +181,5 @@ if __name__ == "__main__":
     print(result.select(["policy_id", "pols_if", "total_premium", "total_claims"]))
 
     # pols_if is a list: each element is the fraction of policies in force
-    # at that month (1.0 at t=0, decreasing over time).
+    # at that month boundary (1.0 at t=0, decreasing over time).
     # total_premium and total_claims are scalars: the sum over all 12 months.

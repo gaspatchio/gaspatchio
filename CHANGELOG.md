@@ -21,6 +21,16 @@
 - `python model.py` runs in a copy of tutorial level 5. It looked for its
   model points in the package's folder layout and stopped with
   `FileNotFoundError`. (#NNN)
+- Tutorial levels 1 and 2 add up twelve months of cashflow for a twelve-month
+  projection. A timeline of twelve months has thirteen boundaries, and the
+  models put a premium, a claim and an expense on every one, so their totals
+  held a thirteenth month. The closing boundary now carries none. In level 1
+  step 03 the first month's deaths were also counted twice, by
+  `previous_period(fill_value=1.0)` in front of a cohort that already starts
+  at 1.0; it now fills with 0.0, and claims fall at the end of the month. If
+  you built a model from these tutorials, check it for both. The total these
+  models called `pv_net_cf` was never discounted and is now `total_net_cf`.
+  (#NNN)
 
 ## [1.1.0] — 2026-12-18
 
