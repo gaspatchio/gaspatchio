@@ -31,6 +31,9 @@
   you built a model from these tutorials, check it for both. The total these
   models called `pv_net_cf` was never discounted and is now `total_net_cf`.
   (#306)
+- `gspio tutorial init` refuses a destination inside the tutorial it is copying,
+  and writes nothing. The copy met the directory it was writing and nested
+  copies of itself until the command failed.
 
 ## [1.1.0] — 2026-12-18
 
