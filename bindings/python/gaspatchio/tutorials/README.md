@@ -116,7 +116,17 @@ uv run gspio run tutorial/level-3-mini-va/steps/01-from-files/model.py \
     tutorial/level-3-mini-va/steps/01-from-files/data/model_points.parquet
 ```
 
-The base model uses inline data, so it only needs the first form. Steps 01 onward load data from files and can use all three forms.
+The base models of Levels 1 to 3 list their policies in the file and keep the same policies in `model_points.parquet` beside it, so they can use all three forms, as can the steps that load data from files.
+
+**Audit file** -- write down every column, the formula behind it and one policy's values, with a page that opens in any browser.
+
+```bash
+uv run gspio audit export tutorial/level-1-hello-world/base/model.py \
+    tutorial/level-1-hello-world/base/model_points.parquet \
+    -o model.audit.json --html model.html
+```
+
+**In a copy of your own** -- `uv run gspio tutorial init level-1` copies a level's base model, README and steps into `level-1-hello-world/`, with the base model at the top. The paths in each level's README are written for that folder: `model.py`, `steps/01-projections/model.py`.
 
 **The contract with the CLI forms:** `gspio run`, with or without `--policies`, builds the frame from your model-points file and calls `main()` with only those columns — the `if __name__ == "__main__":` block never runs. A column attached in that block exists only for the standalone form, so everything `main()` needs must either be in the model-points file or be created inside `main()` itself.
 
@@ -154,21 +164,28 @@ tutorial/
 ├── README.md                    <- this file
 ├── level-1-hello-world/
 │   ├── README.md                <- overview and quick-start
-│   ├── base/model.py            <- 3 policies, scalar arithmetic, no projections
+│   ├── base/
+│   │   ├── model.py             <- 3 policies, scalar arithmetic, no projections
+│   │   └── model_points.parquet <- the same 3 policies, for gspio
 │   └── steps/
 │       ├── 01-projections/      <- add time dimension (list columns)
 │       ├── 02-survival/         <- add cumulative survival
 │       └── 03-time-shifting/    <- add previous_period, per-period deaths
 ├── level-2-assumptions/
 │   ├── README.md                <- overview and quick-start
-│   ├── base/model.py            <- mortality from Table (age lookup)
+│   ├── base/
+│   │   ├── model.py             <- mortality from Table (age lookup)
+│   │   └── model_points.parquet <- the same policies, for gspio
 │   └── steps/
 │       ├── 01-multi-dimension/  <- age × sex mortality Table
 │       ├── 02-from-files/       <- load data from parquet files
 │       ├── 03-lapse/            <- lapse rate Table, combined decrements
 │       └── 04-conditionals/     <- when/then/otherwise on list columns
 ├── level-3-mini-va/
-│   ├── base/model.py            <- inline data, simplest VA model
+│   ├── README.md                <- overview and quick-start
+│   ├── base/
+│   │   ├── model.py             <- inline data, simplest VA model
+│   │   └── model_points.parquet <- the same policies, for gspio
 │   └── steps/
 │       ├── 01-from-files/       <- data from parquet files
 │       ├── 02-select-mort/      <- select/ultimate mortality + scalars
@@ -193,6 +210,7 @@ tutorial/
 │       ├── model_points.parquet
 │       └── assumptions/         <- 14 parquet files
 ├── level-5-scenarios/
+│   ├── README.md                <- overview and quick-start
 │   ├── benchmark.py             <- scenario-scale timing harness
 │   ├── base/
 │   │   ├── model.py             <- scenario-ready L4 model

@@ -54,13 +54,13 @@ These match the base model exactly — confirming the refactor from inline to fi
 
 ```bash
 # Standalone
-uv run python tutorial/level-3-mini-va/steps/01-from-files/model.py
+uv run python steps/01-from-files/model.py
 
 # Via CLI (single policy)
-uv run gspio run tutorial/level-3-mini-va/steps/01-from-files/model.py tutorial/level-3-mini-va/steps/01-from-files/data/model_points.parquet --policies 1
+uv run gspio run steps/01-from-files/model.py steps/01-from-files/data/model_points.parquet --policies 1
 
 # With output file for analysis
-uv run gspio run tutorial/level-3-mini-va/steps/01-from-files/model.py tutorial/level-3-mini-va/steps/01-from-files/data/model_points.parquet --policies 1 -o /tmp/step01.parquet
+uv run gspio run steps/01-from-files/model.py steps/01-from-files/data/model_points.parquet --policies 1 -o /tmp/step01.parquet
 ```
 
 ## When a user asks about this

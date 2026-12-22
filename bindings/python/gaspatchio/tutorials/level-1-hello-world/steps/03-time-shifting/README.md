@@ -16,30 +16,45 @@ One new method: `.projection.previous_period(fill_value)`. Everything else follo
 
 This is gaspatchio's vectorised "look back one period" — equivalent to `=B2` in Excel (the cell above) or `pols_if(t-1)` in lifelib. All periods are computed simultaneously; no recursion.
 
+## Which boundary carries which cashflow?
+
+Twelve months have thirteen boundaries, 0 to 12. Each cashflow sits on the boundary where it is paid:
+
+| Cashflow | Paid | Boundaries |
+|----------|------|------------|
+| Premiums, expenses | start of the month | 0 to 11 |
+| Death claims | end of the month | 1 to 12 |
+
+Both add up twelve months. Put either on all thirteen and the total is a month too big.
+
 ## Why use previous_period for deaths?
 
-Deaths in period t happen to the policies that were alive at the **start** of period t — before those deaths occurred. `pols_if` at period t has already had those deaths removed. So we need the prior-period value:
+The month that ends at boundary `t` started at `t-1`. Its deaths come from the policies in force at `t-1`, because `pols_if` at `t` has already had them removed:
 
 ```python
-af.pols_if_prev = af.pols_if.projection.previous_period(fill_value=1.0)
+af.pols_if_prev = af.pols_if.projection.previous_period(fill_value=0.0)
 af.pols_death = af.pols_if_prev * af.mort_rate_mth  # correct
-# NOT: af.pols_if * af.mort_rate_mth                 # undercounts deaths
+# NOT: af.pols_if * af.mort_rate_mth                 # the wrong month's policies
 ```
 
-## Why fill_value=1.0?
+## Why fill_value=0.0?
 
-At t=0 there is no prior period. `fill_value=1.0` means: at the very start, treat the cohort as 1 full policy. Deaths in the first period are computed from this starting value, which is the correct actuarial assumption.
+No month ends at boundary 0, so nobody has died or lapsed by then. The full cohort of 1 policy is already the first element of `pols_if`. `fill_value=1.0` would put a second one in front of it, and the first month's deaths would be counted twice.
 
-## Death/lapse ordering
+## Order of decrements
 
-Deaths are applied before lapses (UDD — Uniform Distribution of Deaths):
+Deaths are taken first, then lapses from the policies that are left:
 
 ```python
 pols_death = pols_if_prev * mort_rate_mth
 pols_lapse = (pols_if_prev - pols_death) * lapse_rate_mth
 ```
 
-This is standard in most life models. The order matters: applying lapse first would slightly change the result because the lapsing pool would still include policies that are about to die.
+The order matters: taking lapses first would give slightly more lapses and slightly fewer deaths. It also has to match the combined decrement, so that every policy is accounted for from boundary 1 on:
+
+```python
+pols_if == pols_if_prev - pols_death - pols_lapse
+```
 
 ## Net cashflow
 
@@ -47,7 +62,7 @@ This is standard in most life models. The order matters: applying lapse first wo
 net_cf = premium_income - claims_death - expenses
 ```
 
-The undiscounted sum over the projection gives a first-pass profit figure. Discounting (converting future cashflows to present value) is introduced in Level 3.
+`total_net_cf` is the undiscounted sum over the projection, a first-pass profit figure. Discounting (converting future cashflows to present value) is introduced in Level 3.
 
 ## Next steps
 

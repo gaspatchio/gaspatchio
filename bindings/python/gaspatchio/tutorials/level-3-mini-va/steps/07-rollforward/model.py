@@ -39,8 +39,7 @@ When ``cum_prod()`` is fine:
 
 Run::
 
-    uv run python \\
-        bindings/python/gaspatchio/tutorials/level-3-mini-va/steps/07-rollforward/model.py
+    uv run python steps/07-rollforward/model.py
 """
 
 from __future__ import annotations
@@ -57,7 +56,11 @@ from gaspatchio import (
 from gaspatchio.assumptions import Table
 
 # Reuse the L3 base model's constants by importing from its model.py.
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "base"))
+# The base model is in base/ in the repository, and at the top of a copy that
+# `gspio tutorial init` made.
+LEVEL_DIR = Path(__file__).resolve().parents[2]
+BASE_DIR = LEVEL_DIR / "base" if (LEVEL_DIR / "base").is_dir() else LEVEL_DIR
+sys.path.insert(0, str(BASE_DIR))
 from model import (  # noqa: E402  — sys.path insert above is necessary
     DISCOUNT_RATE_ANNUAL,
     INFLATION_RATE,

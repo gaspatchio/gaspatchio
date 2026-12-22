@@ -23,7 +23,7 @@ A list column stores a Python list in each cell. For a 3-policy model with 12 pr
 └───────────┴──────────────┘
 ```
 
-Each element is one projection period. All 13 months are computed simultaneously — no loops.
+Each element is a month boundary. Twelve months have thirteen boundaries: a month starts at each of 0 to 11, and 12 closes the last one. All 13 are computed simultaneously — no loops. Step 02 shows why the closing boundary must carry no cashflow.
 
 ## How `af.projection.set()` works
 
@@ -52,4 +52,4 @@ These scalars broadcast automatically when multiplied against list columns — n
 
 ## Next step
 
-Step 02 introduces `.projection.cumulative_survival()` — the key method for computing how many policies are still in force at each projection period.
+Step 02 works out how many policies are still in force at each month boundary, and weights premiums and claims by them.

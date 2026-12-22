@@ -44,7 +44,7 @@ import datetime
 from pathlib import Path
 
 import polars as pl
-from gaspatchio import ActuarialFrame
+from gaspatchio import ActuarialFrame, when
 from gaspatchio.assumptions import Table
 
 # =========================================================================
@@ -114,7 +114,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.projection_date = af.projection.period_dates()
 
     # projection.set() has already stamped af.month -- elapsed whole months
-    # from the valuation date, 0, 1, 2, ... one per projection period.
+    # from the valuation date: 0, 1, ... 12. Twelve months have thirteen
+    # boundaries. A month starts at each of 0 to 11; 12 only closes the last.
 
     af.duration_mth_t = af.duration_mth_init + af.month
     af.duration_yr = af.duration_mth_t // 12
@@ -154,11 +155,16 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 5: CASHFLOWS
     # =====================================================================
 
-    af.premium_income = af.annual_premium / 12.0 * af.pols_if
-    af.claims = af.sum_assured * af.pols_if * af.qx_monthly
+    # Policies at the start of each month. Months start at boundaries 0 to 11.
+    # Boundary 12 closes the projection: no month starts there, so it carries
+    # no premium. Without this line twelve months would collect thirteen.
+    af.pols_start = when(af.month < PROJECTION_MONTHS).then(af.pols_if).otherwise(0.0)
+
+    af.premium_income = af.annual_premium / 12.0 * af.pols_start
+    af.claims = af.sum_assured * af.pols_start * af.qx_monthly
     af.expenses = af.premium_income * af.expense_rate
     af.net_cf = af.premium_income - af.claims - af.expenses
-    af.pv_net_cf = af.net_cf.list.sum()
+    af.total_net_cf = af.net_cf.list.sum()
 
     return af
 
@@ -173,15 +179,15 @@ if __name__ == "__main__":
     result_af = main(af)
     result = result_af.collect()
 
-    print(result.select(["policy_id", "sex", "pv_net_cf"]))
+    print(result.select(["policy_id", "sex", "total_net_cf"]))
 
-    # Expected output (lower pv_net_cf vs Step 02 due to higher year-1 lapse):
-    # ┌───────────┬─────┬─────────────┐
-    # │ policy_id ┆ sex ┆ pv_net_cf   │
-    # │ ---       ┆ --- ┆ ---         │
-    # │ str       ┆ str ┆ f64         │
-    # ╞═══════════╪═════╪═════════════╡
-    # │ POL001    ┆ M   ┆ 376.592473  │
-    # │ POL002    ┆ F   ┆ 1052.132448 │
-    # │ POL003    ┆ M   ┆ 2430.497144 │
-    # └───────────┴─────┴─────────────┘
+    # Expected output (lower total_net_cf vs Step 02 due to higher year-1 lapse):
+    # ┌───────────┬─────┬──────────────┐
+    # │ policy_id ┆ sex ┆ total_net_cf │
+    # │ ---       ┆ --- ┆ ---          │
+    # │ str       ┆ str ┆ f64          │
+    # ╞═══════════╪═════╪══════════════╡
+    # │ POL001    ┆ M   ┆ 348.759801   │
+    # │ POL002    ┆ F   ┆ 973.762686   │
+    # │ POL003    ┆ M   ┆ 2249.362051  │
+    # └───────────┴─────┴──────────────┘

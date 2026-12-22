@@ -38,7 +38,7 @@ The five scenarios
 
 Run::
 
-    cd tutorial/level-5-scenarios/steps/02-conditional-shocks
+    cd steps/02-conditional-shocks
     uv run python run_scenarios.py
 """
 
@@ -60,7 +60,10 @@ from gaspatchio.scenarios import (
 )
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-L5_BASE_DIR = SCRIPT_DIR.parent.parent / "base"
+# The base model is in base/ in the repository, and at the top of a copy that
+# `gspio tutorial init` made.
+LEVEL_DIR = SCRIPT_DIR.parent.parent
+L5_BASE_DIR = LEVEL_DIR / "base" if (LEVEL_DIR / "base").is_dir() else LEVEL_DIR
 sys.path.insert(0, str(L5_BASE_DIR))
 import model  # noqa: E402
 
