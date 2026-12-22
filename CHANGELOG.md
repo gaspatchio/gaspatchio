@@ -9,18 +9,18 @@
   the top of the copy as before. It copied the base model alone, so the steps
   each level is taught through stayed in the installed package. The commands
   in each level's README now run from the copy; levels 3 and 5, which had no
-  README, have one. (#NNN)
+  README, have one. (#306)
 - Without `-o`, `gspio tutorial init` copies into a folder named for the
   tutorial, such as `level-1-hello-world`. Every tutorial went to
   `my-first-model`, so the second one stopped with "Destination already
   exists". A script that relied on the old name passes `-o my-first-model`.
-  (#NNN)
+  (#306)
 - Tutorial levels 1 to 3 carry `model_points.parquet` beside `model.py`, the
   same policies the model lists, so `gspio run` and `gspio audit export` work
-  on them; each README has the commands. (#NNN)
+  on them; each README has the commands. (#306)
 - `python model.py` runs in a copy of tutorial level 5. It looked for its
   model points in the package's folder layout and stopped with
-  `FileNotFoundError`. (#NNN)
+  `FileNotFoundError`. (#306)
 - Tutorial levels 1 and 2 add up twelve months of cashflow for a twelve-month
   projection. A timeline of twelve months has thirteen boundaries, and the
   models put a premium, a claim and an expense on every one, so their totals
@@ -30,7 +30,7 @@
   at 1.0; it now fills with 0.0, and claims fall at the end of the month. If
   you built a model from these tutorials, check it for both. The total these
   models called `pv_net_cf` was never discounted and is now `total_net_cf`.
-  (#NNN)
+  (#306)
 
 ## [1.1.0] — 2026-12-18
 
