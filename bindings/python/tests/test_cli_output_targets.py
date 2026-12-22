@@ -32,6 +32,7 @@ tree, so an output flag added later without a case here fails.
 
 from __future__ import annotations
 
+import shutil
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -39,6 +40,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
+from gaspatchio import tutorial_cli
 from gaspatchio.cli import app
 from gaspatchio.engines import REGISTERED_ENGINES, register_engine
 from tests.engines.test_aggregating import _artifact as _executable_artifact
@@ -434,6 +436,32 @@ def test_tutorial_init_force_never_deletes_a_file(tmp_path: Path) -> None:
     assert _needle(f"--output names {a_file}, which is a file") in said
     assert _needle("--force replaces a tutorial's directory, never a file") in said
     assert a_file.read_text() == "keep me"
+
+
+@pytest.mark.parametrize("inside", ["mine", "steps/mine", "base/mine"])
+@pytest.mark.parametrize("force", [False, True])
+def test_tutorial_init_refuses_a_place_inside_the_tutorial_it_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inside: str, *, force: bool
+) -> None:
+    """The copy would meet itself and nest until the command failed."""
+    tutorials = tmp_path / "tutorials"
+    level = tutorials / "level-1-hello-world"
+    shutil.copytree(tutorial_cli.get_tutorials_dir() / level.name, level)
+    monkeypatch.setattr(tutorial_cli, "get_tutorials_dir", lambda: tutorials)
+    before = sorted(level.rglob("*"))
+    dest = level / inside
+
+    result = runner.invoke(
+        app,
+        ["tutorial", "init", "level-1", "--output", str(dest), *(["-f"] * force)],
+    )
+
+    assert result.exit_code == 2, result.output
+    assert isinstance(result.exception, SystemExit), result.exception
+    said = _unwrapped(result.stderr)
+    assert _needle(f"--output names {dest}, which is inside {level}") in said
+    assert _needle("so nothing was written") in said
+    assert sorted(level.rglob("*")) == before
 
 
 def test_tutorial_init_creates_the_directories_above_its_destination(
