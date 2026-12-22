@@ -45,6 +45,7 @@ import numpy as np
 import polars as pl
 
 from gaspatchio import ActuarialFrame
+from tests.agreement_band import banded
 from tests.test_quotients import answers, both, on_a_card, power_held, same_bits
 
 if TYPE_CHECKING:
@@ -94,10 +95,11 @@ def held_through_a_power(af: ActuarialFrame, want: dict[str, list[float]]) -> No
     """As :func:`held`, for answers that went through a binary64 power.
 
     The producer to Python's bits, and this engine to them on the CPU; on a
-    card, to section 11.1.25's relative 1e-12 for a power.
+    card, or on the newest JAX (``tests/agreement_band.py``), to section
+    11.1.25's relative 1e-12 for a power.
     """
     producer, engine = both(af)
-    card = on_a_card()
+    card = on_a_card() or banded()
     for column, expected in want.items():
         assert power_held(answers(engine, column), expected, card=card), column
         assert same_bits(answers(producer, column), expected), column

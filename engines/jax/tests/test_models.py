@@ -39,6 +39,7 @@ import pytest
 from gaspatchio.engines import engine_named
 from gaspatchio.engines.compare import compare_results
 from gaspatchio.engines.protocol import VALUE_BEARING, FrameSink, read_manifest
+from tests.agreement_band import banded, ratio_holds
 from tests.conftest import JAGGED_POLICIES, PROJECT
 from tests.helpers import Watched
 
@@ -174,8 +175,9 @@ def test_the_compared_node_set_is_the_value_bearing_set_and_every_line_agrees(
     )
     assert worst < 1e-12
     recorded = _recorded_model_ratio(model)
-    assert at.node_id == recorded["node"], (at.node_id, recorded["node"])
-    assert worst <= recorded["ratio"], (worst, recorded["ratio"])
+    # Which line is worst is a last-place matter, so only the locked row pins it.
+    assert banded() or at.node_id == recorded["node"], (at.node_id, recorded["node"])
+    assert ratio_holds(worst, recorded["ratio"]), (worst, recorded["ratio"])
 
 
 @pytest.mark.parametrize("model", ["level-4", "level-5"])

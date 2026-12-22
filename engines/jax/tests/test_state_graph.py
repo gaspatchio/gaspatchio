@@ -41,7 +41,7 @@ import gaspatchio_jax  # noqa: F401 -- turns on 64-bit doubles
 from gaspatchio.engines import engine_named
 from gaspatchio.engines.compare import compare_results
 from gaspatchio.engines.protocol import VALUE_BEARING, FrameSink, read_manifest
-from tests.agreement_band import ratio_holds
+from tests.agreement_band import assert_agrees, banded, ratio_holds
 from tests.conftest import PROJECT
 from tests.helpers import measured_for_bits
 from tests.models.export import STATE_GRAPHS
@@ -164,7 +164,8 @@ def test_every_node_agrees(
     )
     assert worst < BAND
     recorded = _recorded(model)
-    assert at.node_id == recorded["node"], (at.node_id, recorded["node"])
+    # Which line is worst is a last-place matter, so only the locked row pins it.
+    assert banded() or at.node_id == recorded["node"], (at.node_id, recorded["node"])
     # Never above the record on the locked row; within the JAX band of it on
     # the current row (tests/agreement_band.py).
     assert ratio_holds(worst, recorded["ratio"]), (worst, recorded["ratio"])
@@ -187,12 +188,23 @@ def _float_bits(column: pl.Series) -> np.ndarray | None:
 def test_every_node_is_bit_equal_on_probability_edges(
     model: str, references: dict[str, Path], runs: dict[str, EngineResult]
 ) -> None:
-    """With nothing to convert and nothing to merge, the fold is Polars' to the bit."""
+    """With nothing to convert and nothing to merge, the fold is Polars' to the bit.
+
+    To the bit on the locked row; within the JAX band on the current one.
+    """
     if jax.default_backend() != "cpu":
         pytest.skip("the bit-for-bit claim is the CPU's")
     reference = pl.read_parquet(references[model])
     result = runs[model]
     columns = sorted(_value_bearing(_artifact(model)))
+    if banded():
+        for name in columns:
+            assert_agrees(
+                result.columns[name].to_list(), reference[name].to_list(), name
+            )
+        report = _agreement(model, references, runs)
+        assert report.verdict == "agree"
+        return
     assert_frame_equal(
         reference.select(columns),
         result.columns.select(columns),
