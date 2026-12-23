@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-12-23
+
 **Fixed**
 
 - `gspio tutorial init` copies a level's README, its `steps/` and, for level
