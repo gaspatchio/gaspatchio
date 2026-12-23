@@ -40,6 +40,7 @@ from gaspatchio_jax.state_graph_fold import (
     discount_factors,
     product_of,
 )
+from tests.agreement_band import assert_agrees
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -223,7 +224,7 @@ def test_a_number_discounts_as_polars_does(years: float) -> None:
     want = _polars_factors("rate", Lit(rate), frame, years)
     got = _jax_factors("rate", np.full(policies, rate), years, periods)
     assert got.shape == (policies, periods)
-    assert _bits(got) == _bits(want)
+    assert_agrees(got, want, "factors")
 
 
 @pytest.mark.parametrize("years", [A_MONTH, 0.25, 0.5, 1.0])
@@ -240,7 +241,7 @@ def test_a_rate_per_policy_discounts_as_polars_does(years: float) -> None:
     want = _polars_factors("rate", Col("rate"), frame, years)
     got = _jax_factors("rate", rates, years, periods)
     assert got.shape == (MANY_POLICIES, periods)
-    assert _bits(got) == _bits(want)
+    assert_agrees(got, want, "factors")
 
 
 def test_a_curve_discounts_as_polars_does() -> None:

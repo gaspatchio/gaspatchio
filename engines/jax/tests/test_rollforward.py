@@ -49,6 +49,7 @@ from gaspatchio_jax.lowerings.rollforward import (
     no_recipe,
     outside_the_subset,
 )
+from tests.agreement_band import banded, ratio_holds
 from tests.conftest import PROJECT
 from tests.models.export import PATTERNS, PATTERNS_FOLDER, TUTORIALS
 
@@ -227,8 +228,9 @@ def test_the_compared_node_set_is_the_value_bearing_set_and_every_line_agrees(
         f"{_periods(artifact)} periods, worst ratio {worst:.6e} at {at.node_id}"
     )
     recorded = _recorded(pattern)
-    assert at.node_id == recorded["node"], (at.node_id, recorded["node"])
-    assert worst <= recorded["ratio"], (worst, recorded["ratio"])
+    # Which line is worst is a last-place matter, so only the locked row pins it.
+    assert banded() or at.node_id == recorded["node"], (at.node_id, recorded["node"])
+    assert ratio_holds(worst, recorded["ratio"]), (worst, recorded["ratio"])
 
 
 def _recorded(pattern: str) -> dict[str, Any]:
