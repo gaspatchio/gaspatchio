@@ -46,7 +46,7 @@ independently. The survival at each month is the probability of surviving both.
 
 ## Observable difference
 
-Compared to Step 02, `pv_net_cf` is slightly lower because more policies
+Compared to Step 02, `total_net_cf` is slightly lower because more policies
 lapse in month 0 (rate 1.2%) than Step 02's constant monthly equivalent of
 ~0.43% (5% annual lapse / 12).
 

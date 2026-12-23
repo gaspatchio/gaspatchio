@@ -31,7 +31,7 @@ correct rate.
 
 ## Observable difference
 
-Compare `pv_net_cf` for POL002 (female, age 45) between base and this step:
+Compare `total_net_cf` for POL002 (female, age 45) between base and this step:
 
 - **Base** (age only): POL002 uses the unisex rate → lower profit
 - **Step 01** (age × sex): POL002 uses the female rate → slightly higher profit

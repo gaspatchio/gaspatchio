@@ -322,14 +322,15 @@ def init(
         ),
     ],
     dest: Annotated[
-        Path,
+        Path | None,
         typer.Option(
             "--output",
             "-o",
-            help="The directory to copy the tutorial into",
+            help="The directory to copy the tutorial into. Default: one named "
+            "for the tutorial, such as level-1-hello-world",
             rich_help_panel="Output Options",
         ),
-    ] = Path("my-first-model"),
+    ] = None,
     force: Annotated[  # noqa: FBT002
         bool,
         typer.Option(
@@ -346,11 +347,52 @@ def init(
         _init(level, dest, force=force)
 
 
-def _init(level: str, dest: Path, *, force: bool) -> None:
+def _inside_its_own_source(dest: Path, resolved: Path, source: Path) -> str | None:
+    """Return why ``source`` cannot be copied to a place inside it, or None.
+
+    The copy would meet the directory it is writing and copy that too, one
+    level deeper each time.
+    """
+    if not resolved.is_relative_to(source.resolve()):
+        return None
+    return (
+        f"--output names {dest}, which is inside {source}, the tutorial being "
+        "copied, so nothing was written. Name a directory outside it."
+    )
+
+
+def _copy_the_tutorial(tutorial_dir: Path, dest: Path, *, is_pattern: bool) -> None:
+    """Copy a pattern as it stands, or a level with its base model on top.
+
+    A level's ``base/`` lands at the top of the copy, so ``model.py`` is the
+    first thing in it, and everything else the level has -- its README, its
+    steps, level 4's reconciliation -- lands beside it. ``stress/`` stays
+    behind: it holds this repository's own scale probes, not a lesson.
+    """
+    shutil.copytree(
+        tutorial_dir,
+        dest,
+        ignore=shutil.ignore_patterns("__pycache__")
+        if is_pattern
+        else shutil.ignore_patterns("__pycache__", "base", "stress"),
+        dirs_exist_ok=True,
+    )
+    if not is_pattern:
+        shutil.copytree(
+            tutorial_dir / "base",
+            dest,
+            ignore=shutil.ignore_patterns("__pycache__"),
+            dirs_exist_ok=True,
+        )
+
+
+def _init(level: str, dest: Path | None, *, force: bool) -> None:
     """Copy one tutorial to ``dest``, refusing a destination it cannot use."""
     dir_name = _resolve_level(level)
+    if dest is None:
+        dest = Path(Path(dir_name).name)
     tutorials_dir = get_tutorials_dir()
-    # Levels copy their base/ variant; pattern collections are the directory.
+    # A level's model is in its base/; a pattern collection is the directory.
     source = (
         tutorials_dir / dir_name
         if _is_pattern(dir_name)
@@ -363,9 +405,11 @@ def _init(level: str, dest: Path, *, force: bool) -> None:
 
     dest_resolved = dest.resolve()
     # Scaffolding is this command's job, so the destination and any directory
-    # above it are created. Two destinations cannot be copied to at all, and
-    # are refused by name rather than met with a traceback.
-    refusal = _no_place_for_a_tutorial(dest, dest_resolved, force=force)
+    # above it are created. A destination that cannot be copied to is
+    # refused by name rather than met with a traceback.
+    refusal = _inside_its_own_source(
+        dest, dest_resolved, tutorials_dir / dir_name
+    ) or _no_place_for_a_tutorial(dest, dest_resolved, force=force)
     if refusal is not None:
         err_console.print(f"[red]{shown(refusal)}[/red]")
         raise typer.Exit(code=Status.NO_ANSWER)
@@ -384,11 +428,8 @@ def _init(level: str, dest: Path, *, force: bool) -> None:
     if dest_resolved.exists() and force and any(dest_resolved.iterdir()):
         shutil.rmtree(dest_resolved)
 
-    shutil.copytree(
-        source,
-        dest_resolved,
-        ignore=shutil.ignore_patterns("__pycache__"),
-        dirs_exist_ok=True,
+    _copy_the_tutorial(
+        tutorials_dir / dir_name, dest_resolved, is_pattern=_is_pattern(dir_name)
     )
     (dest_resolved / _MARKER).write_text(
         f"Copied by gspio tutorial init {dir_name}. gspio tutorial init --force "
@@ -404,7 +445,7 @@ def _init(level: str, dest: Path, *, force: bool) -> None:
         first = f"uv run python {scripts[0].name}   # then " if scripts else ""
         console.print(f"  {first}see README.md\n")
     else:
-        console.print("  uv run python model.py\n")
+        console.print("  uv run python model.py   # then see README.md\n")
 
 
 @tutorial_app.command("check", epilog=exits(Status.FINDING))

@@ -4,6 +4,9 @@
 # Directories where every fixture is <10KB — kept as regular blobs so
 # clones without git-lfs (e.g. fresh CI/dev agents) can still load them.
 # See bindings/python/conftest.py for the runtime guard.
+bindings/python/gaspatchio/tutorials/level-1-hello-world/base/model_points.parquet -filter -diff -merge -text
+bindings/python/gaspatchio/tutorials/level-2-assumptions/base/model_points.parquet -filter -diff -merge -text
+bindings/python/gaspatchio/tutorials/level-3-mini-va/base/model_points.parquet -filter -diff -merge -text
 bindings/python/gaspatchio/tutorials/level-2-assumptions/steps/02-from-files/data/* -filter -diff -merge -text
 bindings/python/gaspatchio/tutorials/level-2-assumptions/steps/03-lapse/data/* -filter -diff -merge -text
 bindings/python/gaspatchio/tutorials/level-2-assumptions/steps/04-conditionals/data/* -filter -diff -merge -text

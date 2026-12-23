@@ -11,10 +11,10 @@ model points and assumptions, then storing the PV output as parquet.
 
 Usage:
     # Run reconciliation (runs the model, then compares)
-    uv run python tutorial/level-4-lifelib/reconcile.py
+    uv run python reconcile.py
 
     # Compare against a specific gaspatchio output file
-    uv run python tutorial/level-4-lifelib/reconcile.py --gaspatchio-output /tmp/result.parquet
+    uv run python reconcile.py --gaspatchio-output /tmp/result.parquet
 
 Exit code 0 if all points pass, 1 if any fail.
 """
@@ -25,6 +25,9 @@ from pathlib import Path
 import polars as pl
 
 MODEL_DIR = Path(__file__).parent
+# The base model is in base/ in the repository, and at the top of a copy that
+# `gspio tutorial init` made.
+BASE_DIR = MODEL_DIR / "base" if (MODEL_DIR / "base").is_dir() else MODEL_DIR
 REFERENCE_PATH = MODEL_DIR / "reference" / "lifelib_reference.parquet"
 
 # Tolerance: percentage difference threshold
@@ -52,10 +55,10 @@ def run_model() -> pl.DataFrame:
     from gaspatchio import ActuarialFrame
 
     # Import model from the base directory
-    sys.path.insert(0, str(MODEL_DIR / "base"))
+    sys.path.insert(0, str(BASE_DIR))
     import model  # noqa: PLC0415
 
-    mp = pl.read_parquet(MODEL_DIR / "base" / "model_points.parquet")
+    mp = pl.read_parquet(BASE_DIR / "model_points.parquet")
     af = ActuarialFrame(mp)
     result_af = model.main(af)
     return result_af.collect()
@@ -178,8 +181,8 @@ def main() -> int:
         print("RESULT: RECONCILIATION FAILED")
         print("Investigate mismatches using gspio run --policies:")
         print(
-            "  uv run gspio run tutorial/level-4-lifelib/base/model.py "
-            "tutorial/level-4-lifelib/base/model_points.parquet --policies 1 "
+            "  uv run gspio run model.py "
+            "model_points.parquet --policies 1 "
             "-o /tmp/debug.parquet"
         )
     print("=" * 60)

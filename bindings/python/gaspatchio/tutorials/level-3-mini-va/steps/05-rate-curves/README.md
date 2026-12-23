@@ -70,10 +70,10 @@ PV values changed from Step 04 — the lower short-end rates (2% vs 4% constant)
 
 ```bash
 # Standalone
-uv run python tutorial/level-3-mini-va/steps/05-rate-curves/model.py
+uv run python steps/05-rate-curves/model.py
 
 # Via CLI
-uv run gspio run tutorial/level-3-mini-va/steps/05-rate-curves/model.py tutorial/level-3-mini-va/steps/05-rate-curves/data/model_points.parquet --policies 1
+uv run gspio run steps/05-rate-curves/model.py steps/05-rate-curves/data/model_points.parquet --policies 1
 ```
 
 ## When a user asks about this
