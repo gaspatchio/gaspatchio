@@ -190,7 +190,7 @@ fn draws_cover_the_key_space() {
         .unwrap()
         .str()
         .unwrap()
-        .into_no_null_iter()
+        .no_null_iter()
         .collect();
     assert_eq!(
         pairs.len(),
@@ -204,7 +204,7 @@ fn draws_cover_the_key_space() {
         .unwrap()
         .str()
         .unwrap()
-        .into_no_null_iter()
+        .no_null_iter()
         .filter(|g| *g == "M")
         .count();
     assert!(

@@ -1047,17 +1047,14 @@ def test_a_column_of_lists_of_python_objects_is_refused_at_the_assignment() -> N
     column of Python objects is not a column of a model. Its sibling below
     needs the walk for a harder reason.
 
-    Polars cannot free such a column cleanly -- releasing it panics in a
-    Rust destructor, which Python reports as an unraisable exception -- so
-    this test is one of the few in the suite that has to build one, and it
-    silences that panic rather than leaving every green run carrying a
-    warning about someone else's drop.
+    The list is a null one: Polars 2 refuses to put objects in a list at all,
+    and the type is what is refused here, not the values.
     """
     af = ActuarialFrame({"policy_id": [1]})
-    objects = pl.Series("", [object(), object()], dtype=pl.Object)
+    listed = pl.Series("", [None], dtype=pl.List(pl.Object))
 
     with pytest.raises(TypeError, match=r"List\(Object\)"):
-        af.shock = objects.implode()
+        af.shock = listed
 
 
 def test_a_fixed_width_column_of_python_objects_is_refused_at_the_assignment() -> None:

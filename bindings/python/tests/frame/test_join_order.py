@@ -21,7 +21,7 @@ which also puts the other table's rows after the frame's in their own order;
 ``"left"`` for a semi or anti join, which only ever keeps some of the frame's
 rows. An explicit ``maintain_order`` always wins, ``"none"`` included.
 
-The stressor is ``POLARS_STREAMING_CHUNK_SIZE=1000``, which cuts the frame
+The stressor is ``POLARS_IDEAL_MORSEL_SIZE=1000``, which cuts the frame
 into hundreds of morsels. Polars reads it once, at start-up, so it is set in
 the environment of a fresh interpreter rather than of this one.
 """
@@ -159,7 +159,7 @@ def under_small_morsels(tmp_path_factory: pytest.TempPathFactory) -> dict[str, A
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "POLARS_STREAMING_CHUNK_SIZE": "1000"},
+        env={**os.environ, "POLARS_IDEAL_MORSEL_SIZE": "1000"},
     )
     assert finished.returncode == 0, finished.stdout + finished.stderr
     result: dict[str, Any] = json.loads(out.read_text())

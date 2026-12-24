@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 import polars as pl
 from loguru import logger
@@ -325,7 +325,7 @@ class ErrorBoundaryFinder:
             if isinstance(source, pl.LazyFrame):
                 # It's a LazyFrame, collect it
                 try:
-                    self.original_df = source.collect()
+                    self.original_df = source.collect(engine=_REPLAY_ENGINE)
                 except Exception:  # noqa: BLE001
                     # This window's own plan does not collect. A window
                     # BEHIND a break is USUALLY in that position, because
@@ -536,7 +536,7 @@ class ErrorBoundaryFinder:
             current_df = current_df.with_columns(*self._group_exprs(operation))
             try:
                 # Test by collecting to see if it fails
-                _ = current_df.collect()
+                _ = current_df.collect(engine=_REPLAY_ENGINE)
                 logger.trace(f"Operation {i} ({_group_columns(operation)}) succeeded")
             except BaseException as e:  # panic-aware probe, guarded below
                 if not _replayable(e):
@@ -616,7 +616,7 @@ class ErrorBoundaryFinder:
         for cut in range(1, len(operation) + 1):
             probe = base.with_columns(*self._group_exprs(operation[:cut]))
             try:
-                _ = probe.collect()
+                _ = probe.collect(engine=_REPLAY_ENGINE)
             except BaseException as e:  # panic-aware probe, guarded below
                 if not _replayable(e):
                     raise
@@ -647,7 +647,9 @@ class ErrorBoundaryFinder:
         rivals: list[CalculationRecord] = []
         for record in operation:
             try:
-                _ = base.with_columns(*self._group_exprs([record])).collect()
+                _ = base.with_columns(*self._group_exprs([record])).collect(
+                    engine=_REPLAY_ENGINE
+                )
             except BaseException as e:  # panic-aware probe, guarded below
                 if not _replayable(e):
                     raise
@@ -695,7 +697,7 @@ class ErrorBoundaryFinder:
             current_df = current_df.with_columns(*self._group_exprs(operation))
 
         # Collect the result to DataFrame for return
-        return current_df.collect()
+        return current_df.collect(engine=_REPLAY_ENGINE)
 
     def _get_operation_at(self, index: int) -> list[CalculationRecord] | None:
         """Get the operation at ``index`` with bounds checking.
@@ -772,6 +774,13 @@ _ATTRIBUTABLE_ERRORS = (
 # no attribution.
 _REPLAY_MAX_ROWS = 10_000
 
+# The engine every replay names. Polars' own default changed under this module:
+# Polars 1 ran these plans in memory and Polars 2 streams them, which numbers an
+# offending row within its chunk, as the live collect does. The replay's line
+# then matched the live one digit for digit, and a break the operation made on
+# its own was read as the candidate's.
+_REPLAY_ENGINE: Final = "in-memory"
+
 
 def book_runs_past_the_head(af: ActuarialFrame) -> bool:
     """Return whether the book holds more rows than the replay's head reads.
@@ -788,7 +797,7 @@ def book_runs_past_the_head(af: ActuarialFrame) -> bool:
             rows = (
                 window.baseline.limit(_REPLAY_MAX_ROWS + 1)
                 .select(pl.len())
-                .collect()
+                .collect(engine=_REPLAY_ENGINE)
                 .item()
             )
         except Exception as error:  # noqa: BLE001 -- never make the error worse
@@ -923,8 +932,8 @@ class _AttributionReplayFinder(ErrorBoundaryFinder):
         the reason in the debug log: the window declines to name rather
         than naming on evidence it could not check.
 
-        Every replay in this module collects on polars' default engine; the
-        live collect streams. The rows a filter keeps do not depend on the
+        Every replay in this module collects in memory (``_REPLAY_ENGINE``);
+        the live collect streams. The rows a filter keeps do not depend on the
         engine, and the head is the first of them in plan order either way.
         """
         if self.baseline_plan is None:
@@ -936,7 +945,7 @@ class _AttributionReplayFinder(ErrorBoundaryFinder):
         kinds = ", ".join(operation.kind for operation in operations)
         try:
             plan = self._plan_through(self.baseline_plan, index, candidate, operations)
-            _ = plan.limit(_REPLAY_MAX_ROWS).collect()
+            _ = plan.limit(_REPLAY_MAX_ROWS).collect(engine=_REPLAY_ENGINE)
         except BaseException as e:  # panic-aware probe, guarded below
             if not _replayable(e):
                 raise
@@ -996,7 +1005,7 @@ class _AttributionReplayFinder(ErrorBoundaryFinder):
             return False
         try:
             plan = self._plan_through(self.baseline_plan, index, None, operations)
-            _ = plan.limit(_REPLAY_MAX_ROWS).collect()
+            _ = plan.limit(_REPLAY_MAX_ROWS).collect(engine=_REPLAY_ENGINE)
         except BaseException as e:  # panic-aware probe, guarded below
             if not _replayable(e):
                 raise
@@ -1103,7 +1112,7 @@ def _head_collects(plan: pl.LazyFrame | None) -> bool:
     if plan is None:
         return False
     try:
-        _ = plan.limit(_REPLAY_MAX_ROWS).collect()
+        _ = plan.limit(_REPLAY_MAX_ROWS).collect(engine=_REPLAY_ENGINE)
     except BaseException as e:  # panic-aware probe, guarded below
         if not _replayable(e):
             raise

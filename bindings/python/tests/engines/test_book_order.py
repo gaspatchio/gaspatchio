@@ -1130,6 +1130,10 @@ def test_a_key_pressed_while_a_batch_is_written_stops_the_run_there(
     while the writer is still cutting the batch rather than once it has
     taken it. The writer is then stopped and waited for, and last quarter's
     result stands alone.
+
+    Polars looks for a key press of its own while it writes, and can end the
+    file before the piece being cut is done. So the moment the cut could end
+    is noted before the key is pressed, not once the cut has ended.
     """
     book = _book(100)
     destination = tmp_path / "result.parquet"
@@ -1139,13 +1143,13 @@ def test_a_key_pressed_while_a_batch_is_written_stops_the_run_there(
     main = threading.main_thread().ident
     assert main is not None
     assert threading.current_thread() is threading.main_thread()
-    cut: list[float] = []
+    cut_ends: list[float] = []
 
     def pressed(batch: pl.DataFrame, at: int, rows: int) -> pl.DataFrame:
         if int(batch["policy_id"][0]) == int(book["policy_id"][50]):
+            cut_ends.append(time.perf_counter() + 1.0)
             signal.pthread_kill(main, signal.SIGINT)
             time.sleep(1.0)
-            cut.append(time.perf_counter())
         return cutting(batch, at, rows)
 
     abandoning = ParquetSink.abandon
@@ -1162,8 +1166,8 @@ def test_a_key_pressed_while_a_batch_is_written_stops_the_run_there(
         sink.write_batch(book[50:], rows=np.arange(50, 100))
 
     assert abandoned
-    assert cut
-    assert abandoned[0] < cut[0]
+    assert cut_ends
+    assert abandoned[0] < cut_ends[0]
     assert destination.read_bytes() == b"last quarter's result"
     assert _beside(destination) == ["result.parquet"]
     assert _writers() == []

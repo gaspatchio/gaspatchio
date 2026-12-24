@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING, Final
 
 import polars as pl
 
+from gaspatchio._grouped import reduce_by_keys
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -180,7 +182,10 @@ class Aggregate:
         """Add a batch's compared values to the sums."""
         self._policies.update(joined["policy"].unique().to_list())
         given = _given(pl.col("model"))
-        batch = joined.group_by("variable", "period").agg(
+        batch = reduce_by_keys(
+            joined.lazy(),
+            ["variable", "period"],
+            ["expected", "model"],
             pl.col("expected").sum().alias("expected"),
             pl.when(given).then(pl.col("model")).otherwise(0.0).sum().alias("model"),
             (~given).sum().alias("gaps"),
@@ -188,10 +193,11 @@ class Aggregate:
         if self._sums is None:
             self._sums = batch
             return
-        self._sums = (
-            pl.concat([self._sums, batch])
-            .group_by("variable", "period")
-            .agg(pl.col("expected").sum(), pl.col("model").sum(), pl.col("gaps").sum())
+        self._sums = reduce_by_keys(
+            pl.concat([self._sums, batch]).lazy(),
+            ["variable", "period"],
+            ["expected", "model", "gaps"],
+            pl.col("expected", "model", "gaps").sum(),
         )
 
     def check(self) -> Compared:
@@ -236,7 +242,10 @@ class BookSums:
         """Add a batch's values: ``variable``, ``period``, ``model``, one row each."""
         given = _given(pl.col("model"))
         self.add_sums(
-            long.group_by("variable", "period").agg(
+            reduce_by_keys(
+                long.lazy(),
+                ["variable", "period"],
+                "model",
                 pl.when(given)
                 .then(pl.col("model"))
                 .otherwise(0.0)
@@ -262,9 +271,12 @@ class BookSums:
         self._sums = (
             batch
             if self._sums is None
-            else pl.concat([self._sums, batch])
-            .group_by("variable", "period")
-            .agg(pl.col("model").sum(), pl.col("gaps").sum())
+            else reduce_by_keys(
+                pl.concat([self._sums, batch]).lazy(),
+                ["variable", "period"],
+                ["model", "gaps"],
+                pl.col("model", "gaps").sum(),
+            )
         )
 
     def joined(self, totals: pl.DataFrame, *, every_policy_given: bool) -> pl.DataFrame:
@@ -373,9 +385,10 @@ def _classified_totals(classified: pl.DataFrame) -> Compared:
     missing = counts.get("missing", 0)
     given = _given(pl.col("model"))
     lines = (
-        classified.filter(pl.col("line_scale") > 0)
-        .group_by("policy", "variable")
-        .agg(
+        reduce_by_keys(
+            classified.lazy().filter(pl.col("line_scale") > 0),
+            ["policy", "variable"],
+            ["model", "expected"],
             pl.when(given)
             .then(pl.col("model") - pl.col("expected"))
             .otherwise(0.0)

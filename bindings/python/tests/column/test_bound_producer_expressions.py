@@ -197,9 +197,14 @@ _ROW_ARGUMENTS: dict[str, tuple[tuple[object, ...], dict[str, object]]] = {
     "dot": ((pl.lit(1.0),), {}),
     "ewm_mean": ((), {"alpha": 0.5}),
     "ewm_std": ((), {"alpha": 0.5}),
+    "ewm_sum": ((), {"alpha": 0.5}),
+    "ewm_sum_by": ((pl.col("policy_id"),), {"half_life": "1i"}),
+    "approx_quantile": ((0.5,), {}),
+    "bin_intervals": ((2,), {"labels": False}),
+    "bin_quantiles": ((2,), {"labels": False}),
+    "bin_ranks": ((2,), {"labels": False}),
     "ewm_var": ((), {"alpha": 0.5}),
     "filter": ((pl.lit(value=True),), {}),
-    "where": ((pl.lit(value=True),), {}),
     "gather": (([0],), {}),
     "get": ((0,), {}),
     "head": ((1,), {}),
@@ -319,7 +324,7 @@ def test_every_name_the_row_guard_reads_is_held_back() -> None:
     producer answers as its column does.
     """
     declared = {n for n in vars(_GeneratedProxySurface) if not n.startswith("_")}
-    unreadable = {"deserialize", "from_json", "register_plugin", "inspect", "pipe"}
+    unreadable = {"deserialize", "inspect", "pipe"}
     unreadable |= {"map_batches", "map_elements", "rolling_map"}  # Python functions
     read = set()
     for name in dir(pl.Expr):
@@ -396,6 +401,15 @@ def test_each_name_held_back_is_a_row_operation_the_guard_reads(name: str) -> No
     args, kwargs = _row_call(name)
     expr = getattr(pl.col("rate"), name)(*args, **kwargs)
     assert [method for method, _ in _row_operations(expr)], name
+
+
+def test_binning_by_stated_breakpoints_is_not_read_as_a_row_operation() -> None:
+    """Bins the model states place a value by itself; a count reads the book."""
+    column = pl.col("rate")
+    stated = column.bin_intervals([0.02], labels=False)
+    counted = column.bin_intervals(2, labels=False)
+    assert list(_row_operations(stated)) == []
+    assert [method for method, _ in _row_operations(counted)] == ["bin_intervals"]
 
 
 def test_a_comparison_on_a_per_period_lookup_reads_each_period() -> None:

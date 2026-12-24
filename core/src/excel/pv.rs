@@ -173,7 +173,7 @@ fn pv_list_scalar(
     // literals via scalar_at) rather than row 0's — the previous get(0)
     // outside the loop applied policy 0's values to every policy.
     let result: ListChunked = list_ca
-        .into_iter()
+        .series_iter()
         .enumerate()
         .map(|(i, opt_s)| {
             let a_opt = scalar_at(a_ca, i);
@@ -259,8 +259,8 @@ fn pv_two_lists(
             same_periods_in_each_policy(&[("rate", r_l), ("nper", n_l)])?;
             let pmt_ca = pmt_s.f64()?;
             let result: ListChunked = r_l
-                .into_iter()
-                .zip(n_l)
+                .series_iter()
+                .zip(n_l.series_iter())
                 .enumerate()
                 .map(
                     |(i, (r_opt, n_opt))| match (r_opt, n_opt, scalar_at(pmt_ca, i)) {
@@ -268,8 +268,8 @@ fn pv_two_lists(
                             let r_ca = r_s.f64().ok()?;
                             let n_ca = n_s.f64().ok()?;
                             let out = r_ca
-                                .into_iter()
-                                .zip(n_ca)
+                                .iter()
+                                .zip(n_ca.iter())
                                 .map(|(r, n)| match (r, n, p_opt) {
                                     (Some(rv), Some(nv), Some(p)) => {
                                         Some(calculate_pv(rv, nv, p, fv, typ))
@@ -290,8 +290,8 @@ fn pv_two_lists(
             same_periods_in_each_policy(&[("rate", r_l), ("pmt", p_l)])?;
             let nper_ca = nper_s.f64()?;
             let result: ListChunked = r_l
-                .into_iter()
-                .zip(p_l)
+                .series_iter()
+                .zip(p_l.series_iter())
                 .enumerate()
                 .map(
                     |(i, (r_opt, p_opt))| match (r_opt, p_opt, scalar_at(nper_ca, i)) {
@@ -299,8 +299,8 @@ fn pv_two_lists(
                             let r_ca = r_s.f64().ok()?;
                             let p_ca = p_s.f64().ok()?;
                             let out = r_ca
-                                .into_iter()
-                                .zip(p_ca)
+                                .iter()
+                                .zip(p_ca.iter())
                                 .map(|(r, p)| match (r, p, n_opt) {
                                     (Some(rv), Some(pv), Some(n)) => {
                                         Some(calculate_pv(rv, n, pv, fv, typ))
@@ -321,8 +321,8 @@ fn pv_two_lists(
             same_periods_in_each_policy(&[("nper", n_l), ("pmt", p_l)])?;
             let rate_ca = rate_s.f64()?;
             let result: ListChunked = n_l
-                .into_iter()
-                .zip(p_l)
+                .series_iter()
+                .zip(p_l.series_iter())
                 .enumerate()
                 .map(
                     |(i, (n_opt, p_opt))| match (n_opt, p_opt, scalar_at(rate_ca, i)) {
@@ -330,8 +330,8 @@ fn pv_two_lists(
                             let n_ca = n_s.f64().ok()?;
                             let p_ca = p_s.f64().ok()?;
                             let out = n_ca
-                                .into_iter()
-                                .zip(p_ca)
+                                .iter()
+                                .zip(p_ca.iter())
                                 .map(|(n, p)| match (n, p, r_opt) {
                                     (Some(nv), Some(pv2), Some(r)) => {
                                         Some(calculate_pv(r, nv, pv2, fv, typ))
@@ -364,18 +364,18 @@ fn pv_three_lists(
     same_periods_in_each_policy(&[("rate", rate_l), ("nper", nper_l), ("pmt", pmt_l)])?;
 
     let result: ListChunked = rate_l
-        .into_iter()
-        .zip(nper_l)
-        .zip(pmt_l)
+        .series_iter()
+        .zip(nper_l.series_iter())
+        .zip(pmt_l.series_iter())
         .map(|((r_opt, n_opt), p_opt)| match (r_opt, n_opt, p_opt) {
             (Some(r_s), Some(n_s), Some(p_s)) => {
                 let r_ca = r_s.f64().ok()?;
                 let n_ca = n_s.f64().ok()?;
                 let p_ca = p_s.f64().ok()?;
                 let out = r_ca
-                    .into_iter()
-                    .zip(n_ca)
-                    .zip(p_ca)
+                    .iter()
+                    .zip(n_ca.iter())
+                    .zip(p_ca.iter())
                     .map(|((r, n), p)| match (r, n, p) {
                         (Some(rv), Some(nv), Some(pv2)) => Some(calculate_pv(rv, nv, pv2, fv, typ)),
                         _ => None,

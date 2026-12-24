@@ -96,6 +96,7 @@ _ROW_FUNCTIONS: Final[dict[str, str]] = {
     "RollingExprBy": "rolling_*_by",
     "EwmMean": "ewm_mean",
     "EwmStd": "ewm_std",
+    "EwmSum": "ewm_sum",
     "EwmVar": "ewm_var",
     "Rank": "rank",
     "Reverse": "reverse",
@@ -107,6 +108,7 @@ _ROW_FUNCTIONS: Final[dict[str, str]] = {
     "Kurtosis": "kurtosis",
     "Entropy": "entropy",
     "ApproxNUnique": "approx_n_unique",
+    "ApproxQuantile": "approx_quantile",
     "NullCount": "null_count",
     "UniqueCounts": "unique_counts",
     "ValueCounts": "value_counts",
@@ -127,6 +129,7 @@ _ROW_FUNCTIONS: Final[dict[str, str]] = {
     "RLE": "rle",
     "RLEID": "rle_id",
     "EwmMeanBy": "ewm_mean_by",
+    "EwmSumBy": "ewm_sum_by",
     # Selections, reorders and reshapes of the rows.
     "Unique": "unique",
     "TopK": "top_k",
@@ -264,6 +267,8 @@ def _row_function(function: object) -> str | None:
             if name == "FillNullWithStrategy":
                 strategy = setting if isinstance(setting, str) else next(iter(setting))
                 return _FILL_STRATEGIES.get(strategy)
+            if name == "Bin":
+                return _binning(setting)
             if name in _NAMESPACED_ROW_FUNCTIONS:
                 inner = (
                     setting if isinstance(setting, str) else next(iter(setting), None)
@@ -272,6 +277,25 @@ def _row_function(function: object) -> str | None:
             if name in _ROW_FUNCTIONS:
                 return _as_written(_ROW_FUNCTIONS[name], setting)
     return None
+
+
+def _binning(setting: object) -> str | None:
+    """Return the binning method that sets its bins from the rows, if this does.
+
+    ``bin_quantiles`` and ``bin_ranks`` place a value by the rest of the
+    column, and ``bin_intervals`` given a count spaces its breakpoints
+    between the column's least and greatest. Given the breakpoints
+    themselves it reads only its own row, and is not a row operation.
+    """
+    method = setting.get("method") if isinstance(setting, dict) else None
+    if not isinstance(method, dict):
+        return None
+    if "Quantiles" in method:
+        return "bin_quantiles"
+    if "Ranks" in method:
+        return "bin_ranks"
+    spec = method.get("Intervals", {}).get("spec", {})
+    return "bin_intervals" if "Count" in spec else None
 
 
 def _as_written(method: str, setting: object) -> str:

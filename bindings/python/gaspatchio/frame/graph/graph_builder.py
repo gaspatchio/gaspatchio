@@ -2482,7 +2482,7 @@ def _with_wide_arrivals_read(
     ]
     if book is None or not unread:
         return values
-    read = book.select(unread).collect()
+    read = book.select(unread).collect(engine="in-memory")
     return {**held, **{name: read.get_column(name) for name in unread}}
 
 
@@ -2661,7 +2661,8 @@ def _stamp_the_holes_it_arrived_holding(
     if not wanted:
         return
     try:
-        values = with_integers_as_i64(book.select(wanted).collect())
+        # In memory, by name: a stamp reads the rows in order, as the digest does.
+        values = with_integers_as_i64(book.select(wanted).collect(engine="in-memory"))
         stamps = {
             column: digest_of_inputs(values.select(column), [column])
             for column in wanted

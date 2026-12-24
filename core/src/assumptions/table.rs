@@ -813,7 +813,7 @@ mod tests {
             assert_eq!(table.storage_mode(), StorageMode::Hash);
             let asked = Series::new("itm".into(), [keys[2], keys[0], keys[1]]);
             let out = table.lookup_series(&[&asked])?;
-            let answers: Vec<Option<f64>> = out.f64()?.into_iter().collect();
+            let answers: Vec<Option<f64>> = out.f64()?.iter().collect();
             assert_eq!(answers, vec![Some(0.6), Some(1.5), Some(1.0)]);
 
             let forced = AssumptionTable::build_with_mode(
@@ -967,12 +967,12 @@ mod tests {
         // Results should be identical
         let hash_vals: Vec<f64> = hash_result
             .f64()?
-            .into_iter()
+            .iter()
             .map(|v| v.unwrap_or(f64::NAN))
             .collect();
         let array_vals: Vec<f64> = array_result
             .f64()?
-            .into_iter()
+            .iter()
             .map(|v| v.unwrap_or(f64::NAN))
             .collect();
 
@@ -1183,7 +1183,7 @@ mod tests {
 
         let values: Vec<f64> = result
             .f64()?
-            .into_iter()
+            .iter()
             .map(|v| v.unwrap_or(f64::NAN))
             .collect();
 
@@ -1320,7 +1320,7 @@ mod tests {
 
         let values: Vec<f64> = result
             .f64()?
-            .into_iter()
+            .iter()
             .map(|v| v.unwrap_or(f64::NAN))
             .collect();
 
@@ -1354,7 +1354,7 @@ mod tests {
             let result = table.lookup_series(&[&items])?;
             let values: Vec<f64> = result
                 .f64()?
-                .into_iter()
+                .iter()
                 .map(|v| v.unwrap_or(f64::NAN))
                 .collect();
 
@@ -1410,7 +1410,7 @@ mod tests {
 
         let values: Vec<f64> = result
             .f64()?
-            .into_iter()
+            .iter()
             .map(|v| v.unwrap_or(f64::NAN))
             .collect();
 

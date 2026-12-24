@@ -201,8 +201,8 @@ mod tests {
         assert_eq!(out.dtype(), &DataType::List(Box::new(DataType::Float64)));
         let rows: Vec<Vec<Option<f64>>> = out
             .list()?
-            .into_iter()
-            .map(|row| row.unwrap().f64().unwrap().into_iter().collect())
+            .series_iter()
+            .map(|row| row.unwrap().f64().unwrap().iter().collect())
             .collect();
         assert_eq!(
             rows,
@@ -229,7 +229,7 @@ mod tests {
             .unwrap()
             .f64()
             .unwrap()
-            .into_iter()
+            .iter()
             .collect();
         assert_eq!(third, vec![Some(1000.0), None]);
         Ok(())
@@ -510,8 +510,8 @@ mod refusal_tests {
         assert_eq!(out.dtype(), &DataType::List(Box::new(DataType::Float64)));
         let rows: Vec<Option<Vec<Option<f64>>>> = out
             .list()?
-            .into_iter()
-            .map(|row| row.map(|s| s.f64().unwrap().into_iter().collect()))
+            .series_iter()
+            .map(|row| row.map(|s| s.f64().unwrap().iter().collect()))
             .collect();
         assert_eq!(
             rows,

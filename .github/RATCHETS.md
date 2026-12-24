@@ -504,7 +504,7 @@ The version pin is not decoration: `--baseline` does not exist before jscpd
 5.x, and fingerprints are only comparable against the detector that produced
 them.
 
-### Census allowlist totals — `40` / `124` / `123`
+### Census allowlist totals — `41` / `124` / `123`
 
 Enforced by `tests/graph/census.py::test_allowlist_totals_do_not_grow`, in the
 normal Python suite rather than in a job of its own. Run from
@@ -513,7 +513,7 @@ normal Python suite rather than in a job of its own. Run from
 ```bash
 .venv/bin/python -c "import sys; sys.path.insert(0, '');
 from tests.graph.census import _allowlist_entry_counts as c; print(c())"
-# -> {'ALLOWLIST': 40, 'ACCESSOR_METHOD_ALLOWLIST': 124,
+# -> {'ALLOWLIST': 41, 'ACCESSOR_METHOD_ALLOWLIST': 124,
 #     'EXPR_RETURNING_DEF_ALLOWLIST': 123}
 ```
 

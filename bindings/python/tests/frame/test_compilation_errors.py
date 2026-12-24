@@ -55,7 +55,7 @@ class TestCompilationErrorHandling:
         af["bad_calc"] = pl.col("nonexistent_column") * 2
 
         # This should trigger compilation error
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         # Check that enhanced error attributes are attached
@@ -95,7 +95,7 @@ class TestCompilationErrorHandling:
         af._traced_run = True
         af["missing"] = pl.col("not_found")
 
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         error = exc_info.value
@@ -121,7 +121,7 @@ class TestCompilationErrorHandling:
         af._traced_run = True
         af["calc"] = pl.col("missing_col") + 1
 
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         error = exc_info.value
@@ -143,7 +143,7 @@ class TestCompilationErrorHandling:
         af._traced_run = True
         af["result"] = pl.col("unknown")
 
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         error = exc_info.value
@@ -189,7 +189,7 @@ class TestCompilationErrorHandling:
 
         # A lazily-failing operation through the real API; the graph is
         # record-only so injected entries would never execute.
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.with_columns(pl.col("missing").alias("bad")).collect()
 
         # Should still get basic error handling
@@ -203,7 +203,7 @@ class TestCompilationErrorHandling:
         af = ActuarialFrame(self.test_data)
         af["bad"] = pl.col("nonexistent")
 
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         error = exc_info.value
@@ -222,7 +222,7 @@ class TestCompilationErrorHandling:
 
         # Test with console detected
         mock_console.return_value = True
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         error_str = str(exc_info.value)
@@ -230,7 +230,7 @@ class TestCompilationErrorHandling:
 
         # Test without console
         mock_console.return_value = False
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         error_str = str(exc_info.value)
@@ -253,7 +253,7 @@ class TestCompilationErrorHandling:
         # Then add failing operation
         af["bad_calc"] = pl.col("missing_column") * pl.col("ratio")
 
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         enhanced = exc_info.value.enhanced_error
@@ -279,7 +279,7 @@ class TestCompilationErrorHandling:
         # Typo in column name
         af["calc"] = pl.col("permium") * 2  # Should be "premium"
 
-        with pytest.raises(pl.ColumnNotFoundError) as exc_info:
+        with pytest.raises(pl.exceptions.ColumnNotFoundError) as exc_info:
             af.collect()
 
         enhanced = exc_info.value.enhanced_error

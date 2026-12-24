@@ -141,7 +141,7 @@ mod tests {
         (0..rows.len())
             .map(|row| {
                 let values = rows.get_as_series(row).unwrap();
-                values.f64().unwrap().into_iter().collect()
+                values.f64().unwrap().iter().collect()
             })
             .collect()
     }
@@ -671,8 +671,8 @@ mod slice_tests {
         series
             .list()
             .unwrap()
-            .into_iter()
-            .map(|row| row.unwrap().f64().unwrap().into_iter().collect())
+            .series_iter()
+            .map(|row| row.unwrap().f64().unwrap().iter().collect())
             .collect()
     }
 

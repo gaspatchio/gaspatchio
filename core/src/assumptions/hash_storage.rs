@@ -459,7 +459,7 @@ mod tests {
         let storage = HashStorage::build(&df, &["k".to_string()], "q")?;
         let numbers = Series::new("k".into(), [5i64, 7]);
         let out = storage.lookup_scalar(&[&numbers])?;
-        assert!(out.f64()?.into_iter().all(|v| v.is_some_and(f64::is_nan)));
+        assert!(out.f64()?.iter().all(|v| v.is_some_and(f64::is_nan)));
         Ok(())
     }
 

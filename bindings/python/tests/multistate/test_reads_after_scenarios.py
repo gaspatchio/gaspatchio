@@ -677,7 +677,7 @@ def test_a_raw_chain_on_a_fold_keeps_its_working_column_out_of_the_refusal() -> 
     def a_raw_chain(af: ActuarialFrame) -> ActuarialFrame:
         af = projected(af)
         reserve = declare(af, af.inception).reserve(af, given="active", discount=0.0)
-        af.value_at_start = reserve.polars_native().rechunk()
+        af.value_at_start = reserve.polars_native().list.reverse()
         return af
 
     with pytest.raises(ValueError, match="would equal BASE") as refused:

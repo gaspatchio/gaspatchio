@@ -87,7 +87,11 @@ def test_setitem_adds_column(sample_lazy_frame):
     collected = af.collect()
     assert "c" in collected.columns  # Should be executed immediately
     # Check values are correct
-    assert collected["c"].to_list() == [2, 3, 4]  # a was [1, 2, 3], so a+1 should be [2, 3, 4]
+    assert collected["c"].to_list() == [
+        2,
+        3,
+        4,
+    ]  # a was [1, 2, 3], so a+1 should be [2, 3, 4]
 
 
 def test_setitem_modifies_existing(sample_lazy_frame):
@@ -161,12 +165,11 @@ def test_collect_handles_polars_error(mock_collect, sample_lazy_frame):
     mock_collect.assert_called_once()
 
 
-# Test profile (basic behavior - current impl collects)
-@patch("polars.LazyFrame.profile")
-def test_profile_calls_collect(mock_profile, sample_lazy_frame):
+# Test profile: one timed collect
+@patch("polars.LazyFrame.collect")
+def test_profile_calls_collect(mock_collect, sample_lazy_frame):
     # Arrange
-    test_exception = pl.exceptions.ComputeError("Polars failed")
-    mock_profile.side_effect = test_exception
+    mock_collect.side_effect = pl.exceptions.ComputeError("Polars failed")
     af = ActuarialFrame(sample_lazy_frame)
 
     # Act & Assert
@@ -175,7 +178,19 @@ def test_profile_calls_collect(mock_profile, sample_lazy_frame):
     ):  # Check formatted message
         af.profile()
 
-    mock_profile.assert_called_once()
+    mock_collect.assert_called_once()
+
+
+def test_profile_times_the_collect(sample_lazy_frame):
+    """Polars 2 has no profiler, so the table holds the one time there is."""
+    af = ActuarialFrame(sample_lazy_frame)
+
+    result, timings = af.profile()
+
+    assert result.equals(ActuarialFrame(sample_lazy_frame).collect())
+    assert timings.columns == ["node", "start", "end"]
+    assert timings["node"].to_list() == ["collect"]
+    assert timings["end"][0] >= timings["start"][0]
 
 
 # Test pipe

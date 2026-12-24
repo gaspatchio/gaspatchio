@@ -199,7 +199,7 @@ pub fn interpolation_ends(
             let mut row_lo = Vec::with_capacity(values.len());
             let mut row_hi = Vec::with_capacity(values.len());
             let mut row_weight = Vec::with_capacity(values.len());
-            for x in values {
+            for x in values.iter() {
                 match x.map(|x| ends_of(x, pivots, extrapolate)) {
                     None => {
                         row_lo.push(None);
@@ -229,7 +229,7 @@ pub fn interpolation_ends(
     let mut lo = Vec::with_capacity(values.len());
     let mut hi = Vec::with_capacity(values.len());
     let mut weight = Vec::with_capacity(values.len());
-    for x in values {
+    for x in values.iter() {
         match x.map(|x| ends_of(x, pivots, extrapolate)) {
             None => {
                 lo.push(None);
@@ -294,8 +294,8 @@ pub fn interpolated_line(v_lo: &Series, v_hi: &Series, weight: &Series) -> Polar
     if !matches!(v_lo.dtype(), DataType::List(_)) {
         let (lo, hi, w) = (v_lo.f64()?, v_hi.f64()?, weight.f64()?);
         let answer: Float64Chunked = lo
-            .into_iter()
-            .zip(hi)
+            .iter()
+            .zip(hi.iter())
             .enumerate()
             .map(|(row, (lo, hi))| match (lo, hi, w.get(weight_at(row))) {
                 (Some(lo), Some(hi), Some(w)) => Some(line(lo, hi, w)),
@@ -345,9 +345,9 @@ pub fn interpolated_line(v_lo: &Series, v_hi: &Series, weight: &Series) -> Polar
                         lo.len()
                     ));
                 }
-                lo.into_iter()
-                    .zip(hi.into_iter())
-                    .zip(w.into_iter())
+                lo.iter()
+                    .zip(hi.iter())
+                    .zip(w.iter())
                     .map(|((lo, hi), w)| match (lo, hi, w) {
                         (Some(lo), Some(hi), Some(w)) => Some(line(lo, hi, w)),
                         _ => Some(f64::NAN),
@@ -356,8 +356,8 @@ pub fn interpolated_line(v_lo: &Series, v_hi: &Series, weight: &Series) -> Polar
             }
             (None, Some(values)) => {
                 let w = values.get(weight_at(row));
-                lo.into_iter()
-                    .zip(hi.into_iter())
+                lo.iter()
+                    .zip(hi.iter())
                     .map(|(lo, hi)| match (lo, hi, w) {
                         (Some(lo), Some(hi), Some(w)) => Some(line(lo, hi, w)),
                         _ => Some(f64::NAN),
@@ -490,13 +490,7 @@ mod tests {
             .unwrap();
         let lo = got.lo.list().unwrap();
         assert_eq!(lo.len(), 3);
-        let first: Vec<Option<f64>> = lo
-            .get_as_series(0)
-            .unwrap()
-            .f64()
-            .unwrap()
-            .into_iter()
-            .collect();
+        let first: Vec<Option<f64>> = lo.get_as_series(0).unwrap().f64().unwrap().iter().collect();
         assert_eq!(first, vec![Some(30.0), Some(45.0), Some(45.0)]);
         assert!(lo.get_as_series(1).is_none());
         assert_eq!(lo.get_as_series(2).unwrap().len(), 0);
@@ -527,7 +521,7 @@ mod tests {
             .unwrap()
             .f64()
             .unwrap()
-            .into_iter()
+            .iter()
             .collect();
         assert_eq!(
             row,

@@ -306,9 +306,9 @@ def _matching_forward(text: str, open_: int) -> int | None:
 # A lowering that holds its operands once (``once.read_once``) and asks for
 # them to be written back: how Polars renders the wrapper around the answer.
 _STRUCT_OPEN = "as_struct("
-_STRUCT_EVAL = ".struct.eval(["
+_STRUCT_FIELDS = ".struct.with_fields(["
 _AS_WRITTEN_TAIL = f'.alias("{ANSWER_AS_WRITTEN}")'
-_AS_WRITTEN_FIELD = f".struct.field_by_name({ANSWER_AS_WRITTEN})()"
+_AS_WRITTEN_FIELD = f").struct.field_by_name({ANSWER_AS_WRITTEN})()"
 
 
 def read_once_as_written(text: str) -> str:
@@ -327,9 +327,9 @@ def read_once_as_written(text: str) -> str:
 
     Examples:
         >>> read_once_as_written(
-        ...     'as_struct(col("x").alias("operand_0")).struct.eval(['
+        ...     'as_struct(col("x").alias("operand_0")).struct.with_fields(['
         ...     '[(pl.field(["operand_0"])) + (pl.field(["operand_0"]))]'
-        ...     '.alias("answer_as_written")].struct.field_by_name('
+        ...     '.alias("answer_as_written")]).struct.field_by_name('
         ...     "answer_as_written)()"
         ... )
         '[(col("x")) + (col("x"))]'
@@ -352,9 +352,9 @@ def _a_struct_written_back(text: str, start: int) -> str | None:
         return None
     opened = start + len(_STRUCT_OPEN) - 1
     closed = _matching_forward(text, opened)
-    if closed is None or not text.startswith(_STRUCT_EVAL, closed + 1):
+    if closed is None or not text.startswith(_STRUCT_FIELDS, closed + 1):
         return None
-    listed = closed + len(_STRUCT_EVAL)
+    listed = closed + len(_STRUCT_FIELDS)
     listed_close = _matching_forward(text, listed)
     if listed_close is None or not text.startswith(_AS_WRITTEN_FIELD, listed_close + 1):
         return None

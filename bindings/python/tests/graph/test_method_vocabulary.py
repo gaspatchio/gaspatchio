@@ -612,15 +612,14 @@ def test_one_replacement_standing_for_every_value_records_as_one_value() -> None
 def test_a_substitution_with_a_default_uses_the_explicit_engine_escape() -> None:
     """The vocabulary names the substitution, not what happens to what it missed.
 
-    Polars' deprecated ``default`` turns the operation into something else
+    Polars' ``replace_strict`` with a ``default`` is a different operation
     -- every unmatched value replaced too -- and that is not what 11.1.6
     describes, so the explicit engine spelling records it as a fragment.
     """
     frame = ActuarialFrame(pl.DataFrame({"code": ["A", "B", "C"]}))
-    with pytest.deprecated_call():
-        frame.basis = frame.code.polars_native().replace(
-            ["A"], ["TERM"], default="OTHER"
-        )
+    frame.basis = frame.code.polars_native().replace_strict(
+        ["A"], ["TERM"], default="OTHER"
+    )
 
     assert _node(_artifact(frame), "basis@1")["tier"] == "engine_native"
 

@@ -72,8 +72,8 @@ pub fn irr(inputs: &[Series], kwargs: &IrrKwargs) -> PolarsResult<Series> {
             let out: Float64Chunked = match guesses {
                 Some(gs) => {
                     // Per-row guess column
-                    list.into_iter()
-                        .zip(gs)
+                    list.series_iter()
+                        .zip(gs.iter())
                         .map(|(opt_series, guess_opt)| match (opt_series, guess_opt) {
                             (Some(s), Some(g)) => irr_for_series(&s, g).ok(),
                             (Some(s), None) => irr_for_series(&s, default_guess).ok(),
@@ -83,7 +83,7 @@ pub fn irr(inputs: &[Series], kwargs: &IrrKwargs) -> PolarsResult<Series> {
                 }
                 None => {
                     // Single scalar guess
-                    list.into_iter()
+                    list.series_iter()
                         .map(|opt_series| match opt_series {
                             Some(s) => irr_for_series(&s, default_guess).ok(),
                             None => None,
@@ -101,8 +101,8 @@ pub fn irr(inputs: &[Series], kwargs: &IrrKwargs) -> PolarsResult<Series> {
 
             let out: Float64Chunked = match gs_col {
                 Some(gs) => vals
-                    .into_iter()
-                    .zip(gs)
+                    .iter()
+                    .zip(gs.iter())
                     .map(|(v_opt, g_opt)| match (v_opt, g_opt) {
                         (Some(v), Some(g)) => calculate_irr(&[v], g).ok(),
                         (Some(v), None) => calculate_irr(&[v], default_guess).ok(),
@@ -110,7 +110,7 @@ pub fn irr(inputs: &[Series], kwargs: &IrrKwargs) -> PolarsResult<Series> {
                     })
                     .collect(),
                 None => vals
-                    .into_iter()
+                    .iter()
                     .map(|v_opt| match v_opt {
                         Some(v) => calculate_irr(&[v], default_guess).ok(),
                         None => None,

@@ -481,7 +481,7 @@ class FriendlyErrorFormatter:
         try:
             # Convert to eager if lazy
             if isinstance(df, pl.LazyFrame):
-                df = df.limit(max_rows).collect()
+                df = df.limit(max_rows).collect(engine="in-memory")
 
             # Limit rows for preview
             preview_df = df.head(max_rows)
@@ -525,9 +525,7 @@ class FriendlyErrorFormatter:
         ellipsis_df = pl.DataFrame({"...": ["..."] * len(df)})
 
         # Combine parts
-        return pl.concat(
-            [first_part, ellipsis_df, last_part], how="horizontal_extend"
-        )
+        return pl.concat([first_part, ellipsis_df, last_part], how="horizontal_extend")
 
     def _clean_error_message(self, message: str) -> str:
         """Render polars' text as the panel's one-line ``Message:`` field.

@@ -105,7 +105,7 @@ impl KeyEncoder {
                 // Treat as integer if all whole numbers
                 let f64_ca = series.f64()?;
                 let all_whole = f64_ca
-                    .into_iter()
+                    .iter()
                     .all(|opt| opt.is_none_or(|value| Self::exact_i64_from_f64(value).is_some()));
                 if all_whole {
                     let as_i64 = series.cast(&DataType::Int64)?;
@@ -122,7 +122,7 @@ impl KeyEncoder {
                 let mut unique: Vec<String> = series
                     .unique()?
                     .str()?
-                    .into_iter()
+                    .iter()
                     .filter_map(|opt| opt.map(|s| s.to_string()))
                     .collect();
                 // Sort alphabetically for deterministic index mapping.
@@ -186,7 +186,7 @@ impl KeyEncoder {
                             return Ok(out);
                         }
                         let mut out = vec![invalid; len];
-                        for (i, opt) in ca.into_iter().enumerate() {
+                        for (i, opt) in ca.iter().enumerate() {
                             if let Some(v) = opt {
                                 if let Some(idx) = Self::range_index_i64(v, offset, size) {
                                     out[i] = idx;
@@ -206,7 +206,7 @@ impl KeyEncoder {
                             return Ok(out);
                         }
                         let mut out = vec![invalid; len];
-                        for (i, opt) in ca.into_iter().enumerate() {
+                        for (i, opt) in ca.iter().enumerate() {
                             if let Some(f) = opt {
                                 if let Some(idx) = Self::range_index_f64(f, offset, size) {
                                     out[i] = idx;
@@ -232,7 +232,7 @@ impl KeyEncoder {
             KeyEncoder::Dictionary { value_to_idx, .. } => {
                 let mut out = vec![invalid; len];
                 if let Ok(ca) = series.str() {
-                    for (i, opt) in ca.into_iter().enumerate() {
+                    for (i, opt) in ca.iter().enumerate() {
                         if let Some(s) = opt {
                             if let Some(&idx) = value_to_idx.get(s) {
                                 out[i] = idx;
@@ -265,7 +265,7 @@ impl KeyEncoder {
                             .collect();
                         return Ok(result);
                     }
-                    for (i, opt) in physical.into_iter().enumerate() {
+                    for (i, opt) in physical.iter().enumerate() {
                         if let Some(idx) = opt {
                             if (idx as usize) < size {
                                 out[i] = idx;
@@ -282,7 +282,7 @@ impl KeyEncoder {
                             .collect();
                         return Ok(result);
                     }
-                    for (i, opt) in u32_ca.into_iter().enumerate() {
+                    for (i, opt) in u32_ca.iter().enumerate() {
                         if let Some(idx) = opt {
                             if (idx as usize) < size {
                                 out[i] = idx;
@@ -309,7 +309,7 @@ impl KeyEncoder {
                     // in our contiguous mapping. Cannot use physical indices directly
                     // because Categories::global() assigns non-contiguous indices.
                     let cat_mapping = ca.get_mapping();
-                    for (i, opt_idx) in ca.physical().into_iter().enumerate() {
+                    for (i, opt_idx) in ca.physical().iter().enumerate() {
                         if let Some(phys_idx) = opt_idx {
                             if let Some(s) = cat_mapping.cat_to_str(phys_idx) {
                                 if let Some(&contiguous_idx) = string_to_idx.get(s) {
@@ -331,7 +331,7 @@ impl KeyEncoder {
                 // nothing about this table's contiguous mapping.
                 if let Some(ca) = series.try_cat8() {
                     let cat_mapping = ca.get_mapping();
-                    for (i, opt_idx) in ca.physical().into_iter().enumerate() {
+                    for (i, opt_idx) in ca.physical().iter().enumerate() {
                         if let Some(phys_idx) = opt_idx {
                             if let Some(s) = cat_mapping.cat_to_str(u32::from(phys_idx)) {
                                 if let Some(&contiguous_idx) = string_to_idx.get(s) {
@@ -345,7 +345,7 @@ impl KeyEncoder {
 
                 if let Some(ca) = series.try_cat16() {
                     let cat_mapping = ca.get_mapping();
-                    for (i, opt_idx) in ca.physical().into_iter().enumerate() {
+                    for (i, opt_idx) in ca.physical().iter().enumerate() {
                         if let Some(phys_idx) = opt_idx {
                             if let Some(s) = cat_mapping.cat_to_str(u32::from(phys_idx)) {
                                 if let Some(&contiguous_idx) = string_to_idx.get(s) {
@@ -358,7 +358,7 @@ impl KeyEncoder {
                 }
 
                 if let Ok(ca) = series.str() {
-                    for (i, opt) in ca.into_iter().enumerate() {
+                    for (i, opt) in ca.iter().enumerate() {
                         if let Some(s) = opt {
                             if let Some(&idx) = string_to_idx.get(s) {
                                 out[i] = idx;

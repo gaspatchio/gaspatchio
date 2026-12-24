@@ -176,16 +176,19 @@ ACROSS_MODEL_POINTS_THROUGH_THE_ESCAPE: Final[frozenset[str]] = frozenset(
 # expression now answers these names as the column does.
 DOWN_THE_ROWS: Final[frozenset[str]] = frozenset(
     {
-        "agg_groups",
         "all",
         "any",
         "append",
         "approx_n_unique",
+        "approx_quantile",
         "arg_max",
         "arg_min",
         "arg_sort",
         "arg_true",
         "arg_unique",
+        "bin_intervals",
+        "bin_quantiles",
+        "bin_ranks",
         "bitwise_and",
         "bitwise_or",
         "bitwise_xor",
@@ -203,12 +206,13 @@ DOWN_THE_ROWS: Final[frozenset[str]] = frozenset(
         "ewm_mean",
         "ewm_mean_by",
         "ewm_std",
+        "ewm_sum",
+        "ewm_sum_by",
         "ewm_var",
         "explode",
         "extend_constant",
         "filter",
         "first",
-        "flatten",
         "gather",
         "gather_every",
         "get",
@@ -286,7 +290,6 @@ DOWN_THE_ROWS: Final[frozenset[str]] = frozenset(
         "unique_counts",
         "value_counts",
         "var",
-        "where",
     }
 )
 

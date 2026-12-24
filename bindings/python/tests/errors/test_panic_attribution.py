@@ -17,10 +17,12 @@ boundary into a catchable ``SchemaError`` carrying the #39 attribution
 block, while panics that are NOT schema-derivation failures (and real
 interrupts) pass through untouched.
 
-The failing branch is built from RAW ``pl.Expr`` operands deliberately:
-raw expressions bypass the ExpressionProxy broadcast shim, so the
-supertype failure here stays failing even after #53 (order-dependent
-broadcast) is fixed for proxy-built expressions.
+The failing branch is a stand-in (``_panicking_plan.py``). Until Polars 2 it
+was ``a * b + a * infl`` over raw operands, a decimal per policy added to a
+list per period. Polars 2 answers that sum by broadcasting, which
+``TestTheSumThatUsedToPanic`` pins, and no formula is known that still
+panics. The boundary is kept, and tested, because a panic Polars raises
+tomorrow must not reach the user bare.
 """
 
 import datetime
@@ -30,6 +32,7 @@ import pytest
 
 from gaspatchio import ActuarialFrame, when
 from gaspatchio.errors.boundary import is_plan_lowering_panic
+from tests.errors._panicking_plan import PANICKING, collecting_it_panics
 
 VALUATION = datetime.date(2025, 1, 1)
 
@@ -57,25 +60,24 @@ def _frame() -> ActuarialFrame:
     return af
 
 
-def _unbroadcastable() -> pl.Expr:
-    """Build a raw expression whose supertype (f64 vs list[f64]) cannot derive."""
-    return pl.col("a") * pl.col("b") + pl.col("a") * pl.col("infl")
-
-
 class TestWhenBranchPanicAttribution:
     """The #54 contract: panics at plan lowering become attributed errors."""
+
+    @pytest.fixture(autouse=True)
+    def _panics(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        collecting_it_panics(monkeypatch)
 
     def test_panic_becomes_catchable_schema_error(self) -> None:
         """The panic converts to SchemaError, catchable via except Exception."""
         af = _frame()
-        af.x = when(af.dur == 0).then(_unbroadcastable()).otherwise(0.0)
+        af.x = when(af.dur == 0).then(PANICKING).otherwise(0.0)
         with pytest.raises(pl.exceptions.SchemaError):
             af.collect()
 
     def test_attribution_names_column_and_expression(self) -> None:
         """The converted error carries the #39 attribution block."""
         af = _frame()
-        af.x = when(af.dur == 0).then(_unbroadcastable().list.len()).otherwise(0)
+        af.x = when(af.dur == 0).then(PANICKING).otherwise(0.0)
         with pytest.raises(pl.exceptions.SchemaError) as excinfo:
             af.collect()
         msg = str(excinfo.value)
@@ -86,7 +88,7 @@ class TestWhenBranchPanicAttribution:
     def test_profile_boundary_converts_too(self) -> None:
         """profile() shares the collect() panic boundary."""
         af = _frame()
-        af.x = when(af.dur == 0).then(_unbroadcastable()).otherwise(0.0)
+        af.x = when(af.dur == 0).then(PANICKING).otherwise(0.0)
         with pytest.raises(pl.exceptions.SchemaError) as excinfo:
             af.profile()
         assert "Failing column: 'x'" in str(excinfo.value)
@@ -94,7 +96,7 @@ class TestWhenBranchPanicAttribution:
     def test_original_panic_is_chained(self) -> None:
         """The converted error keeps the panic as its cause for debugging."""
         af = _frame()
-        af.x = when(af.dur == 0).then(_unbroadcastable().list.len()).otherwise(0)
+        af.x = when(af.dur == 0).then(PANICKING).otherwise(0.0)
         with pytest.raises(pl.exceptions.SchemaError) as excinfo:
             af.collect()
         cause = excinfo.value.__cause__
@@ -105,7 +107,7 @@ class TestWhenBranchPanicAttribution:
         """Attribution picks the panicking assignment, not a neighbour."""
         af = _frame()
         af.healthy = af.a * af.b
-        af.x = when(af.dur == 0).then(_unbroadcastable()).otherwise(0.0)
+        af.x = when(af.dur == 0).then(PANICKING).otherwise(0.0)
         with pytest.raises(pl.exceptions.SchemaError) as excinfo:
             af.collect()
         assert "Failing column: 'x'" in str(excinfo.value)
@@ -115,12 +117,26 @@ class TestPlainColumnRegression:
     """The Exception path is untouched: plain schema errors still attribute."""
 
     def test_plain_raw_expr_schema_error_still_attributed(self) -> None:
-        """A clean SchemaError (no panic) still attributes as before."""
+        """A clean refusal (no panic) still attributes as before."""
         af = _frame()
-        af.x = _unbroadcastable()
-        with pytest.raises(pl.exceptions.SchemaError) as excinfo:
+        af.x = pl.col("infl").exp()
+        with pytest.raises(pl.exceptions.PolarsError) as excinfo:
             af.collect()
         assert "Failing column: 'x'" in str(excinfo.value)
+
+
+class TestTheSumThatUsedToPanic:
+    """A raw decimal per policy beside a raw list per period answers on Polars 2."""
+
+    @pytest.mark.parametrize("in_a_branch", [False, True])
+    def test_it_is_the_broadcast_sum(self, *, in_a_branch: bool) -> None:
+        """Each period holds ``a * b + a * infl``, in a branch or out of one."""
+        raw = pl.col("a") * pl.col("b") + pl.col("a") * pl.col("infl")
+        af = _frame()
+        af.x = when(af.dur == 0).then(raw).otherwise(0.0) if in_a_branch else raw
+        out = af.collect()
+        infl = out["infl"].to_list()[0]
+        assert out["x"].to_list() == [[100.0 * 0.05 + 100.0 * v for v in infl]]
 
 
 class TestPanicPredicateNarrowness:

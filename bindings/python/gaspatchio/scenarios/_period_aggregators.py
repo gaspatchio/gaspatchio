@@ -55,6 +55,7 @@ import numpy as np
 import polars as pl
 
 from gaspatchio._dtypes import I64_MAX, I64_MIN
+from gaspatchio._grouped import reduce_by_keys
 from gaspatchio.errors.formatting_errors import integer_total_refusal
 from gaspatchio.scenarios._aggregators import (
     _BaseAggregator,
@@ -269,16 +270,13 @@ def _reduce_by_period(
     Dropping null periods removes that phantom; the period index is built from
     ``int_ranges(list.len())`` so it is never null for real data.
     """
-    return (
+    cells = (
         frame.lazy()
         .select(pl.col(period), pl.col(column))
         .explode([period, column], empty_as_null=True)
         .filter(pl.col(period).is_not_null())
-        .group_by(period)
-        .agg(*aggs)
-        .sort(period)
-        .collect()
     )
+    return reduce_by_keys(cells, [period], column, *aggs)
 
 
 def _reduce_by_period_over(
@@ -296,16 +294,13 @@ def _reduce_by_period_over(
     columns dropped), each sub-frame sorted by ``period`` — ready to feed
     ``_Partitioned``.
     """
-    reduced = (
+    cells = (
         frame.lazy()
         .select(*[pl.col(b) for b in by], pl.col(period), pl.col(column))
         .explode([period, column], empty_as_null=True)
         .filter(pl.col(period).is_not_null())
-        .group_by([*by, period])
-        .agg(*aggs)
-        .sort([*by, period])
-        .collect()
     )
+    reduced = reduce_by_keys(cells, [*by, period], column, *aggs)
     return reduced.partition_by(*by, as_dict=True, include_key=False)
 
 
@@ -358,7 +353,7 @@ def _reduce_by_period_within(
         within_by=within_by,
         within=within,
     )
-    return totals.group_by(period).agg(*aggs).sort(period).collect()
+    return reduce_by_keys(totals.lazy(), [period], column, *aggs)
 
 
 def _scenario_totals(  # noqa: PLR0913 -- the cells, how they group, and what to name
@@ -370,7 +365,7 @@ def _scenario_totals(  # noqa: PLR0913 -- the cells, how they group, and what to
     period: str,
     within_by: tuple[str, ...],
     within: str = "sum",
-) -> pl.LazyFrame:
+) -> pl.DataFrame:
     """Total each scenario's cells per period, exactly where they are whole numbers.
 
     Summed in the column's own width, a scenario's total past ``i64`` wrapped:
@@ -386,21 +381,23 @@ def _scenario_totals(  # noqa: PLR0913 -- the cells, how they group, and what to
     if within == "mean" and holds_whole_numbers(schema.get(column)):
         # Polars' mean adds integers as doubles: 2**63 - 1, -2**63 and 5
         # read 5/3. Each scenario's mean is its exact total over its count.
-        parts = cells.group_by(keys).agg(_total_and_count(column).alias(column))
-        return exact_means_of(parts.collect(), column).lazy()
+        parts = reduce_by_keys(
+            cells, keys, column, _total_and_count(column).alias(column)
+        )
+        return exact_means_of(parts, column)
     if within != "sum":
-        reduced = cells.group_by(keys).agg(_within_to_expr(column, within))
+        reduced = reduce_by_keys(cells, keys, column, _within_to_expr(column, within))
         if within == "mean":
             return reduced.with_columns(pl.col(column).cast(pl.Float64))
         if within == "count" or holds_whole_numbers(schema.get(column)):
             return reduced.with_columns(pl.col(column).cast(pl.Int64))
         return reduced
     if not holds_whole_numbers(schema.get(column)):
-        return cells.group_by(keys).agg(_sum_or_null(column))
-    totals = cells.group_by(keys).agg(_sum_or_null(column, whole=True)).collect()
+        return reduce_by_keys(cells, keys, column, _sum_or_null(column))
+    totals = reduce_by_keys(cells, keys, column, _sum_or_null(column, whole=True))
     scenario = within_by[0] if within_by else None
     refuse_a_period_total_past_i64(totals, column, period=period, scenario=scenario)
-    return totals.lazy().with_columns(pl.col(column).cast(pl.Int64))
+    return totals.with_columns(pl.col(column).cast(pl.Int64))
 
 
 def _reduce_by_period_over_within(  # noqa: PLR0913 -- the frame, its axes, the reduction
@@ -440,7 +437,7 @@ def _reduce_by_period_over_within(  # noqa: PLR0913 -- the frame, its axes, the 
         within_by=within_by,
         within=within,
     )
-    reduced = totals.group_by([*by, period]).agg(*aggs).sort([*by, period]).collect()
+    reduced = reduce_by_keys(totals.lazy(), [*by, period], column, *aggs)
     return reduced.partition_by(*by, as_dict=True, include_key=False)
 
 

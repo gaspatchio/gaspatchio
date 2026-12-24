@@ -224,7 +224,7 @@ def _fold_one_value_per_policy(
             key if isinstance(key, tuple) else (key,): scalar.add_batch(
                 scalar.create_accumulator(), group.get_column(scalar.column)
             )
-            for key, group in proj.group_by(agg.by)
+            for key, group in proj.group_by(agg.by, maintain_order=True)
         }
         accumulators[alias] = agg.merge_accumulators(accumulators[alias], batch_state)
     else:
