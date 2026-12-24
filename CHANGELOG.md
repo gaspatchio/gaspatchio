@@ -35,6 +35,10 @@
   in `0.0` against `-0.0`, such as `clip(0.0, 9.0)` and `clip(-0.0, 9.0)`, can
   both return the first one's answer. Gaspatchio's own operators and methods
   keep the two apart, so `x / 0.0` and `x / -0.0` answer as in 1.1.
+- *`max()` and `min()` on a frame* answer a per-period column with the largest
+  or smallest whole list, compared from its first period on, where 1.1 answered
+  null. Neither is a total per period: use `af.column.list.max()` for a policy's
+  own largest value.
 - *Debug mode* times the whole collect as one row. Polars 2 removed the
   profiler that timed each step.
 

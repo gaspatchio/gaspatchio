@@ -1808,6 +1808,31 @@ class QuantileResult(_AggregationResult):
 # reads, are the same thing said nine times. They are said here once. The
 # verb is the one the message names, so each refusal reads exactly as it
 # always did.
+#
+# A total answers null for a column of a type it cannot total. Such a column is
+# never computed, so one that cannot be -- a date that does not parse -- does
+# not stop the totals of the others.
+_NEVER_TOTALLED: Final = frozenset(
+    {pl.String, pl.Categorical, pl.Enum, pl.Binary, pl.List, pl.Struct, pl.Null}
+)
+_POINTS_IN_TIME: Final = frozenset({pl.Date, pl.Datetime, pl.Time})
+_NULL_FOR: Final[dict[str, frozenset[type[pl.DataType]]]] = {
+    "mean": _NEVER_TOTALLED,
+    "median": _NEVER_TOTALLED,
+    "quantile": _NEVER_TOTALLED | {pl.Boolean},
+    "sum": _NEVER_TOTALLED | _POINTS_IN_TIME,
+    "std": _NEVER_TOTALLED | _POINTS_IN_TIME | {pl.Duration},
+    "var": _NEVER_TOTALLED | _POINTS_IN_TIME | {pl.Duration},
+}
+
+
+def _is_totalled(verb: str, dtype: pl.DataType) -> bool:
+    """Return whether ``verb`` reads a column of ``dtype`` at all."""
+    if verb == "product":
+        return dtype.is_numeric()
+    return dtype.base_type() not in _NULL_FOR.get(verb, frozenset())
+
+
 def _aggregate[ResultT: _AggregationResult](
     frame: ActuarialFrame,
     verb: str,
@@ -1834,14 +1859,18 @@ def _aggregate[ResultT: _AggregationResult](
     # column's doubles in whatever order its threads finish, and the in-memory
     # engine totalling several columns at once does not always add a column the
     # same way either. Each moves the last bit from run to run.
-    held = source.collect(engine="in-memory")
+    schema = source.collect_schema()
+    read = [name for name, dtype in schema.items() if _is_totalled(verb, dtype)]
+    held = source.select(read).collect(engine="in-memory")
+    unread = pl.DataFrame(schema={n: t for n, t in schema.items() if n not in read})
     totals = [
         plan(column.to_frame().lazy()).collect(engine="in-memory")
-        for column in held.get_columns()
+        for column in (*held.get_columns(), *unread.get_columns())
     ]
     if not totals:
         return result(plan(held.lazy()).collect(engine="in-memory"))
-    return result(pl.concat(totals, how="horizontal"))
+    in_order = plan(source).collect_schema().names()
+    return result(pl.concat(totals, how="horizontal").select(in_order))
 
 
 def _per_period_read(node: OpNode, context: LoweringContext) -> tuple[str, str] | None:
