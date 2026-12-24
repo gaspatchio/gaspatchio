@@ -58,3 +58,20 @@ def test_every_other_total_keeps_the_order_and_types_polars_gives(verb: str) -> 
     whole = getattr(book.lazy(), verb)().collect(engine="in-memory")
     assert getattr(ActuarialFrame(book), verb)().to_frame.equals(whole)
     assert getattr(ActuarialFrame(book), verb)().to_frame.schema == whole.schema
+
+
+@pytest.mark.parametrize("header", ["*", "^p.*$"])
+@pytest.mark.parametrize("verb", ["sum", "mean", "std", "var", "median", "count"])
+def test_a_header_that_reads_as_a_pattern_is_only_a_name(
+    verb: str, header: str
+) -> None:
+    """A text column headed ``*`` does not select, or repeat, the others."""
+    book = BOOK.rename({"label": header})
+    whole = getattr(book.lazy(), verb)().collect(engine="in-memory")
+    assert getattr(ActuarialFrame(book), verb)().to_frame.equals(whole)
+
+
+def test_a_book_with_nothing_to_total_answers_nulls() -> None:
+    """No column is read, and every column still has its place in the row."""
+    answered = ActuarialFrame(BOOK.select("label")).sum().to_frame
+    assert answered.rows() == [(None,)]

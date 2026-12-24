@@ -23,6 +23,7 @@ from weakref import ref
 
 import numpy as np
 import polars as pl
+import polars.selectors as cs
 from loguru import logger
 
 from gaspatchio._dtypes import (
@@ -1861,7 +1862,9 @@ def _aggregate[ResultT: _AggregationResult](
     # same way either. Each moves the last bit from run to run.
     schema = source.collect_schema()
     read = [name for name, dtype in schema.items() if _is_totalled(verb, dtype)]
-    held = source.select(read).collect(engine="in-memory")
+    # `by_name`, because a bare "*" or "^p.*$" selects by pattern, and either can
+    # be the header of a column in somebody's book.
+    held = source.select(cs.by_name(read)).collect(engine="in-memory")
     unread = pl.DataFrame(schema={n: t for n, t in schema.items() if n not in read})
     totals = [
         plan(column.to_frame().lazy()).collect(engine="in-memory")
@@ -1870,7 +1873,8 @@ def _aggregate[ResultT: _AggregationResult](
     if not totals:
         return result(plan(held.lazy()).collect(engine="in-memory"))
     in_order = plan(source).collect_schema().names()
-    return result(pl.concat(totals, how="horizontal").select(in_order))
+    row = pl.concat(totals, how="horizontal")
+    return result(row.select(cs.by_name(in_order)))
 
 
 def _per_period_read(node: OpNode, context: LoweringContext) -> tuple[str, str] | None:
