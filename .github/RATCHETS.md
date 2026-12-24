@@ -173,11 +173,12 @@ reported once for the library and once for its tests, and left visible rather
 than suppressed.
 
 **Why it sits at 36.** It is the count measured on toolchain 1.94.0 by the
-change that last lowered it.
+change that last lowered it, and 1.95.0 counts the same. The job moved to 1.95.0
+with Polars 2.2, which 1.94.0 cannot build.
 
 **How to move it.** Lower it in the commit that removes warnings, and raise it
-only with the reason beside it. The job pins toolchain **1.94.0**, the one this
-number was measured on: a newer stable can add lints, and a count that moves
+only with the reason beside it. The job pins toolchain **1.95.0**, the one this
+number was last measured on: a newer stable can add lints, and a count that moves
 when nobody changed code is not a ratchet. Bumping the toolchain is a
 deliberate act, and the same commit re-measures this number. The `rust-tests`
 job stays on `stable`; compiling against the current compiler is its job, not
