@@ -523,8 +523,8 @@ def _pair_rows(earlier: _Side, later: _Side, told: Sequence[str] | None) -> _Row
     right = later.frame.select(keys).with_row_index("_after")
     try:
         both = right.join(left, on=keys, how="inner").sort("_after")
-        joined = right.join(left, on=keys, how="anti")
-        gone = left.join(right, on=keys, how="anti")
+        joined = right.join(left, on=keys, how="anti").sort("_after")
+        gone = left.join(right, on=keys, how="anti").sort("_before")
     except pl.exceptions.PolarsError as error:
         message = (
             f"The two results files hold {_listed(keys)} in types that do not "
