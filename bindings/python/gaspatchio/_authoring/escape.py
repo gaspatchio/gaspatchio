@@ -60,7 +60,6 @@ from gaspatchio._authoring._native_docs import (
     _DocumentedPolarsNativeMethods,
     _DocumentedPolarsStringMethods,
 )
-from gaspatchio._warning import SpellingRemovedNextReleaseWarning, warn
 from gaspatchio.frame.lowering.ingress import native_node
 
 if TYPE_CHECKING:
@@ -243,25 +242,7 @@ def _refuse_a_covered_method(
         "number would record as Polars text, so the two spellings of one "
         f"calculation would disagree. Drop .polars_native() from this line."
     )
-    if operation == "list.slice" and method in _WINDOWS_ONCE_ADVISED_NATIVE:
-        # 1.0.0 declared no window, and its own refusal told modellers to
-        # write this line through the escape. A model written to that advice
-        # keeps running for one release, recorded as Polars text as it was.
-        warn(
-            f"{advice} This spelling still runs in this release, recorded as "
-            "Polars text as it was in 1.0.0, whose own advice was to write it "
-            "this way; from the next release it is refused.",
-            SpellingRemovedNextReleaseWarning,
-        )
-        return
     raise ValueError(advice)
-
-
-# The windows 1.0.0 told modellers to reach through the escape, before
-# ``list.slice`` was declared with ``head`` and ``tail`` as its spellings.
-_WINDOWS_ONCE_ADVISED_NATIVE: Final = frozenset(
-    {"list.head", "list.tail", "list.slice"}
-)
 
 
 class PolarsNative(_DocumentedPolarsNativeMethods):
