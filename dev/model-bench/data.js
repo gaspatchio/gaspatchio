@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798073696890,
+  "lastUpdate": 1798230910862,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Model Benchmarks": [
@@ -47983,6 +47983,310 @@ window.BENCHMARK_DATA = {
           {
             "name": "VA + Scenarios (3x)/100K-cpu-avg",
             "value": 99.3,
+            "unit": "%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0c8915ccecc1ca0bcaf018273fdb3b949ccc11e9",
+          "message": "feat(core)!: run on Polars 2.2 (#311)\n\n* feat(core)!: run on Polars 2.2\n\nMove the Python and Rust sides to Polars 2.2.0 together, and keep what 1.1\npromised: the same refusals, the same row order, and totals that give the same\nbits on every run at one batch size.\n\n* fix(diff-results): name unmatched policies in the order the files hold them\n\nPolars does not promise the order an anti join returns, so ask for it.\n\n* fix(frame): keep 0.0 and -0.0 apart when one frame holds both\n\nPolars 2.2.0 merges repeated calculations and reads an untyped 0.0 and\n-0.0 as the same argument of a compiled function. A frame holding both\nx / 0.0 and x / -0.0 silently gave both columns the first one's answer.\nOver x = [1.5, -1.5]:\n\n    x / 0.0     [inf, -inf]\n    x / -0.0    [inf, -inf] before, [-inf, inf] after and on 1.1\n\nFloor division, clip and the otherwise() of a list column did the same.\nA negative zero is now written as a typed literal, which Polars keeps\napart. Every other column is unchanged.\n\n* test: hold the order of unmatched policies and the one door for grouped sums\n\nThe names audit diff gives for policies only one file holds are the first\nin that file. A grouped sum over amounts goes through reduce_by_keys, which\ngives the same bits on every run; a new direct one now fails a test.\n\n* docs: say what moving to Polars 2.2 changes for a 1.1 model\n\nThe JAX README's Polars version follows the pin; its suite passes there.\n\n* ci: pin the clippy and notices jobs to Rust 1.95.0\n\nPolars 2.2 does not build on 1.94.0. The clippy count is 36 on 1.95.0,\nthe same as its ceiling, so CLIPPY_MAX does not move, and the notices\ncheck passes. The rust-tests job stays on stable.\n\n* fix(frame): a total skips the columns it can only answer null for\n\nTotalling one column at a time collected every column first, so a date that\ndoes not parse stopped sum(), product(), std() and var() of the others, and\nproduct() lost its numbers-first column order. Collect only the columns the\ntotal reads, and answer in the order the whole plan gives.\n\nThe column proxy stub imported polars.type_aliases, which Polars 2 removed;\nit now imports the same name from polars._typing. The changelog says what\nmax() and min() answer for a per-period column on Polars 2.\n\n* chore(ci): re-key two known duplicates the Polars 2 port reworded\n\nThe clone check identifies a duplicate by its text. The port changed\n`.into_iter()` to `.iter()` inside two pairs that are already on main, one in\nkey_encoder.rs and one in table.rs's tests, so both read as new. Swap their\ntwo fingerprints. The scan finds 26 duplicates here and 26 on main.\n\n* fix(frame): a total reads a column headed \"*\" by its name\n\nA total picks out the columns it reads, and Polars takes a bare \"*\" or\n\"^p.*$\" as a pattern rather than a name. A book with a text column under such\na header failed with a duplicate-column error where 1.1 totalled the others.\nSelect by literal name. A numeric column so named is still refused by Polars\nitself, as it was in 1.1.\n\n* docs(changelog): say what Polars 2 does to audit files and fingerprints\n\nAudit files from 1.0 and 1.1 read, validate and verify unchanged. A re-run's results file has other Parquet bytes, so its recorded fingerprint no longer matches; the note says so and names the command that compares values.\n\n* docs(changelog): state the slower rows as the final benchmark measured them\n\n* chore(release): set gaspatchio 1.2.0 and gaspatchio-jax 0.3.0\n\nVersion strings and the metadata generated from them. The two uv locks and Cargo.lock move only in these packages' own versions.",
+          "timestamp": "2026-12-26T09:28:44+13:00",
+          "tree_id": "dd571b2673e2fd66c4b91621904b4f4132a14b10",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/0c8915ccecc1ca0bcaf018273fdb3b949ccc11e9"
+        },
+        "date": 1798230908017,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "VA Model (GMDB/GMAB)/8-points",
+            "value": 0.253,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/8-throughput",
+            "value": 31.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/8-memory",
+            "value": 74.6,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/8-data-mb",
+            "value": 0.3,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/8-rss",
+            "value": 229.9,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/8-cores",
+            "value": 3,
+            "unit": "cores"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/8-cpu-avg",
+            "value": 19,
+            "unit": "%"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-points",
+            "value": 0.487,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-throughput",
+            "value": 2053.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-memory",
+            "value": 63.2,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-data-mb",
+            "value": 44.3,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-rss",
+            "value": 293.5,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-cores",
+            "value": 4,
+            "unit": "cores"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/1K-cpu-avg",
+            "value": 68,
+            "unit": "%"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-points",
+            "value": 2.627,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-throughput",
+            "value": 3806.6,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-memory",
+            "value": 353.9,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-data-mb",
+            "value": 295,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-rss",
+            "value": 630.5,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-cores",
+            "value": 4,
+            "unit": "cores"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/10K-cpu-avg",
+            "value": 95.2,
+            "unit": "%"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-points",
+            "value": 25.334,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-throughput",
+            "value": 3947.3,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-memory",
+            "value": 3307.3,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-data-mb",
+            "value": 2916.5,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-rss",
+            "value": 3809.9,
+            "unit": "MB"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-cores",
+            "value": 4,
+            "unit": "cores"
+          },
+          {
+            "name": "VA Model (GMDB/GMAB)/100K-cpu-avg",
+            "value": 98.6,
+            "unit": "%"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-points",
+            "value": 0.203,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-throughput",
+            "value": 39.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-memory",
+            "value": -93.7,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-data-mb",
+            "value": 0.8,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-rss",
+            "value": 2627.2,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-cores",
+            "value": 3,
+            "unit": "cores"
+          },
+          {
+            "name": "VA + Scenarios (3x)/8-cpu-avg",
+            "value": 29.2,
+            "unit": "%"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-points",
+            "value": 1.329,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-throughput",
+            "value": 752.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-memory",
+            "value": -1936.5,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-data-mb",
+            "value": 127.3,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-rss",
+            "value": 418.4,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-cores",
+            "value": 4,
+            "unit": "cores"
+          },
+          {
+            "name": "VA + Scenarios (3x)/1K-cpu-avg",
+            "value": 86.1,
+            "unit": "%"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-points",
+            "value": 8.46,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-throughput",
+            "value": 1182,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-memory",
+            "value": 977.6,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-data-mb",
+            "value": 847,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-rss",
+            "value": 1396,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-cores",
+            "value": 4,
+            "unit": "cores"
+          },
+          {
+            "name": "VA + Scenarios (3x)/10K-cpu-avg",
+            "value": 96.9,
+            "unit": "%"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-points",
+            "value": 85.905,
+            "unit": "seconds"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-throughput",
+            "value": 1164.1,
+            "unit": "points/sec"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-memory",
+            "value": 9189.7,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-data-mb",
+            "value": 8374.7,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-rss",
+            "value": 10430.4,
+            "unit": "MB"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-cores",
+            "value": 4,
+            "unit": "cores"
+          },
+          {
+            "name": "VA + Scenarios (3x)/100K-cpu-avg",
+            "value": 99.5,
             "unit": "%"
           }
         ]
