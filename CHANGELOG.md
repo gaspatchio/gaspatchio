@@ -54,9 +54,9 @@
 
 - Over the benchmark models at 100,000 policies, a run takes about 5% less time
   than on 1.1.1. The JAX engine is level.
-- Some models are slower. Two large `StateGraph` models take 3% to 8% longer,
+- Some models are slower. Two large `StateGraph` models take 2% to 9% longer,
   because copying results from cohorts to their policies costs more on Polars 2.
-  An interpolated lookup collected in memory takes 9% longer.
+  An interpolated lookup collected in memory takes 6% to 11% longer.
 - A book made of many small chunks, such as one joined from many files, can
   run slower. Call `rechunk()` on the DataFrame before you build the frame.
 - Building a model takes 2 to 4 ms longer on most models, whatever the size of
