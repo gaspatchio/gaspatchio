@@ -21,6 +21,14 @@
   Compare with a tolerance, not for equality.
 - *A decimal wider than a double holds* can round to a different last digit
   when it is converted to one.
+- *Audit files and fingerprints.* An audit file written by 1.0 or 1.1 still
+  reads, validates and verifies. The fingerprints of models, tables and curves
+  do not change. `gspio audit verify` lists the version difference as evidence,
+  which does not decide its verdict. A results file is another matter: Polars 2
+  writes Parquet with different bytes, so a run repeated on this version does
+  not match the results fingerprint in an older audit file, even when every
+  value is the same. Compare the two runs' values with `gspio audit diff
+  before.json after.json --results before.parquet after.parquet`.
 - *Row order after a join.* A plain Polars `LazyFrame.collect()` no longer keeps
   the order of the rows when the plan has a join in it, because it now streams
   by default. A frame's own `collect()` already streamed in 1.1 and did not keep
