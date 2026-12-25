@@ -44,7 +44,10 @@ def book_in_hand(model_points: object, runner: str) -> pl.DataFrame:
 
     """
     if isinstance(model_points, pl.LazyFrame):
-        return model_points.collect()
+        # In memory, by name: a join in the book keeps its rows in one order
+        # there, and Polars 2's default engine returns them in another each
+        # run, which would cut different policies into each batch.
+        return model_points.collect(engine="in-memory")
     if isinstance(model_points, pl.DataFrame):
         return model_points
     msg = (

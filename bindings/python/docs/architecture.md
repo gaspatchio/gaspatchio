@@ -84,6 +84,13 @@ fails when neither exists — this page once went stale because nothing checked 
   The ordinary CLI runner uses this after collecting/profiling; public `polars_reference`
   still explicitly runs the frame. Neither path accepts arbitrary caller values as proof
   of completion. Retained-definition identity also accepts the frame's own snapshot.
+- **Is this column the one the model calculated?** `gaspatchio/frame/plan_writes.py` compares
+  where the values sit in memory, and `gaspatchio/frame/_arrow_memory.py` is the one reader of
+  that address: through Arrow's C stream, without pyarrow, and with no answer where Polars
+  exports a copy.
+- **How is a sum of doubles over groups taken?** `gaspatchio/_grouped.py` — `reduce_by_keys`.
+  A plain `group_by().agg(sum)` may add the same doubles in another order on another run, so
+  grouped sums of doubles go through this door and give the same bits every run.
 - Four routes, differing in what must be in memory at once: ordinary `collect()`;
   `gaspatchio/scenarios/_aggregated.py` — `run_aggregated`, per-period folds at bounded memory;
   `gaspatchio/scenarios/_spill.py` — `run_to_parquet`, each batch written to disk and never

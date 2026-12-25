@@ -29,6 +29,7 @@ from polars.exceptions import PanicException
 
 from gaspatchio import ActuarialFrame
 from gaspatchio.frame import plan_writes
+from gaspatchio.frame._arrow_memory import fixed_width_memory
 from gaspatchio.frame.plan_writes import (
     PLAN_VERSION,
     ComputedValues,
@@ -945,8 +946,11 @@ def test_a_column_given_new_nulls_over_the_same_values_is_other_values() -> None
     masked = values.with_columns(
         pl.when(pl.col("issue_age") > 40).then(pl.col("reserve")).alias("masked")
     )
-    shared = masked["masked"]._get_buffer_info()[0]  # noqa: SLF001
-    assert shared == masked["reserve"]._get_buffer_info()[0]  # noqa: SLF001
+    shared = fixed_width_memory(masked["masked"])
+    reserve = fixed_width_memory(masked["reserve"])
+    assert shared is not None
+    assert reserve is not None
+    assert shared.values_only() == reserve.values_only()
     assert masked["masked"].null_count() == 1
 
     assert index.computed(masked.select("masked")) == {}

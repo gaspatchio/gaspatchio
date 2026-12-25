@@ -1126,7 +1126,13 @@ def book_of(
             return {"columns": columns, "digest": already}
     try:
         selected = book.select(columns)
-        frame = selected.collect() if isinstance(selected, pl.LazyFrame) else selected
+        # In memory, by name: the digest reads the rows in order, and a join in
+        # a lazy book keeps one row order only there on Polars 2.
+        frame = (
+            selected.collect(engine="in-memory")
+            if isinstance(selected, pl.LazyFrame)
+            else selected
+        )
         # A book handed over lazily reaches here with a wide integer column
         # still in its width; its values are in hand now, so it is read as
         # the frame's door reads one whose values it holds (section 10).

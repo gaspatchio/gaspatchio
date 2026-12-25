@@ -25,7 +25,6 @@ def _scan_model_points(
     scan_kwargs: dict[str, Any] = {
         "low_memory": True,  # Minimize memory usage
         "row_index_name": None,  # Disable row count column
-        "rechunk": False,  # Avoid rechunking during read
     }
     if storage_options is not None:
         scan_kwargs["storage_options"] = storage_options

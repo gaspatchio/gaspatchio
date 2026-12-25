@@ -21,6 +21,7 @@ from typing import Any, Literal
 import numpy as np
 import polars as pl
 
+from gaspatchio._grouped import reduce_by_keys
 from gaspatchio.scenarios._aggregators import _refuse_a_tail_option, scenario_aggregator
 from gaspatchio.scenarios._period_aggregators import VectorAggregator, _scenario_totals
 from gaspatchio.scenarios._sketch import SignedSketch
@@ -106,7 +107,7 @@ def _sketches_from_exploded(
         .agg(pl.len().alias("k"))
         .collect()
     )
-    binned = (
+    binned = reduce_by_keys(
         exploded.filter((pl.col(column) != 0) & pl.col(column).is_not_nan())
         .with_columns(
             (pl.col(column) > 0).cast(pl.Int8).alias("__sign"),
@@ -115,9 +116,11 @@ def _sketches_from_exploded(
         .with_columns(
             (pl.col("__abs").log() * inv_log_gamma).ceil().cast(pl.Int64).alias("__bin")
         )
-        .group_by([period, "__sign", "__bin"])
-        .agg(pl.col("__abs").first().alias("__rep"), pl.len().alias("__cnt"))
-        .collect()
+        .select(period, "__sign", "__bin", "__abs"),
+        [period, "__sign", "__bin"],
+        "__abs",
+        pl.col("__abs").first().alias("__rep"),
+        pl.len().alias("__cnt"),
     )
 
     # Horizon = max period index across ALL exploded rows, INCLUDING periods whose
@@ -277,7 +280,7 @@ class _PeriodSketchAgg(VectorAggregator):
             period=period,
             within_by=within_by,
             within=self.within,
-        ).collect()
+        )
 
     def add_input(self, state: Any, value: Any) -> Any:  # noqa: ANN401
         return _merge_sketch_lists(state, value, self.relative_accuracy)

@@ -70,14 +70,14 @@ pub fn list_null_from_hole_back(inputs: &[Series]) -> PolarsResult<Series> {
         same_periods("the total", total.len(), "the cashflows", cashflow.len())?;
         let holes = cashflow.is_null();
         let kept_from = holes
-            .into_iter()
+            .iter()
             .enumerate()
             .filter(|(_, is_hole)| *is_hole == Some(true))
             .last()
             .map_or(0, |(position, _)| position + 1);
         let values: Vec<Option<f64>> = total
             .f64()?
-            .into_iter()
+            .iter()
             .enumerate()
             .map(|(position, value)| if position < kept_from { None } else { value })
             .collect();
@@ -132,10 +132,10 @@ mod tests {
 
         let held = answered.list()?;
         let first = held.get_as_series(0).expect("first policy");
-        let first: Vec<Option<f64>> = first.f64()?.into_iter().collect();
+        let first: Vec<Option<f64>> = first.f64()?.iter().collect();
         assert_eq!(first, vec![None, None, None, Some(1.0)]);
         let second = held.get_as_series(1).expect("second policy");
-        let second: Vec<Option<f64>> = second.f64()?.into_iter().collect();
+        let second: Vec<Option<f64>> = second.f64()?.iter().collect();
         assert_eq!(second, vec![Some(9.0), Some(8.0)]);
         assert!(held.get_as_series(2).is_none());
         Ok(())

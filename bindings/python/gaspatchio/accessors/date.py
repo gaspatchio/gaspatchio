@@ -168,8 +168,8 @@ class DateFrameAccessor(BaseFrameAccessor):
             pl.exceptions.ColumnNotFoundError: If `start_col` or `end_col` names
                              a column the frame does not carry.
             ValueError: If `new_col_name` is already a column on the frame.
-            pl.ComputeError: If date range generation fails (e.g., invalid freq,
-                             incompatible date types).
+            pl.exceptions.ComputeError: If date range generation fails
+                             (e.g., invalid freq, incompatible date types).
 
         Examples:
             **Naming the two date columns by string**
@@ -309,8 +309,9 @@ class DateFrameAccessor(BaseFrameAccessor):
                       frame does not carry.
             ValueError: If `new_col_name` is omitted and `date_col` is not a
                       string name, so there is no column to overwrite.
-            pl.ComputeError: If the duration addition fails (e.g., invalid duration
-                             string, incompatible date types).
+            pl.exceptions.ComputeError: If the duration addition fails
+                             (e.g., invalid duration string, incompatible
+                             date types).
 
         Examples:
             **Overwriting the named column in place**

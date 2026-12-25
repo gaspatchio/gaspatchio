@@ -1,6 +1,6 @@
 [project]
 name = "gaspatchio"
-version = "1.1.0"
+version = "1.2.0"
 description = "Simple, fast and best served cold"
 readme = "README.md"
 authors = [{ name = "mrmattwright", email = "matt@opioinc.com" }]
@@ -58,8 +58,8 @@ dependencies = [
     "numpy>=1.24.0,<2.6",
     "psutil>=5.9",
     "pydantic>=2.0.0",
-    "polars==1.42.1",
-    "polars[rt64]==1.42.1",
+    "polars==2.2.0",
+    "polars[rt64]==2.2.0",
     "rich>=13.9.4",
     "typer>=0.15.1",
     "pyarrow>=16.0.0",
@@ -133,12 +133,12 @@ evals = [
 ]
 
 [project.optional-dependencies]
-jax = ["gaspatchio-jax==0.2.0"]
+jax = ["gaspatchio-jax==0.3.0"]
 viewer = ["gaspatchio-viewer==0.1.0"]
-pandas = ["polars[rt64]==1.42.1"]
-numpy = ["polars[rt64]==1.42.1"]
-pyarrow = ["polars[rt64]==1.42.1"]
-excel = ["polars[rt64]==1.42.1"]
+pandas = ["polars[rt64]==2.2.0"]
+numpy = ["polars[rt64]==2.2.0"]
+pyarrow = ["polars[rt64]==2.2.0"]
+excel = ["polars[rt64]==2.2.0"]
 
 # Build System
 [build-system]

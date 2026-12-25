@@ -1556,7 +1556,7 @@ fn counts(series: &Series, what: &str) -> PolarsResult<Vec<usize>> {
     }
     let cast = series.cast(&DataType::Int64)?;
     cast.i64()?
-        .into_iter()
+        .iter()
         .map(|value| {
             let value = value.ok_or_else(|| null_for_one_policy(what))?;
             usize::try_from(value).map_err(|_| {

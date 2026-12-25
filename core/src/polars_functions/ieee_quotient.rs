@@ -493,8 +493,8 @@ mod tests {
         series
             .list()
             .unwrap()
-            .into_iter()
-            .map(|row| row.map(|s| s.f64().unwrap().into_iter().collect()))
+            .series_iter()
+            .map(|row| row.map(|s| s.f64().unwrap().iter().collect()))
             .collect()
     }
 
@@ -511,7 +511,7 @@ mod tests {
         let out = ieee_quotient(&[numerator, divisor], &op("div"))?;
         assert_eq!(out.name().as_str(), "k");
         assert_eq!(out.dtype(), &DataType::Float64);
-        let values: Vec<Option<f64>> = out.f64()?.into_iter().collect();
+        let values: Vec<Option<f64>> = out.f64()?.iter().collect();
         assert_eq!(values, vec![Some(K / D); 3]);
         Ok(())
     }
@@ -539,7 +539,7 @@ mod tests {
             ],
             &op("div"),
         )?;
-        let values: Vec<Option<f64>> = out.f64()?.into_iter().collect();
+        let values: Vec<Option<f64>> = out.f64()?.iter().collect();
         assert_eq!(values, vec![Some(7.0 / 12.0), Some(1.0)]);
         Ok(())
     }
@@ -655,7 +655,7 @@ mod tests {
             ],
             &op("div"),
         )?;
-        let values: Vec<Option<f64>> = flat.f64()?.into_iter().collect();
+        let values: Vec<Option<f64>> = flat.f64()?.iter().collect();
         assert_eq!(values, vec![Some(K / D), None]);
         Ok(())
     }
@@ -782,7 +782,7 @@ mod slice_tests {
         let out = ieee_quotient(&[middle_two_f64(), per_policy], &div)?;
         let rows: Vec<Vec<f64>> = out
             .list()?
-            .into_iter()
+            .series_iter()
             .map(|row| row.unwrap().f64().unwrap().into_no_null_iter().collect())
             .collect();
         assert_eq!(rows, vec![vec![1.0, 1.5], vec![0.75, 1.0]]);

@@ -741,7 +741,7 @@ mod refusal_tests {
             list.get_as_series(0)
                 .unwrap()
                 .f64()?
-                .into_iter()
+                .iter()
                 .collect::<Vec<_>>(),
             vec![Some(2.0), Some(9.0)]
         );

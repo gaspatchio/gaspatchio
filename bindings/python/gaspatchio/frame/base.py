@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import keyword
 import numbers
+import time
 from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import replace
@@ -22,6 +23,7 @@ from weakref import ref
 
 import numpy as np
 import polars as pl
+import polars.selectors as cs
 from loguru import logger
 
 from gaspatchio._dtypes import (
@@ -559,7 +561,9 @@ def _refuse_an_unmatched_key(
             pl.any_horizontal([pl.col(key).is_null() for key in left_keys])
             | ~pl.struct(left_keys).is_in(held.implode())
         )
-        .collect()
+        # In memory, by name: the first missing row is named below, and a join
+        # in the plan keeps one row order only there on Polars 2.
+        .collect(engine="in-memory")
     )
     if missed.height == 0:
         return
@@ -1805,6 +1809,31 @@ class QuantileResult(_AggregationResult):
 # reads, are the same thing said nine times. They are said here once. The
 # verb is the one the message names, so each refusal reads exactly as it
 # always did.
+#
+# A total answers null for a column of a type it cannot total. Such a column is
+# never computed, so one that cannot be -- a date that does not parse -- does
+# not stop the totals of the others.
+_NEVER_TOTALLED: Final = frozenset(
+    {pl.String, pl.Categorical, pl.Enum, pl.Binary, pl.List, pl.Struct, pl.Null}
+)
+_POINTS_IN_TIME: Final = frozenset({pl.Date, pl.Datetime, pl.Time})
+_NULL_FOR: Final[dict[str, frozenset[type[pl.DataType]]]] = {
+    "mean": _NEVER_TOTALLED,
+    "median": _NEVER_TOTALLED,
+    "quantile": _NEVER_TOTALLED | {pl.Boolean},
+    "sum": _NEVER_TOTALLED | _POINTS_IN_TIME,
+    "std": _NEVER_TOTALLED | _POINTS_IN_TIME | {pl.Duration},
+    "var": _NEVER_TOTALLED | _POINTS_IN_TIME | {pl.Duration},
+}
+
+
+def _is_totalled(verb: str, dtype: pl.DataType) -> bool:
+    """Return whether ``verb`` reads a column of ``dtype`` at all."""
+    if verb == "product":
+        return dtype.is_numeric()
+    return dtype.base_type() not in _NULL_FOR.get(verb, frozenset())
+
+
 def _aggregate[ResultT: _AggregationResult](
     frame: ActuarialFrame,
     verb: str,
@@ -1827,7 +1856,25 @@ def _aggregate[ResultT: _AggregationResult](
     ]
     if working:
         source = source.drop(working)
-    return result(plan(source).collect())
+    # In memory, by name, and a plan a column. The streaming engine adds a
+    # column's doubles in whatever order its threads finish, and the in-memory
+    # engine totalling several columns at once does not always add a column the
+    # same way either. Each moves the last bit from run to run.
+    schema = source.collect_schema()
+    read = [name for name, dtype in schema.items() if _is_totalled(verb, dtype)]
+    # `by_name`, because a bare "*" or "^p.*$" selects by pattern, and either can
+    # be the header of a column in somebody's book.
+    held = source.select(cs.by_name(read)).collect(engine="in-memory")
+    unread = pl.DataFrame(schema={n: t for n, t in schema.items() if n not in read})
+    totals = [
+        plan(column.to_frame().lazy()).collect(engine="in-memory")
+        for column in (*held.get_columns(), *unread.get_columns())
+    ]
+    if not totals:
+        return result(plan(held.lazy()).collect(engine="in-memory"))
+    in_order = plan(source).collect_schema().names()
+    row = pl.concat(totals, how="horizontal")
+    return result(row.select(cs.by_name(in_order)))
 
 
 def _per_period_read(node: OpNode, context: LoweringContext) -> tuple[str, str] | None:
@@ -2287,7 +2334,14 @@ class ActuarialFrame(_CalculationLogMixin):
         if continue_from is not None:
             self._continue_from_donor(
                 continue_from,
-                held=data if isinstance(data, pl.DataFrame) else self._df.collect(),
+                # In memory, by name: the values are compared with the donor's
+                # row by row, and a join in the plan keeps one row order only
+                # there on Polars 2.
+                held=(
+                    data
+                    if isinstance(data, pl.DataFrame)
+                    else self._df.collect(engine="in-memory")
+                ),
             )
 
     def _note_what_arrived(
@@ -3807,6 +3861,12 @@ class ActuarialFrame(_CalculationLogMixin):
         # a re-entry verifies against has to be the values this call
         # produced, and the caller's object is not those values once an
         # in-place Polars call has written through it. See the note above.
+        # Polars holds a column of one repeated value as that value and lays
+        # it out when it is first read by name, once for each container. Reading
+        # each column first lays it out once, so both containers share it;
+        # get_columns() hands the columns back without laying them out.
+        for name in result.columns:
+            result.get_column(name)
         self._collected_values = result.clone()
         # And noted, so that a frame built over these values without
         # continue_from= can say which of its columns this frame calculated.
@@ -4005,7 +4065,8 @@ class ActuarialFrame(_CalculationLogMixin):
                     notes=(),
                 )
             )
-        return book.select(wanted).collect()
+        # In memory, by name: the engine's rows are the book's, in its order.
+        return book.select(wanted).collect(engine="in-memory")
 
     def _input_columns_for(self, document: dict[str, Any]) -> pl.DataFrame:
         """Return the arriving columns the document requires, or refuse by name.
@@ -4084,7 +4145,8 @@ class ActuarialFrame(_CalculationLogMixin):
             raise EngineRefusal(RunReport(refusals=tuple(refusals), notes=()))
         if self._df is None:  # pragma: no cover -- guarded by the caller
             return pl.DataFrame(schema={})
-        return self._df.select(wanted).collect()
+        # In memory, by name: the engine's rows are the book's, in its order.
+        return self._df.select(wanted).collect(engine="in-memory")
 
     def _frame_from_engine_result(
         self,
@@ -4335,7 +4397,12 @@ class ActuarialFrame(_CalculationLogMixin):
         return self
 
     def profile(self) -> tuple[pl.DataFrame, pl.DataFrame]:
-        """Execute and materialize the dataframe with profiling, returning (result_df, profile_info)."""
+        """Collect the frame in memory and time it, returning ``(result, timings)``.
+
+        ``timings`` holds one row, ``collect``, with its ``start`` and ``end``
+        in microseconds. Polars 2 removed the profiler that timed each node of
+        a plan, so the whole collect is what there is to time.
+        """
         self._last_run = None
         try:
             if self._df is None:
@@ -4355,8 +4422,14 @@ class ActuarialFrame(_CalculationLogMixin):
             if kernel_cols:
                 final_df = final_df.drop(kernel_cols)
 
-            # Use Polars profile to get both result and profile info
-            result_df, profile_info = final_df.profile()
+            # In memory, as the profiler ran: debug mode reads a plan one way.
+            began = time.perf_counter_ns()
+            result_df = final_df.collect(engine="in-memory")
+            took = (time.perf_counter_ns() - began) // 1_000
+            profile_info = pl.DataFrame(
+                {"node": ["collect"], "start": [0], "end": [took]},
+                schema={"node": pl.String, "start": pl.UInt64, "end": pl.UInt64},
+            )
             return self._complete_collection(result_df, profiled=True), profile_info
         except Exception as e:  # noqa: BLE001
             _handle_execution_error(self, e)  # Will re-raise or format

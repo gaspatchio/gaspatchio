@@ -1,6 +1,6 @@
 [package]
 name = "gaspatchio_core_lib"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 license = "Apache-2.0"
 # `ref` is a symlink to the repository's design-reference tree. Cargo follows
@@ -17,7 +17,7 @@ crate-type = ["rlib"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0"
-polars = { version = "0.53.0", features = [
+polars = { version = "0.55.2", features = [
     "lazy",
     "dtype-categorical",
     "dtype-struct",
@@ -37,8 +37,8 @@ polars = { version = "0.53.0", features = [
     # the crate built on its own reads every zone as naive.
     "timezones",
 ] }
-polars-arrow = "0.53.0"
-polars-core = { version = "0.53.0", default-features = false }
+polars-arrow = "0.55.2"
+polars-core = { version = "0.55.2", default-features = false }
 log = "0.4.26"
 env_logger = "0.11.1"
 arc-swap = "1.6.0"

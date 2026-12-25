@@ -265,6 +265,35 @@ def test_c_a_policy_joined_and_one_left_and_the_book_moved_the_rest(
     assert status == back_status == 1
 
 
+def test_c_the_unmatched_policies_are_named_in_the_order_the_files_hold_them(
+    tmp_path: Path,
+) -> None:
+    """The first few named are the first in the file, on every run.
+
+    Polars does not promise the row order of the join that finds them, though
+    the versions tried here kept it, so the pairing sorts and this holds the
+    order. The ids run downwards, so file order is not the order of the names.
+    """
+
+    def book(numbers: range) -> pl.DataFrame:
+        ids = [f"P{number:06d}" for number in numbers]
+        return pl.DataFrame({"policy_id": ids, "premium": [1_000.0] * len(ids)})
+
+    earlier, later = book(range(60_000, 20_000, -1)), book(range(40_000, 0, -1))
+    source = _PLAIN.format(factor="0.9")
+    q1 = _version(tmp_path / "q1", source, book=earlier)
+    q2 = _version(tmp_path / "q2", source, book=later)
+
+    _, report = _diff(q1[0], q2[0])
+
+    rows = report["values"]["rows"]
+    assert rows["paired"] == rows["left"]["count"] == rows["joined"]["count"] == 20_000
+    left, joined = rows["left"]["policies"], rows["joined"]["policies"]
+    assert left == earlier["policy_id"].head(len(left)).to_list()
+    assert joined == later["policy_id"][20_000 : 20_000 + len(joined)].to_list()
+    assert len(left) == len(joined) > 1
+
+
 # --- (d) a horizon ---------------------------------------------------------------
 
 

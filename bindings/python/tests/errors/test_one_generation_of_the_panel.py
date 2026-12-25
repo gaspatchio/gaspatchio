@@ -46,6 +46,7 @@ from gaspatchio.errors.formatting_errors import (
 )
 from gaspatchio.errors.models import ErrorType
 from gaspatchio.util import set_error_mode
+from tests.errors._panicking_plan import PANICKING, collecting_it_panics
 
 # The headings of the retired generation. Named as data so the assertion
 # that no source file builds them reads as the retirement it is.
@@ -380,8 +381,14 @@ def test_the_panel_each_shape_reaches(
         assert heading not in message, name
 
 
-def test_a_plan_lowering_panic_still_converts_and_carries_its_block() -> None:
-    """The panic door is untouched: the third entry point keeps its contract."""
+def test_a_plan_lowering_panic_still_converts_and_carries_its_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The panic door is untouched: the third entry point keeps its contract.
+
+    ``_panicking_plan.py`` says why the panicking branch is a stand-in.
+    """
+    collecting_it_panics(monkeypatch)
     set_error_mode("enhanced")
     af = ActuarialFrame(
         {"policy_id": [1], "issue_age": [40], "dur": [0], "a": [100.0], "b": [0.05]}
@@ -395,8 +402,7 @@ def test_a_plan_lowering_panic_still_converts_and_carries_its_block() -> None:
     )
     af.t = af.month // 12
     af.infl = (af.t * 0.0) + 1.01
-    unbroadcastable = pl.col("a") * pl.col("b") + pl.col("a") * pl.col("infl")
-    af.x = when(af.dur == 0).then(unbroadcastable).otherwise(0.0)
+    af.x = when(af.dur == 0).then(PANICKING).otherwise(0.0)
 
     with pytest.raises(pl.exceptions.SchemaError) as caught:
         af.collect()

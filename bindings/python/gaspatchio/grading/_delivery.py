@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from gaspatchio._grouped import reduce_by_keys
 from gaspatchio._results_file import rehearse_a_write
 
 from ._rule import Aggregate, BookSums, Compared, compare, largest_first
@@ -568,7 +569,10 @@ def _summed(output: pl.DataFrame, group: list[str], *, timeline: bool) -> pl.Dat
             *[pl.col(v).cast(pl.Float64).alias(n) for v, n in named.items()],
             pl.lit(None, dtype=pl.Int64).alias("__period"),
         )
-    summed = wide.group_by("__period").agg(
+    summed = reduce_by_keys(
+        wide.lazy(),
+        ["__period"],
+        list(named.values()),
         *[pl.col(n).filter(_given(n)).sum().alias(n) for n in named.values()],
         *[(~_given(n)).sum().alias(f"{n}__gaps") for n in named.values()],
     )

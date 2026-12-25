@@ -9,6 +9,7 @@ ABOUTME: Provides proxy unwrapping and common patterns for plugin functions.
 
 from __future__ import annotations
 
+import math
 import numbers
 
 import numpy as np
@@ -16,6 +17,28 @@ import polars as pl
 
 from gaspatchio._dtypes import with_integers_as_i64
 from gaspatchio.frame.lowering.columns import column_reference
+
+
+def signed_literal(value: object) -> pl.Expr:
+    """Return Polars' own literal of a value, with a negative zero kept apart.
+
+    When Polars 2 merges repeated calculations it reads an untyped ``0.0`` and
+    ``-0.0`` as the same argument, so a frame holding both ``x / 0.0`` and
+    ``x / -0.0`` gave both columns the first one's infinities. A literal that
+    states its type is not merged with one that does not.
+
+    Examples:
+        >>> frame = pl.LazyFrame({"x": [1.5]})
+        >>> frame.select(
+        ...     a=pl.concat_list("x", signed_literal(0.0)),
+        ...     b=pl.concat_list("x", signed_literal(-0.0)),
+        ... ).collect().row(0)
+        ([1.5, 0.0], [1.5, -0.0])
+
+    """
+    if isinstance(value, float) and value == 0.0 and math.copysign(1.0, value) < 0:
+        return pl.lit(float(value), dtype=pl.Float64)
+    return pl.lit(value)
 
 
 def literal_expression(value: object) -> pl.Expr:
@@ -57,7 +80,7 @@ def literal_expression(value: object) -> pl.Expr:
         # its own name back: an array's series has none.
         read = with_integers_as_i64(value.rename("values").to_frame())
         return pl.lit(read.to_series().rename(value.name))
-    return pl.lit(value)
+    return signed_literal(value)
 
 
 def to_polars_expression(arg: object) -> pl.Expr:
@@ -110,4 +133,4 @@ def to_polars_expression(arg: object) -> pl.Expr:
         return arg
     if isinstance(arg, str):
         return column_reference(arg)
-    return pl.lit(arg)
+    return signed_literal(arg)

@@ -353,7 +353,7 @@ mod tests {
 
     fn row_f64(result: &Series, row: usize) -> Vec<Option<f64>> {
         let inner = result.list().unwrap().get_as_series(row).unwrap();
-        inner.f64().unwrap().into_iter().collect()
+        inner.f64().unwrap().iter().collect()
     }
 
     fn run_unknown(inputs: [Series; 4], operator: &str) -> PolarsResult<Series> {
@@ -572,7 +572,7 @@ mod tests {
 
         let out = run([plan, value, then_val, otherwise_val], "eq")?;
         let inner = out.list()?.get_as_series(0).unwrap();
-        let labels: Vec<Option<&str>> = inner.str()?.into_iter().collect();
+        let labels: Vec<Option<&str>> = inner.str()?.iter().collect();
         assert_eq!(labels, vec![Some("death benefit"), Some("none")]);
         Ok(())
     }
@@ -1663,8 +1663,8 @@ mod text_mask_tests {
     fn rows_of(s: &Series) -> Rows {
         s.list()
             .unwrap()
-            .into_iter()
-            .map(|row| row.map(|row| row.f64().unwrap().into_iter().collect()))
+            .series_iter()
+            .map(|row| row.map(|row| row.f64().unwrap().iter().collect()))
             .collect()
     }
 
@@ -1695,7 +1695,7 @@ mod text_mask_tests {
                 let periods: Vec<Option<String>> = row
                     .str()
                     .unwrap()
-                    .into_iter()
+                    .iter()
                     .map(|v| v.map(str::to_string))
                     .collect();
                 // Where the walk indexed a one-row list by policy -- a panic past
@@ -1707,7 +1707,7 @@ mod text_mask_tests {
                         Some(r) => r
                             .str()
                             .unwrap()
-                            .into_iter()
+                            .iter()
                             .map(|v| v.map(str::to_string))
                             .collect(),
                         None => vec![None; periods.len()],
@@ -2001,7 +2001,7 @@ mod null_operand_tests {
             .map(|i| {
                 lists
                     .get_as_series(i)
-                    .map(|inner| inner.f64().unwrap().into_iter().collect())
+                    .map(|inner| inner.f64().unwrap().iter().collect())
             })
             .collect()
     }
@@ -2115,7 +2115,7 @@ mod null_operand_tests {
                         inner
                             .str()
                             .unwrap()
-                            .into_iter()
+                            .iter()
                             .map(|v| v.map(str::to_string))
                             .collect()
                     })
@@ -2152,7 +2152,7 @@ mod null_branch_tests {
             .map(|i| {
                 lists
                     .get_as_series(i)
-                    .map(|inner| inner.f64().unwrap().into_iter().collect())
+                    .map(|inner| inner.f64().unwrap().iter().collect())
             })
             .collect()
     }

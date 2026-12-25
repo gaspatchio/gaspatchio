@@ -218,7 +218,7 @@ fn yearfrac_list_scalar(
 
     // Iterate over both the list and scalar series together
     let result: ListChunked = list_ca
-        .into_iter()
+        .series_iter()
         .zip(scalar_dates.physical().iter())
         .map(|(list_opt, scalar_date)| {
             if let Some(list_s) = list_opt {
@@ -265,7 +265,7 @@ fn yearfrac_list_list(
     let end_list = end_series.list()?;
 
     // First, validate that all list pairs have matching lengths
-    for (start_opt, end_opt) in start_list.into_iter().zip(end_list.into_iter()) {
+    for (start_opt, end_opt) in start_list.series_iter().zip(end_list.series_iter()) {
         if let (Some(start_s), Some(end_s)) = (start_opt, end_opt) {
             same_periods("start", start_s.len(), "end", end_s.len())?;
         }
@@ -275,8 +275,8 @@ fn yearfrac_list_list(
 
     // Now process the lists, knowing they have matching lengths
     let result: ListChunked = start_list
-        .into_iter()
-        .zip(end_list)
+        .series_iter()
+        .zip(end_list.series_iter())
         .map(|(start_opt, end_opt)| match (start_opt, end_opt) {
             (Some(start_s), Some(end_s)) => {
                 let start_dates = start_s.date().ok()?;

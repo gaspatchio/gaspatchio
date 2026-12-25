@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, ClassVar, Literal
 
 import polars as pl
-from polars.type_aliases import PolarsDataType
+from polars._typing import PolarsDataType
 
 from gaspatchio._authoring.escape import PolarsNative
 from gaspatchio._semantic.ir import OpNode

@@ -81,7 +81,16 @@ from __future__ import annotations
 
 import math
 from contextvars import ContextVar
-from typing import TYPE_CHECKING, Final, Literal, TypeVar, assert_never, cast
+from itertools import islice
+from typing import (
+    TYPE_CHECKING,
+    Final,
+    Literal,
+    NamedTuple,
+    TypeVar,
+    assert_never,
+    cast,
+)
 
 import polars as pl
 
@@ -383,6 +392,13 @@ def register_elementwise(name: str, *, reads_a_number: bool = False) -> None:
     register_lowering(name)(rule)
 
 
+class _Held(NamedTuple):
+    """A conditional's operands, and the choice over them once each is calculated."""
+
+    operands: tuple[pl.Expr, ...]
+    choose: Callable[..., pl.Expr]
+
+
 class _Lowered:
     """One node's Polars expression paired with the shape it resolves to.
 
@@ -397,9 +413,10 @@ class _Lowered:
     assigned straight to a column) does not pay for a probe nobody wanted.
     """
 
-    __slots__ = ("_ctx", "_shape", "expr")
+    __slots__ = ("_ctx", "_shape", "expr", "held")
 
     expr: pl.Expr
+    held: _Held | None
     _shape: Shape | None
     _ctx: LoweringContext | None
 
@@ -411,6 +428,7 @@ class _Lowered:
     ) -> None:
         """Carry ``expr`` with either a known ``shape`` or the ``ctx`` to probe."""
         self.expr = expr
+        self.held = None
         self._shape = shape
         self._ctx = ctx
 
@@ -2412,11 +2430,112 @@ def _lower_when_then(node: WhenThen, ctx: LoweringContext | None) -> _Lowered:
 
         return _Lowered(_guarded_selection(then, otherwise, repeated, ctx), "list")
 
-    selected = pl.when(cond.expr).then(then.expr).otherwise(otherwise.expr)
-    if unknown is not None:
+    return _every_operand_calculated(
+        node, (cond, then, otherwise), _one_choice_per_policy(unknown, doubles), ctx
+    )
+
+
+def _one_choice_per_policy(
+    unknown: pl.Expr | None, doubles: pl.DataType | None
+) -> Callable[[pl.Expr, pl.Expr, pl.Expr], pl.Expr]:
+    """Return the choice between two per-policy branches, unknown where the case is."""
+
+    def chosen(cond: pl.Expr, then: pl.Expr, otherwise: pl.Expr) -> pl.Expr:
+        selected = pl.when(cond).then(then).otherwise(otherwise)
+        if unknown is None:
+            return selected
         none = nan_literal(doubles) if doubles is not None else pl.lit(None)
-        selected = unknown_guard(unknown, none, selected)
-    return _Lowered(selected, _combine(then.shape, otherwise.shape))
+        return unknown_guard(unknown, none, selected)
+
+    return chosen
+
+
+def _may_refuse(node: OpNode, lowered: pl.Expr) -> bool:
+    """Say whether calculating ``node`` can refuse a value it reads.
+
+    Columns, literals, and the operators and conditionals over them refuse
+    only through a check the lowering wrote in, and every such check is a
+    strict cast. Any other operation may refuse inside its own kernel, so it
+    is taken to.
+    """
+    return _calls_an_operation(node) or "strict_cast" in str(lowered)
+
+
+def _calls_an_operation(node: OpNode) -> bool:
+    """Say whether anything but a column, literal, operator or case is in ``node``."""
+    pending: list[OpNode] = [node]
+    while pending:
+        part = pending.pop()
+        if isinstance(part, BinOp):
+            pending += (part.left, part.right)
+        elif isinstance(part, WhenThen):
+            pending += (part.cond, part.then, part.otherwise)
+        elif not isinstance(part, Col | Lit):
+            return True
+    return False
+
+
+def _every_operand_calculated(
+    node: WhenThen,
+    operands: tuple[_Lowered, _Lowered, _Lowered],
+    choose: Callable[[pl.Expr, pl.Expr, pl.Expr], pl.Expr],
+    ctx: LoweringContext | None,
+) -> _Lowered:
+    """Return ``choose`` over the three, each calculated for every policy first.
+
+    A conditional does not hide a value an operation refuses: the branch a
+    policy did not choose is calculated and refused as the chosen one is.
+    Polars calculates a branch written inside its own conditional only for
+    the rows that choose it, and drops a condition whose branches are the
+    same expression, so a refusal in either was never reached. Held as
+    fields of a struct, the three are calculated before the choice is made.
+
+    Holding has a cost, so a conditional nothing in which can refuse is
+    written as it stands. Where one operand can, every operand but a literal
+    is held, because the fields built over a struct must be as long as it
+    is, and one operand alone may hold a single value.
+
+    A chain of cases is held once, at its outermost: an operand that is
+    itself a held conditional gives up its own operands to this one. Held
+    level by level, a chain of two hundred cases took ten times as long as the
+    same chain written out.
+    """
+    _, then, otherwise = operands
+    shape = _combine(then.shape, otherwise.shape)
+    written = tuple(operand.expr for operand in operands)
+    if not any(
+        operand.held is not None or _may_refuse(part, operand.expr)
+        for part, operand in zip(
+            (node.cond, node.then, node.otherwise), operands, strict=True
+        )
+    ):
+        return _Lowered(choose(*written), shape)
+
+    parts = tuple(
+        operand.held or _held_alone(operand.expr, ctx) for operand in operands
+    )
+    held = tuple(expr for part in parts for expr in part.operands)
+    if not held:
+        return _Lowered(choose(*written), shape)
+
+    def answer(*fields: pl.Expr) -> pl.Expr:
+        reads = iter(fields)
+        return choose(
+            *(part.choose(*islice(reads, len(part.operands))) for part in parts)
+        )
+
+    lowered = _Lowered(read_once(*held, answer=answer, as_written=True), shape)
+    lowered.held = _Held(held, answer)
+    return lowered
+
+
+def _held_alone(operand: pl.Expr, ctx: LoweringContext | None) -> _Held:
+    """Hold one operand as a field, or as written where it has no type to hold."""
+    if operand.meta.is_literal() or (
+        ctx is not None and ctx.dtype_of_expr(operand) is None
+    ):
+        return _Held((), lambda: operand)
+    return _Held((operand,), lambda field: field)
 
 
 def _selected_by_a_comparison(

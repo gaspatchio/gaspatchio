@@ -56,6 +56,7 @@ from gaspatchio._semantic.operations import (
 )
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering._polars.validation import WIDE_BAND_RULE
+from gaspatchio.frame.lowering.membership import is_member, is_member_of_column
 from gaspatchio.frame.lowering.polars import (
     LoweringError,
     lower_arg,
@@ -205,6 +206,7 @@ def _lower_is_in(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     written = _sequence(members)
     _refuse_members_of_another_kind(node.args[0], value_expr, members, written, ctx)
     value_expr = _a_band_read_as_its_text(node.args[0], value_expr, shape, ctx)
+    held = kinds.operand_dtype(node.args[0], value_expr, ctx)
     if shape == "list":
         if written is None:
             msg = (
@@ -217,14 +219,25 @@ def _lower_is_in(node: Call, ctx: LoweringContext | None) -> pl.Expr:
                 "out, or test the per-policy value instead."
             )
             raise ValueError(msg)
+        element = held.inner if isinstance(held, pl.List) else None
         return value_expr.list.eval(
-            pl.element().is_in(written, nulls_equal=nulls_equal)
+            is_member(
+                pl.element(),
+                written,
+                held=element if isinstance(element, pl.DataType) else None,
+                nulls_equal=nulls_equal,
+            )
         )
     if written is not None:
-        return value_expr.is_in(written, nulls_equal=nulls_equal)
+        return is_member(value_expr, written, held=held, nulls_equal=nulls_equal)
     members_expr, _ = lower_arg(members, ctx)
-    answer = value_expr.is_in(members_expr, nulls_equal=nulls_equal)
-    held = kinds.operand_dtype(node.args[0], value_expr, ctx)
+    answer = is_member_of_column(
+        value_expr,
+        members_expr,
+        held=held,
+        member=kinds.operand_dtype(members, members_expr, ctx),
+        nulls_equal=nulls_equal,
+    )
     if held is None or not held.is_float():
         return answer
     # A NaN equals no member under IEEE equality (11.1.26), a NaN among the

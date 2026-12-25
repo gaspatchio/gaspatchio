@@ -72,13 +72,13 @@ mod tests {
         let array1 = list_ca.get(0).unwrap();
         let s1 = Series::from_arrow("s1".into(), array1)?;
         let expected_s1: Vec<Option<i64>> = vec![Some(10), Some(15), Some(20)];
-        assert_eq!(s1.i64()?.into_iter().collect::<Vec<_>>(), expected_s1);
+        assert_eq!(s1.i64()?.iter().collect::<Vec<_>>(), expected_s1);
 
         // Test second list: length=2, start=10, increment=5 -> [10, 15]
         let array2 = list_ca.get(1).unwrap();
         let s2 = Series::from_arrow("s2".into(), array2)?;
         let expected_s2: Vec<Option<i64>> = vec![Some(10), Some(15)];
-        assert_eq!(s2.i64()?.into_iter().collect::<Vec<_>>(), expected_s2);
+        assert_eq!(s2.i64()?.iter().collect::<Vec<_>>(), expected_s2);
 
         // Test third list: length=0 -> []
         let array3 = list_ca.get(2).unwrap();
@@ -89,7 +89,7 @@ mod tests {
         let array4 = list_ca.get(3).unwrap();
         let s4 = Series::from_arrow("s4".into(), array4)?;
         let expected_s4: Vec<Option<i64>> = vec![Some(10), Some(15), Some(20), Some(25), Some(30)];
-        assert_eq!(s4.i64()?.into_iter().collect::<Vec<_>>(), expected_s4);
+        assert_eq!(s4.i64()?.iter().collect::<Vec<_>>(), expected_s4);
 
         Ok(())
     }
@@ -111,19 +111,19 @@ mod tests {
         let array1 = list_ca.get(0).unwrap();
         let s1 = Series::from_arrow("s1".into(), array1)?;
         let expected_s1: Vec<Option<i64>> = vec![Some(0), Some(1)];
-        assert_eq!(s1.i64()?.into_iter().collect::<Vec<_>>(), expected_s1);
+        assert_eq!(s1.i64()?.iter().collect::<Vec<_>>(), expected_s1);
 
         // Test second list: null length -> [null]
         let array2 = list_ca.get(1).unwrap();
         let s2 = Series::from_arrow("s2".into(), array2)?;
         let expected_s2: Vec<Option<i64>> = vec![None];
-        assert_eq!(s2.i64()?.into_iter().collect::<Vec<_>>(), expected_s2);
+        assert_eq!(s2.i64()?.iter().collect::<Vec<_>>(), expected_s2);
 
         // Test third list: length=3 -> [0, 1, 2]
         let array3 = list_ca.get(2).unwrap();
         let s3 = Series::from_arrow("s3".into(), array3)?;
         let expected_s3: Vec<Option<i64>> = vec![Some(0), Some(1), Some(2)];
-        assert_eq!(s3.i64()?.into_iter().collect::<Vec<_>>(), expected_s3);
+        assert_eq!(s3.i64()?.iter().collect::<Vec<_>>(), expected_s3);
 
         Ok(())
     }
@@ -145,13 +145,13 @@ mod tests {
         let array1 = list_ca.get(0).unwrap();
         let s1 = Series::from_arrow("s1".into(), array1)?;
         let expected_s1: Vec<Option<i64>> = vec![None];
-        assert_eq!(s1.i64()?.into_iter().collect::<Vec<_>>(), expected_s1);
+        assert_eq!(s1.i64()?.iter().collect::<Vec<_>>(), expected_s1);
 
         // Test second list: length=2 -> [5, 7]
         let array2 = list_ca.get(1).unwrap();
         let s2 = Series::from_arrow("s2".into(), array2)?;
         let expected_s2: Vec<Option<i64>> = vec![Some(5), Some(7)];
-        assert_eq!(s2.i64()?.into_iter().collect::<Vec<_>>(), expected_s2);
+        assert_eq!(s2.i64()?.iter().collect::<Vec<_>>(), expected_s2);
 
         Ok(())
     }

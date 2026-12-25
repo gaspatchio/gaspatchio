@@ -231,7 +231,8 @@ def _taken_off_the_frame(
             lazy = lazy.with_columns(
                 [column_reference(version).alias(name) for name, version in bound]
             )
-        taken = lazy.select(exprs).collect()
+        # In memory, by name: the readings are stacked beside the frame's rows.
+        taken = lazy.select(exprs).collect(engine="in-memory")
         columns.extend(taken.columns)
         read = read.hstack(taken.get_columns())
     return read, tuple(columns)

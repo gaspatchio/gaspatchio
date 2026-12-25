@@ -1167,7 +1167,9 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
                 # column a book of the model's own could already carry.
                 (uncounted | (horizon < 0)).arg_true().first().alias("first"),
             )
-            .collect()
+            # In memory, by name: that position is the policy's row only where
+            # a join in the plan keeps one row order.
+            .collect(engine="in-memory")
             .row(0)
         )
         if not (missing or below):
@@ -1263,7 +1265,14 @@ class ProjectionFrameAccessor(BaseFrameAccessor):
             raise TypeError(msg)
         value = expr.cast(pl.Float64)
         not_whole = value.is_not_null() & (value != value.floor())
-        found = self._plan().select(expr.filter(not_whole).first()).collect().item()
+        # In memory, by name, so a book joined in the plan names one policy's
+        # value every time.
+        found = (
+            self._plan()
+            .select(expr.filter(not_whole).first())
+            .collect(engine="in-memory")
+            .item()
+        )
         if found is None:
             return
         msg = (

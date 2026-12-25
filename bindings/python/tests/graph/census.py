@@ -389,6 +389,10 @@ ALLOWLIST: Final[dict[str, frozenset[str]]] = {
             # that column: `column_expr` resolves the string designator the
             # date and finance frame verbs take. Shared by all of them so the
             # rule is written once, which is the direction this census wants.
+            # Not a model expression: the one grouped reduction the drivers,
+            # the grade and the export's audit fold share, so a total of
+            # doubles has the same bits every run. No Col leaf.
+            "_grouped.py",
             "accessors/date.py",
             "accessors/projection_frame.py",
             "assumptions/_api.py",
@@ -1024,7 +1028,11 @@ ALLOWLIST_CEILINGS: Final[dict[str, int]] = {
     # raw_pl_col, _expected.py and _rule.py under raw_pl_when -- gspio
     # grade's comparison of finished values to the expected table, which
     # builds no model expression.
-    "ALLOWLIST": 40,
+    # 41: _grouped.py under raw_pl_col -- the grouped reduction the drivers, the
+    # grade and the export's audit fold share, so a total of doubles has the
+    # same bits every run on Polars 2. It reduces finished values; no lowering
+    # exists for driver folds.
+    "ALLOWLIST": 41,
     # 120: assumptions/_api.py::fingerprint -- a table's public content
     # identity, the digest spec section 15 says the record carries. It
     # returns that string and builds no expression; it is listed only

@@ -124,7 +124,7 @@ fn the_plugin_rounds_a_column_and_keeps_its_nulls() {
     let column = Series::new("x".into(), vec![Some(0.125), None, Some(-2.5)]);
     let out = excel_round_series(&[column], &kwargs(2)).unwrap();
     assert_eq!(out.dtype(), &DataType::Float64);
-    let values: Vec<Option<f64>> = out.f64().unwrap().into_iter().collect();
+    let values: Vec<Option<f64>> = out.f64().unwrap().iter().collect();
     assert_eq!(values, vec![Some(0.13), None, Some(-2.5)]);
 }
 
@@ -141,7 +141,7 @@ fn the_plugin_rounds_a_list_column_element_wise() {
     let rows: Vec<Vec<f64>> = out
         .list()
         .unwrap()
-        .into_iter()
+        .series_iter()
         .map(|row| row.unwrap().f64().unwrap().into_no_null_iter().collect())
         .collect();
     assert_eq!(rows, vec![vec![10.13, 68049.32], vec![], vec![0.01, -0.01]]);
@@ -156,7 +156,7 @@ fn the_plugin_answers_doubles_for_whole_numbers_at_every_place() {
     assert_eq!(kept.f64().unwrap().get(0), Some(1250.0));
     let banded = excel_round_series(&[column], &kwargs(-2)).unwrap();
     assert_eq!(banded.dtype(), &DataType::Float64);
-    let values: Vec<Option<f64>> = banded.f64().unwrap().into_iter().collect();
+    let values: Vec<Option<f64>> = banded.f64().unwrap().iter().collect();
     assert_eq!(values, vec![Some(1300.0), Some(-1200.0)]);
 }
 
@@ -199,7 +199,7 @@ fn the_plugin_rounds_only_the_slice_of_a_list_column_it_is_handed() {
     let rows: Vec<Vec<f64>> = out
         .list()
         .unwrap()
-        .into_iter()
+        .series_iter()
         .map(|row| row.unwrap().f64().unwrap().into_no_null_iter().collect())
         .collect();
     assert_eq!(rows, vec![vec![1.13, 1.38], vec![2.13, 2.38]]);

@@ -35,6 +35,8 @@ from typing import Any
 
 import polars as pl
 
+from gaspatchio.frame.lowering.membership import is_member
+
 # Type alias for filter conditions
 FilterCondition = dict[str, Any]  # e.g., {"duration": {"lte": 5}}
 
@@ -641,9 +643,9 @@ def _build_filter_expr(filter_config: FilterCondition) -> pl.Expr:
                         (pl.col(column) >= low) & (pl.col(column) <= high)
                     )
                 elif op == "in":
-                    conditions.append(pl.col(column).is_in(value))
+                    conditions.append(is_member(pl.col(column), value))
                 elif op == "not_in":
-                    conditions.append(~pl.col(column).is_in(value))
+                    conditions.append(~is_member(pl.col(column), value))
                 else:
                     msg = f"Unknown filter operator: {op}"
                     raise ValueError(msg)

@@ -521,16 +521,16 @@ jobs:
         with:
           lfs: false
       # Pinned, not `stable`: a newer toolchain can add lints, and a count
-      # that moves when nobody changed code is not a ratchet. 1.94.0 is the
+      # that moves when nobody changed code is not a ratchet. 1.95.0 is the
       # toolchain CLIPPY_MAX was measured on; bumping it and re-measuring the
       # ceiling is one deliberate commit. The rust-tests job stays on stable
       # — compiling against the current compiler is its job, not this one's.
-      - uses: dtolnay/rust-toolchain@fef00d40025f7fd8f1ec759cbbb0f577ddfc3133   # 1.94.0 branch: installs 1.94.0
+      - uses: dtolnay/rust-toolchain@79536f047a033aa558f358128a1e991ee36b3583   # 1.95.0 branch: installs 1.95.0
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0   # v2.9.3
         with:
-          key: clippy-1.94.0
+          key: clippy-1.95.0
           # Clippy's units are keyed separately from the test build's, so this
           # cache is its own; main runs write it, PRs restore it.
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -643,7 +643,7 @@ jobs:
       # The clippy job's toolchain, pinned for the same reason: cargo's
       # resolver is what says what is linked, and a newer cargo is a different
       # resolver. cargo-about needs 1.88 or later.
-      - uses: dtolnay/rust-toolchain@fef00d40025f7fd8f1ec759cbbb0f577ddfc3133   # 1.94.0 branch: installs 1.94.0
+      - uses: dtolnay/rust-toolchain@79536f047a033aa558f358128a1e991ee36b3583   # 1.95.0 branch: installs 1.95.0
       - name: Cache the crates Cargo.lock names
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         with:
@@ -657,7 +657,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6
         with:
           path: ~/.local/cargo-about
-          key: ${{ runner.os }}-cargo-about-${{ env.CARGO_ABOUT_VERSION }}-${{ env.CARGO_ABOUT_SHA256 }}-rust-1.94.0
+          key: ${{ runner.os }}-cargo-about-${{ env.CARGO_ABOUT_VERSION }}-${{ env.CARGO_ABOUT_SHA256 }}-rust-1.95.0
       # From the crate archive, checked against the digest above before it is
       # unpacked, and built with the lockfile it was published with (--locked),
       # so every dependency is the one its author tested and cargo checks each

@@ -76,7 +76,7 @@ if TYPE_CHECKING:
 #: asserts the installed version still matches; where it does not, re-measure
 #: every construct before moving this string, because a changed identity moves
 #: every compiled rollforward's fingerprint.
-MEASURED_POLARS_VERSION = "1.42.1"
+MEASURED_POLARS_VERSION = "2.2.0"
 
 # `+ - * /`, the six comparisons, and `&` / `|`. `**` is not a BinaryExpr —
 # Polars renders it as a `Pow` function payload — and neither is `~`.

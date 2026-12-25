@@ -16,7 +16,7 @@ engine emitted model-point-major and the streaming engine -- which is what
 ``ActuarialFrame.collect()`` uses by default -- emitted scenario-major, so the same
 frame read differently depending on an execution detail the modeller never chose.
 
-The stressor is ``POLARS_STREAMING_CHUNK_SIZE=1000``, which forces the streaming engine
+The stressor is ``POLARS_IDEAL_MORSEL_SIZE=1000``, which forces the streaming engine
 to cut the frame into many small morsels. It has to be set in the environment of a
 *fresh* interpreter: polars reads the variable once, so setting it part-way through a
 running process (``monkeypatch.setenv``) changes nothing. Hence the subprocess.
@@ -98,7 +98,7 @@ with open(out_path, "w") as fh:
 def test_streaming_row_order_is_model_point_major(tmp_path: Path) -> None:
     """Forced small chunks must not reorder the scenario axis.
 
-    Runs in a fresh interpreter so ``POLARS_STREAMING_CHUNK_SIZE`` is read at startup.
+    Runs in a fresh interpreter so ``POLARS_IDEAL_MORSEL_SIZE`` is read at startup.
     Every collect must come back model-point-major, scenario-minor.
     """
     # Arrange
@@ -119,7 +119,7 @@ def test_streaming_row_order_is_model_point_major(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "POLARS_STREAMING_CHUNK_SIZE": "1000"},
+        env={**os.environ, "POLARS_IDEAL_MORSEL_SIZE": "1000"},
     )
     if proc.returncode != 0:
         pytest.fail(
@@ -138,7 +138,7 @@ def test_streaming_row_order_is_model_point_major(tmp_path: Path) -> None:
     # chunking gives one per core (16 here). Anything at or below 100 means the
     # forced size never applied.
     assert results[0]["n_chunks"] > 100, (
-        "POLARS_STREAMING_CHUNK_SIZE did not take effect -- the frame came back in "
+        "POLARS_IDEAL_MORSEL_SIZE did not take effect -- the frame came back in "
         f"{results[0]['n_chunks']} chunk(s), too few for the forced 1000-row size, "
         "so this run proves nothing about order under chunked streaming."
     )

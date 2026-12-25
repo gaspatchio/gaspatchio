@@ -2,6 +2,68 @@
 
 ## [Unreleased]
 
+**Changed**
+
+- Gaspatchio runs on Polars 2.2.0, which it pins, and no longer on 1.42. A
+  model written with Gaspatchio's own methods needs no change. What follows is
+  for models that also call Polars directly, and for anyone comparing results
+  with 1.1.
+
+**Upgrading from 1.1**
+
+- *Install.* `polars==2.2.0` comes with the package. Another package in the
+  same environment that holds Polars below 2 has to move first. Building from
+  source needs Rust 1.95 or later.
+- *Totals can differ from 1.1 in the last digit*, and so can a total taken at
+  two batch sizes: 0.00675 and 0.006749999999999999, for example. At one batch
+  size a total is the same on every run. That was not so in 1.1, where the last
+  digit of a large book's per-period totals could change from run to run.
+  Compare with a tolerance, not for equality.
+- *A decimal wider than a double holds* can round to a different last digit
+  when it is converted to one.
+- *Audit files and fingerprints.* An audit file written by 1.0 or 1.1 still
+  reads, validates and verifies. The fingerprints of models, tables and curves
+  do not change. `gspio audit verify` lists the version difference as evidence,
+  which does not decide its verdict. A results file is another matter: Polars 2
+  writes Parquet with different bytes, so a run repeated on this version does
+  not match the results fingerprint in an older audit file, even when every
+  value is the same. Compare the two runs' values with `gspio audit diff
+  before.json after.json --results before.parquet after.parquet`.
+- *Row order after a join.* A plain Polars `LazyFrame.collect()` no longer keeps
+  the order of the rows when the plan has a join in it, because it now streams
+  by default. A frame's own `collect()` already streamed in 1.1 and did not keep
+  that order either. If your code relies on the order, sort, or collect with
+  `engine="in-memory"`. Books that Gaspatchio reads keep one order.
+- *Expression methods Polars removed:* `agg_groups`, `flatten`, `where`,
+  `rechunk`, `register_plugin`, `from_json` and `shrink_dtype`. Use `filter` for
+  `where`. `replace(..., default=...)` is now `replace_strict`.
+- *Membership.* In raw Polars, `is_in` refuses whole numbers tested against
+  decimals. Gaspatchio's own columns answer as before.
+- *Zero and minus zero.* In raw Polars, two calls in one query that differ only
+  in `0.0` against `-0.0`, such as `clip(0.0, 9.0)` and `clip(-0.0, 9.0)`, can
+  both return the first one's answer. Gaspatchio's own operators and methods
+  keep the two apart, so `x / 0.0` and `x / -0.0` answer as in 1.1.
+- *`max()` and `min()` on a frame* answer a per-period column with the largest
+  or smallest whole list, compared from its first period on, where 1.1 answered
+  null. Neither is a total per period: use `af.column.list.max()` for a policy's
+  own largest value.
+- *Debug mode* times the whole collect as one row. Polars 2 removed the
+  profiler that timed each step.
+
+**Performance**
+
+- Over the benchmark models at 100,000 policies, a run takes about 5% less time
+  than on 1.1.1. The JAX engine is level.
+- Some models are slower. Two large `StateGraph` models take 2% to 9% longer,
+  because copying results from cohorts to their policies costs more on Polars 2.
+  An interpolated lookup collected in memory takes 6% to 11% longer.
+- A book made of many small chunks, such as one joined from many files, can
+  run slower. Call `rechunk()` on the DataFrame before you build the frame.
+- Building a model takes 2 to 4 ms longer on most models, whatever the size of
+  the book. Part of that is `pl.read_csv`, which is slower per call in Polars 2:
+  five small files took 3.1 ms, against 0.8 ms. Read assumption files once,
+  outside the model function, and a repeated build does not pay it.
+
 ## [1.1.1] — 2026-12-23
 
 **Fixed**

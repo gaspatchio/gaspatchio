@@ -75,3 +75,11 @@ def test_a_condition_on_a_column_the_book_lacks_is_refused_by_name() -> None:
 def test_a_condition_that_selects_policies_still_moves_them() -> None:
     # BASE 6.0 plus UP 3.0 + 6.0 on the one female policy (300 x 2 x 0.01).
     assert _each({"sex": "F"}) == pytest.approx(6.0 + 9.0)
+
+
+def test_a_whole_number_column_meets_decimal_members_and_the_reverse() -> None:
+    """Polars 2 refuses the pair; the condition reads it as numbers."""
+    assert _each({"pid": {"in": [1.0, 3.0]}}) == _each({"pid": {"in": [1, 3]}})
+    assert _each({"sa": {"not_in": [100, 300]}}) == _each(
+        {"sa": {"not_in": [100.0, 300.0]}}
+    )

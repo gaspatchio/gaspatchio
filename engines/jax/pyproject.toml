@@ -1,6 +1,6 @@
 [project]
 name = "gaspatchio-jax"
-version = "0.2.0"
+version = "0.3.0"
 description = "A JAX engine over the gaspatchio graph artifact's executable profile"
 readme = "README.md"
 authors = [{ name = "mrmattwright", email = "matt@opioinc.com" }]
@@ -35,18 +35,18 @@ license-files = ["LICENSES/Apache-2.0.txt"]
 # the rest are what the engine imports itself. The pin moves with the core's
 # version, and bindings/python/tests/test_distributions.py fails if they part.
 dependencies = [
-    "gaspatchio==1.1.0",
+    "gaspatchio==1.2.0",
     "jax>=0.4.38",
     "jaxlib>=0.4.38",
     "numpy>=1.24.0,<2.6",
-    "polars==1.42.1",
+    "polars==2.2.0",
     # The 64-bit index runtime, and not a duplicate of the line above: polars
     # ships its engine as a separate wheel and the bare requirement resolves
     # the 32-bit one. The core's own environment runs rt64, so an engine that
     # took rt32 would be agreeing with a Polars that is not the Polars the
     # reference side runs -- a difference in index width, under the frames
     # both doors hand back.
-    "polars[rt64]==1.42.1",
+    "polars[rt64]==2.2.0",
     "pyarrow>=16.0.0",
     "jsonschema>=4.26.0",
     "platformdirs>=4.0",

@@ -88,7 +88,7 @@ license = "MIT OR Apache-2.0"
 [[chrono.clarify.files]]
 path = "LICENSE.txt"
 license = "MIT"
-checksum = "a3d4e565d73d108b07074757733e1dcd3ee20617350a135e1122935881311d50"
+checksum = "946c9835d8034d24404f8cfec5f4654cee5dad17e944afc3d06d742cf2882831"
 
 # As chrono, with the time zone database's public-domain statement above.
 [chrono-tz.clarify]
@@ -161,21 +161,6 @@ checksum = "810fe81a95ef1a4b1634746bfc519baefc8ba104ccfeaeab32b986be1407a847"
 start = "Copyright (C) 2011-2023, Yann Collet."
 end = "EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
 
-# src/raw_field.rs carries its own MIT notice, 2020, Gilad Naaman and Ralf
-# Jung, beside the crate's 2017 one.
-[memoffset.clarify]
-license = "MIT"
-
-[[memoffset.clarify.files]]
-path = "LICENSE"
-checksum = "3234ac55816264ee7b6c7ee27efd61cf0a1fe775806870e3d9b4c41ea73c5cb1"
-
-[[memoffset.clarify.files]]
-path = "src/raw_field.rs"
-checksum = "9470acfc9c6c34abf136f97d7970a6b23b2163afa725e0d9a35097f7cd6ee06b"
-start = "Copyright (c) 2020 Gilad Naaman, Ralf Jung"
-end = "DEALINGS IN THE\n// SOFTWARE."
-
 # Offered under MIT or Apache-2.0, and it ships the Apache-2.0 text only, so it
 # is taken under Apache-2.0. Its NOTICE.txt is carried beside it: section 4(d)
 # of that licence asks for it.
@@ -217,7 +202,7 @@ checksum = "3b6a01cb120cb12798d0800824736f38011a066c6ddaea1e69e69966308959a9"
 [[polars-arrow.clarify.git]]
 path = "LICENSE"
 license = "MIT"
-checksum = "4d20ca90c471a6f3d736055da756db1ce24038c2869a4df5c78be5668dafa15b"
+checksum = "8296022372dc83cc8ef234b3d4889ef8f8b1779754a78bebf13d2c5178a6b4c4"
 
 # Ships no licence file; its MIT text is the Polars repository's, as above.
 [polars-ffi.clarify]
@@ -225,21 +210,21 @@ license = "MIT"
 
 [[polars-ffi.clarify.git]]
 path = "LICENSE"
-checksum = "4d20ca90c471a6f3d736055da756db1ce24038c2869a4df5c78be5668dafa15b"
+checksum = "8296022372dc83cc8ef234b3d4889ef8f8b1779754a78bebf13d2c5178a6b4c4"
 
-# As polars-arrow, for what came from arrow2 and parquet2.
+# As polars-arrow, for what came from arrow2, parquet2 and arrow-rs.
 [polars-parquet.clarify]
 license = "MIT AND Apache-2.0"
 
 [[polars-parquet.clarify.files]]
 path = "LICENSE"
 license = "Apache-2.0"
-checksum = "d165878db23c4f8124645ce4e536f2b4c32fcedb4ce0c7e15e8a368007844440"
+checksum = "33dc71bd3627a81f6d5b9a341e844fffa6e2290a72800ce2db71b9c11fa1a870"
 
 [[polars-parquet.clarify.git]]
 path = "LICENSE"
 license = "MIT"
-checksum = "4d20ca90c471a6f3d736055da756db1ce24038c2869a4df5c78be5668dafa15b"
+checksum = "8296022372dc83cc8ef234b3d4889ef8f8b1779754a78bebf13d2c5178a6b4c4"
 
 # Ships no licence file at its root, and its repository has none either. The
 # one it ships is the MIT text of the variable-length integer code under
@@ -445,10 +430,66 @@ checksum = "58545fed1565e42d687aecec6897d35c6d37ccb71479a137c0deb2203e125c79"
 # The windows crates name their texts license-mit and license-apache-2.0, in
 # lower case, which cargo-about does not read. Microsoft's MIT text carries
 # its copyright line.
+[windows.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-collections.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-collections.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-core.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-core.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-future.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-future.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
 [windows-link.clarify]
 license = "MIT OR Apache-2.0"
 
 [[windows-link.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-numerics.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-numerics.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-result.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-result.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-strings.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-strings.clarify.files]]
 path = "license-mit"
 license = "MIT"
 checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
@@ -465,6 +506,14 @@ checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
 license = "MIT OR Apache-2.0"
 
 [[windows-targets.clarify.files]]
+path = "license-mit"
+license = "MIT"
+checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+
+[windows-threading.clarify]
+license = "MIT OR Apache-2.0"
+
+[[windows-threading.clarify.files]]
 path = "license-mit"
 license = "MIT"
 checksum = "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
@@ -524,11 +573,3 @@ license = "MIT"
 checksum = "0d59773d5f128f7a9e3529aee1d745e6ae1445701f14f62b1d14a3acd233085a"
 start = "Copyright (c) 2003-2008 Yuta Mori All Rights Reserved."
 end = "OTHER DEALINGS IN THE SOFTWARE."
-
-# target-lexicon is not linked: it is a dependency of PyO3's procedural
-# macros, which run while the extension compiles. cargo-about reads every
-# crate a normal dependency reaches, procedural macros' included, and refuses
-# to write anything while one of them is unresolved; this resolves it. The
-# notices list only what the extension links (scripts/rust_notices.py).
-[target-lexicon]
-accepted = ["Apache-2.0 WITH LLVM-exception"]

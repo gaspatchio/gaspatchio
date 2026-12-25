@@ -340,8 +340,8 @@ mod tests {
         let out = accumulate_steps(&inputs, &kwargs).unwrap();
         out.list()
             .unwrap()
-            .into_iter()
-            .map(|row| row.unwrap().f64().unwrap().into_iter().collect())
+            .series_iter()
+            .map(|row| row.unwrap().f64().unwrap().iter().collect())
             .collect()
     }
 

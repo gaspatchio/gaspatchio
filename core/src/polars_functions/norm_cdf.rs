@@ -382,7 +382,7 @@ mod tests {
         let out = norm_cdf_series(&[column])?;
         assert_eq!(out.name().as_str(), "z");
         assert_eq!(out.dtype(), &DataType::Float64);
-        let values: Vec<Option<f64>> = out.f64()?.into_iter().collect();
+        let values: Vec<Option<f64>> = out.f64()?.iter().collect();
         assert_eq!(values[0], Some(0.5));
         assert_eq!(values[1], None);
         assert!(values[2].is_some_and(f64::is_nan));
@@ -397,7 +397,7 @@ mod tests {
         let column = Series::new("n".into(), vec![0_i64, 1, -1]);
         let out = norm_cdf_series(&[column])?;
         assert_eq!(out.dtype(), &DataType::Float64);
-        let values: Vec<Option<f64>> = out.f64()?.into_iter().collect();
+        let values: Vec<Option<f64>> = out.f64()?.iter().collect();
         assert_eq!(
             values,
             vec![Some(0.5), Some(norm_cdf(1.0)), Some(norm_cdf(-1.0))]
@@ -428,8 +428,8 @@ mod tests {
         assert_eq!(out.dtype(), &DataType::List(Box::new(DataType::Float64)));
         let answered: Vec<Option<Vec<Option<f64>>>> = out
             .list()?
-            .into_iter()
-            .map(|row| row.map(|s| s.f64().unwrap().into_iter().collect()))
+            .series_iter()
+            .map(|row| row.map(|s| s.f64().unwrap().iter().collect()))
             .collect();
         assert_eq!(
             answered,
@@ -455,7 +455,7 @@ mod tests {
         assert_eq!(out.list()?.get_inner().len(), 4);
         let rows: Vec<Vec<f64>> = out
             .list()?
-            .into_iter()
+            .series_iter()
             .map(|row| row.unwrap().f64().unwrap().into_no_null_iter().collect())
             .collect();
         assert_eq!(

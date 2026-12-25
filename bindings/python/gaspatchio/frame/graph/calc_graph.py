@@ -34,6 +34,7 @@ import polars as pl
 from loguru import logger
 
 from gaspatchio._dtypes import neutral_dtype
+from gaspatchio._grouped import reduce_by_keys
 from gaspatchio._identity import SHA256_PREFIX
 from gaspatchio._semantic.ir import BinOp, WhenThen
 from gaspatchio._semantic.operations import BINARY_OPERATIONS
@@ -790,7 +791,7 @@ def _down_the_book(book: pl.DataFrame, column: str) -> list[Any]:
     timelines is jagged, and a fold that read position 40 of a
     thirty-period policy would be summing a value that does not exist.
     """
-    folded = (
+    cells = (
         book.lazy()
         .select(pl.col(column))
         .with_row_index(_ROW)
@@ -800,11 +801,8 @@ def _down_the_book(book: pl.DataFrame, column: str) -> list[Any]:
         # does not have.
         .explode(column, empty_as_null=False)
         .with_columns(pl.int_range(pl.len()).over(_ROW).alias(_PERIOD))
-        .group_by(_PERIOD)
-        .agg(pl.col(column).sum())
-        .sort(_PERIOD)
-        .collect()
     )
+    folded = reduce_by_keys(cells, [_PERIOD], column, pl.col(column).sum())
     return [one_value_on_the_wire(value) for value in folded.get_column(column)]
 
 

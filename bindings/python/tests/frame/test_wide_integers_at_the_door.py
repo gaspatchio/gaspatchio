@@ -247,7 +247,8 @@ def test_a_joined_wide_column_is_read_as_the_book_is() -> None:
 
 def test_a_wide_column_the_model_computes_is_held_to_the_same_rule() -> None:
     """The escape's own UInt64 -- a hash, an unsigned count -- reads the same way."""
-    hashed = ActuarialFrame(pl.DataFrame({"k": [1, 2]}))
+    # Keys whose hash is past the signed range on Polars 2.
+    hashed = ActuarialFrame(pl.DataFrame({"k": [3, 4]}))
     hashed.h = hashed.k.polars_native().hash()
     hashed.bucket = hashed.h % 100
     with pytest.raises(pl.exceptions.InvalidOperationError, match="Column 'h' holds"):

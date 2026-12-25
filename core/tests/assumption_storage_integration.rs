@@ -48,12 +48,12 @@ fn test_hash_and_array_produce_same_results() -> PolarsResult<()> {
     // Results should be identical (including NaN positions)
     let hash_vals: Vec<f64> = hash_result
         .f64()?
-        .into_iter()
+        .iter()
         .map(|v| v.unwrap_or(f64::NAN))
         .collect();
     let array_vals: Vec<f64> = array_result
         .f64()?
-        .into_iter()
+        .iter()
         .map(|v| v.unwrap_or(f64::NAN))
         .collect();
 
@@ -117,7 +117,7 @@ fn test_auto_mode_uses_array_for_multi_string_keys() -> PolarsResult<()> {
     let regions = Series::new("region".into(), &["US", "EU", "US", "EU"]);
 
     let result = table.lookup_series(&[&products, &regions])?;
-    let vals: Vec<Option<f64>> = result.f64()?.into_iter().collect();
+    let vals: Vec<Option<f64>> = result.f64()?.iter().collect();
 
     assert_eq!(vals[0], Some(0.01)); // TERM, US
     assert_eq!(vals[1], Some(0.02)); // WL, EU
@@ -286,12 +286,12 @@ fn test_large_batch_consistency() -> PolarsResult<()> {
     // Verify all values match
     let hash_vals: Vec<f64> = hash_result
         .f64()?
-        .into_iter()
+        .iter()
         .map(|v| v.unwrap_or(f64::NAN))
         .collect();
     let array_vals: Vec<f64> = array_result
         .f64()?
-        .into_iter()
+        .iter()
         .map(|v| v.unwrap_or(f64::NAN))
         .collect();
 

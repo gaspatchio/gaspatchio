@@ -167,13 +167,16 @@ class MeltDimension(Dimension):
         # Get other columns (not being melted)
         other_columns = [col for col in df.columns if col not in self.columns]
 
-        # Perform the melt operation
+        # Perform the melt operation. A melted column may carry the dimension's
+        # own name, or "value"; Polars refuses an output named after a column
+        # it is still reading, so the two outputs are named afterwards.
+        melted, rate = "__gaspatchio_melted", "__gaspatchio_rate"
         result = df.unpivot(
             index=other_columns,
             on=self.columns,
-            variable_name=self.name,
-            value_name="value",
-        )
+            variable_name=melted,
+            value_name=rate,
+        ).rename({melted: self.name, rate: "value"})
 
         logger.debug(
             f"Melted {len(self.columns)} columns into dimension '{self.name}'. "

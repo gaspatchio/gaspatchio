@@ -412,7 +412,7 @@ fn raise_if_missing(
         }
         _ => {
             let ca = result.f64()?;
-            for (row, v) in ca.into_iter().enumerate() {
+            for (row, v) in ca.iter().enumerate() {
                 if v.map(|v| v.is_nan()).unwrap_or(true) {
                     note_miss(row, &mut sample_keys);
                 }

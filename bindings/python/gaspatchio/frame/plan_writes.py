@@ -66,6 +66,8 @@ from loguru import logger
 from polars.exceptions import PanicException, PolarsError
 from polars.interchange.protocol import CompatLevel
 
+from gaspatchio.frame._arrow_memory import ValuesMemory, fixed_width_memory
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
@@ -91,7 +93,7 @@ __all__ = [
 # against. The traverser reports its own version, and a plan of any other
 # major is read as unreadable rather than walked: a step this reader takes
 # for a filter could mean something else in a version it has not met.
-PLAN_VERSION: Final = 14
+PLAN_VERSION: Final = 16
 
 # The steps that define columns by expression, and the field of the step that
 # holds the expressions defining them.
@@ -123,6 +125,10 @@ _KEEPING_FUNCTIONS: Final = frozenset({("set_sorted",), ("gather_every", 0, 1)})
 # nth row kept. Applied alike to every column a step's input holds, each under
 # its own name, they move whole rows, and a row still holds its own values.
 _ROW_MOVES: Final = frozenset({"gather_every", "reverse", "shift"})
+
+# The column Polars adds beside a frame's own while it moves whole rows, so that
+# a frame of no columns keeps its height, and takes away again in the step after.
+_HEIGHT_COLUMN: Final = "__POLARS_INTERNAL_HEIGHT_COLUMN"
 
 # The functions behind a ``MapFunction`` step that bring columns in the same
 # way: a row index, a struct's fields, and a sortedness hint, which brings
@@ -270,6 +276,8 @@ def read_plan_write(
     try:
         held = read_plan(before) if before_reading is None else before_reading
         wrote = _columns_defined(held, reading)
+        if wrote is not None and _HEIGHT_COLUMN not in holds:
+            wrote -= {_HEIGHT_COLUMN}
     except (Exception, PanicException):  # noqa: BLE001 -- as above
         logger.opt(exception=True).debug(_UNREAD, what="the columns the write defined")
         wrote = None
@@ -1102,6 +1110,8 @@ def _moves_whole_rows(
     try:
         for expression in expressions:
             output = str(expression.output_name)
+            if output == _HEIGHT_COLUMN:
+                continue
             view = traverser.view_expression(expression.node)
             if type(view).__name__ != "Function":
                 return False
@@ -1119,7 +1129,7 @@ def _moves_whole_rows(
             moved.append(output)
     except NotImplementedError:
         return False
-    return bool(moved) and moved == list(schema)
+    return bool(moved) and moved == [name for name in schema if name != _HEIGHT_COLUMN]
 
 
 def _literal(traverser: NodeTraverser, expression: int) -> tuple[str, str] | None:
@@ -1144,8 +1154,8 @@ def _names_added(traverser: NodeTraverser, index: int) -> set[str] | None:
 # --- Values another frame calculated ------------------------------------------
 
 # One chunk's identity. A chunk of a primitive kind -- a number, a flag, a
-# date, a category -- is identified by Polars' own account of its values
-# buffer and its validity bitmap, which reads no data and loads nothing. The
+# date, a category -- is identified by the addresses of its values buffer and
+# its validity bitmap, which reads no data and does not load pyarrow. The
 # bitmap is part of it: a conditional can hand back a column's values buffer
 # under new nulls, and those are other values. A chunk of any other kind is
 # exported to Arrow, which states the address of every buffer under it, its
@@ -1154,8 +1164,8 @@ _Chunk = tuple[object, ...]
 _Identity = tuple[_Chunk, ...]
 
 # The key a column is indexed under: its type, its length and where its
-# first value sits -- for a primitive kind, the address Polars states for
-# it, which costs a few microseconds and loads nothing; for any other kind,
+# first value sits -- for a primitive kind, its place in the values buffer,
+# which costs a few microseconds and loads nothing; for any other kind,
 # the buffers Arrow names under a one-value slice. Enough to find every
 # candidate; a candidate is confirmed on the whole identity, validity
 # bitmaps included, before anything is said.
@@ -1168,14 +1178,25 @@ _NEWEST: Final = CompatLevel.newest()
 
 
 def _native_chunk(chunk: pl.Series) -> _Chunk | None:
-    """Return a primitive chunk's identity as Polars states it, or None."""
-    try:
-        values = chunk._get_buffer_info()  # noqa: SLF001 -- Polars' own account of the buffer
-    except TypeError:
+    """Return a primitive chunk's identity from its Arrow stream, or None."""
+    memory = _primitive_memory(chunk)
+    return None if memory is None else ("native", str(chunk.dtype), memory)
+
+
+def _primitive_memory(chunk: pl.Series) -> ValuesMemory | None:
+    """Return where a primitive chunk's values and bitmap sit, or None."""
+    if not _is_primitive(chunk.dtype):
         return None
-    validity = chunk._get_buffers()["validity"]  # noqa: SLF001 -- as above
-    bitmap = None if validity is None else validity._get_buffer_info()  # noqa: SLF001
-    return ("native", str(chunk.dtype), values, bitmap)
+    return fixed_width_memory(chunk.to_physical())
+
+
+def _is_primitive(dtype: pl.DataType) -> bool:
+    """Return whether a type's values are one fixed-width buffer and a bitmap."""
+    return (
+        dtype.is_numeric()
+        or dtype.is_temporal()
+        or dtype in (pl.Boolean, pl.Categorical, pl.Enum)
+    )
 
 
 def _addresses(array: Any) -> tuple[int | None, ...]:  # noqa: ANN401 -- a pyarrow array
@@ -1202,7 +1223,7 @@ def _holds_memory(chunk: _Chunk) -> bool:
     """
     if chunk[0] == "native":
         values = chunk[2]
-        return isinstance(values, tuple) and bool(values[2])
+        return isinstance(values, ValuesMemory) and bool(values.length)
     addresses = chunk[-1]
     return isinstance(addresses, tuple) and any(item is not None for item in addresses)
 
@@ -1248,13 +1269,11 @@ def _key(series: pl.Series) -> _Key | None:
         return None
     first = series.slice(0, 1)
     try:
-        values = first._get_buffer_info()  # noqa: SLF001 -- as in _native_chunk
-    except TypeError:
-        values = None
+        native = _primitive_memory(first)
     except (Exception, PanicException):  # noqa: BLE001 -- as in _identity
         return None
-    if values is not None:
-        return (str(series.dtype), series.len(), ("native", values))
+    if native is not None:
+        return (str(series.dtype), series.len(), ("native", native.values_only()))
     try:
         addresses = _addresses(first.to_arrow(compat_level=_NEWEST))
     except (Exception, PanicException):  # noqa: BLE001 -- as in _identity

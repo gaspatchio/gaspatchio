@@ -57,13 +57,13 @@ impl ArrayStorage {
             let outside_int_range: Option<String> = match series.dtype() {
                 DataType::UInt64 => series
                     .u64()?
-                    .into_iter()
+                    .iter()
                     .flatten()
                     .find(|value| *value > i64::MAX as u64)
                     .map(|value| value.to_string()),
                 DataType::Float64 => series
                     .f64()?
-                    .into_iter()
+                    .iter()
                     .flatten()
                     .find(|value| {
                         value.is_finite()

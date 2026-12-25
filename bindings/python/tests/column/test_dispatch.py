@@ -540,7 +540,7 @@ def test_vector_shim_unary_ops_moved(sample_af: ActuarialFrame):
         result_lf.collect(),
         expected_lf.collect(),
         check_column_order=False,
-        check_dtype=True,
+        check_dtypes=True,
     )
 
 

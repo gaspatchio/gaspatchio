@@ -171,7 +171,7 @@ class CompilationErrorFinder(ErrorBoundaryFinder):
             # Try to collect just a few rows for context; the schema branch
             # below answers when that fails.
             with contextlib.suppress(Exception):
-                return df.limit(10).collect()
+                return df.limit(10).collect(engine="in-memory")
         try:
             # If that fails, try empty collection with schema
             schema = df.collect_schema()
