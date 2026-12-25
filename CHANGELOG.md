@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0] — 2026-12-25
 
 **Changed**
 
@@ -8,6 +8,16 @@
   model written with Gaspatchio's own methods needs no change. What follows is
   for models that also call Polars directly, and for anyone comparing results
   with 1.1.
+
+**Removed**
+
+- A window written through the escape --
+  `af.x.polars_native().list.head(n)`, `.list.tail(n)` or `.list.slice(...)`
+  -- is refused, as 1.1 warned it would be. Drop `.polars_native()` from the
+  line: `af.x.list.head(n)`, `af.x.list.tail(n)` and `af.x.list.slice(...)`
+  give the same values and record an operation any engine can run, so the
+  model's fingerprint changes. An audit file that already holds the old
+  spelling still reads.
 
 **Upgrading from 1.1**
 
