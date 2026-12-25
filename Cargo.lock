@@ -1017,7 +1017,7 @@ dependencies = [
 
 [[package]]
 name = "gaspatchio_core_lib"
-version = "1.2.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "ahash",
  "approx",
@@ -1043,7 +1043,7 @@ dependencies = [
 
 [[package]]
 name = "gaspatchio_core_python"
-version = "1.2.0-alpha.1"
+version = "1.2.0"
 dependencies = [
  "arc-swap",
  "env_logger",

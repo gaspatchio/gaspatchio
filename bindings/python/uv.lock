@@ -598,7 +598,7 @@ client = [
 
 [[package]]
 name = "gaspatchio"
-version = "1.2.0a1"
+version = "1.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "altair" },
@@ -736,7 +736,7 @@ evals = [{ name = "pydantic-ai", specifier = ">=0.2.16" }]
 
 [[package]]
 name = "gaspatchio-jax"
-version = "0.3.0a1"
+version = "0.3.0"
 source = { directory = "../../engines/jax" }
 dependencies = [
     { name = "gaspatchio" },
