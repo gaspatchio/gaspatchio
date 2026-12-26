@@ -1456,7 +1456,9 @@ def test_a_one_value_lookup_that_misses_where_lives_are_is_said_of_its_edge() ->
     ) as caught:
         _occupancy(af, g, "disabled")
 
-    assert "(attained_age=62) (attained_age=63) (attained_age=64)" in str(caught.value), caught.value
+    assert "(attained_age=62) (attained_age=63) (attained_age=64)" in str(
+        caught.value
+    ), caught.value
 
 
 def test_a_one_value_force_to_the_last_exposed_age_values_the_product() -> None:
