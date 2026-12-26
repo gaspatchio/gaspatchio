@@ -1577,12 +1577,11 @@ def test_a_count_below_the_tables_first_row_is_offered_no_cap(last: int) -> None
     assert "__" not in message, message
 
 
-def test_a_per_period_key_that_misses_is_said_as_a_sample_not_as_the_keys() -> None:
+def test_a_per_period_key_that_misses_is_said_by_the_ages_that_missed() -> None:
     """Attained age runs to 64 against a table of ages 18 to 59.
 
-    The lookup samples a refused policy's list of ages by its first, second
-    and last values, 55, 55 and 65 -- ages the table may hold. They are said
-    as a sample, not as the keys that missed.
+    The ages named are the first the table lacks, not the ages 55, 55 and 65
+    a policy's own list opens and closes with, one of which the table holds.
     """
     af = projected(policies([55, 40]))
     to_59 = Table(
@@ -1597,11 +1596,11 @@ def test_a_per_period_key_that_misses_is_said_as_a_sample_not_as_the_keys() -> N
     with pytest.raises(ComputeError) as caught:
         plan.collect()
     message = str(caught.value)
-    assert "Keys it missed" not in message, message
-    assert "the keys above" not in message, message
-    assert "first 3 distinct" in message, message
-    assert "per-period" in message, message
-    assert "not in the table" in message, message
+    assert (
+        "Keys it missed (first 3 distinct): "
+        "(attained_age=60) (attained_age=61) (attained_age=62). "
+    ) in message, message
+    assert "extend the table to the keys above" in message, message
     assert "__" not in message, message
 
 

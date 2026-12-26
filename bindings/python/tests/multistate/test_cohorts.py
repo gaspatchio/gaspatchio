@@ -1858,7 +1858,7 @@ def test_a_miss_past_the_rung_on_the_lane_is_said_of_the_lane_and_the_pool() -> 
         "rung pooled at 6: Lookup on table 'cohorts_short_0' has missing keys (or "
         "NaN-valued entries) for key columns 'age', 'd'."
     )
-    assert "d=[8, 9, … 13]" in keys
+    assert "d=13)" in keys
     assert move.startswith(
         "'s' pools every life 6 or more periods in the state on one rung "
         "(ultimate_after=6), and nothing in the rate shows it the same there"

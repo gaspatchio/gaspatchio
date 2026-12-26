@@ -320,6 +320,9 @@ fn fill_missing(result: Series, constant: f64) -> PolarsResult<Series> {
     }
 }
 
+/// How the engine names a column it calculates once and reads more than once.
+const ENGINE_SHARED_NAME: &str = "__POLARS_CSER_";
+
 /// Name a lookup operand the way the reader wrote it.
 ///
 /// An operand carries its own column name (`attained_age`), which is what
@@ -327,15 +330,29 @@ fn fill_missing(result: Series, constant: f64) -> PolarsResult<Series> {
 /// value -- `lookup(product="annuity", ...)` -- arrives as a Polars literal
 /// whose name is the engine's placeholder `literal`, which names nothing the
 /// reader wrote; that key is named by the table's own key column instead,
-/// which `key_columns` holds in the order the operands arrive.
+/// which `key_columns` holds in the order the operands arrive. So is a key
+/// the engine calculated once for two uses and named itself.
 fn operand_name<'a>(key_col: &'a Series, at: usize, key_columns: &'a [String]) -> &'a str {
     let name = key_col.name().as_str();
-    if name == "literal" {
+    if name == "literal" || name.starts_with(ENGINE_SHARED_NAME) {
         if let Some(column) = key_columns.get(at) {
             return column.as_str();
         }
     }
     name
+}
+
+/// Return a key's value at one policy, and at one period of a per-period key.
+///
+/// A key holding one value for the policy, or a run of one, reads the same at
+/// every period. `None` where there is no value to read there.
+fn key_value(key_col: &Series, at: usize, period: Option<usize>) -> Option<String> {
+    if let (DataType::List(_), Some(period)) = (key_col.dtype(), period) {
+        let run = key_col.list().ok()?.get_as_series(at)?;
+        let within = if run.len() == 1 { 0 } else { period };
+        return run.get(within).ok().map(|value| value.to_string());
+    }
+    key_col.get(at).ok().map(|value| value.to_string())
 }
 
 fn raise_if_missing(
@@ -361,8 +378,10 @@ fn raise_if_missing(
     // The position a miss is found at is how its key value is fetched and goes
     // no further: the reader is given the key, which names the same rows in
     // the frame under either engine, and never a number that only holds
-    // inside this batch.
-    let key_at = |row: usize| -> String {
+    // inside this batch. A per-period key is named by its value in the period
+    // that missed, not by the policy's whole run of them: the run is printed
+    // cut short, and the one value the table lacks is the one left out.
+    let key_at = |row: usize, period: Option<usize>| -> String {
         key_cols
             .iter()
             .enumerate()
@@ -370,9 +389,9 @@ fn raise_if_missing(
                 // Unit-length literals broadcast; index them at 0.
                 let at = if kc.len() == 1 { 0 } else { row };
                 let name = operand_name(kc, i, key_columns);
-                match kc.get(at) {
-                    Ok(av) => format!("{name}={av}"),
-                    Err(_) => format!("{name}=?"),
+                match key_value(kc, at, period) {
+                    Some(value) => format!("{name}={value}"),
+                    None => format!("{name}=?"),
                 }
             })
             .collect::<Vec<String>>()
@@ -389,9 +408,9 @@ fn raise_if_missing(
     // collects DISTINCT keys: a batch that misses the same attained age forty
     // times has one key to report.
     let mut sample_keys: Vec<String> = Vec::new();
-    let note_miss = |row: usize, sample_keys: &mut Vec<String>| {
+    let note_miss = |row: usize, period: Option<usize>, sample_keys: &mut Vec<String>| {
         if sample_keys.len() < SAMPLE_KEY_CAP {
-            let key = key_at(row);
+            let key = key_at(row, period);
             if !sample_keys.contains(&key) {
                 sample_keys.push(key);
             }
@@ -401,12 +420,16 @@ fn raise_if_missing(
         DataType::List(_) => {
             let lc = result.list()?;
             for row in 0..lc.len() {
-                let row_has_nan = lc
-                    .get_as_series(row)
-                    .and_then(|s| s.f64().ok().map(|ca| ca.is_nan().any()))
-                    .unwrap_or(false);
-                if row_has_nan {
-                    note_miss(row, &mut sample_keys);
+                if sample_keys.len() == SAMPLE_KEY_CAP {
+                    break;
+                }
+                let Some(rates) = lc.get_as_series(row) else {
+                    continue;
+                };
+                for (period, rate) in rates.f64()?.iter().enumerate() {
+                    if rate.is_some_and(f64::is_nan) {
+                        note_miss(row, Some(period), &mut sample_keys);
+                    }
                 }
             }
         }
@@ -414,7 +437,7 @@ fn raise_if_missing(
             let ca = result.f64()?;
             for (row, v) in ca.iter().enumerate() {
                 if v.map(|v| v.is_nan()).unwrap_or(true) {
-                    note_miss(row, &mut sample_keys);
+                    note_miss(row, None, &mut sample_keys);
                 }
             }
         }
