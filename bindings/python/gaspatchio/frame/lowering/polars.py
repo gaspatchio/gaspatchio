@@ -81,6 +81,7 @@ from __future__ import annotations
 
 import math
 from contextvars import ContextVar
+from functools import partial
 from itertools import islice
 from typing import (
     TYPE_CHECKING,
@@ -163,7 +164,7 @@ from gaspatchio.frame.lowering.kinds import (
 from gaspatchio.frame.lowering.state_graph_spec import PAYMENT_READS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from gaspatchio._semantic.ir import OpNode
     from gaspatchio._shape import Shape
@@ -200,6 +201,7 @@ __all__ = [
     "LoweringContext",
     "LoweringError",
     "a_flag_read_as_a_number",
+    "calculated_before_choosing",
     "ensure_rules_loaded",
     "lower_arg",
     "lower_binop_operands",
@@ -1001,13 +1003,32 @@ def _lower_arithmetic(
 
     base_is_list = left.shape == "list"
     if op == "pow" and (base_is_list or right.shape == "list"):
-        return _Lowered(_lower_list_pow(left.expr, right.expr, base_is_list), "list")
+        return _Lowered(_a_per_period_power(node, left, right, ctx), "list")
     if op == "pow":
         left, right = _a_power_past_the_integer_promise(node, left, right, ctx)
     if base_is_list:
         return _Lowered(_lower_list_elementwise(method, left.expr, right.expr), "list")
     return _Lowered(
         getattr(left.expr, method)(right.expr), _combine(left.shape, right.shape)
+    )
+
+
+def _a_per_period_power(
+    node: BinOp, left: _Lowered, right: _Lowered, ctx: LoweringContext | None
+) -> pl.Expr:
+    """Return a power with a run on either side, both sides calculated.
+
+    A per-policy base under a per-period exponent is guarded on its null
+    policies, so what it reads is held before the guard
+    (:func:`calculated_before_choosing`).
+    """
+    if left.shape == "list":
+        return _lower_list_pow(left.expr, right.expr, base_is_list=True)
+    return calculated_before_choosing(
+        (node.left, node.right),
+        (left.expr, right.expr),
+        ctx,
+        partial(_lower_list_pow, base_is_list=False),
     )
 
 
@@ -1990,6 +2011,7 @@ def _list_conditional_for(  # noqa: PLR0913 -- the comparison, its operands, two
     *,
     ctx: LoweringContext | None,
     unknown_is_nan: bool = False,
+    refuses: bool = False,
 ) -> pl.Expr:
     """Run a comparison through ``list_conditional``, list operand on the left.
 
@@ -2007,8 +2029,16 @@ def _list_conditional_for(  # noqa: PLR0913 -- the comparison, its operands, two
     ``2**53 + 1 > 2**53`` is true in every period, as it is per policy. That
     needs both types, so an operand the frame could not type is refused by
     name (:func:`_an_untyped_comparison`) rather than compared by its double.
+
+    ``refuses`` says that a branch may refuse a value it reads; the operands
+    are asked here.
     """
     left, right, (left_dtype, right_dtype) = operands
+    refuses = (
+        refuses
+        or _may_refuse(node.left, left.expr)
+        or _may_refuse(node.right, right.expr)
+    )
     if left_dtype is None or (right_dtype is None and kind_of(left_dtype) is not None):
         raise _an_untyped_comparison(node, left_dtype)
     operator = _PLUGIN_OPERATOR[node.op]
@@ -2046,7 +2076,7 @@ def _list_conditional_for(  # noqa: PLR0913 -- the comparison, its operands, two
                     unknown_is_nan=unknown_is_nan,
                 )
                 run = None if right_run is None else theirs
-                return _null_where_the_run_is_null(selected, run)
+                return _null_where_the_run_is_null(selected, run, refuses=refuses)
 
             return _read_once_with_branches(
                 (left_expr, right_expr), (then_val, otherwise_val), answer
@@ -2060,7 +2090,7 @@ def _list_conditional_for(  # noqa: PLR0913 -- the comparison, its operands, two
             ours, coded, chosen, other, operator, unknown_is_nan=unknown_is_nan
         )
         return _null_where_the_run_is_null(
-            selected, None if right_run is None else theirs
+            selected, None if right_run is None else theirs, refuses=refuses
         )
 
     if right_run is None or right_expr.meta.is_column():
@@ -2097,7 +2127,9 @@ def _reads_a_field(expr: pl.Expr) -> bool:
     return "pl.field(" in str(expr)
 
 
-def _null_where_the_run_is_null(selected: pl.Expr, run: pl.Expr | None) -> pl.Expr:
+def _null_where_the_run_is_null(
+    selected: pl.Expr, run: pl.Expr | None, *, refuses: bool
+) -> pl.Expr:
     """Return a per-period comparison null for a policy whose right-hand run is.
 
     The kernel reads a null outer list on its left as the policy's null,
@@ -2106,10 +2138,21 @@ def _null_where_the_run_is_null(selected: pl.Expr, run: pl.Expr | None) -> pl.Ex
     answered null, so a ``fill_null(0.0)`` and a total moved with the order
     the comparison was written in. A null outer list is a policy with no
     periods (11.1.25, 11.1.26), so either side answers null.
+
+    Where ``refuses`` says the selection reads something that can refuse, it
+    is calculated for every policy before the guard: Polars does not
+    calculate it where every run it holds is null, and a table key missing
+    there was never reported.
     """
     if run is None:
         return selected
-    return pl.when(run.is_null()).then(None).otherwise(selected)
+
+    def guarded(answer: pl.Expr, asked: pl.Expr) -> pl.Expr:
+        return pl.when(asked.is_null()).then(None).otherwise(answer)
+
+    if not refuses:
+        return guarded(selected, run)
+    return read_once(selected, run, answer=guarded, as_written=True)
 
 
 # --- A Categorical or Enum condition, on its codes ---------------------------
@@ -2428,7 +2471,13 @@ def _lower_when_then(node: WhenThen, ctx: LoweringContext | None) -> _Lowered:
                 )
             return selected
 
-        return _Lowered(_guarded_selection(then, otherwise, repeated, ctx), "list")
+        refuses = _may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
+            node, then, otherwise
+        )
+        return _Lowered(
+            _guarded_selection(then, otherwise, repeated, ctx, refuses=refuses),
+            "list",
+        )
 
     return _every_operand_calculated(
         node, (cond, then, otherwise), _one_choice_per_policy(unknown, doubles), ctx
@@ -2459,6 +2508,18 @@ def _may_refuse(node: OpNode, lowered: pl.Expr) -> bool:
     is taken to.
     """
     return _calls_an_operation(node) or "strict_cast" in str(lowered)
+
+
+def _a_branch_may_refuse(node: WhenThen, then: _Lowered, otherwise: _Lowered) -> bool:
+    """Say whether a per-policy branch of a per-period case can refuse.
+
+    A branch with one value per period is held before the case is guarded
+    (:func:`_guarded_selection`), so only a per-policy one is asked.
+    """
+    return any(
+        branch.shape != "list" and _may_refuse(part, branch.expr)
+        for part, branch in ((node.then, then), (node.otherwise, otherwise))
+    )
 
 
 def _calls_an_operation(node: OpNode) -> bool:
@@ -2529,6 +2590,41 @@ def _every_operand_calculated(
     return lowered
 
 
+def calculated_before_choosing(
+    nodes: Sequence[OpNode],
+    operands: Sequence[pl.Expr],
+    ctx: LoweringContext | None,
+    choose: Callable[..., pl.Expr],
+) -> pl.Expr:
+    """Return ``choose`` over ``operands``, each calculated for every policy first.
+
+    A rule that picks between two answers hides whatever only the other one
+    reads: Polars does not calculate a branch no row it holds selects, so a
+    table key that is missing there was never reported, and whether it was
+    depended on how the rows were split. Where an operand can refuse, every
+    operand but a literal is held as a struct field before the choice, as a
+    conditional the model writes holds its own. Where none can, the rule is
+    written as it stands and nothing is held.
+    """
+    if not any(
+        _may_refuse(node, operand)
+        for node, operand in zip(nodes, operands, strict=True)
+    ):
+        return choose(*operands)
+    parts = tuple(_held_alone(operand, ctx) for operand in operands)
+    held = tuple(expr for part in parts for expr in part.operands)
+    if not held:
+        return choose(*operands)
+
+    def answer(*fields: pl.Expr) -> pl.Expr:
+        reads = iter(fields)
+        return choose(
+            *(part.choose(*islice(reads, len(part.operands))) for part in parts)
+        )
+
+    return read_once(*held, answer=answer, as_written=True)
+
+
 def _held_alone(operand: pl.Expr, ctx: LoweringContext | None) -> _Held:
     """Hold one operand as a field, or as written where it has no type to hold."""
     if operand.meta.is_literal() or (
@@ -2553,6 +2649,7 @@ def _selected_by_a_comparison(
     left, right, dtypes = operands
     then, otherwise = branches
     comparison = cast("BinOp", node.cond)
+    refuses = _a_branch_may_refuse(node, then, otherwise)
     sides = _sides_that_hold_a_nan(comparison, left, right, ctx)
     doubles = _answered_in_doubles(then, otherwise, ctx) if sides else None
     if sides and doubles is None:
@@ -2577,6 +2674,7 @@ def _selected_by_a_comparison(
             when_false,
             ctx=ctx,
             unknown_is_nan=neither,
+            refuses=refuses,
         )
 
     def by_comparison(then_run: pl.Expr, otherwise_run: pl.Expr) -> pl.Expr:
@@ -2593,7 +2691,15 @@ def _selected_by_a_comparison(
             selected = _poisoned(selected, sides)
         return selected
 
-    return _Lowered(_guarded_selection(then, otherwise, by_comparison, ctx), "list")
+    refuses = (
+        refuses
+        or _may_refuse(comparison.left, left.expr)
+        or _may_refuse(comparison.right, right.expr)
+    )
+    return _Lowered(
+        _guarded_selection(then, otherwise, by_comparison, ctx, refuses=refuses),
+        "list",
+    )
 
 
 def _selected_by_a_mask(
@@ -2626,7 +2732,12 @@ def _selected_by_a_mask(
             selected = selected + nan_poison(cond.expr, "list")
         return selected
 
-    return _Lowered(_guarded_selection(then, otherwise, by_mask, ctx), "list")
+    refuses = _may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
+        node, then, otherwise
+    )
+    return _Lowered(
+        _guarded_selection(then, otherwise, by_mask, ctx, refuses=refuses), "list"
+    )
 
 
 def _no_branch_holds_a_null(node: WhenThen) -> bool:
@@ -2648,6 +2759,8 @@ def _guarded_selection(
     otherwise: _Lowered,
     build: Callable[[pl.Expr, pl.Expr], pl.Expr],
     ctx: LoweringContext | None,
+    *,
+    refuses: bool,
 ) -> pl.Expr:
     """Return ``build`` over the two branches, null where a branch run is null.
 
@@ -2670,6 +2783,7 @@ def _guarded_selection(
             build(then_run, otherwise_run),
             _Lowered(then_run, then.shape),
             _Lowered(otherwise_run, otherwise.shape),
+            refuses=refuses,
         )
 
     branches = (then, otherwise)
@@ -2689,7 +2803,7 @@ def _guarded_selection(
 
 
 def _null_where_a_branch_run_is_null(
-    selected: pl.Expr, then: _Lowered, otherwise: _Lowered
+    selected: pl.Expr, then: _Lowered, otherwise: _Lowered, *, refuses: bool
 ) -> pl.Expr:
     """Return a per-period selection null for a policy either of whose branch runs is.
 
@@ -2708,7 +2822,9 @@ def _null_where_a_branch_run_is_null(
     """
     for branch in (otherwise, then):
         if branch.shape == "list":
-            selected = _null_where_the_run_is_null(selected, branch.expr)
+            selected = _null_where_the_run_is_null(
+                selected, branch.expr, refuses=refuses
+            )
     return selected
 
 

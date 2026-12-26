@@ -20,6 +20,7 @@ either way, but now asked in the one place that is allowed to ask.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 import polars as pl
@@ -41,6 +42,7 @@ from gaspatchio.frame.lowering._polars.validation import (
     tagged_refusal,
 )
 from gaspatchio.frame.lowering.polars import (
+    calculated_before_choosing,
     lower_arg,
     lower_arg_read_as_i64,
     lower_value_arg,
@@ -290,13 +292,19 @@ def _shift_by(
         # used -- yet one of another length is refused here too, as on JAX
         # and in the kit's reader: the move keeps the whole run and checks
         # the fill against it.
-        return _shifted_around_a_fill(
-            base_expr,
-            periods,
-            fill_expr,
-            per_period_run=shape == "list",
-            per_period_fill=fill_shape == "list",
-            fill_column=node.args[1].name if isinstance(node.args[1], Col) else None,
+        return calculated_before_choosing(
+            node.args,
+            (base_expr, fill_expr),
+            ctx,
+            partial(
+                _shifted_around_a_fill,
+                periods=periods,
+                per_period_run=shape == "list",
+                per_period_fill=fill_shape == "list",
+                fill_column=node.args[1].name
+                if isinstance(node.args[1], Col)
+                else None,
+            ),
         )
     if shape == "list":
         return base_expr.list.eval(pl.element().shift(periods, fill_value=fill_expr))
@@ -305,9 +313,9 @@ def _shift_by(
 
 def _shifted_around_a_fill(  # noqa: PLR0913 -- the run, the move and the fill as lowered
     base_expr: pl.Expr,
-    periods: int,
     fill_expr: pl.Expr,
     *,
+    periods: int,
     per_period_run: bool,
     per_period_fill: bool,
     fill_column: str | None,

@@ -74,6 +74,7 @@ from gaspatchio._semantic.operations import (
 )
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering.polars import (
+    calculated_before_choosing,
     lower_arg,
     register_elementwise,
     register_lowering,
@@ -308,7 +309,13 @@ def _lower_fill_nan(node: Call, ctx: LoweringContext | None) -> pl.Expr:
         numbers=_NAN_FILLS,
     )
     if shape != "list":
-        return value_expr.fill_nan(fill_expr)
+        # Polars writes this one as a choice, which hides a fill nothing reads.
+        return calculated_before_choosing(
+            (value, fill),
+            (value_expr, fill_expr),
+            ctx,
+            lambda held, filling: held.fill_nan(filling),
+        )
     if not col_refs(fill):
         return value_expr.list.eval(pl.element().fill_nan(fill_expr))
     conditional, _ = lower_arg(WhenThen(Call("is_nan", (value,)), fill, value), ctx)

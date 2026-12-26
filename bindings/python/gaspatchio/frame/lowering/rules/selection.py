@@ -16,7 +16,11 @@ from gaspatchio.frame.lowering._polars.validation import (
     require_valid_rows,
     tagged_refusal,
 )
-from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
+from gaspatchio.frame.lowering.polars import (
+    calculated_before_choosing,
+    lower_arg,
+    register_lowering,
+)
 from gaspatchio.frame.lowering.rules import _SPEC_PATH, _counted
 
 if TYPE_CHECKING:
@@ -168,21 +172,30 @@ def _lower_list_slice(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     # negative offset as "to the end"; the specification answers null for
     # either, so the absence is stated here and the slice never sees a null.
     if not rest:
-        return pl.when(offset.is_not_null()).then(
-            values.list.slice(offset.fill_null(0), None)
+        return calculated_before_choosing(
+            node.args,
+            (values, offset),
+            ctx,
+            lambda values, offset: pl.when(offset.is_not_null()).then(
+                values.list.slice(offset.fill_null(0), None)
+            ),
         )
     (length_node,) = rest
     length = _whole_number_operand("length", length_node, ctx)
-    sliced = pl.when(offset.is_not_null() & length.is_not_null()).then(
-        values.list.slice(offset.fill_null(0), length.fill_null(0))
-    )
-    # A literal length was judged where it was written; only data can be
-    # negative here.
-    if isinstance(length_node, Lit):
-        return sliced
     column = length_node.name if isinstance(length_node, Col) else None
-    refused = require_valid_rows(
-        length.is_null() | (length >= 0),
-        message=tagged_refusal(SLICE_NEGATIVE_LENGTH_RULE, column),
-    )
-    return pl.when(refused == 0).then(sliced)
+
+    def window(values: pl.Expr, offset: pl.Expr, length: pl.Expr) -> pl.Expr:
+        sliced = pl.when(offset.is_not_null() & length.is_not_null()).then(
+            values.list.slice(offset.fill_null(0), length.fill_null(0))
+        )
+        # A literal length was judged where it was written; only data can be
+        # negative here.
+        if isinstance(length_node, Lit):
+            return sliced
+        refused = require_valid_rows(
+            length.is_null() | (length >= 0),
+            message=tagged_refusal(SLICE_NEGATIVE_LENGTH_RULE, column),
+        )
+        return pl.when(refused == 0).then(sliced)
+
+    return calculated_before_choosing(node.args, (values, offset, length), ctx, window)

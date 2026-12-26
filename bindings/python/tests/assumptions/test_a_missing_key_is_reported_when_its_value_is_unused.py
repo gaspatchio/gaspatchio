@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: 2026 Opio Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""A key the table does not hold is reported, whether or not its rate is used.
+
+A power, a present value, a shift and a slice each choose between two answers
+for a policy, and Polars does not calculate the one no policy it holds needs.
+A lookup inside that answer was then never run, so a key missing from the
+table went unreported, and whether it did depended on how the book was split.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from typing import TYPE_CHECKING, Any, Literal
+
+import polars as pl
+import pytest
+
+from gaspatchio import ActuarialFrame, when
+from gaspatchio.assumptions import Table
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+_ABSENT = 99
+_POLICIES = 6
+_RUN = pl.List(pl.Float64)
+
+_RATES = Table(
+    name="unused_rates",
+    source=pl.DataFrame({"k": [1, 2, 3], "rate": [1.0, 2.0, 3.0]}),
+    dimensions={"k": "k"},
+    value="rate",
+)
+
+
+def _per_policy(af: ActuarialFrame) -> Any:  # noqa: ANN401 -- a lookup's own proxy
+    return _RATES.lookup(k=af.key)
+
+
+def _per_period(af: ActuarialFrame) -> Any:  # noqa: ANN401 -- a lookup's own proxy
+    return _RATES.lookup(k=af.keys)
+
+
+# Each line reads a rate that no policy's answer uses.
+_LINES: dict[str, Callable[[ActuarialFrame], Any]] = {
+    "a power of a negative base": lambda af: af.lost ** _per_period(af),
+    "a present value at period 0, rate read": lambda af: af.finance.present_value(
+        af.amount, _per_policy(af), af.nought
+    ),
+    "a present value at period 0, amount read": lambda af: af.finance.present_value(
+        _per_policy(af), af.rate, af.nought
+    ),
+    "a discount at a rate of -100%": lambda af: _per_policy(af).finance.discount(
+        af.lost, af.one
+    ),
+    "the period before, of one value": lambda af: af.amount.projection.previous_period(
+        fill_value=_per_policy(af)
+    ),
+    "two periods back, of one value": lambda af: af.amount.projection.at_period(
+        -2, fill_value=_per_policy(af)
+    ),
+    "a slice at a null offset": lambda af: _per_period(af).list.slice(af.no_place, 1),
+    "a fill where nothing is NaN": lambda af: af.amount.fill_nan(_per_policy(af)),
+    "a case beside a null run": lambda af: (
+        when(af.run > 0.0).then(_per_policy(af)).otherwise(af.no_run)
+    ),
+    "a condition over a null run": lambda af: (
+        when(_per_period(af) > 0.0).then(af.run).otherwise(af.no_run)
+    ),
+}
+
+
+def _book(*, absent_from: int) -> pl.DataFrame:
+    """Return a book whose key is absent for every policy from ``absent_from`` on."""
+    keys = [_ABSENT if row >= absent_from else 1 for row in range(_POLICIES)]
+    return pl.DataFrame(
+        {
+            "key": keys,
+            "keys": [[1, key] for key in keys],
+            "amount": [100.0] * _POLICIES,
+            "rate": [0.05] * _POLICIES,
+            "lost": [-1.0] * _POLICIES,
+            "nought": [0] * _POLICIES,
+            "one": [1] * _POLICIES,
+            "run": [[1.0, 2.0]] * _POLICIES,
+            "no_run": [None] * _POLICIES,
+            "no_place": [None] * _POLICIES,
+        },
+        schema_overrides={
+            "no_run": _RUN,
+            "no_place": pl.Int64,
+        },
+    )
+
+
+def _cut(book: pl.DataFrame, rows: int) -> pl.DataFrame:
+    """Return ``book`` held in chunks of ``rows`` policies."""
+    return pl.concat(
+        [book.slice(at, rows) for at in range(0, book.height, rows)], rechunk=False
+    )
+
+
+def _said(
+    name: str, book: pl.DataFrame, engine: Literal["in-memory", "streaming"]
+) -> str:
+    """Return what the run refused with, or the empty string where it answered."""
+    af = ActuarialFrame(book)
+    try:
+        af.answer = _LINES[name](af)
+        af.collect(engine=engine)
+    except Exception as refused:  # noqa: BLE001 -- the text is what is judged
+        return str(refused)
+    return ""
+
+
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+@pytest.mark.parametrize("rows", [1, 2, _POLICIES])
+@pytest.mark.parametrize("absent_from", [0, _POLICIES - 1])
+@pytest.mark.parametrize("name", _LINES)
+def test_a_missing_key_is_reported(
+    name: str,
+    absent_from: int,
+    rows: int,
+    engine: Literal["in-memory", "streaming"],
+) -> None:
+    """Every split of the book reports the key, for every policy or the last."""
+    book = _cut(_book(absent_from=absent_from), rows)
+
+    assert "missing key" in _said(name, book, engine)
+
+
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+@pytest.mark.parametrize("name", _LINES)
+def test_a_book_whose_keys_are_all_held_still_answers(
+    name: str, engine: Literal["in-memory", "streaming"]
+) -> None:
+    """The rate is read and then not used: nothing is refused."""
+    assert _said(name, _book(absent_from=_POLICIES), engine) == ""
+
+
+def test_a_missing_key_is_reported_at_any_thread_count() -> None:
+    """Polars fixes its thread count on import, so each count is its own process."""
+    for threads in (1, 2, 16):
+        run = subprocess.run(  # noqa: S603 -- this file, under this interpreter
+            [sys.executable, "-W", "ignore", __file__],
+            env={**os.environ, "POLARS_MAX_THREADS": str(threads)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert run.returncode == 0, run.stderr
+        assert run.stdout.split("\n") == [str(threads), ""]
+
+
+def _lines_that_say_nothing() -> list[str]:
+    """Return each line, split and engine under which the key went unreported."""
+    engines: tuple[Literal["in-memory", "streaming"], ...] = ("in-memory", "streaming")
+    return [
+        f"{name}, {rows} a chunk, {engine}"
+        for name in _LINES
+        for rows in (1, 2, _POLICIES)
+        for engine in engines
+        if "missing key"
+        not in _said(name, _cut(_book(absent_from=_POLICIES - 1), rows), engine)
+    ]
+
+
+if __name__ == "__main__":
+    if silent := _lines_that_say_nothing():
+        sys.exit("\n".join(silent))
+    sys.stdout.write(f"{pl.thread_pool_size()}\n")
