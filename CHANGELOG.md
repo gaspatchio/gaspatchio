@@ -9,6 +9,7 @@
   `(attained_age=[45, 45, … 50])`, which could leave out the one the table
   lacks; it now says `(attained_age=48)`. A key used by two lookups is named
   by the table's own key column, not by a name the engine made up.
+  (#314)
 
 ## [1.2.0] — 2026-12-25
 
