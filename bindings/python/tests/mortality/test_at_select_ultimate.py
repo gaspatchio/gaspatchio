@@ -250,7 +250,7 @@ class TestTheClampLandsOnTheDurationAndOnNothingElse:
         with pytest.raises(pl.exceptions.ComputeError) as raised:
             frame.collect()
 
-        # Three periods, both keys printed as the read sent them: the age
-        # walked 30, 31, 32 and the duration was held at 1.
-        assert "attained_age=[30, 31, 32]" in str(raised.value)
-        assert "duration=[0, 1, 1]" in str(raised.value)
+        # The two periods past the grid, both keys printed as the read sent
+        # them: the age walked on to 32 and the duration was held at 1.
+        assert "(attained_age=31, duration=1, " in str(raised.value)
+        assert "(attained_age=32, duration=1, " in str(raised.value)
