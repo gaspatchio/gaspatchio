@@ -11,7 +11,7 @@
   `previous_period` and `at_period` with a lookup as the fill value,
   `fill_nan`, and `list.slice` with an empty offset. The values a finished run
   gave were right, but the gap in the table went unreported. Results do not
-  change.
+  change. (#313)
 
 ## [1.2.0] — 2026-12-25
 
