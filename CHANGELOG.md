@@ -15,7 +15,7 @@
   for that policy alone; it now runs the book and selects the policy, and says
   so, and `gspio run` in batches runs the book as one batch, which can need more
   memory. A figure taken from collected values, `af.collect()["term"].max()`, is
-  still not seen. (#PR328)
+  still not seen. (#315)
 
 ## [1.2.0] — 2026-12-25
 
