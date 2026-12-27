@@ -1438,7 +1438,7 @@ def test_a_one_value_lookup_that_misses_where_lives_are_is_said_of_its_edge() ->
     """A table to 61 for lives reaching 64: the miss is in the periods read.
 
     The rate acts on one value, so it is read at the periods the fold reads
-    alone -- the keys shown end at 64, the last age a life is exposed at, not
+    alone -- the ages it missed end at 64, the last age a life is exposed at, not
     at 65 -- and the refusal opens with the edge it is the rate on. Pins what
     the one-value reading already does.
     """
@@ -1456,7 +1456,9 @@ def test_a_one_value_lookup_that_misses_where_lives_are_is_said_of_its_edge() ->
     ) as caught:
         _occupancy(af, g, "disabled")
 
-    assert "(attained_age=[58, 58, … 64])" in str(caught.value), caught.value
+    assert "(attained_age=62) (attained_age=63) (attained_age=64)" in str(
+        caught.value
+    ), caught.value
 
 
 def test_a_one_value_force_to_the_last_exposed_age_values_the_product() -> None:

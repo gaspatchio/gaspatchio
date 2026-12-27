@@ -338,6 +338,75 @@ fn operand_name<'a>(key_col: &'a Series, at: usize, key_columns: &'a [String]) -
     name
 }
 
+/// Return each key at one policy as the run of its values, one long where it
+/// holds a single value. `None` where the policy has no run.
+fn runs_at(key_cols: &[&Series], row: usize) -> Vec<Option<Series>> {
+    key_cols
+        .iter()
+        .map(|key_col| {
+            // Unit-length literals broadcast; index them at 0.
+            let at = if key_col.len() == 1 { 0 } else { row };
+            match key_col.list() {
+                Ok(runs) => runs.get_as_series(at),
+                Err(_) => Some(key_col.slice(at as i64, 1)),
+            }
+        })
+        .collect()
+}
+
+/// Return a key's value in one period; a run of one reads the same in each.
+fn value_in_period(run: Option<&Series>, period: usize) -> Option<AnyValue<'_>> {
+    let run = run?;
+    run.get(if run.len() == 1 { 0 } else { period }).ok()
+}
+
+/// The distinct keys a refusal shows, up to `SAMPLE_KEY_CAP` of them.
+///
+/// Values are compared before any is written out: a book that lacks one age
+/// misses it once for every policy and period that reaches it.
+#[derive(Default)]
+struct MissedKeys {
+    values: Vec<Vec<Option<AnyValue<'static>>>>,
+    shown: Vec<String>,
+}
+
+impl MissedKeys {
+    fn is_full(&self) -> bool {
+        self.shown.len() >= SAMPLE_KEY_CAP
+    }
+
+    fn note(&mut self, names: &[&str], runs: &[Option<Series>], period: usize) {
+        if self.is_full() {
+            return;
+        }
+        let missed: Vec<Option<AnyValue<'_>>> = runs
+            .iter()
+            .map(|run| value_in_period(run.as_ref(), period))
+            .collect();
+        if self.values.contains(&missed) {
+            return;
+        }
+        let key = names
+            .iter()
+            .zip(&missed)
+            .map(|(name, value)| match value {
+                Some(value) => format!("{name}={value}"),
+                None => format!("{name}=?"),
+            })
+            .collect::<Vec<String>>()
+            .join(", ");
+        if !self.shown.contains(&key) {
+            self.shown.push(key);
+            self.values.push(
+                missed
+                    .into_iter()
+                    .map(|value| value.map(AnyValue::into_static))
+                    .collect(),
+            );
+        }
+    }
+}
+
 fn raise_if_missing(
     result: Series,
     key_cols: &[&Series],
@@ -361,23 +430,14 @@ fn raise_if_missing(
     // The position a miss is found at is how its key value is fetched and goes
     // no further: the reader is given the key, which names the same rows in
     // the frame under either engine, and never a number that only holds
-    // inside this batch.
-    let key_at = |row: usize| -> String {
-        key_cols
-            .iter()
-            .enumerate()
-            .map(|(i, kc)| {
-                // Unit-length literals broadcast; index them at 0.
-                let at = if kc.len() == 1 { 0 } else { row };
-                let name = operand_name(kc, i, key_columns);
-                match kc.get(at) {
-                    Ok(av) => format!("{name}={av}"),
-                    Err(_) => format!("{name}=?"),
-                }
-            })
-            .collect::<Vec<String>>()
-            .join(", ")
-    };
+    // inside this batch. A per-period key is named by its value in the period
+    // that missed, not by the policy's whole run of them: the run is printed
+    // cut short, and the one value the table lacks is the one left out.
+    let named: Vec<&str> = key_cols
+        .iter()
+        .enumerate()
+        .map(|(i, kc)| operand_name(kc, i, key_columns))
+        .collect();
 
     // The sample is scoped to the batch of rows this call was handed. The
     // engine hands an elementwise plugin one batch per call and passes no row
@@ -388,33 +448,36 @@ fn raise_if_missing(
     // is a wrong number, and the keys already find every row. The sample
     // collects DISTINCT keys: a batch that misses the same attained age forty
     // times has one key to report.
-    let mut sample_keys: Vec<String> = Vec::new();
-    let note_miss = |row: usize, sample_keys: &mut Vec<String>| {
-        if sample_keys.len() < SAMPLE_KEY_CAP {
-            let key = key_at(row);
-            if !sample_keys.contains(&key) {
-                sample_keys.push(key);
-            }
-        }
-    };
+    let mut missed = MissedKeys::default();
     match result.dtype() {
         DataType::List(_) => {
             let lc = result.list()?;
             for row in 0..lc.len() {
-                let row_has_nan = lc
-                    .get_as_series(row)
-                    .and_then(|s| s.f64().ok().map(|ca| ca.is_nan().any()))
-                    .unwrap_or(false);
-                if row_has_nan {
-                    note_miss(row, &mut sample_keys);
+                if missed.is_full() {
+                    break;
+                }
+                let Some(rates) = lc.get_as_series(row) else {
+                    continue;
+                };
+                let rates = rates.f64()?;
+                if !rates.is_nan().any() {
+                    continue;
+                }
+                let runs = runs_at(key_cols, row);
+                for (period, rate) in rates.iter().enumerate() {
+                    if rate.is_some_and(f64::is_nan) {
+                        missed.note(&named, &runs, period);
+                    }
                 }
             }
         }
         _ => {
-            let ca = result.f64()?;
-            for (row, v) in ca.iter().enumerate() {
-                if v.map(|v| v.is_nan()).unwrap_or(true) {
-                    note_miss(row, &mut sample_keys);
+            for (row, rate) in result.f64()?.iter().enumerate() {
+                if missed.is_full() {
+                    break;
+                }
+                if rate.is_none_or(f64::is_nan) {
+                    missed.note(&named, &runs_at(key_cols, row), 0);
                 }
             }
         }
@@ -425,15 +488,9 @@ fn raise_if_missing(
     // lets the collect-time replay match this failure to the calculation that
     // raised it. The samples above vary with the batch and go on the line
     // after.
-    let named: Vec<&str> = key_cols
-        .iter()
-        .enumerate()
-        .map(|(i, kc)| operand_name(kc, i, key_columns))
-        .collect();
-
     Err(polars_err!(
         ComputeError: "{}",
-        missing_keys_refusal(table_name, &named, &sample_keys)
+        missing_keys_refusal(table_name, &named, &missed.shown)
     ))
 }
 

@@ -545,7 +545,7 @@ def test_a_flag_key_that_misses_on_the_cells_is_named_by_its_dimension(
     message = str(refused.value)
     assert "answer_as_written" not in message, message
     assert "for key column 'w'" in message, message
-    assert "(w=[" in message, message
+    assert "(w=0.0)" in message, message
 
 
 def test_a_flag_key_that_misses_on_the_cells_keeps_the_table_s_miss_rule() -> None:

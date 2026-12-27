@@ -4,6 +4,27 @@
 
 **Fixed**
 
+- A key missing from a table is reported even where no row uses the rate that
+  was looked up, as 1.1 reported it. In 1.2.0 a run could finish without the
+  message on these lines: a power with an exponent that varies by period,
+  `present_value` at a period below 1, a discount factor at a rate of -100%,
+  `previous_period` and `at_period` with a lookup as the fill value,
+  `fill_nan`, `is_in` where the value is NaN, a lookup's test joined by `&` or
+  `|` to a comparison with NaN, a `when` beside a policy whose run is null, and
+  `list.slice` with a null offset. The values a finished run gave were right,
+  but the gap in the table went unreported. No figure changes, but a model that
+  ran can now stop on a key its table does not hold. One case is new since 1.1:
+  `fill_nan` with a lookup on a key written as a value is refused where every
+  policy's run is null, which 1.1 answered. (#313)
+
+- The message for a key missing from a table names the value that missed. For a
+  key that varies by period it showed the policy's run of values cut short,
+  `(attained_age=[45, 45, … 50])`, which could leave out the one the table
+  lacks; it now says `(attained_age=48)`. A `StateGraph` rate that misses
+  now says `Keys it missed` and tells you to add those values, where it listed
+  each policy's first, second and last. Code that matches the text of these
+  messages after their first line may need to change. (#314)
+
 - A model that reads a total of its own frame, `af.max()`, `af.min()`,
   `af.sum()` and the others, is refused where a runner has cut the book into
   batches or put more than one scenario in a batch. The figure was the batch's, not the book's:
