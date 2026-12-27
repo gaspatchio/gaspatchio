@@ -17,6 +17,44 @@
   `fill_nan` with a lookup on a key written as a value is refused where every
   policy's run is null, which 1.1 answered. (#313)
 
+- The message for a key missing from a table names the value that missed. For a
+  key that varies by period it showed the policy's run of values cut short,
+  `(attained_age=[45, 45, … 50])`, which could leave out the one the table
+  lacks; it now says `(attained_age=48)`. A `StateGraph` rate that misses
+  now says `Keys it missed` and tells you to add those values, where it listed
+  each policy's first, second and last. Code that matches the text of these
+  messages after their first line may need to change. (#314)
+
+- A model that reads a total of its own frame, `af.max()`, `af.min()`,
+  `af.sum()` and the others, is refused where a runner has cut the book into
+  batches or put more than one scenario in a batch. The figure was the batch's, not the book's:
+  a model that sized its projection from `af.max()` could return a different
+  total from `run_aggregated` for each batch size, without a message. Take the
+  figure over the book before the run and give it to the model, or run the book
+  in one batch. In a scenario run, state `batch_size=1`: each batch is then one
+  scenario's whole book, and the total answers from it. The default,
+  `batch_size="auto"`, sizes the batch from the machine's memory and the number
+  of scenarios, so the same run can answer on one machine and be refused on
+  another, or be refused once you add a scenario. A book already crossed with
+  scenarios, or a plan run on one batch of a book, is refused at any size, and
+  so is a frame the model rebuilds there with a column worked out in Polars.
+  `gspio audit export` puts every scenario in one batch, so it refuses such a
+  plan even where the run answers. Or let each policy
+  run to its own horizon. This refuses models that
+  ran before, including one that only logs the figure. `gspio run --policies ID` on such a model showed the figure
+  for that policy alone; it now runs the book and selects the policy, and says
+  so, and `gspio run` in batches runs the book as one batch, which can need more
+  memory. A total of a table built before the run, such as a side table of
+  loadings, stands. Values the model takes out of its frame, by any route, are
+  still not seen: `af.collect()["term"].max()`, or a table built before the run
+  that the model joins to, filters by or fills from collected values, answers from
+  the batch without a message. (#315)
+- `run_to_parquet` with `batch_size="auto"` runs a model that reads across the
+  rows where the whole book fits in one batch. It refused the policies it runs
+  first to measure memory, which are never written. Whether the book fits depends
+  on the machine's memory, so the same run can be refused on a smaller one; state
+  a `batch_size` to have it answer alike on both. (#315)
+
 - A `when` that chooses per period refuses runs of different lengths beside a
   run that is null, as 1.1 did. In 1.2.0, where every policy calculated
   together had a null run in the condition or a branch, two other runs that

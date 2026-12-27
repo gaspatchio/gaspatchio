@@ -44,6 +44,13 @@ rows is, by the same rule and the same sentence
 (:func:`refuse_a_grid_sized_from_the_rows`), and stands where the frame is
 the book.
 
+A frame's own total -- ``af.max()``, ``af.sum()``, ``af.count()`` and the
+rest -- is the same read, answered at once as a number. A model that takes
+one while a runner has cut the book is refused at that line
+(:func:`refuse_a_figure_over_the_rows`). What is not seen is a figure taken
+from values that left the frame: ``af.collect()["term"].max()`` is Polars'
+own, on a DataFrame no record follows.
+
 What is read is the Polars the author wrote: a plain expression assigned to
 the frame, a plain fragment used as an operand inside a framework formula,
 and a fragment written through ``polars_native()``. The framework's own
@@ -124,10 +131,14 @@ class NotTheBook:
     frame the model builds from values that left the frame is judged
     against; on a scenario plan it is the crossed frame's plan, where the
     batch holds more than one scenario, read when a rebuild is judged.
+    ``of_the_whole_book`` is False where a scenario plan was handed rows that
+    were not one whole book -- a batch of it, or a book already crossed with
+    scenarios -- so that one scenario per batch does not make them one.
     """
 
     on_a_scenario_axis: bool
     cut: str
+    of_the_whole_book: bool = True
     batch: pl.DataFrame | pl.LazyFrame | None = field(
         default=None, compare=False, repr=False
     )
@@ -168,6 +179,21 @@ _THE_RUN_S_BOOK: ContextVar[frozenset[str] | None] = ContextVar(
 _ROW_COUNT: Final = "Len"
 
 
+# Whose rows a scenario plan's frame holds where the plan was not handed one
+# whole book, and the way out, which is the caller's: no batch size of the plan
+# makes those rows a book.
+_ROWS_OF_NO_WHOLE_BOOK: Final = (
+    "the rows the plan was handed, which are not one whole book: a batch of it, "
+    "or a book already crossed with scenarios"
+)
+_GIVE_THE_PLAN_A_WHOLE_BOOK: Final = (
+    "hand the plan one whole book, at one scenario per batch: where a batch "
+    "runner calls the plan, give that runner a batch_size of at least the "
+    "number of policies; where the book was crossed with scenarios, hand the "
+    "plan the book before the crossing"
+)
+
+
 @contextmanager
 def frame_is_not_the_book(
     *,
@@ -175,6 +201,7 @@ def frame_is_not_the_book(
     cut: str,
     batch: pl.DataFrame | pl.LazyFrame | None = None,
     book: Iterable[str] | None = None,
+    of_the_whole_book: bool = True,
 ) -> Iterator[None]:
     """Run a model, inside this block, over a frame that is not the whole book.
 
@@ -189,13 +216,19 @@ def frame_is_not_the_book(
             more than one scenario.
         book: The columns of the book the run was handed, where the caller
             knows them (:func:`the_run_s_book`).
+        of_the_whole_book: Whether a scenario plan was handed one whole book.
 
     Yields:
         Nothing; the block runs with the setting in force.
 
     """
     token = _NOT_THE_BOOK.set(
-        NotTheBook(on_a_scenario_axis=on_a_scenario_axis, cut=cut, batch=batch)
+        NotTheBook(
+            on_a_scenario_axis=on_a_scenario_axis,
+            cut=cut,
+            of_the_whole_book=of_the_whole_book,
+            batch=batch,
+        )
     )
     try:
         if book is None:
@@ -532,6 +565,91 @@ def refuse_a_grid_sized_from_the_rows(frame: object, *, grid: str, route: str) -
         f"share its run. {route} -- {one_batch}."
     )
     raise ReadAcrossRowsError(msg, read=grid)
+
+
+def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
+    """Refuse a frame's own total, ``af.max()``, where a model reads it in a batch.
+
+    The figure leaves the frame as a number, so what the model does with it --
+    a projection's length, a share, a branch -- is outside the frame's record
+    and no later step can tell. It is judged only inside a runner's call of
+    the model, unlike :func:`refuse_a_grid_sized_from_the_rows`: a total taken
+    of a finished run, on a scenario axis or not, is the author's report. A
+    side table built before the run holds no batch's rows and no scenario's,
+    and its total stands; it is told apart from the run's frame, and from one
+    the model built over the run's values, by where it was built
+    (:func:`built_over_the_run_s_rows`). A scenario plan's batch holding one
+    scenario is that scenario's whole book, so a total answers there; the plan
+    marks the frame it hands over where the batch holds more. What is not seen
+    is a value the model took out of the run's frame and put into such a table,
+    by a join, a filter or an assignment: a value carries nothing that says
+    where it came from.
+
+    Args:
+        frame: The frame the figure is taken over.
+        verb: The method, for the refusal.
+
+    Raises:
+        ValueError: Where a runner's frame is not the whole book.
+
+    """
+    where = _NOT_THE_BOOK.get()
+    if where is None:
+        return
+    if not getattr(frame, "_over_the_run_s_rows", False):
+        return
+    rows, one_batch = _the_rows_and_the_one_batch(where)
+    if where.on_a_scenario_axis:
+        rows = "every scenario's copy of every policy, so it answers from them together"
+        if not where.of_the_whole_book:
+            rows = _ROWS_OF_NO_WHOLE_BOOK
+            one_batch = f"or {_GIVE_THE_PLAN_A_WHOLE_BOOK}"
+        elif where.batch is not None:
+            one_batch = (
+                "or run one scenario per batch, batch_size=1, where the frame is "
+                "that scenario's whole book"
+            )
+    own_horizon = (
+        "leave projection.set() to run each policy to its own horizon, which "
+        "needs no such figure"
+    )
+    over_the_book = (
+        "ake the figure over the book before the run, and give it to the model "
+        "as a number or as a model-point column"
+    )
+    route = (
+        f"Where it sizes the projection, {own_horizon}. Otherwise t{over_the_book}, "
+        "unless a scenario shocks a column it depends on: the unshocked "
+        "figure is then wrong for that scenario"
+        if where.on_a_scenario_axis
+        else f"T{over_the_book}; where it sizes the projection, {own_horizon}"
+    )
+    msg = (
+        f"af.{verb}() reads every row of the frame, and here the frame is not the "
+        f"whole book: {where.cut}. The figure answers from the rows in the frame, "
+        f"and here those are {rows}. A policy's value must not depend on which "
+        f"other policies share its run. {route} -- {one_batch}."
+    )
+    raise ReadAcrossRowsError(msg, read=f"af.{verb}()")
+
+
+def built_over_the_run_s_rows() -> bool:
+    """Return whether a frame built now holds a batch's rows, or several scenarios'.
+
+    Every runner builds the frame it hands the model inside its own block, and
+    :func:`refuse_values_from_outside_the_batch` refuses a frame the model
+    builds there over any other values, so where the book is cut a frame that
+    gets this far is over the batch. On a scenario axis the values are judged
+    only where the batch holds more than one scenario, and a frame rebuilt
+    from one scenario's rows is that scenario's whole book, where the plan was
+    handed a whole book to begin with.
+    """
+    where = _NOT_THE_BOOK.get()
+    return where is not None and (
+        where.batch is not None
+        or not where.on_a_scenario_axis
+        or not where.of_the_whole_book
+    )
 
 
 def refuse_values_from_outside_the_batch(data: object, *, continue_from: bool) -> None:
@@ -1201,6 +1319,15 @@ def _rebuild_refusal(
             "holds values, not the expressions that made them -- and here the "
             "rows are the batch"
         )
+    if where.on_a_scenario_axis and not where.of_the_whole_book:
+        return (
+            f"{built} is built over values the batch did not hold: it {found}. "
+            f"Here the frame is not the whole book: {where.cut}. {why}, and those "
+            f"are {_ROWS_OF_NO_WHOLE_BOOK}. Compute the column on the book before "
+            "the run, as a model-point column the model reads; bring a side table "
+            "in through the frame -- af.join(table, on='product') -- so the "
+            f"record follows the join; or {_GIVE_THE_PLAN_A_WHOLE_BOOK}."
+        )
     if where.on_a_scenario_axis:
         return (
             f"{built} is built over values the batch did not hold: it {found}. "
@@ -1655,6 +1782,7 @@ __all__ = [
     "ReadAcrossRowsError",
     "batches_cut",
     "book_of_the_run",
+    "built_over_the_run_s_rows",
     "crossing_a_book",
     "frame_is_not_the_book",
     "hold_a_crossing",

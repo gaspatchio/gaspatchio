@@ -388,13 +388,14 @@ def test_a_key_past_the_top_of_whole_number_pivots_is_a_miss() -> None:
         _read(_inc("inc_top_raise"), [45.5], ["F"])
 
 
-def test_a_miss_per_period_names_the_list_as_written() -> None:
+def test_a_miss_per_period_names_each_age_as_written() -> None:
     af = ActuarialFrame(pl.DataFrame({"age": [[32.5, 33.0]], "sex": ["X"]}))
     af.rate = _inc("inc_miss_periods").lookup(
         age=af.age, sex=af["sex"], interpolate="age"
     )
-    with pytest.raises(pl.exceptions.ComputeError, match=r"age=\[32\.5, 33\.0\]"):
+    with pytest.raises(pl.exceptions.ComputeError) as raised:
         af.collect()
+    assert '(age=32.5, sex="X") (age=33.0, sex="X"). ' in str(raised.value)
 
 
 def test_a_bare_decimal_key_is_read_by_its_value() -> None:
