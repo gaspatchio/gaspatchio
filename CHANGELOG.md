@@ -4,6 +4,19 @@
 
 **Fixed**
 
+- A key missing from a table is reported even where no row uses the rate that
+  was looked up, as 1.1 reported it. In 1.2.0 a run could finish without the
+  message on these lines: a power with an exponent that varies by period,
+  `present_value` at a period below 1, a discount factor at a rate of -100%,
+  `previous_period` and `at_period` with a lookup as the fill value,
+  `fill_nan`, `is_in` where the value is NaN, a lookup's test joined by `&` or
+  `|` to a comparison with NaN, a `when` beside a policy whose run is null, and
+  `list.slice` with a null offset. The values a finished run gave were right,
+  but the gap in the table went unreported. No figure changes, but a model that
+  ran can now stop on a key its table does not hold. One case is new since 1.1:
+  `fill_nan` with a lookup on a key written as a value is refused where every
+  policy's run is null, which 1.1 answered. (#313)
+
 - The message for a key missing from a table names the value that missed. For a
   key that varies by period it showed the policy's run of values cut short,
   `(attained_age=[45, 45, … 50])`, which could leave out the one the table
