@@ -74,6 +74,8 @@ from ..util import get_default_mode, get_default_verbose, get_error_mode
 # hold values another frame calculated.
 from ._across_rows import (
     book_of_the_run,
+    built_over_the_run_s_rows,
+    refuse_a_figure_over_the_rows,
     refuse_a_read_across_rows,
     refuse_an_injection_the_rows_cannot_take,
     refuse_values_from_outside_the_batch,
@@ -1845,6 +1847,7 @@ def _aggregate[ResultT: _AggregationResult](
     if source is None:
         msg = f"Cannot compute {verb} on an uninitialized ActuarialFrame."
         raise ValueError(msg)
+    refuse_a_figure_over_the_rows(frame, verb=verb)
     # A whole-frame aggregation answers for the model's columns. The plan
     # also carries the kernels' working structs and the output of
     # any definition a later write replaced, and a row of totals with either
@@ -2418,6 +2421,9 @@ class ActuarialFrame(_CalculationLogMixin):
         # holding that the book never had is a hole, whichever door wrote the
         # record. Carried with the arrivals, through every step after.
         self._book_columns: frozenset[str] | None = book_of_the_run()
+        # Whether the values are the rows of a run that has cut the book or
+        # crossed it with scenarios: a table built before the run is not.
+        self._over_the_run_s_rows: bool = built_over_the_run_s_rows()
 
     def _continue_from_donor(
         self, donor: ActuarialFrame, *, held: pl.DataFrame
@@ -2516,6 +2522,8 @@ class ActuarialFrame(_CalculationLogMixin):
         # does not stop being this model's timeline because its values spent
         # a step in Polars. Carried after the log, alongside it.
         self._projection = donor._projection
+        # The rows are the ones this constructor was handed, not the donor's.
+        self._over_the_run_s_rows |= built_over_the_run_s_rows()
         self._advance_window_cursor()
 
     @property
@@ -7045,6 +7053,7 @@ class ActuarialFrame(_CalculationLogMixin):
                 "_arrival_schema",
                 "_arrival_data",
                 "_book_columns",
+                "_over_the_run_s_rows",
                 "_rebuilt",
                 "_collected_values",
                 "_last_run",

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Literal
 import psutil
 
 from gaspatchio._dtypes import with_integers_as_i64
-from gaspatchio.frame._across_rows import one_batch_of_several
+from gaspatchio.frame._across_rows import one_batch_of_several, the_run_s_book
 from gaspatchio.frame.base import _frame_over_the_book
 from gaspatchio.scenarios._auto_batch import bounded_seed_size, size_to_budget
 from gaspatchio.scenarios._batch import _collect_batch, book_in_hand
@@ -169,13 +169,10 @@ def run_to_parquet(
         # Size to the memory budget (no working-set cap): seed -> per_cell -> B.
         seed_size = bounded_seed_size(n_policies)
         seed = model_points.slice(0, seed_size)
-        with one_batch_of_several(
-            runner="run_to_parquet",
-            n_policies=n_policies,
-            batch_size="auto",
-            first=seed_size,
-            batch=seed,
-        ):
+        # The seed is measured and never written, so it is not judged as a
+        # batch: where the book then fits in one, the model's own totals are
+        # the book's, and where it is cut the first batch refuses them.
+        with the_run_s_book(seed.columns):
             seed_af = model_fn(_frame_over_the_book(seed.lazy(), judged=True))
         _seed_df, seed_peak = _collect_batch(seed_af, engine="streaming")
         frame_bytes = int(_seed_df.estimated_size())

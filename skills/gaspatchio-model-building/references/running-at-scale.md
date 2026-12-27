@@ -84,6 +84,23 @@ A shared projection grid sized from the rows is the same read -- `per_policy=Fal
 maximum age, a term column or a term expression, lays every policy's axis to the youngest life or the longest horizon in the batch -- and is
 refused there too. Leave `per_policy` at its default, which runs each policy to its own
 horizon, or state the grid's length as a number taken over the book before the run.
+So is a frame's own total read inside the model -- `af.max()`, `af.sum()`, `af.count()` --
+whatever the model does with the number. A total of a table built before the run, a side
+table of loadings, is the same in every batch and stands. **Not seen: values the model takes
+out of its frame, by any route** -- `af.collect()`, `af.profile()`.
+`af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it. Nor is
+a table built before the run judged once the model joins it to, filters it by or fills it from
+such values: its total then answers from the batch. Nor is a frame built, or a total
+taken, on a thread the model started. In a scenario run the total answers at `batch_size=1`,
+where the batch is one scenario's whole book, and is refused where scenarios share a batch.
+State the 1: the default, `"auto"`, sizes the batch from the machine's memory and the number of
+scenarios, so the same run can answer on one machine and be refused on another, or be refused
+once you add a scenario. A book already crossed by `with_scenarios`, or a plan run on one batch
+of a book, is refused at any size (so is a frame the model rebuilds there with a column worked out
+in Polars), and `gspio audit export` refuses such a plan because it puts
+every scenario in one batch. In a scenario run, a figure taken over the
+book before the run is the unshocked one: where a scenario shocks its column, use each
+policy's own horizon.
 
 **A frame rebuilt from collected values is judged against the batch.** The 0.9 setup step
 -- `mp = af.collect()`, a join or a column in plain Polars, `af = ActuarialFrame(mp)` -- does
