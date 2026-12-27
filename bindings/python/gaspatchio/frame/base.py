@@ -5071,8 +5071,6 @@ class ActuarialFrame(_CalculationLogMixin):
         )
 
         self._set_plan(joined)
-        # A side table a model joins inside a run may now hold the run's rows.
-        self._over_the_run_s_rows |= built_over_the_run_s_rows()
         self._reset_attribution_window(StructuralOperation("join", _joined))
         self._schema = schema
         self._column_order.extend(new_cols)

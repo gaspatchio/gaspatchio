@@ -15,9 +15,11 @@
   ran before, including one that only logs the figure. `gspio run --policies ID` on such a model showed the figure
   for that policy alone; it now runs the book and selects the policy, and says
   so, and `gspio run` in batches runs the book as one batch, which can need more
-  memory. A figure taken from collected values, `af.collect()["term"].max()`, is
-  still not seen. A total of a table built before the run, such as a side table of
-  loadings, stands. (#315)
+  memory. A total of a table built before the run, such as a side table of
+  loadings, stands. Values the model takes out of its frame, by any route, are
+  still not seen: `af.collect()["term"].max()`, or a table built before the run
+  that the model joins to, filters by or fills from collected values, answers from
+  the batch without a message. (#315)
 - `run_to_parquet` with `batch_size="auto"` runs a model that reads across the
   rows where the whole book fits in one batch. It refused the policies it runs
   first to measure memory, which are never written. Whether the book fits depends

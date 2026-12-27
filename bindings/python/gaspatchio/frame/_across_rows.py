@@ -552,7 +552,9 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     side table built before the run holds no batch's rows and no scenario's,
     and its total stands; it is told apart from the run's frame, and from one
     the model built over the run's values, by where it was built
-    (:func:`built_over_the_run_s_rows`).
+    (:func:`built_over_the_run_s_rows`). What is not seen is a value the model
+    took out of the run's frame and put into such a table, by a join, a filter
+    or an assignment: a value carries nothing that says where it came from.
 
     Args:
         frame: The frame the figure is taken over.
@@ -580,7 +582,7 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     )
     route = (
         f"Where it sizes the projection, {own_horizon}. Otherwise t{over_the_book}, "
-        "unless a scenario shocks the column it is read from: the unshocked "
+        "unless a scenario shocks a column it depends on: the unshocked "
         "figure is then wrong for that scenario"
         if where.on_a_scenario_axis
         else f"T{over_the_book}; where it sizes the projection, {own_horizon}"

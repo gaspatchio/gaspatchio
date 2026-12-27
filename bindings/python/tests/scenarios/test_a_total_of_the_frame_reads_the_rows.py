@@ -217,14 +217,6 @@ def test_a_side_table_s_total_stands_in_batches(
             id="then-filtered",
         ),
         pytest.param(
-            lambda af, side: side.join(af.collect(), on="policy_id", how="inner"),
-            id="joined",
-        ),
-        pytest.param(
-            lambda af, side: side.join(af.collect(), on="policy_id", how="semi"),
-            id="chosen-by-the-batch",
-        ),
-        pytest.param(
             lambda af, side: ActuarialFrame(af.collect(), continue_from=side),
             id="continued-from-the-table",
         ),
@@ -233,7 +225,7 @@ def test_a_side_table_s_total_stands_in_batches(
 def test_a_frame_over_the_batch_s_values_is_refused(
     over_the_batch: Callable[[ActuarialFrame, ActuarialFrame], ActuarialFrame],
 ) -> None:
-    """A side table the model joins the batch into answers from the batch."""
+    """A frame the model builds inside the run is the run's, whatever it follows."""
     side = ActuarialFrame(
         pl.DataFrame({"policy_id": ["A", "B"], "loading": [3.0, 7.0]})
     )
@@ -245,6 +237,114 @@ def test_a_frame_over_the_batch_s_values_is_refused(
 
     with pytest.raises(ValueError, match=r"af\.count\(\) reads every row"):
         run_aggregated(model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1)
+
+
+def test_a_frame_built_in_one_batch_is_refused_in_the_next() -> None:
+    """Kept outside the model, it still holds the first batch's rows."""
+    kept: list[ActuarialFrame] = []
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        if kept:
+            kept[0].count()
+        kept.append(ActuarialFrame(af.collect()))
+        af.out = af.sa * 1.0
+        return af
+
+    with pytest.raises(ValueError, match=r"af\.count\(\) reads every row"):
+        run_aggregated(model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1)
+    assert len(kept) == 1
+
+
+@pytest.mark.parametrize("how", ["left", "inner", "semi", "anti", "cross"])
+@pytest.mark.parametrize("runner", ["aggregated", "parquet", "scenarios"])
+def test_a_side_table_joined_to_another_stands(
+    how: Literal["left", "inner", "semi", "anti", "cross"],
+    runner: str,
+    tmp_path: Path,
+) -> None:
+    """Neither table holds the run's rows, in this run or in a later one."""
+    other = pl.DataFrame({"k": [1, 2], "extra": [1.0, 2.0]})
+    if how == "anti":
+        other = other.with_columns(k=pl.col("k") + 5)
+    if how == "cross":
+        other = other.select("extra")
+    on = None if how == "cross" else "k"
+    side = ActuarialFrame(pl.DataFrame({"k": [1, 2], "loading": [3.0, 7.0]}))
+
+    def joins(af: ActuarialFrame) -> ActuarialFrame:
+        af.out = af.sa * 0.0 + float(side.join(other, on=on, how=how).max()["loading"])
+        return af
+
+    def reads(af: ActuarialFrame) -> ActuarialFrame:
+        af.out = af.sa * 0.0 + float(side.max()["loading"])
+        return af
+
+    def run(model: Callable[[ActuarialFrame], ActuarialFrame], name: str) -> float:
+        total = (Sum("out").alias("t"),)
+        if runner == "aggregated":
+            result = run_aggregated(model, BOOK, aggregations=total, batch_size=1)
+            return float(result.aggregations["t"])
+        if runner == "parquet":
+            run_to_parquet(model, BOOK, tmp_path / name, batch_size=1)
+            written = pl.read_parquet(tmp_path / name / "*.parquet")
+            return float(written["out"].sum())
+        plan = ScenarioRun(shocks={"base": [], "again": []}, aggregations=total)
+        both = plan.run(ActuarialFrame(BOOK), model, batch_size=2)
+        return float(both.aggregations["t"]) / 2
+
+    assert run(joins, "joins") == pytest.approx(14.0)
+    assert run(reads, "reads") == pytest.approx(14.0)
+
+
+@pytest.mark.parametrize(
+    "taken_from_the_batch",
+    [
+        pytest.param(
+            lambda af, side: side.join(af.collect(), on="policy_id", how="inner"),
+            id="joined",
+        ),
+        pytest.param(
+            lambda af, side: side.filter(
+                pl.col("policy_id").is_in(af.collect()["policy_id"].to_list())
+            ),
+            id="filtered",
+        ),
+    ],
+)
+def test_batch_values_put_into_a_side_table_are_not_seen(
+    taken_from_the_batch: Callable[[ActuarialFrame, ActuarialFrame], ActuarialFrame],
+) -> None:
+    """A stated limit: the total is the batch's one row, and nothing refuses it."""
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        side = tables.pop()
+        af.out = af.sa * 0.0 + float(taken_from_the_batch(af, side).count()["loading"])
+        return af
+
+    table = pl.DataFrame({"policy_id": ["A", "B"], "loading": [3.0, 7.0]})
+    tables = [ActuarialFrame(table) for _ in BOOK["policy_id"]]
+    result = run_aggregated(
+        model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1
+    )
+    assert float(result.aggregations["t"]) == pytest.approx(2.0)
+
+
+def test_crossed_values_joined_into_a_side_table_are_not_seen() -> None:
+    """A stated limit: the base scenario pays for the longer one's 15 years."""
+    side = ActuarialFrame(pl.DataFrame({"policy_id": ["A", "B"]}))
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        crossed = af.collect().select("policy_id", "term_y")
+        longest = side.join(crossed, on="policy_id", how="inner").max()["term_y"]
+        af.out = af.term_y * 0.0 + float(longest)
+        return af
+
+    plan = ScenarioRun(
+        shocks={"base": [], "longer": [AdditiveShock(delta=5, column="term_y")]},
+        aggregations=(Sum("out").alias("t"),),
+    )
+    result = plan.run(ActuarialFrame(BOOK), model, batch_size=2)
+    assert float(result.aggregations["t"]) == pytest.approx(4 * 15.0)
 
 
 def test_a_scenario_plan_leads_with_each_policy_s_own_horizon() -> None:
