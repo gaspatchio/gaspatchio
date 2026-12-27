@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798397136179,
+  "lastUpdate": 1798399695054,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Rust Benchmarks": [
@@ -19323,6 +19323,222 @@ window.BENCHMARK_DATA = {
             "name": "realistic_vector/combined_model/hash_10000/10000",
             "value": 304429839,
             "range": "± 5343055",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "68ffab6eb524fa36ef57420303f563d61ff174fb",
+          "message": "fix(lowering): refuse unequal runs beside a null one (#316)\n\n* fix(lowering): report a missing table key whose value no row uses\n\nPolars 2 skips a `when` branch that no row in a chunk selects. A lookup held\nonly in such a branch never ran, so a key missing from its table was never\nreported: 1.1 stopped the run and 1.2.0 finished it.\n\nThe affected lowerings now calculate their operands before choosing between\nthem, wherever an operand can refuse. They are the power with a per-period\nexponent, present_value, the discount factor, previous_period and at_period\nwith a looked-up fill, fill_nan, list.slice, and a condition beside a null\nrun. A line without a lookup lowers as it did. Values and audit records are\nunchanged.\n\nServes \"Sharp knives, no magic\": a model with a gap in its table refuses to\nrun.\n\n* docs(changelog): number the missing-key entry\n\n* fix(lowering): report a missing key beside is_in, a written fill and a NaN test\n\nThree more lines chose between two answers before calculating them, so a key\nmissing from a table went unreported where no row used the rate:\n\n- `is_in` where every value is NaN\n- a per-period `fill_nan` with a rate looked up at a written key\n- a lookup's test joined by `&` or `|` to a comparison with NaN\n\nEach now calculates its operands first where one of them can refuse. The\ntests also check the values of a book whose policies choose differently.\n\nServes \"Sharp knives, no magic\": a model with a gap in its table refuses to run.\n\n* style(lowering): sort an import block\n\n* fix(audit): a chained when on a looked-up rate reads as the when written\n\nThe case is calculated before its null-run guard, so the guard reads both as\nheld fields. The reader compared the fields rather than what they hold, did\nnot know the guard, and the walk-through lost its first when. Also say in the\nchangelog which model can now stop.\n\n* test(audit): hold the whole text of a chained when on a looked-up rate\n\n* fix(lowering): refuse unequal runs beside a null one\n\nA per-period case is null for a policy where a run it reads is null, and\nPolars 2 does not calculate the kernel where every policy it holds is null\nthere, so its check that the runs are as long as each other was skipped.\n\n* docs(changelog): number the entry\n\n* fix(lowering): count a run an operation makes when checking lengths\n\nA slice or an abs() in a branch was not counted among the runs a case\nreads, so a branch cut shorter than the others was still answered with a\nnull beside a null run. Each operation now counts as a run of its own.",
+          "timestamp": "2026-12-28T08:21:27+13:00",
+          "tree_id": "d2c7d37adaff962dc3b622ef86507afcc8bee660",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/68ffab6eb524fa36ef57420303f563d61ff174fb"
+        },
+        "date": 1798399692047,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "assumption_table_lookup_1k/mortality_assumption_table_lookup_1k",
+            "value": 31498104,
+            "range": "± 250438",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "assumption_table_vector_lookup_1k/mortality_assumption_table_vector_lookup_1k",
+            "value": 31579995,
+            "range": "± 170541",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/hash_lookup_1k",
+            "value": 31529279,
+            "range": "± 1159024",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/array_lookup_1k",
+            "value": 3639426,
+            "range": "± 20888",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/hash_vector_lookup_1k",
+            "value": 31772540,
+            "range": "± 656665",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/array_vector_lookup_1k",
+            "value": 3645485,
+            "range": "± 72156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/hash/1000",
+            "value": 31630894,
+            "range": "± 223487",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/array/1000",
+            "value": 3639590,
+            "range": "± 132467",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_1000/1000",
+            "value": 422833,
+            "range": "± 1989",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_1000/1000",
+            "value": 9457537,
+            "range": "± 25290",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_10000/10000",
+            "value": 14348893,
+            "range": "± 246335",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_10000/10000",
+            "value": 95143072,
+            "range": "± 175328",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_1000/1000",
+            "value": 296150,
+            "range": "± 1458",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_1000/1000",
+            "value": 5295515,
+            "range": "± 46011",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_10000/10000",
+            "value": 3245421,
+            "range": "± 13848",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_10000/10000",
+            "value": 55548665,
+            "range": "± 731233",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_1000/1000",
+            "value": 650157,
+            "range": "± 1872",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_1000/1000",
+            "value": 4971462,
+            "range": "± 235124",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_10000/10000",
+            "value": 6567331,
+            "range": "± 41980",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_10000/10000",
+            "value": 50550379,
+            "range": "± 141179",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_1000/1000",
+            "value": 295053,
+            "range": "± 1481",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_1000/1000",
+            "value": 5285938,
+            "range": "± 25228",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_10000/10000",
+            "value": 3275010,
+            "range": "± 31975",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_10000/10000",
+            "value": 55587676,
+            "range": "± 1410517",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_1000/1000",
+            "value": 385220,
+            "range": "± 1565",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_1000/1000",
+            "value": 6043193,
+            "range": "± 22953",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_10000/10000",
+            "value": 4210552,
+            "range": "± 34987",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_10000/10000",
+            "value": 62989164,
+            "range": "± 1170746",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_1000/1000",
+            "value": 1445251,
+            "range": "± 23033",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_1000/1000",
+            "value": 25892415,
+            "range": "± 100298",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_10000/10000",
+            "value": 36486334,
+            "range": "± 435683",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_10000/10000",
+            "value": 283583720,
+            "range": "± 2977321",
             "unit": "ns/iter"
           }
         ]
