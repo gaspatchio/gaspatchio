@@ -971,8 +971,12 @@ def _top_level_parts(text: str) -> list[str]:
     return parts
 
 
-def _a_null_run_guard(node: dict[str, object]) -> object | None:
+def _a_null_run_guard(
+    node: dict[str, object], fields: dict[str, object] | None
+) -> tuple[object, dict[str, object] | None] | None:
     """Return what a null-run guard selects, where ``node`` is one the text loses.
+
+    It comes with the fields it is to be read against.
 
     The lowering wraps a per-period comparison or selection in ``when(run
     .is_null()).then(null).otherwise(selected)``, and
@@ -980,8 +984,10 @@ def _a_null_run_guard(node: dict[str, object]) -> object | None:
     text where ``selected`` reads the run and calls the conditional kernel.
     A run that is itself a selection -- the rest of a ``when`` chain --
     carries kernel calls of its own inside the guard's test, which the text
-    no longer shows, so they leave ``comparisons`` with it. Anything else
-    is None and is walked as it stands.
+    no longer shows, so they leave ``comparisons`` with it. Where the
+    selection was calculated before the guard (:func:`read_once`), the guard
+    reads it and the run as fields, and both are looked up first. Anything
+    else is None and is walked as it stands.
     """
     ternary = node.get("Ternary")
     if not isinstance(ternary, dict):
@@ -1000,13 +1006,26 @@ def _a_null_run_guard(node: dict[str, object]) -> object | None:
     inputs = function.get("input")
     if not isinstance(inputs, list) or len(inputs) != 1:
         return None
+    run = inputs[0]
+    selected = _operand_of(chosen, fields)
+    if fields is not None and selected is not None:
+        chosen, run = selected, _operand_of(run, fields) or run
+        fields = cast("dict[str, object] | None", fields.get(_AROUND))
     chosen_text = json.dumps(chosen, sort_keys=True)
     if (
-        json.dumps(inputs[0], sort_keys=True) not in chosen_text
+        json.dumps(run, sort_keys=True) not in chosen_text
         or '"symbol": "list_conditional"' not in chosen_text
     ):
         return None
-    return chosen
+    return chosen, fields
+
+
+def _operand_of(node: object, fields: dict[str, object] | None) -> object | None:
+    """Return the operand a wrapper's field holds, or None if ``node`` is not one."""
+    field = node.get("Field") if isinstance(node, dict) else None
+    if fields is None or not isinstance(field, list) or not field:
+        return None
+    return fields.get(field[0])
 
 
 def conditional_comparisons(expr: pl.Expr) -> tuple[str, ...] | None:
@@ -1045,9 +1064,10 @@ def _comparisons_in(
         return
     if not isinstance(node, dict) or _walked_as_written(node, found, fields):
         return
-    guarded = _a_null_run_guard(node)
+    guarded = _a_null_run_guard(node, fields)
     if guarded is not None:
-        _comparisons_in(guarded, found, fields)
+        selected, around = guarded
+        _comparisons_in(selected, found, around)
         return
     function = node.get("Function")
     plugin = (
@@ -1077,12 +1097,12 @@ def _walked_as_written(
     node: dict[str, object], found: list[str], fields: dict[str, object] | None
 ) -> bool:
     """Walk a field as its operand, or a held wrapper as its answer; say if done."""
-    field = node.get("Field")
-    if fields is not None and isinstance(field, list) and field and field[0] in fields:
+    operand = _operand_of(node, fields)
+    if fields is not None and operand is not None:
         # An operand stands in the scope around its wrapper, where it may
         # itself read a field of the wrapper outside that one.
         around = cast("dict[str, object] | None", fields.get(_AROUND))
-        _comparisons_in(fields[field[0]], found, around)
+        _comparisons_in(operand, found, around)
         return True
     held = _held_once(node)
     if held is None:

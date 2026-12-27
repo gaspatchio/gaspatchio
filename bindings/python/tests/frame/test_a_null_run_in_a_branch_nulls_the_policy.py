@@ -28,6 +28,7 @@ import polars as pl
 import pytest
 
 from gaspatchio import ActuarialFrame, when
+from gaspatchio.assumptions import Table
 from gaspatchio.frame.graph import GraphExporter
 
 if TYPE_CHECKING:
@@ -152,3 +153,33 @@ def test_the_walk_through_still_reads_as_the_when_written() -> None:
     assert written.startswith(".when((b) == (1)).then(av).otherwise(.when((av) > (60))")
     assert "is_null" not in written
     assert "list_conditional" not in written
+
+
+def test_a_chain_on_a_looked_up_rate_reads_as_the_when_written() -> None:
+    """The rate is calculated before the case is; the walk-through still says when."""
+    rates = Table(
+        name="chain_rates",
+        source=pl.DataFrame({"k": [1, 2], "rate": [1.0, 2.0]}),
+        dimensions={"k": "k"},
+        value="rate",
+    )
+    af = ActuarialFrame(
+        pl.DataFrame({"k": [[1, 2]], "av": [[50.0, 70.0]], "gm": [[1.0, 2.0]]})
+    )
+    af.r = (
+        when(rates.lookup(k=af.k) > 1.0)
+        .then(af.gm)
+        .when(af.gm > 1.0)
+        .then(af.av)
+        .otherwise(af.gm)
+    )
+    doc = json.loads(GraphExporter(af).export(af.collect(), include_lowered=True))
+    node = next(n for n in doc["nodes"] if n.get("column") == "r")
+
+    assert node["trace"][0]["expr"].startswith(".when((k")
+    assert node["facets"]["gaspatchio_lowered"]["text"] == (
+        '.when([(col("k").lookup_by_table_and_hash()) > (dyn float: 1)])'
+        '.then(col("gm"))'
+        '.otherwise(.when([(col("gm")) > (dyn float: 1)])'
+        '.then(col("av")).otherwise(col("gm")))'
+    )
