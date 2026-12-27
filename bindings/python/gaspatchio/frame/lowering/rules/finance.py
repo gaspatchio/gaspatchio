@@ -21,7 +21,11 @@ import polars as pl
 
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering._polars.plugins import ieee_quotient, list_pow
-from gaspatchio.frame.lowering.polars import lower_arg, register_lowering
+from gaspatchio.frame.lowering.polars import (
+    calculated_before_choosing,
+    lower_arg,
+    register_lowering,
+)
 
 if TYPE_CHECKING:
     from gaspatchio._semantic.ir import AttrValue, Call
@@ -135,13 +139,17 @@ def _lower_discount(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     A rate of exactly -100% makes the factor zero; the result is null
     there rather than an infinity propagating into a reserve.
     """
-    base_expr, rate_expr, periods_expr = _per_policy_valuation(node, ctx)
 
-    discount_factor = (1 + rate_expr).pow(periods_expr)
-    return (
-        pl.when(discount_factor != 0)
-        .then(ieee_quotient(base_expr, discount_factor))
-        .otherwise(pl.lit(None))
+    def discounted(base: pl.Expr, rate: pl.Expr, periods: pl.Expr) -> pl.Expr:
+        discount_factor = (1 + rate).pow(periods)
+        return (
+            pl.when(discount_factor != 0)
+            .then(ieee_quotient(base, discount_factor))
+            .otherwise(pl.lit(None))
+        )
+
+    return calculated_before_choosing(
+        node.args, _per_policy_valuation(node, ctx), ctx, discounted
     )
 
 
@@ -152,12 +160,16 @@ def _lower_present_value(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     Cashflows are assumed to fall at the end of each period, so period 0
     has no present-value meaning here and comes back null.
     """
-    cashflow_expr, rate_expr, period_expr = _per_policy_valuation(node, ctx)
 
-    return (
-        pl.when(period_expr >= 1)
-        .then(ieee_quotient(cashflow_expr, (1 + rate_expr).pow(period_expr)))
-        .otherwise(pl.lit(None))
+    def valued(cashflow: pl.Expr, rate: pl.Expr, period: pl.Expr) -> pl.Expr:
+        return (
+            pl.when(period >= 1)
+            .then(ieee_quotient(cashflow, (1 + rate).pow(period)))
+            .otherwise(pl.lit(None))
+        )
+
+    return calculated_before_choosing(
+        node.args, _per_policy_valuation(node, ctx), ctx, valued
     )
 
 
