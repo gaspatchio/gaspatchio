@@ -22,7 +22,7 @@
   together had a null run in the condition or a branch, two other runs that
   disagreed on their number of periods were answered with a null rather than
   refused. No figure changes, but a model that ran can now stop on such a
-  book. (#PR329)
+  book. (#316)
 
 ## [1.2.0] — 2026-12-25
 
