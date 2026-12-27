@@ -75,8 +75,8 @@ from gaspatchio._semantic.operations import (
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering.polars import (
     calculated_before_choosing,
-    may_refuse,
     lower_arg,
+    may_refuse,
     register_elementwise,
     register_lowering,
 )
