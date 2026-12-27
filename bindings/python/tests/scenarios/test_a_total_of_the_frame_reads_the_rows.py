@@ -141,6 +141,106 @@ def test_a_shocked_term_cannot_lengthen_another_scenario(
         run()
 
 
+@pytest.mark.parametrize(
+    "rebuilt",
+    [
+        pytest.param(lambda af: ActuarialFrame(af.collect()), id="whole"),
+        pytest.param(
+            lambda af: ActuarialFrame(af.collect().select("term_y")), id="one-column"
+        ),
+        pytest.param(
+            lambda af: ActuarialFrame(af.collect()).filter(pl.col("term_y") > 0),
+            id="then-filtered",
+        ),
+    ],
+)
+def test_a_frame_rebuilt_from_the_crossed_values_is_refused(
+    rebuilt: Callable[[ActuarialFrame], ActuarialFrame],
+) -> None:
+    """The rebuilt frame has no record of the axis; its rows are crossed still."""
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        af.out = af.term_y * 0.0 + float(rebuilt(af).max()["term_y"])
+        return af
+
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row of the frame"):
+        for_each_scenario(
+            ActuarialFrame(BOOK),
+            {"base": [], "longer": [AdditiveShock(delta=5, column="term_y")]},
+            model,
+            aggregations=(Sum("out").alias("t").over("scenario_id"),),
+            batch_size=2,
+        )
+
+
+def test_a_side_table_s_total_stands_in_a_scenario_plan() -> None:
+    """A table built before the run holds no scenario's copy of anything."""
+    side = ActuarialFrame(pl.DataFrame({"k": [1, 2], "loading": [3.0, 7.0]}))
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        kept = side.filter(pl.col("k") > 0)
+        af.out = af.sa * 0.0 + float(kept.max()["loading"])
+        return af
+
+    plan = ScenarioRun(
+        shocks={"base": [], "again": []},
+        aggregations=(Sum("out").alias("t"),),
+    )
+    result = plan.run(ActuarialFrame(BOOK), model, batch_size=2)
+    assert float(result.aggregations["t"]) == pytest.approx(28.0)
+
+
+def test_a_scenario_plan_leads_with_each_policy_s_own_horizon() -> None:
+    """The book's unshocked longest term is the wrong length for a shocked one."""
+    plan = ScenarioRun(
+        shocks={"base": [], "longer": [AdditiveShock(delta=5, column="term_y")]},
+        aggregations=(Sum("total").alias("t").over("scenario_id"),),
+    )
+    with pytest.raises(ValueError, match="unless a scenario shocks") as refused:
+        plan.run(ActuarialFrame(BOOK), sized_from_the_longest_term, batch_size=2)
+    message = str(refused.value)
+    assert message.index("own horizon") < message.index("over the book before")
+
+
+def test_the_parquet_runner_s_default_answers_a_book_that_fits(tmp_path: Path) -> None:
+    """The policies it measures first are not written, so they are not judged."""
+    run_to_parquet(sized_from_the_longest_term, BOOK, tmp_path / "auto")
+    written = pl.read_parquet(tmp_path / "auto" / "*.parquet")
+    assert float(written["total"].sum()) == pytest.approx(400.0 * 11)
+
+
+def test_the_parquet_runner_s_default_refuses_a_book_it_cuts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Measuring first does not let a cut book through, and nothing is written."""
+    monkeypatch.setattr(
+        "gaspatchio.scenarios._spill.size_to_budget", lambda *_args, **_kwargs: 1
+    )
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row of the frame"):
+        run_to_parquet(sized_from_the_longest_term, BOOK, tmp_path / "cut")
+    assert list((tmp_path / "cut").glob("*.parquet")) == []
+
+
+def test_the_aggregating_runner_s_default_refuses_it() -> None:
+    """There the policies measured first are folded into the answer."""
+    with pytest.raises(ValueError, match=r"batch_size='auto'"):
+        run_aggregated(
+            sized_from_the_longest_term, BOOK, aggregations=(Sum("total").alias("t"),)
+        )
+
+
+def test_a_total_stands_again_after_a_refused_run() -> None:
+    """The refusal ends with the run that was refused."""
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row"):
+        run_aggregated(
+            sized_from_the_longest_term,
+            BOOK,
+            aggregations=(Sum("total").alias("t"),),
+            batch_size=1,
+        )
+    assert ActuarialFrame(BOOK).max()["term_y"] == 10
+
+
 def test_a_total_outside_a_runner_stands() -> None:
     """The author's report on a frame, crossed with scenarios or not, is unchanged."""
     assert ActuarialFrame(BOOK).max()["term_y"] == 10

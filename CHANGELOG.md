@@ -10,12 +10,16 @@
   a model that sized its projection from `af.max()` could return a different
   total from `run_aggregated` for each batch size, without a message. Take the
   figure over the book before the run and give it to the model, or run the book
-  in one batch. This refuses models that ran before, including one that only
-  logs the figure. `gspio run --policies ID` on such a model showed the figure
+  in one batch. In a scenario run, let each policy run to its own horizon
+  instead where a scenario shocks the column. This refuses models that
+  ran before, including one that only logs the figure. `gspio run --policies ID` on such a model showed the figure
   for that policy alone; it now runs the book and selects the policy, and says
   so, and `gspio run` in batches runs the book as one batch, which can need more
   memory. A figure taken from collected values, `af.collect()["term"].max()`, is
   still not seen. (#315)
+- `run_to_parquet` with `batch_size="auto"` runs a model that reads across the
+  rows where the whole book fits in one batch. It refused the policies it runs
+  first to measure memory, which are never written. (#315)
 
 ## [1.2.0] — 2026-12-25
 

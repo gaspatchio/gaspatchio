@@ -86,7 +86,10 @@ refused there too. Leave `per_policy` at its default, which runs each policy to 
 horizon, or state the grid's length as a number taken over the book before the run.
 So is a frame's own total read inside the model -- `af.max()`, `af.sum()`, `af.count()` --
 whatever the model does with the number. **Not seen: a figure taken from collected values.**
-`af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it.
+`af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it; nor
+is a total taken on a thread the model started. In a scenario run, a figure taken over the
+book before the run is the unshocked one: where a scenario shocks its column, use each
+policy's own horizon.
 
 **A frame rebuilt from collected values is judged against the batch.** The 0.9 setup step
 -- `mp = af.collect()`, a join or a column in plain Polars, `af = ActuarialFrame(mp)` -- does

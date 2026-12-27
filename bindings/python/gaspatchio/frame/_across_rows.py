@@ -549,8 +549,10 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     and no later step can tell. It is judged only inside a runner's call of
     the model, unlike :func:`refuse_a_grid_sized_from_the_rows`: a total taken
     of a finished run, on a scenario axis or not, is the author's report. A
-    side table a scenario plan's model builds carries no scenario, and its
-    total stands.
+    side table in a scenario plan carries no scenario, and its total stands;
+    a frame the model built over the crossed values, whose record does not
+    say it was crossed, is told apart by where it was built
+    (:func:`built_over_the_crossing`).
 
     Args:
         frame: The frame the figure is taken over.
@@ -561,19 +563,47 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
 
     """
     where = _NOT_THE_BOOK.get()
-    if where is None or (where.on_a_scenario_axis and not _on_a_scenario_axis(frame)):
+    if where is None:
+        return
+    if where.on_a_scenario_axis and not (
+        _on_a_scenario_axis(frame) or getattr(frame, "_over_the_crossing", False)
+    ):
         return
     rows, one_batch = _the_rows_and_the_one_batch(where)
+    own_horizon = (
+        "leave projection.set() to run each policy to its own horizon, which "
+        "needs no such figure"
+    )
+    over_the_book = (
+        "ake the figure over the book before the run, and give it to the model "
+        "as a number or as a model-point column"
+    )
+    route = (
+        f"Where it sizes the projection, {own_horizon}. Otherwise t{over_the_book}, "
+        "unless a scenario shocks the column it is read from: the unshocked "
+        "figure is then wrong for that scenario"
+        if where.on_a_scenario_axis
+        else f"T{over_the_book}; where it sizes the projection, {own_horizon}"
+    )
     msg = (
         f"af.{verb}() reads every row of the frame, and here the frame is not the "
         f"whole book: {where.cut}. The figure answers from the rows in the frame, "
         f"and here those are {rows}. A policy's value must not depend on which "
-        "other policies share its run. Take the figure over the book before the "
-        "run, and give it to the model as a number or as a model-point column; "
-        "where it sizes the projection, leave projection.set() to run each policy "
-        f"to its own horizon, which needs no such figure -- {one_batch}."
+        f"other policies share its run. {route} -- {one_batch}."
     )
     raise ReadAcrossRowsError(msg, read=f"af.{verb}()")
+
+
+def built_over_the_crossing() -> bool:
+    """Return whether a frame built now holds a batch of several scenarios' values.
+
+    Asked once :func:`refuse_values_from_outside_the_batch` has passed the
+    values as the batch's own, so where a scenario plan's batch holds more
+    than one scenario a frame that gets this far is over the crossed rows,
+    whichever of their columns it kept.
+    """
+    where = _NOT_THE_BOOK.get()
+    return where is not None and where.on_a_scenario_axis and where.batch is not None
 
 
 def refuse_values_from_outside_the_batch(data: object, *, continue_from: bool) -> None:
@@ -1697,6 +1727,7 @@ __all__ = [
     "ReadAcrossRowsError",
     "batches_cut",
     "book_of_the_run",
+    "built_over_the_crossing",
     "crossing_a_book",
     "frame_is_not_the_book",
     "hold_a_crossing",

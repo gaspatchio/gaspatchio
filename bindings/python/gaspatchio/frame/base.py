@@ -74,6 +74,7 @@ from ..util import get_default_mode, get_default_verbose, get_error_mode
 # hold values another frame calculated.
 from ._across_rows import (
     book_of_the_run,
+    built_over_the_crossing,
     refuse_a_figure_over_the_rows,
     refuse_a_read_across_rows,
     refuse_an_injection_the_rows_cannot_take,
@@ -2420,6 +2421,9 @@ class ActuarialFrame(_CalculationLogMixin):
         # holding that the book never had is a hole, whichever door wrote the
         # record. Carried with the arrivals, through every step after.
         self._book_columns: frozenset[str] | None = book_of_the_run()
+        # Whether the values are a scenario plan's crossed rows, which a frame
+        # rebuilt from collected values has no record of.
+        self._over_the_crossing: bool = built_over_the_crossing()
 
     def _continue_from_donor(
         self, donor: ActuarialFrame, *, held: pl.DataFrame
@@ -7047,6 +7051,7 @@ class ActuarialFrame(_CalculationLogMixin):
                 "_arrival_schema",
                 "_arrival_data",
                 "_book_columns",
+                "_over_the_crossing",
                 "_rebuilt",
                 "_collected_values",
                 "_last_run",
