@@ -575,7 +575,7 @@ class _BatchRecipe:
                 self.scenarios, batch_sids, self.shape, self.master_seed
             )
             _mark_several_scenarios(af_batch, af, batch_sids)
-            with _on_the_scenario_axis(af, crossed(af_batch, batch_sids)):
+            with _on_the_scenario_axis(af, crossed(af_batch, af, batch_sids)):
                 return cast(
                     "ActuarialFrame",
                     model_fn(af_batch, tables=self.base_tables or {}, drivers=drivers),
@@ -603,7 +603,7 @@ class _BatchRecipe:
         _mark_several_scenarios(af_batch, af, batch_sids)
         with (
             bound_reads(binder),
-            _on_the_scenario_axis(af, crossed(af_batch, batch_sids)),
+            _on_the_scenario_axis(af, crossed(af_batch, af, batch_sids)),
         ):
             projected = run_model(model_fn, af_batch)
         # A shock moves a table only through the model's read of it; one no
@@ -675,18 +675,21 @@ class _BatchRecipe:
 
 
 def crossed(
-    af_batch: ActuarialFrame, batch_sids: list[ScenarioID]
+    af_batch: ActuarialFrame, book: ActuarialFrame, batch_sids: list[ScenarioID]
 ) -> pl.LazyFrame | None:
-    """Return the crossed frame a batch of several scenarios hands the model.
+    """Return the frame a model's rebuild is judged against, or None.
 
     Where the batch holds more than one scenario, a frame the model builds
     over values that left the frame is judged against it, as a batch
     runner's policy cut is (spec section 13.2): the collected frame holds
     every scenario's copy of the book, so a read across its rows answers
     from all of them. One scenario's batch is that scenario's whole book,
-    and nothing is held.
+    and nothing is held, where the plan was handed a whole book
+    (:func:`_is_one_whole_book`).
     """
-    return af_batch._df if len(batch_sids) > 1 else None  # noqa: SLF001 -- the plan's own frame
+    if len(batch_sids) == 1 and _is_one_whole_book(book):
+        return None
+    return af_batch._df  # noqa: SLF001 -- the plan's own frame
 
 
 def _is_one_whole_book(book: ActuarialFrame) -> bool:
@@ -728,7 +731,7 @@ def _on_the_scenario_axis(
     or else what it arrived with. A frame the model builds inside the block
     keeps them, so its record says which of its columns the book never had.
 
-    ``batch`` is the crossed frame of a batch holding several scenarios
+    ``batch`` is the crossed frame of a batch that is not one whole book
     (:func:`crossed`), which a frame the model builds is judged against.
     """
     columns = book._book_columns or book._bare_arrivals  # noqa: SLF001 -- the plan's own frame

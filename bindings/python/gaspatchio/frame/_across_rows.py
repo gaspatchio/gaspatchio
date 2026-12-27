@@ -179,6 +179,21 @@ _THE_RUN_S_BOOK: ContextVar[frozenset[str] | None] = ContextVar(
 _ROW_COUNT: Final = "Len"
 
 
+# Whose rows a scenario plan's frame holds where the plan was not handed one
+# whole book, and the way out, which is the caller's: no batch size of the plan
+# makes those rows a book.
+_ROWS_OF_NO_WHOLE_BOOK: Final = (
+    "the rows the plan was handed, which are not one whole book: a batch of it, "
+    "or a book already crossed with scenarios"
+)
+_GIVE_THE_PLAN_A_WHOLE_BOOK: Final = (
+    "hand the plan one whole book, at one scenario per batch: where a batch "
+    "runner calls the plan, give that runner a batch_size of at least the "
+    "number of policies; where the book was crossed with scenarios, hand the "
+    "plan the book before the crossing"
+)
+
+
 @contextmanager
 def frame_is_not_the_book(
     *,
@@ -586,7 +601,10 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     rows, one_batch = _the_rows_and_the_one_batch(where)
     if where.on_a_scenario_axis:
         rows = "every scenario's copy of every policy, so it answers from them together"
-        if where.batch is not None and where.of_the_whole_book:
+        if not where.of_the_whole_book:
+            rows = _ROWS_OF_NO_WHOLE_BOOK
+            one_batch = f"or {_GIVE_THE_PLAN_A_WHOLE_BOOK}"
+        elif where.batch is not None:
             one_batch = (
                 "or run one scenario per batch, batch_size=1, where the frame is "
                 "that scenario's whole book"
@@ -1300,6 +1318,15 @@ def _rebuild_refusal(
             "this run cannot see whether it read across the rows -- a DataFrame "
             "holds values, not the expressions that made them -- and here the "
             "rows are the batch"
+        )
+    if where.on_a_scenario_axis and not where.of_the_whole_book:
+        return (
+            f"{built} is built over values the batch did not hold: it {found}. "
+            f"Here the frame is not the whole book: {where.cut}. {why}, and those "
+            f"are {_ROWS_OF_NO_WHOLE_BOOK}. Compute the column on the book before "
+            "the run, as a model-point column the model reads; bring a side table "
+            "in through the frame -- af.join(table, on='product') -- so the "
+            f"record follows the join; or {_GIVE_THE_PLAN_A_WHOLE_BOOK}."
         )
     if where.on_a_scenario_axis:
         return (

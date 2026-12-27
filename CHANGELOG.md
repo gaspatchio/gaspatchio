@@ -15,7 +15,8 @@
   `batch_size="auto"`, sizes the batch from the machine's memory and the number
   of scenarios, so the same run can answer on one machine and be refused on
   another, or be refused once you add a scenario. A book already crossed with
-  scenarios, or a plan run on one batch of a book, is refused at any size.
+  scenarios, or a plan run on one batch of a book, is refused at any size, and
+  so is a frame the model rebuilds there with a column worked out in Polars.
   `gspio audit export` puts every scenario in one batch, so it refuses such a
   plan even where the run answers. Or let each policy
   run to its own horizon. This refuses models that

@@ -186,8 +186,54 @@ def test_a_plan_inside_a_batch_answers_only_from_the_whole_book(
     with pytest.raises(ValueError, match=r"af\.max\(\) reads every row") as refused:
         run_aggregated(outer, BOOK, aggregations=folds, batch_size=1)
     assert "batch_size=1" not in str(refused.value)
+    assert "at least the number of policies" in str(refused.value)
     whole = run_aggregated(outer, BOOK, aggregations=folds, batch_size=2)
     assert float(whole.aggregations["t"]) == pytest.approx(2 * 2 * 10.0)
+
+
+def _longest_term_in_polars(af: ActuarialFrame, **_: object) -> ActuarialFrame:
+    values = af.collect().with_columns(pl.col("term_y").max().alias("longest"))
+    af = ActuarialFrame(values)
+    af.out = af.sa * 0.0 + af.longest
+    return af
+
+
+def test_a_column_made_in_polars_inside_a_nested_plan_needs_the_whole_book() -> None:
+    """The rebuild is judged at one scenario per batch, as it is with no plan."""
+
+    def outer(af: ActuarialFrame) -> ActuarialFrame:
+        inner = for_each_scenario(
+            af,
+            ["base"],
+            _longest_term_in_polars,
+            aggregations=(Sum("out").alias("t"),),
+            batch_size=1,
+        )
+        af.out = af.sa * 0.0 + float(inner.aggregations["t"])
+        return af
+
+    folds = (Sum("out").alias("t"),)
+    with pytest.raises(ValueError, match="values the batch did not hold") as refused:
+        run_aggregated(outer, BOOK, aggregations=folds, batch_size=1)
+    assert "batch_size=1" not in str(refused.value)
+    assert "at least the number of policies" in str(refused.value)
+    whole = run_aggregated(outer, BOOK, aggregations=folds, batch_size=2)
+    assert float(whole.aggregations["t"]) == pytest.approx(2 * 2 * 10.0)
+
+
+@pytest.mark.parametrize("batch_size", [1, 2])
+def test_a_column_made_in_polars_on_a_crossed_book_is_refused(batch_size: int) -> None:
+    """The rows hold both of the book's own scenarios at any batch size."""
+    crossed = with_scenarios(ActuarialFrame(BOOK), ["x", "y"], scenario_column="outer")
+    with pytest.raises(ValueError, match="values the batch did not hold") as refused:
+        for_each_scenario(
+            crossed,
+            ["p", "q"],
+            _longest_term_in_polars,
+            aggregations=(Sum("out").alias("t"),),
+            batch_size=batch_size,
+        )
+    assert "batch_size=1" not in str(refused.value)
 
 
 @pytest.mark.parametrize("batch_size", [1, 2])

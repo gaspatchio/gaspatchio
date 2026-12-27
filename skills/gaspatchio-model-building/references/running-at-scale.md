@@ -96,7 +96,8 @@ where the batch is one scenario's whole book, and is refused where scenarios sha
 State the 1: the default, `"auto"`, sizes the batch from the machine's memory and the number of
 scenarios, so the same run can answer on one machine and be refused on another, or be refused
 once you add a scenario. A book already crossed by `with_scenarios`, or a plan run on one batch
-of a book, is refused at any size, and `gspio audit export` refuses such a plan because it puts
+of a book, is refused at any size (so is a frame the model rebuilds there with a column worked out
+in Polars), and `gspio audit export` refuses such a plan because it puts
 every scenario in one batch. In a scenario run, a figure taken over the
 book before the run is the unshocked one: where a scenario shocks its column, use each
 policy's own horizon.
