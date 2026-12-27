@@ -2554,6 +2554,41 @@ def _a_branch_may_refuse(node: WhenThen, then: _Lowered, otherwise: _Lowered) ->
     )
 
 
+# The fewest runs a selection reads for one of them to be null and the other
+# two still to disagree on how many periods they hold.
+_RUNS_THAT_CAN_DISAGREE = 3
+
+
+def _a_null_run_may_hide_unequal_ones(
+    node: WhenThen, ctx: LoweringContext | None
+) -> bool:
+    """Say whether a per-period case could skip the check on its runs' lengths.
+
+    The kernel refuses two runs of different lengths for one policy. The case
+    is null where a run it reads is, and Polars does not calculate the kernel
+    where every policy it holds is null there, so two runs that disagreed
+    beside a null one were never refused. That takes three runs. Two leave
+    one to disagree with nothing, and the case is written as it stands. What an
+    operation makes is counted as a run of its own, because its length need
+    not be that of a column it reads. Whether it is one is not asked: a value
+    per policy counted as a run costs a check that finds nothing.
+    """
+    runs: set[str | int] = set()
+    pending: list[OpNode] = [node]
+    while pending and len(runs) < _RUNS_THAT_CAN_DISAGREE:
+        part = pending.pop()
+        if isinstance(part, BinOp):
+            pending += (part.left, part.right)
+        elif isinstance(part, WhenThen):
+            pending += (part.cond, part.then, part.otherwise)
+        elif isinstance(part, Col):
+            if _column_shape(part.name, ctx) != "scalar":
+                runs.add(part.name)
+        elif not isinstance(part, Lit):
+            runs.add(id(part))
+    return len(runs) >= _RUNS_THAT_CAN_DISAGREE
+
+
 def _calls_an_operation(node: OpNode) -> bool:
     """Say whether anything but a column, literal, operator or case is in ``node``."""
     pending: list[OpNode] = [node]
@@ -2726,6 +2761,7 @@ def _selected_by_a_comparison(
         refuses
         or may_refuse(comparison.left, left.expr)
         or may_refuse(comparison.right, right.expr)
+        or _a_null_run_may_hide_unequal_ones(node, ctx)
     )
     return _Lowered(
         _guarded_selection(then, otherwise, by_comparison, ctx, refuses=refuses),
@@ -2763,8 +2799,10 @@ def _selected_by_a_mask(
             selected = selected + nan_poison(cond.expr, "list")
         return selected
 
-    refuses = may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
-        node, then, otherwise
+    refuses = (
+        may_refuse(node.cond, cond.expr)
+        or _a_branch_may_refuse(node, then, otherwise)
+        or _a_null_run_may_hide_unequal_ones(node, ctx)
     )
     return _Lowered(
         _guarded_selection(then, otherwise, by_mask, ctx, refuses=refuses), "list"

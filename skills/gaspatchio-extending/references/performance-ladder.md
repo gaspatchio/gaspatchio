@@ -28,7 +28,7 @@ Gaspatchio already provides:
 
 | Method | What It Does |
 |--------|-------------|
-| `af.quantile(q)` | Percentile / VaR calculation across policies |
+| `af.quantile(q)` | Percentile across the policies of a finished frame. Refused inside a model where a runner has cut the book into batches or put scenarios together: use the `Quantile` aggregator there |
 | `af.collect()` | Materialize lazy frame |
 | `af.select(cols)` | Select columns |
 | `af.join(other, on=...)` | Join with assumption/parameter tables |
@@ -190,7 +190,10 @@ These are less common than column accessors. Most reusable calculations operate 
 - Level 2: `af.pv = af.payment / af.rate` — single operator, too simple for an accessor. Use inline.
 
 ### "Calculate VaR at 99.5%"
-- Level 1: `af.quantile(0.995)` already exists as a frame method. NOT an accessor.
+- Level 1: Already exists. NOT an accessor.
+- Across scenarios: `Quantile("pv_loss", levels=(0.995,)).alias("var")` in the `aggregations` of `for_each_scenario`. It takes the percentile of the scenario totals.
+- Across policies in batches: the same aggregator in `run_aggregated`. Its answer does not depend on the batch size, and by default is within 0.01% of the exact percentile.
+- Across the policies of a finished frame: `af.quantile(0.995)`. Do not call it inside the model: a runner that cuts the book into batches, or puts scenarios together, refuses it.
 
 ### "Build Lee-Carter stochastic mortality model"
 - Level 3: SVD fitting (`numpy.linalg.svd`) → Python setup utility.
