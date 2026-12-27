@@ -1,4 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Opio Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
 """A key the model calculated is named by the dimension it was handed to.
 
 ``af.issue_age + af.month // 12`` carries the name of its first column, so a

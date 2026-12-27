@@ -483,7 +483,7 @@ fn raise_if_missing(
                 let runs = runs_at(key_cols, row);
                 for (period, rate) in rates.iter().enumerate() {
                     if rate.is_some_and(f64::is_nan) {
-                        missed.note(&named, &runs, period);
+                        missed.note(named, &runs, period);
                     }
                 }
             }
@@ -494,7 +494,7 @@ fn raise_if_missing(
                     break;
                 }
                 if rate.is_none_or(f64::is_nan) {
-                    missed.note(&named, &runs_at(key_cols, row), 0);
+                    missed.note(named, &runs_at(key_cols, row), 0);
                 }
             }
         }
@@ -507,7 +507,7 @@ fn raise_if_missing(
     // after.
     Err(polars_err!(
         ComputeError: "{}",
-        missing_keys_refusal(table_name, &named, &missed.shown)
+        missing_keys_refusal(table_name, named, &missed.shown)
     ))
 }
 
