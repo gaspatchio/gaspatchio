@@ -55,6 +55,13 @@
   on the machine's memory, so the same run can be refused on a smaller one; state
   a `batch_size` to have it answer alike on both. (#315)
 
+- A `when` that chooses per period refuses runs of different lengths beside a
+  run that is null, as 1.1 did. In 1.2.0, where every policy calculated
+  together had a null run in the condition or a branch, two other runs that
+  disagreed on their number of periods were answered with a null rather than
+  refused. No figure changes, but a model that ran can now stop on such a
+  book. (#316)
+
 ## [1.2.0] — 2026-12-25
 
 **Changed**
