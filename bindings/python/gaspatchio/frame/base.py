@@ -74,6 +74,7 @@ from ..util import get_default_mode, get_default_verbose, get_error_mode
 # hold values another frame calculated.
 from ._across_rows import (
     book_of_the_run,
+    refuse_a_figure_over_the_rows,
     refuse_a_read_across_rows,
     refuse_an_injection_the_rows_cannot_take,
     refuse_values_from_outside_the_batch,
@@ -1845,6 +1846,7 @@ def _aggregate[ResultT: _AggregationResult](
     if source is None:
         msg = f"Cannot compute {verb} on an uninitialized ActuarialFrame."
         raise ValueError(msg)
+    refuse_a_figure_over_the_rows(frame, verb=verb)
     # A whole-frame aggregation answers for the model's columns. The plan
     # also carries the kernels' working structs and the output of
     # any definition a later write replaced, and a row of totals with either

@@ -44,6 +44,13 @@ rows is, by the same rule and the same sentence
 (:func:`refuse_a_grid_sized_from_the_rows`), and stands where the frame is
 the book.
 
+A frame's own total -- ``af.max()``, ``af.sum()``, ``af.count()`` and the
+rest -- is the same read, answered at once as a number. A model that takes
+one while a runner has cut the book is refused at that line
+(:func:`refuse_a_figure_over_the_rows`). What is not seen is a figure taken
+from values that left the frame: ``af.collect()["term"].max()`` is Polars'
+own, on a DataFrame no record follows.
+
 What is read is the Polars the author wrote: a plain expression assigned to
 the frame, a plain fragment used as an operand inside a framework formula,
 and a fragment written through ``polars_native()``. The framework's own
@@ -532,6 +539,41 @@ def refuse_a_grid_sized_from_the_rows(frame: object, *, grid: str, route: str) -
         f"share its run. {route} -- {one_batch}."
     )
     raise ReadAcrossRowsError(msg, read=grid)
+
+
+def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
+    """Refuse a frame's own total, ``af.max()``, where a model reads it in a batch.
+
+    The figure leaves the frame as a number, so what the model does with it --
+    a projection's length, a share, a branch -- is outside the frame's record
+    and no later step can tell. It is judged only inside a runner's call of
+    the model, unlike :func:`refuse_a_grid_sized_from_the_rows`: a total taken
+    of a finished run, on a scenario axis or not, is the author's report. A
+    side table a scenario plan's model builds carries no scenario, and its
+    total stands.
+
+    Args:
+        frame: The frame the figure is taken over.
+        verb: The method, for the refusal.
+
+    Raises:
+        ValueError: Where a runner's frame is not the whole book.
+
+    """
+    where = _NOT_THE_BOOK.get()
+    if where is None or (where.on_a_scenario_axis and not _on_a_scenario_axis(frame)):
+        return
+    rows, one_batch = _the_rows_and_the_one_batch(where)
+    msg = (
+        f"af.{verb}() reads every row of the frame, and here the frame is not the "
+        f"whole book: {where.cut}. The figure answers from the rows in the frame, "
+        f"and here those are {rows}. A policy's value must not depend on which "
+        "other policies share its run. Take the figure over the book before the "
+        "run, and give it to the model as a number or as a model-point column; "
+        "where it sizes the projection, leave projection.set() to run each policy "
+        f"to its own horizon, which needs no such figure -- {one_batch}."
+    )
+    raise ReadAcrossRowsError(msg, read=f"af.{verb}()")
 
 
 def refuse_values_from_outside_the_batch(data: object, *, continue_from: bool) -> None:

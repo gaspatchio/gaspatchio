@@ -84,6 +84,9 @@ A shared projection grid sized from the rows is the same read -- `per_policy=Fal
 maximum age, a term column or a term expression, lays every policy's axis to the youngest life or the longest horizon in the batch -- and is
 refused there too. Leave `per_policy` at its default, which runs each policy to its own
 horizon, or state the grid's length as a number taken over the book before the run.
+So is a frame's own total read inside the model -- `af.max()`, `af.sum()`, `af.count()` --
+whatever the model does with the number. **Not seen: a figure taken from collected values.**
+`af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it.
 
 **A frame rebuilt from collected values is judged against the batch.** The 0.9 setup step
 -- `mp = af.collect()`, a join or a column in plain Polars, `af = ActuarialFrame(mp)` -- does

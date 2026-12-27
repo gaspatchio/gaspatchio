@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026 Opio Inc.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+"""A frame's own total is refused inside a model whose rows are not the whole book.
+
+``af.max()`` answers at once, from the rows in the frame, and the number leaves
+the frame's record. A model that sized its projection from it returned one
+total at ``batch_size=2`` and another at ``batch_size=1``, with no message.
+Where the frame is the book the total stands, and so does one taken of a
+finished run.
+"""
+
+from __future__ import annotations
+
+import datetime
+from typing import TYPE_CHECKING
+
+import polars as pl
+import pytest
+
+from gaspatchio import ActuarialFrame, run_aggregated, run_to_parquet
+from gaspatchio.runner import ModelRunConfig, run_single_policy
+from gaspatchio.scenarios import ScenarioRun, Sum, with_scenarios
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+BOOK = pl.DataFrame({"policy_id": ["A", "B"], "term_y": [5, 10], "sa": [100.0, 300.0]})
+TOTALS: list[tuple[str, Callable[[ActuarialFrame], object]]] = [
+    ("max", lambda af: af.max()),
+    ("min", lambda af: af.min()),
+    ("mean", lambda af: af.mean()),
+    ("std", lambda af: af.std()),
+    ("var", lambda af: af.var()),
+    ("median", lambda af: af.median()),
+    ("sum", lambda af: af.sum()),
+    ("count", lambda af: af.count()),
+    ("product", lambda af: af.product()),
+    ("quantile", lambda af: af.quantile(0.5)),
+]
+
+
+def sized_from_the_longest_term(af: ActuarialFrame) -> ActuarialFrame:
+    """Pay 1 a year over a grid as long as the longest term in the frame."""
+    years = int(af.max()["term_y"])
+    af = af.projection.set(
+        valuation_date=datetime.date(2025, 1, 1),
+        until="term_years",
+        until_value=years,
+        frequency="annual",
+    )
+    af.paid = af.sa * (af.month >= 0)
+    af.total = af.paid.list.sum()
+    return af
+
+
+@pytest.mark.parametrize(("verb", "total"), TOTALS, ids=[verb for verb, _ in TOTALS])
+def test_every_total_is_refused_where_the_book_is_cut(
+    verb: str, total: Callable[[ActuarialFrame], object]
+) -> None:
+    """Each of the ten names itself in the refusal."""
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        total(af)
+        af.out = af.sa * 1.0
+        return af
+
+    with pytest.raises(ValueError, match=rf"af\.{verb}\(\) reads every row"):
+        run_aggregated(model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1)
+
+
+def test_a_projection_sized_from_a_total_is_refused_in_batches() -> None:
+    """The refusal names the ways to write the figure; one batch gives the book's."""
+    whole = run_aggregated(
+        sized_from_the_longest_term,
+        BOOK,
+        aggregations=(Sum("total").alias("t"),),
+        batch_size=2,
+    )
+    assert float(whole.t) == pytest.approx(400.0 * 11)
+    with pytest.raises(ValueError, match="Take the figure over the book before"):
+        run_aggregated(
+            sized_from_the_longest_term,
+            BOOK,
+            aggregations=(Sum("total").alias("t"),),
+            batch_size=1,
+        )
+
+
+def test_the_parquet_runner_refuses_it_too(tmp_path: Path) -> None:
+    """The second batch runner cuts the book the same way."""
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row"):
+        run_to_parquet(
+            sized_from_the_longest_term, BOOK, tmp_path / "out", batch_size=1
+        )
+
+
+def test_a_scenario_plan_refuses_it() -> None:
+    """On a scenario axis the rows are every scenario's copy of the book."""
+    plan = ScenarioRun(
+        shocks={"base": [], "again": []},
+        aggregations=(Sum("total").alias("t").over("scenario_id"),),
+    )
+    with pytest.raises(ValueError, match="every scenario's copy of every policy"):
+        plan.run(ActuarialFrame(BOOK), sized_from_the_longest_term, batch_size=1)
+
+
+def test_a_total_outside_a_runner_stands() -> None:
+    """The author's report on a frame, crossed with scenarios or not, is unchanged."""
+    assert ActuarialFrame(BOOK).max()["term_y"] == 10
+    crossed = with_scenarios(ActuarialFrame(BOOK), ["base", "up"])
+    assert crossed.sum()["sa"] == 800.0
+
+
+def test_one_policy_s_run_takes_the_book_s_total(tmp_path: Path) -> None:
+    """``gspio run --policies A`` showed 600, a grid sized from A alone."""
+    BOOK.write_parquet(tmp_path / "book.parquet")
+    (tmp_path / "model.py").write_text(
+        "def main(af, params=None):\n"
+        "    af.longest = af.sa * 0.0 + int(af.max()['term_y'])\n"
+        "    return af\n"
+    )
+    ran = run_single_policy(
+        ModelRunConfig(
+            directory=tmp_path,
+            model_file="model.py",
+            model_points_file="book.parquet",
+            id_column_name="policy_id",
+        ),
+        policy_id="A",
+    )
+    assert ran.result is not None
+    assert ran.result["longest"].to_list() == [10.0]
+    assert "af.max()" in str(ran.route)
