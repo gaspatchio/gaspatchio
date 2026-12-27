@@ -6,12 +6,15 @@
 
 - A model that reads a total of its own frame, `af.max()`, `af.min()`,
   `af.sum()` and the others, is refused where a runner has cut the book into
-  batches or is running scenarios. The figure was the batch's, not the book's:
+  batches or put more than one scenario in a batch. The figure was the batch's, not the book's:
   a model that sized its projection from `af.max()` could return a different
   total from `run_aggregated` for each batch size, without a message. Take the
   figure over the book before the run and give it to the model, or run the book
-  in one batch. In a scenario run, let each policy run to its own horizon
-  instead where a scenario shocks the column. This refuses models that
+  in one batch. In a scenario run, state `batch_size=1`: each batch is then one
+  scenario's whole book, and the total answers from it. The default,
+  `batch_size="auto"`, sizes the batch from the machine's memory, so the same
+  run can answer on one machine and be refused on another. Or let each policy
+  run to its own horizon. This refuses models that
   ran before, including one that only logs the figure. `gspio run --policies ID` on such a model showed the figure
   for that policy alone; it now runs the book and selects the policy, and says
   so, and `gspio run` in batches runs the book as one batch, which can need more

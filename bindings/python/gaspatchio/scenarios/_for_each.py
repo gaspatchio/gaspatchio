@@ -90,6 +90,7 @@ from gaspatchio.scenarios._with_scenarios import (
     composed_alone,
     cross_the_axis,
     scenario_axis,
+    scenario_axis_columns,
 )
 
 if TYPE_CHECKING:
@@ -573,6 +574,7 @@ class _BatchRecipe:
             drivers = _build_drivers(
                 self.scenarios, batch_sids, self.shape, self.master_seed
             )
+            _mark_several_scenarios(af_batch, af, batch_sids)
             with _on_the_scenario_axis(af, crossed(af_batch, batch_sids)):
                 return cast(
                     "ActuarialFrame",
@@ -598,6 +600,7 @@ class _BatchRecipe:
             widened=self.widened[0],
         )
         binder = TableBinder.for_batch(scenarios, batch_sids, self.base_tables)
+        _mark_several_scenarios(af_batch, af, batch_sids)
         with (
             bound_reads(binder),
             _on_the_scenario_axis(af, crossed(af_batch, batch_sids)),
@@ -684,6 +687,20 @@ def crossed(
     and nothing is held.
     """
     return af_batch._df if len(batch_sids) > 1 else None  # noqa: SLF001 -- the plan's own frame
+
+
+def _mark_several_scenarios(
+    af_batch: ActuarialFrame, book: ActuarialFrame, batch_sids: list[ScenarioID]
+) -> None:
+    """Mark the frame handed to the model where its rows are several scenarios'.
+
+    A total of a marked frame is refused inside the run. One scenario's batch
+    is that scenario's whole book, so its total stands, unless the book was
+    already crossed with scenarios of its own before the plan ran.
+    """
+    af_batch._over_the_run_s_rows = len(batch_sids) > 1 or bool(  # noqa: SLF001 -- the plan's own frame
+        scenario_axis_columns(book)
+    )
 
 
 def _on_the_scenario_axis(

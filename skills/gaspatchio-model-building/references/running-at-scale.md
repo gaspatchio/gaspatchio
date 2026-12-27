@@ -91,8 +91,10 @@ out of its frame, by any route** -- `af.collect()`, `af.profile()`.
 `af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it. Nor is
 a table built before the run judged once the model joins it to, filters it by or fills it from
 such values: its total then answers from the batch. Nor is a frame built, or a total
-taken, on a thread the model started. A table crossed with `with_scenarios` before the run is
-the exception the other way: a scenario run refuses its total. In a scenario run, a figure taken over the
+taken, on a thread the model started. In a scenario run the total answers at `batch_size=1`,
+where the batch is one scenario's whole book, and is refused where scenarios share a batch.
+State the 1: the default, `"auto"`, sizes the batch from the machine's memory, so the same run
+can answer on one machine and be refused on another. In a scenario run, a figure taken over the
 book before the run is the unshocked one: where a scenario shocks its column, use each
 policy's own horizon.
 

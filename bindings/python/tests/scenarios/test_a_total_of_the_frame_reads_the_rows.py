@@ -34,6 +34,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from gaspatchio.scenarios._result import ScenarioResult
+
 BOOK = pl.DataFrame({"policy_id": ["A", "B"], "term_y": [5, 10], "sa": [100.0, 300.0]})
 TOTALS: list[tuple[str, Callable[[ActuarialFrame], object]]] = [
     ("max", lambda af: af.max()),
@@ -104,14 +106,63 @@ def test_the_parquet_runner_refuses_it_too(tmp_path: Path) -> None:
         )
 
 
-def test_a_scenario_plan_refuses_it() -> None:
-    """On a scenario axis the rows are every scenario's copy of the book."""
-    plan = ScenarioRun(
+def _two_scenarios() -> ScenarioRun:
+    return ScenarioRun(
         shocks={"base": [], "again": []},
         aggregations=(Sum("total").alias("t").over("scenario_id"),),
     )
-    with pytest.raises(ValueError, match="every scenario's copy of every policy"):
-        plan.run(ActuarialFrame(BOOK), sized_from_the_longest_term, batch_size=1)
+
+
+def test_scenarios_sharing_a_batch_refuse_it() -> None:
+    """The rows are every scenario's copy of the book, and the way out is named."""
+    with pytest.raises(ValueError, match="every scenario's copy of every policy") as no:
+        _two_scenarios().run(
+            ActuarialFrame(BOOK), sized_from_the_longest_term, batch_size=2
+        )
+    assert "run one scenario per batch, batch_size=1" in str(no.value)
+
+
+def test_one_scenario_per_batch_answers_from_its_whole_book() -> None:
+    """Each scenario totals what the book totals on its own."""
+    alone = sized_from_the_longest_term(ActuarialFrame(BOOK)).collect()["total"].sum()
+    result = _two_scenarios().run(
+        ActuarialFrame(BOOK), sized_from_the_longest_term, batch_size=1
+    )
+    assert result.aggregations["t"]["t"].to_list() == pytest.approx([alone, alone])
+
+
+def test_a_book_already_crossed_is_refused_at_one_scenario_per_batch() -> None:
+    """The batch holds one of the plan's scenarios and both of the book's own."""
+    crossed = with_scenarios(ActuarialFrame(BOOK), ["x", "y"], scenario_column="outer")
+
+    def model(af: ActuarialFrame, **_: object) -> ActuarialFrame:
+        af.out = af.sa * 0.0 + float(af.max()["term_y"])
+        return af
+
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row") as refused:
+        for_each_scenario(
+            crossed,
+            ["p", "q"],
+            model,
+            aggregations=(Sum("out").alias("t"),),
+            batch_size=1,
+        )
+    assert "batch_size=1" not in str(refused.value)
+
+
+@pytest.mark.parametrize("batch_size", [1, 2])
+def test_a_side_table_crossed_before_the_run_stands(batch_size: int) -> None:
+    """It was built before the run, whatever it was crossed with."""
+    side = with_scenarios(ActuarialFrame({"rate": [7.0, 9.0]}), ["base", "again"])
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        af.total = af.sa * 0.0 + float(side.max()["rate"])
+        return af
+
+    result = _two_scenarios().run(ActuarialFrame(BOOK), model, batch_size=batch_size)
+    assert result.aggregations["t"]["t"].to_list() == pytest.approx(
+        [9.0 * BOOK.height] * 2
+    )
 
 
 @pytest.mark.parametrize("batch_size", [1, 2])
@@ -130,7 +181,7 @@ def test_a_shocked_term_cannot_lengthen_another_scenario(
     folds = (Sum("total").alias("t").over("scenario_id"),)
     book = ActuarialFrame(BOOK)
 
-    def run() -> object:
+    def run() -> ScenarioResult:
         if runner == "plan":
             plan = ScenarioRun(shocks=shocks, aggregations=folds)
             return plan.run(book, model, batch_size=batch_size)
@@ -138,6 +189,13 @@ def test_a_shocked_term_cannot_lengthen_another_scenario(
             book, shocks, model, aggregations=folds, batch_size=batch_size
         )
 
+    if batch_size == 1:
+        by_scenario = dict(run().aggregations["t"].iter_rows())
+        assert by_scenario["base"] == pytest.approx(4_400.0)
+        alone = ActuarialFrame(BOOK.with_columns(pl.col("term_y") + 5))
+        longer = model(alone).collect()["total"].sum()
+        assert by_scenario["longer"] == pytest.approx(longer)
+        return
     with pytest.raises(ValueError, match=r"af\.max\(\) reads every row of the frame"):
         run()
 

@@ -552,9 +552,12 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     side table built before the run holds no batch's rows and no scenario's,
     and its total stands; it is told apart from the run's frame, and from one
     the model built over the run's values, by where it was built
-    (:func:`built_over_the_run_s_rows`). What is not seen is a value the model
-    took out of the run's frame and put into such a table, by a join, a filter
-    or an assignment: a value carries nothing that says where it came from.
+    (:func:`built_over_the_run_s_rows`). A scenario plan's batch holding one
+    scenario is that scenario's whole book, so a total answers there; the plan
+    marks the frame it hands over where the batch holds more. What is not seen
+    is a value the model took out of the run's frame and put into such a table,
+    by a join, a filter or an assignment: a value carries nothing that says
+    where it came from.
 
     Args:
         frame: The frame the figure is taken over.
@@ -567,11 +570,16 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     where = _NOT_THE_BOOK.get()
     if where is None:
         return
-    if not getattr(frame, "_over_the_run_s_rows", False) and not (
-        where.on_a_scenario_axis and _on_a_scenario_axis(frame)
-    ):
+    if not getattr(frame, "_over_the_run_s_rows", False):
         return
     rows, one_batch = _the_rows_and_the_one_batch(where)
+    if where.on_a_scenario_axis:
+        rows = "every scenario's copy of every policy, so it answers from them together"
+        if where.batch is not None:
+            one_batch = (
+                "or run one scenario per batch, batch_size=1, where the frame is "
+                "that scenario's whole book"
+            )
     own_horizon = (
         "leave projection.set() to run each policy to its own horizon, which "
         "needs no such figure"
