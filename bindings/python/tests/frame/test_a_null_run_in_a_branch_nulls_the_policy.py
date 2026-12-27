@@ -173,7 +173,13 @@ def test_a_chain_on_a_looked_up_rate_reads_as_the_when_written() -> None:
         .then(af.av)
         .otherwise(af.gm)
     )
-    doc = json.loads(GraphExporter(af).export(af.collect(), profile="audit"))
+    doc = json.loads(GraphExporter(af).export(af.collect(), include_lowered=True))
     node = next(n for n in doc["nodes"] if n.get("column") == "r")
 
     assert node["trace"][0]["expr"].startswith(".when((k")
+    assert node["facets"]["gaspatchio_lowered"]["text"] == (
+        '.when([(col("k").lookup_by_table_and_hash()) > (dyn float: 1)])'
+        '.then(col("gm"))'
+        '.otherwise(.when([(col("gm")) > (dyn float: 1)])'
+        '.then(col("av")).otherwise(col("gm")))'
+    )
