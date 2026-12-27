@@ -87,16 +87,20 @@ def test_a_key_held_once_a_policy_is_named_beside_the_period(engine: str) -> Non
 
 
 @_ENGINES
-def test_a_key_the_engine_shares_is_named_by_the_table(engine: str) -> None:
-    """A key two lookups calculate alike is held under a name nobody wrote."""
-    af = _five_years(issue_age=[45])
-    good = _by_age("all_ages", without=set())
-    short = _by_age("no_48_shared", without={48})
-    af.total = good.lookup(attained_age=af.issue_age + af.month // 12) + short.lookup(
-        attained_age=af.issue_age + af.month // 12
+@pytest.mark.parametrize(
+    ("absent", "said"), [(None, "null"), (float("nan"), "NaN")], ids=["null", "NaN"]
+)
+def test_a_period_with_no_key_is_named_as_one(
+    engine: str, absent: float | None, said: str
+) -> None:
+    """A period whose age is null, or not a number, says so, once."""
+    af = ActuarialFrame(pl.DataFrame({"age": [[45.0, absent, absent], [46.0] * 3]}))
+    table = Table(
+        name=f"ages_{said}",
+        source=pl.DataFrame({"age": [45.0, 46.0], "rate": [0.1, 0.2]}),
+        dimensions={"age": "age"},
+        value="rate",
     )
+    af.rate = table.lookup(age=af.age)
 
-    message = _refusal(af, engine)
-
-    assert "__POLARS" not in message
-    assert "=48)" in message
+    assert f"(first 3 distinct): (age={said}). " in _refusal(af, engine)

@@ -320,9 +320,6 @@ fn fill_missing(result: Series, constant: f64) -> PolarsResult<Series> {
     }
 }
 
-/// How the engine names a column it calculates once and reads more than once.
-const ENGINE_SHARED_NAME: &str = "__POLARS_CSER_";
-
 /// Name a lookup operand the way the reader wrote it.
 ///
 /// An operand carries its own column name (`attained_age`), which is what
@@ -330,11 +327,10 @@ const ENGINE_SHARED_NAME: &str = "__POLARS_CSER_";
 /// value -- `lookup(product="annuity", ...)` -- arrives as a Polars literal
 /// whose name is the engine's placeholder `literal`, which names nothing the
 /// reader wrote; that key is named by the table's own key column instead,
-/// which `key_columns` holds in the order the operands arrive. So is a key
-/// the engine calculated once for two uses and named itself.
+/// which `key_columns` holds in the order the operands arrive.
 fn operand_name<'a>(key_col: &'a Series, at: usize, key_columns: &'a [String]) -> &'a str {
     let name = key_col.name().as_str();
-    if name == "literal" || name.starts_with(ENGINE_SHARED_NAME) {
+    if name == "literal" {
         if let Some(column) = key_columns.get(at) {
             return column.as_str();
         }
@@ -342,17 +338,73 @@ fn operand_name<'a>(key_col: &'a Series, at: usize, key_columns: &'a [String]) -
     name
 }
 
-/// Return a key's value at one policy, and at one period of a per-period key.
+/// Return each key at one policy as the run of its values, one long where it
+/// holds a single value. `None` where the policy has no run.
+fn runs_at(key_cols: &[&Series], row: usize) -> Vec<Option<Series>> {
+    key_cols
+        .iter()
+        .map(|key_col| {
+            // Unit-length literals broadcast; index them at 0.
+            let at = if key_col.len() == 1 { 0 } else { row };
+            match key_col.list() {
+                Ok(runs) => runs.get_as_series(at),
+                Err(_) => Some(key_col.slice(at as i64, 1)),
+            }
+        })
+        .collect()
+}
+
+/// Return a key's value in one period; a run of one reads the same in each.
+fn value_in_period(run: Option<&Series>, period: usize) -> Option<AnyValue<'_>> {
+    let run = run?;
+    run.get(if run.len() == 1 { 0 } else { period }).ok()
+}
+
+/// The distinct keys a refusal shows, up to `SAMPLE_KEY_CAP` of them.
 ///
-/// A key holding one value for the policy, or a run of one, reads the same at
-/// every period. `None` where there is no value to read there.
-fn key_value(key_col: &Series, at: usize, period: Option<usize>) -> Option<String> {
-    if let (DataType::List(_), Some(period)) = (key_col.dtype(), period) {
-        let run = key_col.list().ok()?.get_as_series(at)?;
-        let within = if run.len() == 1 { 0 } else { period };
-        return run.get(within).ok().map(|value| value.to_string());
+/// Values are compared before any is written out: a book that lacks one age
+/// misses it once for every policy and period that reaches it.
+#[derive(Default)]
+struct MissedKeys {
+    values: Vec<Vec<Option<AnyValue<'static>>>>,
+    shown: Vec<String>,
+}
+
+impl MissedKeys {
+    fn is_full(&self) -> bool {
+        self.shown.len() >= SAMPLE_KEY_CAP
     }
-    key_col.get(at).ok().map(|value| value.to_string())
+
+    fn note(&mut self, names: &[&str], runs: &[Option<Series>], period: usize) {
+        if self.is_full() {
+            return;
+        }
+        let missed: Vec<Option<AnyValue<'_>>> = runs
+            .iter()
+            .map(|run| value_in_period(run.as_ref(), period))
+            .collect();
+        if self.values.contains(&missed) {
+            return;
+        }
+        let key = names
+            .iter()
+            .zip(&missed)
+            .map(|(name, value)| match value {
+                Some(value) => format!("{name}={value}"),
+                None => format!("{name}=?"),
+            })
+            .collect::<Vec<String>>()
+            .join(", ");
+        if !self.shown.contains(&key) {
+            self.shown.push(key);
+            self.values.push(
+                missed
+                    .into_iter()
+                    .map(|value| value.map(AnyValue::into_static))
+                    .collect(),
+            );
+        }
+    }
 }
 
 fn raise_if_missing(
@@ -381,22 +433,11 @@ fn raise_if_missing(
     // inside this batch. A per-period key is named by its value in the period
     // that missed, not by the policy's whole run of them: the run is printed
     // cut short, and the one value the table lacks is the one left out.
-    let key_at = |row: usize, period: Option<usize>| -> String {
-        key_cols
-            .iter()
-            .enumerate()
-            .map(|(i, kc)| {
-                // Unit-length literals broadcast; index them at 0.
-                let at = if kc.len() == 1 { 0 } else { row };
-                let name = operand_name(kc, i, key_columns);
-                match key_value(kc, at, period) {
-                    Some(value) => format!("{name}={value}"),
-                    None => format!("{name}=?"),
-                }
-            })
-            .collect::<Vec<String>>()
-            .join(", ")
-    };
+    let named: Vec<&str> = key_cols
+        .iter()
+        .enumerate()
+        .map(|(i, kc)| operand_name(kc, i, key_columns))
+        .collect();
 
     // The sample is scoped to the batch of rows this call was handed. The
     // engine hands an elementwise plugin one batch per call and passes no row
@@ -407,37 +448,36 @@ fn raise_if_missing(
     // is a wrong number, and the keys already find every row. The sample
     // collects DISTINCT keys: a batch that misses the same attained age forty
     // times has one key to report.
-    let mut sample_keys: Vec<String> = Vec::new();
-    let note_miss = |row: usize, period: Option<usize>, sample_keys: &mut Vec<String>| {
-        if sample_keys.len() < SAMPLE_KEY_CAP {
-            let key = key_at(row, period);
-            if !sample_keys.contains(&key) {
-                sample_keys.push(key);
-            }
-        }
-    };
+    let mut missed = MissedKeys::default();
     match result.dtype() {
         DataType::List(_) => {
             let lc = result.list()?;
             for row in 0..lc.len() {
-                if sample_keys.len() == SAMPLE_KEY_CAP {
+                if missed.is_full() {
                     break;
                 }
                 let Some(rates) = lc.get_as_series(row) else {
                     continue;
                 };
-                for (period, rate) in rates.f64()?.iter().enumerate() {
+                let rates = rates.f64()?;
+                if !rates.is_nan().any() {
+                    continue;
+                }
+                let runs = runs_at(key_cols, row);
+                for (period, rate) in rates.iter().enumerate() {
                     if rate.is_some_and(f64::is_nan) {
-                        note_miss(row, Some(period), &mut sample_keys);
+                        missed.note(&named, &runs, period);
                     }
                 }
             }
         }
         _ => {
-            let ca = result.f64()?;
-            for (row, v) in ca.iter().enumerate() {
-                if v.map(|v| v.is_nan()).unwrap_or(true) {
-                    note_miss(row, None, &mut sample_keys);
+            for (row, rate) in result.f64()?.iter().enumerate() {
+                if missed.is_full() {
+                    break;
+                }
+                if rate.is_none_or(f64::is_nan) {
+                    missed.note(&named, &runs_at(key_cols, row), 0);
                 }
             }
         }
@@ -448,15 +488,9 @@ fn raise_if_missing(
     // lets the collect-time replay match this failure to the calculation that
     // raised it. The samples above vary with the batch and go on the line
     // after.
-    let named: Vec<&str> = key_cols
-        .iter()
-        .enumerate()
-        .map(|(i, kc)| operand_name(kc, i, key_columns))
-        .collect();
-
     Err(polars_err!(
         ComputeError: "{}",
-        missing_keys_refusal(table_name, &named, &sample_keys)
+        missing_keys_refusal(table_name, &named, &missed.shown)
     ))
 }
 
