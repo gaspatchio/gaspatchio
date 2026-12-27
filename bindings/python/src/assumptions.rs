@@ -56,6 +56,10 @@ pub struct AssumptionLookupKwargs {
     pub table_fingerprint: String,
     /// Key columns of the processed table, in the order the operands arrive.
     pub key_columns: Vec<String>,
+    /// What a refusal calls each operand the model calculated, in the same
+    /// order; absent for an operand that is a column or a written value.
+    #[serde(default)]
+    pub calculated_keys: Vec<Option<String>>,
     /// Value column the rate is read from.
     pub value_column: String,
     /// Miss policy: "raise" (default), "nan", or "fill".
@@ -140,10 +144,11 @@ fn lookup_by_table_and_hash(
     );
 
     let result = table.lookup_series(&key_series_refs)?;
+    let named = operand_names(inputs, &kwargs.key_columns, &kwargs.calculated_keys);
     apply_on_missing_policy(
         result,
         &key_series_refs,
-        &kwargs.key_columns,
+        &named,
         table_name,
         kwargs.on_missing.as_deref(),
         kwargs.fill_value,
@@ -153,8 +158,9 @@ fn lookup_by_table_and_hash(
 /// Kwargs for the interpolated read (spec 11.1.44): the exact read's, and the
 /// interpolation's own three.
 ///
-/// As on the exact read, every field is required: a payload short of one is
-/// refused by the field's name rather than answered under an invented default.
+/// As on the exact read, every field an answer depends on is required: a
+/// payload short of one is refused by the field's name rather than answered
+/// under an invented default. `calculated_keys` words a refusal alone.
 #[derive(Deserialize, Debug, Clone)]
 pub struct InterpolatedLookupKwargs {
     /// Registered name the lookup resolves by at execution time.
@@ -163,6 +169,10 @@ pub struct InterpolatedLookupKwargs {
     pub table_fingerprint: String,
     /// Key columns of the processed table, in the order the operands arrive.
     pub key_columns: Vec<String>,
+    /// What a refusal calls each operand the model calculated, in the same
+    /// order; absent for an operand that is a column or a written value.
+    #[serde(default)]
+    pub calculated_keys: Vec<Option<String>>,
     /// Value column the rate is read from.
     pub value_column: String,
     /// Miss policy: "raise", "nan", or "fill".
@@ -214,13 +224,13 @@ fn lookup_interpolated_by_table_and_hash(
         &kwargs.value_column,
     )?;
     let extrapolate = Extrapolate::from_attribute(kwargs.extrapolate.as_deref())?;
+    let named = operand_names(inputs, &kwargs.key_columns, &kwargs.calculated_keys);
     let ends = match interpolation_ends(&inputs[k], &kwargs.pivots, extrapolate)? {
         Ok(ends) => ends,
         Err(unreadable) => {
-            let key = operand_name(&inputs[k], k, &kwargs.key_columns);
             return Err(polars_err!(
                 ComputeError: "{}",
-                unreadable_key_refusal(table_name, key, unreadable)
+                unreadable_key_refusal(table_name, named[k], unreadable)
             ));
         }
     };
@@ -246,7 +256,7 @@ fn lookup_interpolated_by_table_and_hash(
     apply_on_missing_policy(
         answer,
         &written,
-        &kwargs.key_columns,
+        &named,
         table_name,
         kwargs.on_missing.as_deref(),
         kwargs.fill_value,
@@ -283,7 +293,7 @@ fn unreadable_key_refusal(table: &str, key: &str, unreadable: UnreadableKey) -> 
 fn apply_on_missing_policy(
     result: Series,
     key_cols: &[&Series],
-    key_columns: &[String],
+    named: &[&str],
     table_name: &str,
     on_missing: Option<&str>,
     fill_value: Option<f64>,
@@ -291,7 +301,7 @@ fn apply_on_missing_policy(
     match on_missing.unwrap_or("raise") {
         "nan" => Ok(result),
         "fill" => fill_missing(result, fill_value.unwrap_or(f64::NAN)),
-        _ => raise_if_missing(result, key_cols, key_columns, table_name),
+        _ => raise_if_missing(result, key_cols, named, table_name),
     }
 }
 
@@ -320,22 +330,35 @@ fn fill_missing(result: Series, constant: f64) -> PolarsResult<Series> {
     }
 }
 
-/// Name a lookup operand the way the reader wrote it.
+/// Name each lookup operand the way the reader wrote it.
 ///
-/// An operand carries its own column name (`attained_age`), which is what
-/// the reader recognises and what every engine reports. A key passed as a
-/// value -- `lookup(product="annuity", ...)` -- arrives as a Polars literal
-/// whose name is the engine's placeholder `literal`, which names nothing the
-/// reader wrote; that key is named by the table's own key column instead,
-/// which `key_columns` holds in the order the operands arrive.
-fn operand_name<'a>(key_col: &'a Series, at: usize, key_columns: &'a [String]) -> &'a str {
-    let name = key_col.name().as_str();
-    if name == "literal" {
-        if let Some(column) = key_columns.get(at) {
-            return column.as_str();
-        }
-    }
-    name
+/// An operand that is a column carries its own name (`attained_age`), which
+/// is what the reader recognises and what every engine reports. A key passed
+/// as a value -- `lookup(product="annuity", ...)` -- arrives as a Polars
+/// literal whose name is the engine's placeholder `literal`, which names
+/// nothing the reader wrote; that key is named by the table's own key column
+/// instead, which `key_columns` holds in the order the operands arrive. A key
+/// the model calculated, `af.issue_age + af.month // 12`, carries the name of
+/// the first column it reads, whose values are not the key's; it is named by
+/// the dimension it was handed to, which `calculated` holds.
+fn operand_names<'a>(
+    operands: &'a [Series],
+    key_columns: &'a [String],
+    calculated: &'a [Option<String>],
+) -> Vec<&'a str> {
+    operands
+        .iter()
+        .enumerate()
+        .map(|(at, operand)| {
+            if let Some(Some(dimension)) = calculated.get(at) {
+                return dimension.as_str();
+            }
+            match (operand.name().as_str(), key_columns.get(at)) {
+                ("literal", Some(column)) => column.as_str(),
+                (name, _) => name,
+            }
+        })
+        .collect()
 }
 
 /// Return each key at one policy as the run of its values, one long where it
@@ -410,7 +433,7 @@ impl MissedKeys {
 fn raise_if_missing(
     result: Series,
     key_cols: &[&Series],
-    key_columns: &[String],
+    named: &[&str],
     table_name: &str,
 ) -> PolarsResult<Series> {
     // Fast vectorised check first; the row-attribution pass below only runs
@@ -433,12 +456,6 @@ fn raise_if_missing(
     // inside this batch. A per-period key is named by its value in the period
     // that missed, not by the policy's whole run of them: the run is printed
     // cut short, and the one value the table lacks is the one left out.
-    let named: Vec<&str> = key_cols
-        .iter()
-        .enumerate()
-        .map(|(i, kc)| operand_name(kc, i, key_columns))
-        .collect();
-
     // The sample is scoped to the batch of rows this call was handed. The
     // engine hands an elementwise plugin one batch per call and passes no row
     // offset with it (polars-plan 0.53.0, `call_plugin`, which builds a fresh
@@ -466,7 +483,7 @@ fn raise_if_missing(
                 let runs = runs_at(key_cols, row);
                 for (period, rate) in rates.iter().enumerate() {
                     if rate.is_some_and(f64::is_nan) {
-                        missed.note(&named, &runs, period);
+                        missed.note(named, &runs, period);
                     }
                 }
             }
@@ -477,7 +494,7 @@ fn raise_if_missing(
                     break;
                 }
                 if rate.is_none_or(f64::is_nan) {
-                    missed.note(&named, &runs_at(key_cols, row), 0);
+                    missed.note(named, &runs_at(key_cols, row), 0);
                 }
             }
         }
@@ -490,7 +507,7 @@ fn raise_if_missing(
     // after.
     Err(polars_err!(
         ComputeError: "{}",
-        missing_keys_refusal(table_name, &named, &missed.shown)
+        missing_keys_refusal(table_name, named, &missed.shown)
     ))
 }
 

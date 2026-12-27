@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Final
 
 import polars as pl
 
-from gaspatchio._semantic.ir import AtEntry, Col, Lit, TimeIn
+from gaspatchio._semantic.ir import AtEntry, Col, EngineNative, Lit, TimeIn
 from gaspatchio.assumptions._data import _declared_text_columns
 from gaspatchio.assumptions._dimensions import DataDimension
 from gaspatchio.frame.lowering._polars.once import ANSWER_AS_WRITTEN
@@ -468,6 +468,23 @@ def _named_for_a_miss(table: TableData, column: str, key: pl.Expr) -> pl.Expr:
     return key.alias(_dimension_spelling(table, column)[0])
 
 
+def _name_of_a_calculated_key(table: TableData, column: str, arg: OpNode) -> str | None:
+    """Return the dimension a miss names a calculated key by, or None for any other.
+
+    ``af.issue_age + af.month // 12`` lowers to an expression Polars names
+    after its first column, so a missing attained age was reported as an
+    ``issue_age``. The name goes to the kernel for its message alone: written
+    on the key it would also name the column the lookup answers in. A state
+    graph's own values, ``g.time_in('disabled')`` and a value at entry, come
+    named as the model wrote them.
+    """
+    if isinstance(arg, Col | Lit | TimeIn | AtEntry):
+        return None
+    if isinstance(arg, EngineNative) and arg.text in {f'col("{d}")' for d in arg.deps}:
+        return None
+    return _dimension_spelling(table, column)[0]
+
+
 def _key_column_hint(arg: OpNode) -> str:
     """Name the column a cast should convert: the key's own, or a placeholder."""
     return arg.name if isinstance(arg, Col) else "key"
@@ -495,6 +512,7 @@ class _Read:
     name: str
     fingerprint: str
     key_columns: list[str]
+    calculated_keys: list[str | None]
     value_column: str
     keys: list[pl.Expr]
     on_missing: str
@@ -551,6 +569,10 @@ def _prepared(node: Call, ctx: LoweringContext | None) -> _Read:
         name=name,
         fingerprint=fingerprint,
         key_columns=list(key_columns),
+        calculated_keys=[
+            _name_of_a_calculated_key(table, column, arg)
+            for column, arg in zip(key_columns, node.args, strict=True)
+        ],
         value_column=value_column,
         keys=key_exprs,
         on_missing=str(attrs["on_missing"]),
@@ -574,6 +596,7 @@ def _exact_read(
             "table_name": read.name,
             "table_fingerprint": read.fingerprint,
             "key_columns": read.key_columns,
+            "calculated_keys": read.calculated_keys,
             "value_column": read.value_column,
             "on_missing": on_missing,
             "fill_value": fill_value,
@@ -632,6 +655,7 @@ def _lower_lookup_interpolated(node: Call, ctx: LoweringContext | None) -> pl.Ex
             "table_name": read.name,
             "table_fingerprint": read.fingerprint,
             "key_columns": read.key_columns,
+            "calculated_keys": read.calculated_keys,
             "value_column": read.value_column,
             "on_missing": read.on_missing,
             "fill_value": read.fill_value,

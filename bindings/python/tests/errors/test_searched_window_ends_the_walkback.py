@@ -25,7 +25,7 @@ collect still hands on -- that is the everyday walk-back, pinned in
 ``test_filter_attribution.py`` -- and so does a window with no records,
 which was never searched.
 
-The two lookups key on expressions with one output name, ``issue_age``,
+The two lookups key on calculated ages, named by the dimension ``age``,
 so their refusals open with the same first line; the later one adds a
 ``bump`` column that is zero everywhere but one row, which is what lets
 the earlier lookup miss only on the row the filter drops while the later
@@ -113,7 +113,7 @@ def _healed_then_break_past_the_head(name: str) -> ActuarialFrame:
     """Build the shape: one healed lookup sealed, one live break past the head."""
     table = _table(name)
     af = ActuarialFrame(_policies(bump_at=_PAST_THE_HEAD))
-    af.rate_a = table.lookup(age=af.issue_age)
+    af.rate_a = table.lookup(age=af.issue_age + 0)
     af = _without_the_healed_row(af)
     af.rate_c = table.lookup(age=af.issue_age + af.bump)
     return af

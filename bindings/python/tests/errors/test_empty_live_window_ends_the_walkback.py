@@ -104,13 +104,13 @@ def _healed_then_a_break_past_the_head(
 ) -> ActuarialFrame:
     """Build the shape: a healed lookup, a break past the head, then the filter.
 
-    Nothing is written after the filter. Both key expressions carry the
-    output name ``issue_age``, so the two lookups' refusals open with the
+    Nothing is written after the filter. Both keys are calculated and
+    named by the dimension ``age``, so the two lookups' refusals open with the
     same first line.
     """
     table = _table(name)
     af = ActuarialFrame(_policies(break_row=break_row))
-    af.rate_a = table.lookup(age=af.issue_age)
+    af.rate_a = table.lookup(age=af.issue_age + 0)
     af.rate_b = table.lookup(age=af.issue_age + 1)
     return af.filter(pl.col("policy_id") != _HEALED_ROW)
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.1] — 2026-12-27
 
 **Fixed**
 
@@ -61,6 +61,17 @@
   disagreed on their number of periods were answered with a null rather than
   refused. No figure changes, but a model that ran can now stop on such a
   book. (#316)
+
+- A key missing from a table is named by the table's dimension where the model
+  calculated the key. `af.issue_age + af.month // 12` was reported under the
+  first column it reads, as an `issue_age` of 48 on a book that has none; it
+  now says `(attained_age=48)`. A key written as a plain column is still named
+  by the column; one given a name with Polars' `alias` counts as calculated.
+  This changes the first line of the message, which now reads
+  `for key column 'attained_age'`, so code that matches that line may need to
+  change. Two calculated keys that miss on the same dimension of one table now
+  share that line, and the error report names both columns where it could name
+  one. (#317)
 
 ## [1.2.0] — 2026-12-25
 
