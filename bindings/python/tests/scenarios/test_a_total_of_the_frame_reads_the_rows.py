@@ -131,23 +131,63 @@ def test_one_scenario_per_batch_answers_from_its_whole_book() -> None:
     assert result.aggregations["t"]["t"].to_list() == pytest.approx([alone, alone])
 
 
-def test_a_book_already_crossed_is_refused_at_one_scenario_per_batch() -> None:
-    """The batch holds one of the plan's scenarios and both of the book's own."""
-    crossed = with_scenarios(ActuarialFrame(BOOK), ["x", "y"], scenario_column="outer")
+READ_ON = [
+    pytest.param(lambda af: af, id="handed"),
+    pytest.param(lambda af: ActuarialFrame(af.collect()), id="rebuilt"),
+]
 
+
+def _longest_term_of(
+    read_on: Callable[[ActuarialFrame], ActuarialFrame],
+) -> Callable[..., ActuarialFrame]:
     def model(af: ActuarialFrame, **_: object) -> ActuarialFrame:
-        af.out = af.sa * 0.0 + float(af.max()["term_y"])
+        af.out = af.sa * 0.0 + float(read_on(af).max()["term_y"])
         return af
 
+    return model
+
+
+@pytest.mark.parametrize("batch_size", [1, 2])
+@pytest.mark.parametrize("read_on", READ_ON)
+def test_a_book_already_crossed_is_refused_at_any_batch_size(
+    read_on: Callable[[ActuarialFrame], ActuarialFrame], batch_size: int
+) -> None:
+    """Every batch holds both of the book's own scenarios, so 1 is no way out."""
+    crossed = with_scenarios(ActuarialFrame(BOOK), ["x", "y"], scenario_column="outer")
     with pytest.raises(ValueError, match=r"af\.max\(\) reads every row") as refused:
         for_each_scenario(
             crossed,
             ["p", "q"],
-            model,
+            _longest_term_of(read_on),
+            aggregations=(Sum("out").alias("t"),),
+            batch_size=batch_size,
+        )
+    assert "batch_size=1" not in str(refused.value)
+
+
+@pytest.mark.parametrize("read_on", READ_ON)
+def test_a_plan_inside_a_batch_answers_only_from_the_whole_book(
+    read_on: Callable[[ActuarialFrame], ActuarialFrame],
+) -> None:
+    """One scenario of a batch is not one scenario of the book."""
+
+    def outer(af: ActuarialFrame) -> ActuarialFrame:
+        inner = for_each_scenario(
+            af,
+            ["base"],
+            _longest_term_of(read_on),
             aggregations=(Sum("out").alias("t"),),
             batch_size=1,
         )
+        af.out = af.sa * 0.0 + float(inner.aggregations["t"])
+        return af
+
+    folds = (Sum("out").alias("t"),)
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row") as refused:
+        run_aggregated(outer, BOOK, aggregations=folds, batch_size=1)
     assert "batch_size=1" not in str(refused.value)
+    whole = run_aggregated(outer, BOOK, aggregations=folds, batch_size=2)
+    assert float(whole.aggregations["t"]) == pytest.approx(2 * 2 * 10.0)
 
 
 @pytest.mark.parametrize("batch_size", [1, 2])

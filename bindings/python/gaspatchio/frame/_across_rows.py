@@ -131,10 +131,14 @@ class NotTheBook:
     frame the model builds from values that left the frame is judged
     against; on a scenario plan it is the crossed frame's plan, where the
     batch holds more than one scenario, read when a rebuild is judged.
+    ``of_the_whole_book`` is False where a scenario plan was handed rows that
+    were not one whole book -- a batch of it, or a book already crossed with
+    scenarios -- so that one scenario per batch does not make them one.
     """
 
     on_a_scenario_axis: bool
     cut: str
+    of_the_whole_book: bool = True
     batch: pl.DataFrame | pl.LazyFrame | None = field(
         default=None, compare=False, repr=False
     )
@@ -182,6 +186,7 @@ def frame_is_not_the_book(
     cut: str,
     batch: pl.DataFrame | pl.LazyFrame | None = None,
     book: Iterable[str] | None = None,
+    of_the_whole_book: bool = True,
 ) -> Iterator[None]:
     """Run a model, inside this block, over a frame that is not the whole book.
 
@@ -196,13 +201,19 @@ def frame_is_not_the_book(
             more than one scenario.
         book: The columns of the book the run was handed, where the caller
             knows them (:func:`the_run_s_book`).
+        of_the_whole_book: Whether a scenario plan was handed one whole book.
 
     Yields:
         Nothing; the block runs with the setting in force.
 
     """
     token = _NOT_THE_BOOK.set(
-        NotTheBook(on_a_scenario_axis=on_a_scenario_axis, cut=cut, batch=batch)
+        NotTheBook(
+            on_a_scenario_axis=on_a_scenario_axis,
+            cut=cut,
+            of_the_whole_book=of_the_whole_book,
+            batch=batch,
+        )
     )
     try:
         if book is None:
@@ -575,7 +586,7 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     rows, one_batch = _the_rows_and_the_one_batch(where)
     if where.on_a_scenario_axis:
         rows = "every scenario's copy of every policy, so it answers from them together"
-        if where.batch is not None:
+        if where.batch is not None and where.of_the_whole_book:
             one_batch = (
                 "or run one scenario per batch, batch_size=1, where the frame is "
                 "that scenario's whole book"
@@ -612,11 +623,14 @@ def built_over_the_run_s_rows() -> bool:
     builds there over any other values, so where the book is cut a frame that
     gets this far is over the batch. On a scenario axis the values are judged
     only where the batch holds more than one scenario, and a frame rebuilt
-    from one scenario's rows is that scenario's whole book.
+    from one scenario's rows is that scenario's whole book, where the plan was
+    handed a whole book to begin with.
     """
     where = _NOT_THE_BOOK.get()
     return where is not None and (
-        where.batch is not None or not where.on_a_scenario_axis
+        where.batch is not None
+        or not where.on_a_scenario_axis
+        or not where.of_the_whole_book
     )
 
 

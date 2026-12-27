@@ -689,18 +689,28 @@ def crossed(
     return af_batch._df if len(batch_sids) > 1 else None  # noqa: SLF001 -- the plan's own frame
 
 
+def _is_one_whole_book(book: ActuarialFrame) -> bool:
+    """Return whether the frame a plan was handed holds each policy once, and all.
+
+    It does not where a batch runner's model hands its batch to a plan, or
+    where the book was crossed with scenarios of its own before the plan ran.
+    """
+    if getattr(book, "_over_the_run_s_rows", False):
+        return False
+    return not scenario_axis_columns(book)
+
+
 def _mark_several_scenarios(
     af_batch: ActuarialFrame, book: ActuarialFrame, batch_sids: list[ScenarioID]
 ) -> None:
-    """Mark the frame handed to the model where its rows are several scenarios'.
+    """Mark the frame handed to the model where its rows are not one whole book.
 
     A total of a marked frame is refused inside the run. One scenario's batch
-    is that scenario's whole book, so its total stands, unless the book was
-    already crossed with scenarios of its own before the plan ran.
+    is that scenario's whole book, so its total stands, where the plan was
+    handed a whole book (:func:`_is_one_whole_book`).
     """
-    af_batch._over_the_run_s_rows = len(batch_sids) > 1 or bool(  # noqa: SLF001 -- the plan's own frame
-        scenario_axis_columns(book)
-    )
+    if len(batch_sids) > 1 or not _is_one_whole_book(book):
+        af_batch._over_the_run_s_rows = True  # noqa: SLF001 -- the plan's own frame
 
 
 def _on_the_scenario_axis(
@@ -723,7 +733,11 @@ def _on_the_scenario_axis(
     """
     columns = book._book_columns or book._bare_arrivals  # noqa: SLF001 -- the plan's own frame
     return frame_is_not_the_book(
-        on_a_scenario_axis=True, cut=ON_A_SCENARIO_PLAN, batch=batch, book=columns
+        on_a_scenario_axis=True,
+        cut=ON_A_SCENARIO_PLAN,
+        batch=batch,
+        book=columns,
+        of_the_whole_book=_is_one_whole_book(book),
     )
 
 

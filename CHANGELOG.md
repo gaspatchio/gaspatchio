@@ -12,8 +12,12 @@
   figure over the book before the run and give it to the model, or run the book
   in one batch. In a scenario run, state `batch_size=1`: each batch is then one
   scenario's whole book, and the total answers from it. The default,
-  `batch_size="auto"`, sizes the batch from the machine's memory, so the same
-  run can answer on one machine and be refused on another. Or let each policy
+  `batch_size="auto"`, sizes the batch from the machine's memory and the number
+  of scenarios, so the same run can answer on one machine and be refused on
+  another, or be refused once you add a scenario. A book already crossed with
+  scenarios, or a plan run on one batch of a book, is refused at any size.
+  `gspio audit export` puts every scenario in one batch, so it refuses such a
+  plan even where the run answers. Or let each policy
   run to its own horizon. This refuses models that
   ran before, including one that only logs the figure. `gspio run --policies ID` on such a model showed the figure
   for that policy alone; it now runs the book and selects the policy, and says
