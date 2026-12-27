@@ -14,6 +14,7 @@ finished run.
 from __future__ import annotations
 
 import datetime
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Literal
 
 import polars as pl
@@ -296,6 +297,13 @@ def test_a_side_table_joined_to_another_stands(
     assert run(reads, "reads") == pytest.approx(14.0)
 
 
+def _built_on_a_thread(af: ActuarialFrame) -> ActuarialFrame:
+    """Rebuild the batch where the runner's context does not reach."""
+    values = af.collect().with_columns(loading=pl.lit(1.0))
+    with ThreadPoolExecutor(1) as pool:
+        return pool.submit(ActuarialFrame, values).result()
+
+
 @pytest.mark.parametrize(
     "taken_from_the_batch",
     [
@@ -308,6 +316,16 @@ def test_a_side_table_joined_to_another_stands(
                 pl.col("policy_id").is_in(af.collect()["policy_id"].to_list())
             ),
             id="filtered",
+        ),
+        pytest.param(
+            lambda af, side: side.join(
+                af.profile()[0].select("policy_id"), on="policy_id", how="semi"
+            ),
+            id="from-a-profile",
+        ),
+        pytest.param(
+            lambda af, _: _built_on_a_thread(af),
+            id="built-on-a-thread",
         ),
     ],
 )
@@ -327,6 +345,21 @@ def test_batch_values_put_into_a_side_table_are_not_seen(
         model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1
     )
     assert float(result.aggregations["t"]) == pytest.approx(2.0)
+
+
+def test_a_batch_figure_assigned_to_a_side_table_is_not_seen() -> None:
+    """A stated limit: each batch reads back its own longest term, 5 then 10."""
+    side = ActuarialFrame(pl.DataFrame({"k": [1, 2]}))
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        side.longest = pl.lit(int(af.collect()["term_y"].max()))
+        af.out = af.sa * 0.0 + float(side.max()["longest"])
+        return af
+
+    result = run_aggregated(
+        model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1
+    )
+    assert float(result.aggregations["t"]) == pytest.approx(5.0 + 10.0)
 
 
 def test_crossed_values_joined_into_a_side_table_are_not_seen() -> None:

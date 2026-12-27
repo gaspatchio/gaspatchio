@@ -87,11 +87,12 @@ horizon, or state the grid's length as a number taken over the book before the r
 So is a frame's own total read inside the model -- `af.max()`, `af.sum()`, `af.count()` --
 whatever the model does with the number. A total of a table built before the run, a side
 table of loadings, is the same in every batch and stands. **Not seen: values the model takes
-out of its frame, by any route** -- `af.collect()`, `af.materialize()`, `af.profile()`.
+out of its frame, by any route** -- `af.collect()`, `af.profile()`.
 `af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it. Nor is
 a table built before the run judged once the model joins it to, filters it by or fills it from
-such values: its total then answers from the batch. Nor is a total taken on a thread the model
-started. In a scenario run, a figure taken over the
+such values: its total then answers from the batch. Nor is a frame built, or a total
+taken, on a thread the model started. A table crossed with `with_scenarios` before the run is
+the exception the other way: a scenario run refuses its total. In a scenario run, a figure taken over the
 book before the run is the unshocked one: where a scenario shocks its column, use each
 policy's own horizon.
 
