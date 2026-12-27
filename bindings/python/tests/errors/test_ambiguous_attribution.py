@@ -90,7 +90,7 @@ def _policies() -> pl.DataFrame:
     one the filter drops -- so a lookup keyed on it is healed by the filter.
     ``issue_age + dur_b`` misses on the first policy, the one that survives,
     so a lookup keyed on it is the real break. ``dur_ok`` misses nowhere.
-    Both key expressions carry the output name ``issue_age``, so the two
+    Both keys are calculated and named by the dimension ``age``, so the two
     refusals open with the same first line.
     """
     return pl.DataFrame(

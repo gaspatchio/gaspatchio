@@ -12,6 +12,12 @@
   each policy's first, second and last. Code that matches the text of these
   messages after their first line may need to change. (#314)
 
+- A key missing from a table is named by the table's dimension where the model
+  calculated the key. `af.issue_age + af.month // 12` was reported under the
+  first column it reads, as an `issue_age` of 48 on a book that has none; it
+  now says `(attained_age=48)`. A key that is a column is still named by the
+  column. (#PR330)
+
 ## [1.2.0] — 2026-12-25
 
 **Changed**

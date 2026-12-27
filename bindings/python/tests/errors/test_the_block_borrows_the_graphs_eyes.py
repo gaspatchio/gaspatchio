@@ -132,11 +132,11 @@ def _lookup_on_an_expression_key() -> ActuarialFrame:
     table = Table(
         name="graph_eyes_expression_key",
         source=pl.DataFrame({"age": [30, 40], "rate": [0.1, 0.2]}),
-        dimensions={"age": "age"},
+        dimensions={"issue_age": "age"},
         value="rate",
     )
     af = ActuarialFrame(pl.DataFrame({"issue_age": [30, 99], "dur": [0, 0]}))
-    af.rate = table.lookup(age=af.issue_age + af.dur)
+    af.rate = table.lookup(issue_age=af.issue_age + af.dur)
     return af
 
 

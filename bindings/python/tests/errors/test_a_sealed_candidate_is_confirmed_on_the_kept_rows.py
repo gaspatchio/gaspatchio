@@ -133,13 +133,13 @@ def _band(
 ) -> ActuarialFrame:
     """Build the band: a healed lookup, a break past the sealed head, the filter.
 
-    Both key expressions carry the output name ``issue_age``, so the two
+    Both keys are calculated and named by the dimension ``age``, so the two
     lookups' refusals open with the same first line. ``trailing`` adds the
     healthy line that makes the live window a searched one.
     """
     table = _table(name)
     af = ActuarialFrame(_policies(break_row=break_row))
-    af.rate_a = table.lookup(age=af.issue_age)
+    af.rate_a = table.lookup(age=af.issue_age + 0)
     af.rate_b = table.lookup(age=af.issue_age + 1)
     af = _keep_even(af)
     if trailing:
