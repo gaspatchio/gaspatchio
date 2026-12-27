@@ -209,6 +209,7 @@ __all__ = [
     "lower_polars",
     "lower_predicate",
     "lower_predicate_mask",
+    "may_refuse",
     "on_codes_where_labelled",
     "register_elementwise",
     "register_lowering",
@@ -2036,8 +2037,8 @@ def _list_conditional_for(  # noqa: PLR0913 -- the comparison, its operands, two
     left, right, (left_dtype, right_dtype) = operands
     refuses = (
         refuses
-        or _may_refuse(node.left, left.expr)
-        or _may_refuse(node.right, right.expr)
+        or may_refuse(node.left, left.expr)
+        or may_refuse(node.right, right.expr)
     )
     if left_dtype is None or (right_dtype is None and kind_of(left_dtype) is not None):
         raise _an_untyped_comparison(node, left_dtype)
@@ -2296,7 +2297,9 @@ def _lower_logical(
             # null beside it wins (11.1.26-27): a Boolean holds no NaN, so
             # both are a null here. Polars' own operator would answer the
             # NaN comparison it ordered beside the null (true OR null).
-            combined = unknown_guard(no_answer, pl.lit(None), combined)
+            combined = _no_answer_where_unknown(
+                node, (left, right), no_answer, combined, ctx
+            )
         return _Lowered(combined, shape)
     left_mask = _lower_mask(node.left, ctx, check_stored=True)
     right_mask = _lower_mask(node.right, ctx, check_stored=True)
@@ -2304,6 +2307,35 @@ def _lower_logical(
         return _Lowered(left_mask * right_mask, "list")
     one = pl.lit(1.0)
     return _Lowered(one - ((one - left_mask) * (one - right_mask)), "list")
+
+
+def _no_answer_where_unknown(
+    node: BinOp,
+    sides: tuple[_Lowered, _Lowered],
+    unknown: pl.Expr,
+    combined: pl.Expr,
+    ctx: LoweringContext | None,
+) -> pl.Expr:
+    """Return ``combined`` made null wherever ``unknown`` holds.
+
+    A comparison that can have no truth value has both its operands read by
+    ``unknown``. The side beside it is read by ``combined`` alone, which
+    Polars does not calculate where every policy it holds is unknown, so a
+    table key missing from that side was never reported. Where it can refuse,
+    the combination is calculated for every policy before the choice.
+    """
+    hidden = any(
+        _unknown_of(part, ctx) is None and may_refuse(part, side.expr)
+        for part, side in zip((node.left, node.right), sides, strict=True)
+    )
+    if not hidden:
+        return unknown_guard(unknown, pl.lit(None), combined)
+    return read_once(
+        unknown,
+        combined,
+        answer=lambda none, both: unknown_guard(none, pl.lit(None), both),
+        as_written=True,
+    )
 
 
 def _lower_mask(
@@ -2471,7 +2503,7 @@ def _lower_when_then(node: WhenThen, ctx: LoweringContext | None) -> _Lowered:
                 )
             return selected
 
-        refuses = _may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
+        refuses = may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
             node, then, otherwise
         )
         return _Lowered(
@@ -2499,7 +2531,7 @@ def _one_choice_per_policy(
     return chosen
 
 
-def _may_refuse(node: OpNode, lowered: pl.Expr) -> bool:
+def may_refuse(node: OpNode, lowered: pl.Expr) -> bool:
     """Say whether calculating ``node`` can refuse a value it reads.
 
     Columns, literals, and the operators and conditionals over them refuse
@@ -2517,7 +2549,7 @@ def _a_branch_may_refuse(node: WhenThen, then: _Lowered, otherwise: _Lowered) ->
     (:func:`_guarded_selection`), so only a per-policy one is asked.
     """
     return any(
-        branch.shape != "list" and _may_refuse(part, branch.expr)
+        branch.shape != "list" and may_refuse(part, branch.expr)
         for part, branch in ((node.then, then), (node.otherwise, otherwise))
     )
 
@@ -2565,7 +2597,7 @@ def _every_operand_calculated(
     shape = _combine(then.shape, otherwise.shape)
     written = tuple(operand.expr for operand in operands)
     if not any(
-        operand.held is not None or _may_refuse(part, operand.expr)
+        operand.held is not None or may_refuse(part, operand.expr)
         for part, operand in zip(
             (node.cond, node.then, node.otherwise), operands, strict=True
         )
@@ -2607,8 +2639,7 @@ def calculated_before_choosing(
     written as it stands and nothing is held.
     """
     if not any(
-        _may_refuse(node, operand)
-        for node, operand in zip(nodes, operands, strict=True)
+        may_refuse(node, operand) for node, operand in zip(nodes, operands, strict=True)
     ):
         return choose(*operands)
     parts = tuple(_held_alone(operand, ctx) for operand in operands)
@@ -2693,8 +2724,8 @@ def _selected_by_a_comparison(
 
     refuses = (
         refuses
-        or _may_refuse(comparison.left, left.expr)
-        or _may_refuse(comparison.right, right.expr)
+        or may_refuse(comparison.left, left.expr)
+        or may_refuse(comparison.right, right.expr)
     )
     return _Lowered(
         _guarded_selection(then, otherwise, by_comparison, ctx, refuses=refuses),
@@ -2732,7 +2763,7 @@ def _selected_by_a_mask(
             selected = selected + nan_poison(cond.expr, "list")
         return selected
 
-    refuses = _may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
+    refuses = may_refuse(node.cond, cond.expr) or _a_branch_may_refuse(
         node, then, otherwise
     )
     return _Lowered(

@@ -75,6 +75,7 @@ from gaspatchio._semantic.operations import (
 from gaspatchio.frame.lowering import kinds
 from gaspatchio.frame.lowering.polars import (
     calculated_before_choosing,
+    may_refuse,
     lower_arg,
     register_elementwise,
     register_lowering,
@@ -288,6 +289,10 @@ def _lower_fill_nan(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     per-period fill reaching the same period. ``is_nan`` answers null for a
     null and a null condition takes the otherwise branch, so a null stays
     null on this route as on the other two.
+
+    A fill that can refuse, such as a rate at a written key, takes that route
+    too: inside the list it is not calculated where no period is NaN, so a
+    key missing from the table was never reported.
     """
     value, fill = node.args
     value_expr, shape = lower_arg(value, ctx)
@@ -317,6 +322,9 @@ def _lower_fill_nan(node: Call, ctx: LoweringContext | None) -> pl.Expr:
             lambda held, filling: held.fill_nan(filling),
         )
     if not col_refs(fill):
-        return value_expr.list.eval(pl.element().fill_nan(fill_expr))
+        if not may_refuse(fill, fill_expr):
+            return value_expr.list.eval(pl.element().fill_nan(fill_expr))
+        # A rate looked up at a written key reads no column, and the element's
+        # own fill would leave it unread where no period is NaN.
     conditional, _ = lower_arg(WhenThen(Call("is_nan", (value,)), fill, value), ctx)
     return conditional

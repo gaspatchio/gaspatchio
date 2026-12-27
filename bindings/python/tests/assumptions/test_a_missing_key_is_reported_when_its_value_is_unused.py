@@ -4,8 +4,9 @@
 
 """A key the table does not hold is reported, whether or not its rate is used.
 
-A power, a present value, a shift and a slice each choose between two answers
-for a policy, and Polars does not calculate the one no policy it holds needs.
+A power, a present value, a shift, a slice, a fill and a test for membership
+each choose between two answers for a policy, and Polars does not calculate the
+one no policy it holds needs.
 A lookup inside that answer was then never run, so a key missing from the
 table went unreported, and whether it did depended on how the book was split.
 """
@@ -72,6 +73,13 @@ _LINES: dict[str, Callable[[ActuarialFrame], Any]] = {
     "a condition over a null run": lambda af: (
         when(_per_period(af) > 0.0).then(af.run).otherwise(af.no_run)
     ),
+    "a NaN sought among the rates": lambda af: af.not_a_number.is_in(_per_period(af)),
+    "a rate's test and one with no answer": lambda af: (
+        _per_policy(af).is_in([1.0]) & (af.not_a_number > 0.0)
+    ),
+    "one with no answer or a rate's test": lambda af: (
+        (af.not_a_number > 0.0) | _per_policy(af).is_nan()
+    ),
 }
 
 
@@ -87,6 +95,7 @@ def _book(*, absent_from: int) -> pl.DataFrame:
             "lost": [-1.0] * _POLICIES,
             "nought": [0] * _POLICIES,
             "one": [1] * _POLICIES,
+            "not_a_number": [float("nan")] * _POLICIES,
             "run": [[1.0, 2.0]] * _POLICIES,
             "no_run": [None] * _POLICIES,
             "no_place": [None] * _POLICIES,
@@ -141,6 +150,75 @@ def test_a_book_whose_keys_are_all_held_still_answers(
 ) -> None:
     """The rate is read and then not used: nothing is refused."""
     assert _said(name, _book(absent_from=_POLICIES), engine) == ""
+
+
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+@pytest.mark.parametrize("rows", [1, 2, _POLICIES])
+def test_a_missing_key_written_in_the_line_is_reported(
+    rows: int, engine: Literal["in-memory", "streaming"]
+) -> None:
+    """A rate at a written key reads no column, and no period here is NaN."""
+    af = ActuarialFrame(_cut(_book(absent_from=_POLICIES), rows))
+    af.answer = af.run.fill_nan(_RATES.lookup(k=_ABSENT))
+
+    with pytest.raises(pl.exceptions.ComputeError, match="missing key"):
+        af.collect(engine=engine)
+
+
+# Three policies, each choosing differently, with rates 1.0, 2.0 and 3.0.
+_MIXED: dict[str, tuple[Callable[[ActuarialFrame], Any], list[Any]]] = {
+    "a fill": (lambda af: af.amount.fill_nan(_per_policy(af)), [100.0, 2.0, None]),
+    "a fill of a run": (
+        lambda af: af.holed.fill_nan(_RATES.lookup(k=3)),
+        [[3.0, 20.0], [30.0, None], None],
+    ),
+    "a member": (
+        lambda af: af.sought.is_in(_per_period(af)),
+        [False, True, False],
+    ),
+    "a rate's test and another": (
+        lambda af: _per_policy(af).is_in([1.0, 2.0]) & (af.sought > 0.0),
+        [None, True, False],
+    ),
+    "a power": (
+        lambda af: af.base ** _per_period(af),
+        [None, [4.0, 8.0], [None, None]],
+    ),
+    "the period before": (
+        lambda af: af.run.projection.previous_period(fill_value=_per_policy(af)),
+        [[1.0, 10.0], [2.0, 30.0], None],
+    ),
+    "a slice": (
+        lambda af: _per_period(af).list.slice(af.place, 1),
+        [[1.0], None, [1.0]],
+    ),
+}
+
+
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+@pytest.mark.parametrize("rows", [1, 3])
+@pytest.mark.parametrize("name", _MIXED)
+def test_policies_that_choose_differently_each_get_their_own_answer(
+    name: str, rows: int, engine: Literal["in-memory", "streaming"]
+) -> None:
+    """Calculating both answers first changes neither, nor which is given."""
+    book = pl.DataFrame(
+        {
+            "key": [1, 2, 3],
+            "keys": [[1, 2], [2, 3], [3, 1]],
+            "amount": [100.0, float("nan"), None],
+            "holed": [[float("nan"), 20.0], [30.0, None], None],
+            "sought": [float("nan"), 2.0, 5.0],
+            "base": [-1.0, 2.0, None],
+            "run": [[10.0, 20.0], [30.0, 40.0], None],
+            "place": [0, None, 1],
+        }
+    )
+    line, expected = _MIXED[name]
+    af = ActuarialFrame(_cut(book, rows))
+    af.answer = line(af)
+
+    assert af.collect(engine=engine)["answer"].to_list() == expected
 
 
 def test_a_missing_key_is_reported_at_any_thread_count() -> None:

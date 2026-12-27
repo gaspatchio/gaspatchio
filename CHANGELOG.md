@@ -4,14 +4,15 @@
 
 **Fixed**
 
-- A key missing from a table is reported in every case 1.1 reported it. In
-  1.2.0 a run could finish without the message when no row used the rate that
-  was looked up: a power with an exponent that varies by period,
+- A key missing from a table is reported even where no row uses the rate that
+  was looked up, as 1.1 reported it. In 1.2.0 a run could finish without the
+  message on these lines: a power with an exponent that varies by period,
   `present_value` at a period below 1, a discount factor at a rate of -100%,
   `previous_period` and `at_period` with a lookup as the fill value,
-  `fill_nan`, and `list.slice` with an empty offset. The values a finished run
-  gave were right, but the gap in the table went unreported. Results do not
-  change. (#313)
+  `fill_nan`, `is_in` where the value is NaN, a lookup's test joined by `&` or
+  `|` to a comparison with NaN, a `when` beside a policy whose run is null, and
+  `list.slice` with a null offset. The values a finished run gave were right,
+  but the gap in the table went unreported. Results do not change. (#313)
 
 ## [1.2.0] — 2026-12-25
 

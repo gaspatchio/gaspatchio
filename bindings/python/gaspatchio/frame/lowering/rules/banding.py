@@ -44,6 +44,7 @@ whose answer is the wrong-shaped one this module just stopped giving.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
@@ -59,6 +60,7 @@ from gaspatchio.frame.lowering._polars.validation import WIDE_BAND_RULE
 from gaspatchio.frame.lowering.membership import is_member, is_member_of_column
 from gaspatchio.frame.lowering.polars import (
     LoweringError,
+    calculated_before_choosing,
     lower_arg,
     lower_arg_read_as_i64,
     register_lowering,
@@ -231,20 +233,28 @@ def _lower_is_in(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     if written is not None:
         return is_member(value_expr, written, held=held, nulls_equal=nulls_equal)
     members_expr, _ = lower_arg(members, ctx)
-    answer = is_member_of_column(
-        value_expr,
-        members_expr,
+    in_the_column = partial(
+        is_member_of_column,
         held=held,
         member=kinds.operand_dtype(members, members_expr, ctx),
         nulls_equal=nulls_equal,
     )
     if held is None or not held.is_float():
-        return answer
+        return in_the_column(value_expr, members_expr)
     # A NaN equals no member under IEEE equality (11.1.26), a NaN among the
     # members included; Polars hashes one NaN equal to another and answered
     # true for a NaN in a set read from a column that held one. A literal
     # set cannot hold a NaN, so only this path meets it.
-    return pl.when(value_expr.is_nan()).then(pl.lit(value=False)).otherwise(answer)
+    return calculated_before_choosing(
+        (node.args[0], members),
+        (value_expr, members_expr),
+        ctx,
+        lambda value, column: (
+            pl.when(value.is_nan())
+            .then(pl.lit(value=False))
+            .otherwise(in_the_column(value, column))
+        ),
+    )
 
 
 @register_lowering(CUT_OPERATION.identifier)
