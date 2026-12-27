@@ -21,7 +21,13 @@ import pytest
 
 from gaspatchio import ActuarialFrame, run_aggregated, run_to_parquet
 from gaspatchio.runner import ModelRunConfig, run_single_policy
-from gaspatchio.scenarios import ScenarioRun, Sum, with_scenarios
+from gaspatchio.scenarios import (
+    ScenarioRun,
+    Sum,
+    for_each_scenario,
+    with_scenarios,
+)
+from gaspatchio.scenarios.shocks import AdditiveShock
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -105,6 +111,34 @@ def test_a_scenario_plan_refuses_it() -> None:
     )
     with pytest.raises(ValueError, match="every scenario's copy of every policy"):
         plan.run(ActuarialFrame(BOOK), sized_from_the_longest_term, batch_size=1)
+
+
+@pytest.mark.parametrize("batch_size", [1, 2])
+@pytest.mark.parametrize("runner", ["plan", "each"])
+def test_a_shocked_term_cannot_lengthen_another_scenario(
+    runner: str, batch_size: int
+) -> None:
+    """Base showed 4,400 alone and 6,400 beside a scenario with longer terms."""
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        af = sized_from_the_longest_term(af)
+        af.total = af.total * (af.term_y > 0)
+        return af
+
+    shocks = {"base": [], "longer": [AdditiveShock(delta=5, column="term_y")]}
+    folds = (Sum("total").alias("t").over("scenario_id"),)
+    book = ActuarialFrame(BOOK)
+
+    def run() -> object:
+        if runner == "plan":
+            plan = ScenarioRun(shocks=shocks, aggregations=folds)
+            return plan.run(book, model, batch_size=batch_size)
+        return for_each_scenario(
+            book, shocks, model, aggregations=folds, batch_size=batch_size
+        )
+
+    with pytest.raises(ValueError, match=r"af\.max\(\) reads every row of the frame"):
+        run()
 
 
 def test_a_total_outside_a_runner_stands() -> None:
