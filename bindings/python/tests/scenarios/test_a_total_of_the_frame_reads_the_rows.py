@@ -14,7 +14,7 @@ finished run.
 from __future__ import annotations
 
 import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import polars as pl
 import pytest
@@ -188,6 +188,63 @@ def test_a_side_table_s_total_stands_in_a_scenario_plan() -> None:
     )
     result = plan.run(ActuarialFrame(BOOK), model, batch_size=2)
     assert float(result.aggregations["t"]) == pytest.approx(28.0)
+
+
+@pytest.mark.parametrize("batch_size", [1, 2, "auto"])
+def test_a_side_table_s_total_stands_in_batches(
+    batch_size: int | Literal["auto"],
+) -> None:
+    """The same table answers 7 in every batch, however the book is cut."""
+    side = ActuarialFrame(pl.DataFrame({"k": [1, 2], "loading": [3.0, 7.0]}))
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        kept = side.filter(pl.col("k") > 0)
+        af.out = af.sa * float(side.max()["loading"]) + float(kept.sum()["loading"])
+        return af
+
+    result = run_aggregated(
+        model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=batch_size
+    )
+    assert float(result.aggregations["t"]) == pytest.approx(400.0 * 7 + 2 * 10)
+
+
+@pytest.mark.parametrize(
+    "over_the_batch",
+    [
+        pytest.param(lambda af, _: ActuarialFrame(af.collect()), id="rebuilt"),
+        pytest.param(
+            lambda af, _: ActuarialFrame(af.collect()).filter(pl.col("sa") > 0),
+            id="then-filtered",
+        ),
+        pytest.param(
+            lambda af, side: side.join(af.collect(), on="policy_id", how="inner"),
+            id="joined",
+        ),
+        pytest.param(
+            lambda af, side: side.join(af.collect(), on="policy_id", how="semi"),
+            id="chosen-by-the-batch",
+        ),
+        pytest.param(
+            lambda af, side: ActuarialFrame(af.collect(), continue_from=side),
+            id="continued-from-the-table",
+        ),
+    ],
+)
+def test_a_frame_over_the_batch_s_values_is_refused(
+    over_the_batch: Callable[[ActuarialFrame, ActuarialFrame], ActuarialFrame],
+) -> None:
+    """A side table the model joins the batch into answers from the batch."""
+    side = ActuarialFrame(
+        pl.DataFrame({"policy_id": ["A", "B"], "loading": [3.0, 7.0]})
+    )
+    side.collect()
+
+    def model(af: ActuarialFrame) -> ActuarialFrame:
+        af.out = af.sa * 0.0 + float(over_the_batch(af, side).count()["policy_id"])
+        return af
+
+    with pytest.raises(ValueError, match=r"af\.count\(\) reads every row"):
+        run_aggregated(model, BOOK, aggregations=(Sum("out").alias("t"),), batch_size=1)
 
 
 def test_a_scenario_plan_leads_with_each_policy_s_own_horizon() -> None:

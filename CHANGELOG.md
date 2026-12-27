@@ -16,10 +16,13 @@
   for that policy alone; it now runs the book and selects the policy, and says
   so, and `gspio run` in batches runs the book as one batch, which can need more
   memory. A figure taken from collected values, `af.collect()["term"].max()`, is
-  still not seen. (#315)
+  still not seen. A total of a table built before the run, such as a side table of
+  loadings, stands. (#315)
 - `run_to_parquet` with `batch_size="auto"` runs a model that reads across the
   rows where the whole book fits in one batch. It refused the policies it runs
-  first to measure memory, which are never written. (#315)
+  first to measure memory, which are never written. Whether the book fits depends
+  on the machine's memory, so the same run can be refused on a smaller one; state
+  a `batch_size` to have it answer alike on both. (#315)
 
 ## [1.2.0] — 2026-12-25
 

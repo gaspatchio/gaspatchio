@@ -365,7 +365,7 @@ class _CalculationLogMixin:
     _arrival_schema: dict[str, pl.DataType]
     _arrival_data: pl.LazyFrame | None
     _book_columns: frozenset[str] | None
-    _over_the_crossing: bool
+    _over_the_run_s_rows: bool
     _rebuilt: dict[str, Origin]
     _retained_columns: set[str]
     _retained_lists_warned: bool
@@ -768,7 +768,7 @@ class _CalculationLogMixin:
         successor._book_columns = self._book_columns
         # Built inside a run or not, the successor's rows are this frame's: a
         # side table filtered in the model is still a side table.
-        successor._over_the_crossing = self._over_the_crossing
+        successor._over_the_run_s_rows = self._over_the_run_s_rows
         # The superseded definitions this frame is carrying, kept only where
         # the successor's plan actually still holds them. A cross-joined
         # scenario axis widens the plan and takes them along; a frame rebuilt

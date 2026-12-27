@@ -74,7 +74,7 @@ from ..util import get_default_mode, get_default_verbose, get_error_mode
 # hold values another frame calculated.
 from ._across_rows import (
     book_of_the_run,
-    built_over_the_crossing,
+    built_over_the_run_s_rows,
     refuse_a_figure_over_the_rows,
     refuse_a_read_across_rows,
     refuse_an_injection_the_rows_cannot_take,
@@ -2421,9 +2421,9 @@ class ActuarialFrame(_CalculationLogMixin):
         # holding that the book never had is a hole, whichever door wrote the
         # record. Carried with the arrivals, through every step after.
         self._book_columns: frozenset[str] | None = book_of_the_run()
-        # Whether the values are a scenario plan's crossed rows, which a frame
-        # rebuilt from collected values has no record of.
-        self._over_the_crossing: bool = built_over_the_crossing()
+        # Whether the values are the rows of a run that has cut the book or
+        # crossed it with scenarios: a table built before the run is not.
+        self._over_the_run_s_rows: bool = built_over_the_run_s_rows()
 
     def _continue_from_donor(
         self, donor: ActuarialFrame, *, held: pl.DataFrame
@@ -2522,6 +2522,8 @@ class ActuarialFrame(_CalculationLogMixin):
         # does not stop being this model's timeline because its values spent
         # a step in Polars. Carried after the log, alongside it.
         self._projection = donor._projection
+        # The rows are the ones this constructor was handed, not the donor's.
+        self._over_the_run_s_rows |= built_over_the_run_s_rows()
         self._advance_window_cursor()
 
     @property
@@ -5069,6 +5071,8 @@ class ActuarialFrame(_CalculationLogMixin):
         )
 
         self._set_plan(joined)
+        # A side table a model joins inside a run may now hold the run's rows.
+        self._over_the_run_s_rows |= built_over_the_run_s_rows()
         self._reset_attribution_window(StructuralOperation("join", _joined))
         self._schema = schema
         self._column_order.extend(new_cols)
@@ -7051,7 +7055,7 @@ class ActuarialFrame(_CalculationLogMixin):
                 "_arrival_schema",
                 "_arrival_data",
                 "_book_columns",
-                "_over_the_crossing",
+                "_over_the_run_s_rows",
                 "_rebuilt",
                 "_collected_values",
                 "_last_run",

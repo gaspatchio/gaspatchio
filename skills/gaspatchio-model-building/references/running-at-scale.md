@@ -85,7 +85,8 @@ maximum age, a term column or a term expression, lays every policy's axis to the
 refused there too. Leave `per_policy` at its default, which runs each policy to its own
 horizon, or state the grid's length as a number taken over the book before the run.
 So is a frame's own total read inside the model -- `af.max()`, `af.sum()`, `af.count()` --
-whatever the model does with the number. **Not seen: a figure taken from collected values.**
+whatever the model does with the number. A total of a table built before the run, a side
+table of loadings, is the same in every batch and stands. **Not seen: a figure taken from collected values.**
 `af.collect()["term"].max()` in a batch is the batch's maximum, and nothing refuses it; nor
 is a total taken on a thread the model started. In a scenario run, a figure taken over the
 book before the run is the unshocked one: where a scenario shocks its column, use each

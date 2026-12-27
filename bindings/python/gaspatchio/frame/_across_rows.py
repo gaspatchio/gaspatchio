@@ -549,10 +549,10 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     and no later step can tell. It is judged only inside a runner's call of
     the model, unlike :func:`refuse_a_grid_sized_from_the_rows`: a total taken
     of a finished run, on a scenario axis or not, is the author's report. A
-    side table in a scenario plan carries no scenario, and its total stands;
-    a frame the model built over the crossed values, whose record does not
-    say it was crossed, is told apart by where it was built
-    (:func:`built_over_the_crossing`).
+    side table built before the run holds no batch's rows and no scenario's,
+    and its total stands; it is told apart from the run's frame, and from one
+    the model built over the run's values, by where it was built
+    (:func:`built_over_the_run_s_rows`).
 
     Args:
         frame: The frame the figure is taken over.
@@ -565,8 +565,8 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     where = _NOT_THE_BOOK.get()
     if where is None:
         return
-    if where.on_a_scenario_axis and not (
-        _on_a_scenario_axis(frame) or getattr(frame, "_over_the_crossing", False)
+    if not getattr(frame, "_over_the_run_s_rows", False) and not (
+        where.on_a_scenario_axis and _on_a_scenario_axis(frame)
     ):
         return
     rows, one_batch = _the_rows_and_the_one_batch(where)
@@ -594,16 +594,20 @@ def refuse_a_figure_over_the_rows(frame: object, *, verb: str) -> None:
     raise ReadAcrossRowsError(msg, read=f"af.{verb}()")
 
 
-def built_over_the_crossing() -> bool:
-    """Return whether a frame built now holds a batch of several scenarios' values.
+def built_over_the_run_s_rows() -> bool:
+    """Return whether a frame built now holds a batch's rows, or several scenarios'.
 
-    Asked once :func:`refuse_values_from_outside_the_batch` has passed the
-    values as the batch's own, so where a scenario plan's batch holds more
-    than one scenario a frame that gets this far is over the crossed rows,
-    whichever of their columns it kept.
+    Every runner builds the frame it hands the model inside its own block, and
+    :func:`refuse_values_from_outside_the_batch` refuses a frame the model
+    builds there over any other values, so where the book is cut a frame that
+    gets this far is over the batch. On a scenario axis the values are judged
+    only where the batch holds more than one scenario, and a frame rebuilt
+    from one scenario's rows is that scenario's whole book.
     """
     where = _NOT_THE_BOOK.get()
-    return where is not None and where.on_a_scenario_axis and where.batch is not None
+    return where is not None and (
+        where.batch is not None or not where.on_a_scenario_axis
+    )
 
 
 def refuse_values_from_outside_the_batch(data: object, *, continue_from: bool) -> None:
@@ -1727,7 +1731,7 @@ __all__ = [
     "ReadAcrossRowsError",
     "batches_cut",
     "book_of_the_run",
-    "built_over_the_crossing",
+    "built_over_the_run_s_rows",
     "crossing_a_book",
     "frame_is_not_the_book",
     "hold_a_crossing",
