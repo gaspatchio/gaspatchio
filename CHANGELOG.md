@@ -17,6 +17,14 @@
   `fill_nan` with a lookup on a key written as a value is refused where every
   policy's run is null, which 1.1 answered. (#313)
 
+- The message for a key missing from a table names the value that missed. For a
+  key that varies by period it showed the policy's run of values cut short,
+  `(attained_age=[45, 45, … 50])`, which could leave out the one the table
+  lacks; it now says `(attained_age=48)`. A `StateGraph` rate that misses
+  now says `Keys it missed` and tells you to add those values, where it listed
+  each policy's first, second and last. Code that matches the text of these
+  messages after their first line may need to change. (#314)
+
 ## [1.2.0] — 2026-12-25
 
 **Changed**

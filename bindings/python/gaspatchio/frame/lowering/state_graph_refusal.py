@@ -85,8 +85,8 @@ _NO_FRAME_ROW: Final = (
 _NUMBER: Final = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?(?:e[-+]?\d+)?(?!\w)")
 # The groups a rate is read in past a pooled rung, only to check the pool.
 _PAST: Final = frozenset({"past", "past_lane"})
-# The move for a lookup's keys that miss, where the keys it sampled are its
-# own values, and where they are not: none sampled, or a per-period key's.
+# The move for a lookup's keys that miss, where its refusal sampled them, and
+# where it sampled none.
 _MISS_MOVE: Final = (
     "A lookup's keys must each be in the table: extend the table to the keys "
     "above, or correct the values the key is read from."
@@ -581,9 +581,8 @@ class FoldRefusals:
         The lookup's own paragraph speaks of the batch it was handed, and
         offers on_missing=, which there would hand the fold a NaN it
         refuses or a constant the basis never wrote; the keys it sampled
-        stay. A per-period key is sampled by the first, second and last of a
-        policy's values, which may all be in the table, so a sample holding
-        one is said as a sample, not as the keys that missed.
+        stay: each is the key of a period that missed, so they are the values
+        to add. A refusal that sampled none is told of every value read.
 
         A key that is the clock itself has a move a column has not: cap the
         count where the table stops, if the value is the same from there. It
@@ -594,19 +593,11 @@ class FoldRefusals:
         """
         sampled = _MISSED_KEYS.search(rest)
         said: list[str] = []
-        shown = sampled is not None and "=[" not in sampled.group("keys")
         if sampled is not None:
             keys, qualifier = sampled.group("keys"), sampled.group("first")
-            said.append(
-                f"Keys it missed ({qualifier}):{keys}."
-                if shown
-                else f"Keys of the policies it refused ({qualifier}), each "
-                f"per-period key shown only by its first, second and last values:"
-                f"{keys}. Some of a per-period key's values "
-                f"are not in the table, not necessarily those shown."
-            )
+            said.append(f"Keys it missed ({qualifier}):{keys}.")
         if culprit.group not in _PAST:
-            move = _MISS_MOVE if shown else _MISS_MOVE_UNSHOWN
+            move = _MISS_MOVE_UNSHOWN if sampled is None else _MISS_MOVE
             read = self._read_on_the_clock(culprit, first)
             capped = (
                 None
