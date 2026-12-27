@@ -158,8 +158,9 @@ fn lookup_by_table_and_hash(
 /// Kwargs for the interpolated read (spec 11.1.44): the exact read's, and the
 /// interpolation's own three.
 ///
-/// As on the exact read, every field is required: a payload short of one is
-/// refused by the field's name rather than answered under an invented default.
+/// As on the exact read, every field an answer depends on is required: a
+/// payload short of one is refused by the field's name rather than answered
+/// under an invented default. `calculated_keys` words a refusal alone.
 #[derive(Deserialize, Debug, Clone)]
 pub struct InterpolatedLookupKwargs {
     /// Registered name the lookup resolves by at execution time.
@@ -170,6 +171,7 @@ pub struct InterpolatedLookupKwargs {
     pub key_columns: Vec<String>,
     /// What a refusal calls each operand the model calculated, in the same
     /// order; absent for an operand that is a column or a written value.
+    #[serde(default)]
     pub calculated_keys: Vec<Option<String>>,
     /// Value column the rate is read from.
     pub value_column: String,

@@ -192,6 +192,20 @@ def test_a_healed_lookup_is_not_named_for_a_break_in_the_band() -> None:
     _bare(str(raised))
 
 
+def test_a_healed_plain_key_is_not_named_for_a_calculated_one_that_broke() -> None:
+    """The plain key misses on a dropped row only, and its line says another name."""
+    table = _table("healed_plain_key")
+    af = ActuarialFrame(_policies(break_row=_KEPT_IN_HEAD))
+    af.rate_a = table.lookup(age=af.issue_age)
+    af.rate_b = table.lookup(age=af.issue_age + 1)
+    af = _keep_even(af)
+
+    message = str(_failure(af))
+
+    _bare(message)
+    assert "key column 'age'" in message.split("\n", 1)[0]
+
+
 def test_the_twin_with_nothing_after_the_filter_is_bare_too() -> None:
     """The other entry path: the empty live window's head fails and hands on."""
     _bare(str(_failure(_band("band_nothing_after", trailing=False))))
