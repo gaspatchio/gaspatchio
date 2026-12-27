@@ -2568,11 +2568,12 @@ def _a_null_run_may_hide_unequal_ones(
     is null where a run it reads is, and Polars does not calculate the kernel
     where every policy it holds is null there, so two runs that disagreed
     beside a null one were never refused. That takes three runs. Two leave
-    one to disagree with nothing, and the case is written as it stands. A run
-    an operation makes is counted by the columns it reads, because
-    :func:`may_refuse` has already said that an operation may refuse.
+    one to disagree with nothing, and the case is written as it stands. What an
+    operation makes is counted as a run of its own, because its length need
+    not be that of a column it reads. Whether it is one is not asked: a value
+    per policy counted as a run costs a check that finds nothing.
     """
-    runs: set[str] = set()
+    runs: set[str | int] = set()
     pending: list[OpNode] = [node]
     while pending and len(runs) < _RUNS_THAT_CAN_DISAGREE:
         part = pending.pop()
@@ -2580,8 +2581,11 @@ def _a_null_run_may_hide_unequal_ones(
             pending += (part.left, part.right)
         elif isinstance(part, WhenThen):
             pending += (part.cond, part.then, part.otherwise)
-        elif isinstance(part, Col) and _column_shape(part.name, ctx) != "scalar":
-            runs.add(part.name)
+        elif isinstance(part, Col):
+            if _column_shape(part.name, ctx) != "scalar":
+                runs.add(part.name)
+        elif not isinstance(part, Lit):
+            runs.add(id(part))
     return len(runs) >= _RUNS_THAT_CAN_DISAGREE
 
 

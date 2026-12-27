@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 _RUN = pl.List(pl.Float64)
+_REFUSED = r"mismatched inner list lengths|list lengths differed"
 _ENGINES: tuple[Literal["in-memory", "streaming"], ...] = ("in-memory", "streaming")
 
 # Each case reads three runs, and answers null where ``absent`` is null.
@@ -46,9 +47,23 @@ _CASES: dict[str, Callable[[ActuarialFrame], Any]] = {
     "a branch is null beside a sum of two runs": lambda af: (
         when(af.one + af.two > 0).then(af.absent).otherwise(0.0)
     ),
+    "an operation makes the unequal run": lambda af: (
+        when(af.one > 0).then(af.absent).otherwise(af.two.abs())
+    ),
+    "an operation makes the null run": lambda af: (
+        when(af.one > 0).then(af.absent.abs()).otherwise(af.two)
+    ),
     "a branch is null in a chain": lambda af: (
         when(af.one > 0).then(af.absent).when(af.two > 0).then(1.0).otherwise(2.0)
     ),
+}
+
+# What each case answers for a policy whose three runs are 1, 2 and 3. The rest
+# choose the third.
+_ANSWERS = {
+    "the otherwise branch is null": 2.0,
+    "the right of the comparison is null": 0.0,
+    "a branch is null beside two runs compared": 0.0,
 }
 
 
@@ -78,24 +93,34 @@ def test_unequal_runs_are_refused_beside_a_null_one(
     af = _book([1.0, 2.0], present=present)
     af.answer = case(af)
 
-    with pytest.raises(Exception, match=r"mismatched inner list lengths|length"):
+    with pytest.raises(Exception, match=_REFUSED):
         af.collect(engine=engine)
 
 
 @pytest.mark.parametrize("engine", _ENGINES)
-@pytest.mark.parametrize("case", _CASES.values(), ids=_CASES)
+def test_a_part_of_a_run_is_refused_beside_a_null_one(
+    engine: Literal["in-memory", "streaming"],
+) -> None:
+    """A run cut from a column is not the length of the column it was cut from."""
+    af = _book([1.0, 2.0])
+    af.answer = when(af.two > 0).then(af.absent).otherwise(af.two.list.slice(0, 1))
+
+    with pytest.raises(Exception, match=_REFUSED):
+        af.collect(engine=engine)
+
+
+@pytest.mark.parametrize("engine", _ENGINES)
+@pytest.mark.parametrize("name", _CASES)
 def test_equal_runs_beside_a_null_one_answer_null(
-    case: Callable[[ActuarialFrame], Any], engine: Literal["in-memory", "streaming"]
+    name: str, engine: Literal["in-memory", "streaming"]
 ) -> None:
     """A policy with a null run answers null, and the others are not disturbed."""
     af = _book([1.0], present=1)
-    af.answer = case(af)
+    af.answer = _CASES[name](af)
 
     answers = af.collect(engine=engine)["answer"].to_list()
 
-    assert answers[:4] == [None] * 4
-    assert answers[4] is not None
-    assert len(answers[4]) == 1
+    assert answers == [None] * 4 + [[_ANSWERS.get(name, 3.0)]]
 
 
 @pytest.mark.parametrize("engine", _ENGINES)
