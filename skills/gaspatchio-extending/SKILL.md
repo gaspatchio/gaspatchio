@@ -84,7 +84,7 @@ Before writing anything, determine where your calculation belongs. Work through 
 | Solvency II lapse-up stress | Not an accessor — use `scenarios/shocks` | `PipelineShock(shocks=(MultiplicativeShock(factor=1.5), ClipShock(max_value=1.0)), column="lapse_rate")` — keywords, because a bare number in `ClipShock` is its `min_value` (a *floor*) and a second positional shock in `PipelineShock` lands in `table=` |
 | Standard normal Φ, Excel `NORM.S.DIST` | Not an accessor — already declared | `af.z.norm_cdf()`, `af.z.excel.norm_s_dist()` |
 | Perpetuity PV (`payment / rate`) | Not an accessor — use operators inline | Single operator, too simple for accessor overhead |
-| Solvency II VaR at 99.5% | Not an accessor — use `af.quantile(0.995)` | Already exists as a frame method |
+| Solvency II VaR at 99.5% | Not an accessor — in a run, aggregate with `Quantile("pv_loss", levels=(0.995,)).alias("var")` | Already exists: across scenarios in `for_each_scenario`, across policies in `run_aggregated`. `af.quantile(0.995)` is the percentile across the policies of a finished frame, and is refused inside a model that a runner has cut into batches |
 
 Details: [references/performance-ladder.md](references/performance-ladder.md)
 
