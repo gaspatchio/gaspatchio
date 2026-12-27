@@ -12,7 +12,10 @@
   `fill_nan`, `is_in` where the value is NaN, a lookup's test joined by `&` or
   `|` to a comparison with NaN, a `when` beside a policy whose run is null, and
   `list.slice` with a null offset. The values a finished run gave were right,
-  but the gap in the table went unreported. Results do not change. (#313)
+  but the gap in the table went unreported. No figure changes, but a model that
+  ran can now stop on a key its table does not hold. One case is new since 1.1:
+  `fill_nan` with a lookup on a key written as a value is refused where every
+  policy's run is null, which 1.1 answered. (#313)
 
 ## [1.2.0] — 2026-12-25
 
