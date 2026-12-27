@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798394701341,
+  "lastUpdate": 1798397136179,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Rust Benchmarks": [
@@ -19107,6 +19107,222 @@ window.BENCHMARK_DATA = {
             "name": "realistic_vector/combined_model/hash_10000/10000",
             "value": 321011418,
             "range": "± 5071845",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4499809916500a3dffa6dfa1a6879975e3242d2c",
+          "message": "fix(scenarios): refuse a frame's own total where the book is cut (#315)\n\n* fix(scenarios): refuse a frame's own total where the book is cut\n\nA model that read af.max() in a batch got the batch's figure, so its total could change with the batch size and nothing said so.\n\n* test(scenarios): a shocked term cannot lengthen another scenario's projection\n\n* docs(changelog): number the entry\n\n* fix(frame): refuse a total of a frame rebuilt from crossed values\n\nA frame a model rebuilt from collected values, in a scenario run with\nseveral scenarios in a batch, had no record of the scenario axis, so its\ntotal was answered over every scenario's rows. It is now marked where it\nis built.\n\nThe message leads with the per-policy horizon in a scenario run, because a\nfigure taken before the run does not follow a shocked column.\n\nrun_to_parquet no longer judges the policies it runs to measure memory,\nwhich are never written, so its automatic size answers a book that fits in\none batch.\n\n* fix(frame): let a side table's total stand in a batched run\n\nA table built before the run holds no batch's rows, so its total is the\nsame in every batch. It was refused wherever the book was cut; only a\nscenario run let it through. The frame is now marked by where it was built\nin both, and a side table the model joins the run's rows into is marked too,\nso its total is still refused.\n\n* fix(frame): stop marking a side table that a model joins\n\nA join changes the frame in place, so the mark outlived the run: a table\nbuilt before it was refused in later runs that joined nothing, and a join\nto another outside table was refused though neither held the run's rows.\n\nA table built before the run is no longer judged. Values a model takes out\nof its frame and puts into such a table are not seen, as they were not in\n1.2.0; the guide and the changelog say so, and tests pin the limit.\n\n* docs(guide): say which routes out of the frame are not seen\n\naf.materialize() hands back the same frame, which is still refused, so it\nis no longer listed. A frame built on a thread is not seen either, and a\ntable crossed before the run is refused in a scenario run; the guide now\nsays both. Tests pin the profile, thread and assignment routes.\n\n* fix(scenarios): answer a frame total where a batch holds one scenario\n\nOne scenario's batch is that scenario's whole book, so a total of the frame\nis the right figure there and is no longer refused. Scenarios sharing a\nbatch are refused as before, and so is a book already crossed with\nscenarios of its own, whose rows are still several scenarios'.\n\nThe plan now marks the frame it hands the model, in place of reading the\nscenario axis off the record, so a side table crossed before the run keeps\nits totals too.\n\n* fix(scenarios): refuse a frame total in a plan run on part of a book\n\nA plan at one scenario per batch cleared the mark a batch runner had set,\nso a model that runs a plan on its own batch answered from that batch and\nits totals moved with the outer batch size. The plan now records whether it\nwas handed one whole book. Where it was not, a batch or a book already\ncrossed with scenarios, the total is refused at any batch size, for the\nframe handed over and for one the model rebuilds, and the message no longer\noffers batch_size=1 as the way out.\n\nThe guide and changelog say that an automatic batch size also depends on\nthe number of scenarios, and that gspio audit export refuses such a plan.\n\n* fix(scenarios): judge a rebuilt frame in a plan run on part of a book\n\nA frame the model rebuilds from collected values was not judged at one\nscenario per batch, whatever the plan was handed. A plan run on one batch\nof a book, or on a book already crossed with scenarios, therefore answered\nfrom those rows when the model worked a column out in Polars, and the total\nmoved with the outer batch size. It is now judged there at every batch size.\n\nBoth refusals say that the plan was not handed one whole book and name the\nway out that works: hand it one, with an outer batch size that holds the\nbook or the book before the crossing.\n\n* docs(skills): say where a frame quantile is refused, and what to use there\n\nThe extending skill sent VaR to af.quantile, which a batched run now refuses\nand which is a percentile across policies, not scenarios. It now names the\nQuantile aggregator for a run and keeps af.quantile for a finished frame.",
+          "timestamp": "2026-12-28T07:38:46+13:00",
+          "tree_id": "2eeb4954341d968423a67e5b121b28d2a5838206",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/4499809916500a3dffa6dfa1a6879975e3242d2c"
+        },
+        "date": 1798397133362,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "assumption_table_lookup_1k/mortality_assumption_table_lookup_1k",
+            "value": 31879624,
+            "range": "± 490663",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "assumption_table_vector_lookup_1k/mortality_assumption_table_vector_lookup_1k",
+            "value": 32658158,
+            "range": "± 661721",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/hash_lookup_1k",
+            "value": 32799234,
+            "range": "± 628294",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/array_lookup_1k",
+            "value": 3282973,
+            "range": "± 58325",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/hash_vector_lookup_1k",
+            "value": 32428208,
+            "range": "± 659159",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/array_vector_lookup_1k",
+            "value": 3165065,
+            "range": "± 58678",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/hash/1000",
+            "value": 32623626,
+            "range": "± 431361",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/array/1000",
+            "value": 3114215,
+            "range": "± 101416",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_1000/1000",
+            "value": 343896,
+            "range": "± 3461",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_1000/1000",
+            "value": 9199549,
+            "range": "± 99164",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_10000/10000",
+            "value": 14960194,
+            "range": "± 449157",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_10000/10000",
+            "value": 96838989,
+            "range": "± 1866277",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_1000/1000",
+            "value": 235941,
+            "range": "± 3256",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_1000/1000",
+            "value": 5295799,
+            "range": "± 105271",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_10000/10000",
+            "value": 2522831,
+            "range": "± 34912",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_10000/10000",
+            "value": 53751399,
+            "range": "± 704643",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_1000/1000",
+            "value": 532145,
+            "range": "± 7641",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_1000/1000",
+            "value": 4781040,
+            "range": "± 48371",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_10000/10000",
+            "value": 5277918,
+            "range": "± 147773",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_10000/10000",
+            "value": 50271623,
+            "range": "± 960362",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_1000/1000",
+            "value": 226411,
+            "range": "± 4055",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_1000/1000",
+            "value": 5312773,
+            "range": "± 52462",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_10000/10000",
+            "value": 2878611,
+            "range": "± 63092",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_10000/10000",
+            "value": 55130161,
+            "range": "± 886174",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_1000/1000",
+            "value": 303845,
+            "range": "± 5273",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_1000/1000",
+            "value": 5851817,
+            "range": "± 92410",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_10000/10000",
+            "value": 3749943,
+            "range": "± 47128",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_10000/10000",
+            "value": 57883913,
+            "range": "± 1149676",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_1000/1000",
+            "value": 1099958,
+            "range": "± 26655",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_1000/1000",
+            "value": 28192239,
+            "range": "± 609662",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_10000/10000",
+            "value": 37543850,
+            "range": "± 306608",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_10000/10000",
+            "value": 304429839,
+            "range": "± 5343055",
             "unit": "ns/iter"
           }
         ]
