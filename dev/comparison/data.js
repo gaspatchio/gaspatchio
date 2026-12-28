@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798402373610,
+  "lastUpdate": 1798454391245,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib": [
@@ -24365,6 +24365,178 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 0.95,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Matt Wright",
+            "username": "mrmattwright",
+            "email": "1277725+mrmattwright@users.noreply.github.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "856a6c74721aca52370ed6ba9c32f82cf711526b",
+          "message": "fix(assumptions): name a calculated key by its dimension when it misses (#317)\n\n* fix(assumptions): name the value a per-period key missed\n\nA missing key that varies by period was shown as the policy's run of values\ncut short, `(attained_age=[45, 45, … 50])`, which could leave out the one the\ntable lacks. The message now gives the key in the period that missed,\n`(attained_age=48)`, and the same for a rate inside a StateGraph, whose\nrefusal no longer has to call the keys a sample.\n\nA key two lookups share arrives under a name Polars made up. It is named by\nthe table's own key column.\n\nServes \"LLM-shaped from the inside out\": the message says the next move.\n\n* docs(changelog): number the missing-value entry\n\n* style(tests): format the fold refusal test\n\n* fix(assumptions): compare missed keys before writing them out\n\nA book that lacks one age misses it once for every policy and period that\nreaches it, and each miss was formatted before it was found to be a repeat.\nThe values are now compared first, so refusing costs about what it did.\n\nDrops the special case for a key two lookups share: such a key already\narrives under the name it had, and the engine's own name was never shown for\nit. Adds tests for a null and a NaN key, and records the StateGraph wording.\n\nServes \"LLM-shaped from the inside out\": the message says the next move.\n\n* fix(assumptions): name a calculated key by its dimension when it misses\n\nA key such as af.issue_age + af.month // 12 took the name of its first\ncolumn, so a missing attained age was reported as an issue_age and sent\nthe reader to the wrong column. The message now names the table's\ndimension. A key that is a column, or a state graph's own value, keeps\nthe name the model wrote, and the lookup answers in the same column as\nbefore.\n\n* docs(changelog): number the entry\n\n* chore(version): 1.2.1, and gaspatchio-jax 0.3.1 pinned to it\n\nThe engine pins the core exactly, and the published gaspatchio-jax 0.3.0\npins gaspatchio==1.2.0, so gaspatchio[jax]==1.2.1 could not install\nwithout an engine that names 1.2.1. The engine's code is unchanged.\n\nThe lockfiles, the engine's coverage manifest, the conformance index that\nembeds it, and the tiers fixture with its seal move with the two numbers.\nNo dependency moves.\n\n* fix(assumptions): state which keys are renamed in a miss, and test two keys\n\nA miss on a calculated key changes the first line of the message too, and\ntwo calculated keys on one dimension now share it. The changelog said\nneither. An interpolated lookup reads the names as optional, as a plain\nlookup does.\n\n* fix(assumptions): drop needless borrows and add the missing licence line",
+          "timestamp": "2026-12-27T20:06:34Z",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/856a6c74721aca52370ed6ba9c32f82cf711526b"
+        },
+        "date": 1798454388696,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.331,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.255,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.13,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 61.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 226.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 0.839,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 9.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 205.3,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.45,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.281,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 3558.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 268.9,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 1.442,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 693.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 272.4,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 5.13,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 1.687,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 5927.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 663.7,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 2.772,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 3607.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 890.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.64,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 15.948,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 6270.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4303.6,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 18.24,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 5482.5,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8577.6,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.14,
             "unit": "x"
           }
         ]
