@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.2.2] — 2026-12-29
+
 **Added**
 
 - The agent skills ship in the PyPI wheel, and `gspio skills install` puts them
