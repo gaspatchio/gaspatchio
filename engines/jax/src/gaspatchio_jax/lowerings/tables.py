@@ -684,8 +684,9 @@ def _refuse_a_miss(  # noqa: PLR0913, PLR0917 -- one argument per thing a miss i
         if not found.size:
             continue
         first = int(found[0])
-        where = spelled_position(first, caught.shape)
-        row = first // caught.shape[1] if caught.ndim > 1 else first
+        shape = caught.shape
+        where = spelled_position(first, shape)
+        row = first // shape[1] if len(shape) > 1 else first
         written = ", ".join(
             f"{axis.name}={_spelled(ctx, key, first)}"
             for axis, key in zip(storage.axes, keys, strict=True)
