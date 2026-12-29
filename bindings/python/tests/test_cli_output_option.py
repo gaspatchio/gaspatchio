@@ -272,6 +272,18 @@ def _command_lines() -> dict[
             lambda _f, o: ["tutorial", "check", "rollforward-patterns", "-o", o],
             keys("tutorial", "verdict"),
         ),
+        "skills list": (lambda _f, o: ["skills", "list", "-o", o], keys("skills")),
+        "skills install": (
+            lambda f, o: [
+                *("skills", "install", "--target", "copilot"),
+                *("--dir", str(f["book"].parent), "-o", o),
+            ],
+            keys("directory", "targets"),
+        ),
+        "skills status": (
+            lambda _f, o: ["skills", "status", "-o", o],
+            keys("directory", "targets"),
+        ),
     }
 
 

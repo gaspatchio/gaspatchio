@@ -29,8 +29,10 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import os
 import sys
 import tomllib
+import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -416,3 +418,32 @@ def test_the_engine_lock_records_the_core_as_its_pyproject_declares_it() -> None
             f"only the lock has {sorted(have - want)}. Relock engines/jax "
             "(`uv lock` there) in the same commit that moves the core's requirement."
         )
+
+
+def test_a_built_wheel_carries_every_agent_skill() -> None:
+    """``gspio skills`` reads the skills out of the installed package.
+
+    The tree holding them does not show that a wheel does: maturin decides what
+    it packs. Point ``GASPATCHIO_WHEEL`` at a wheel built from this tree.
+    """
+    named = os.environ.get("GASPATCHIO_WHEEL")
+    if not named:
+        pytest.skip("GASPATCHIO_WHEEL names no built wheel")
+    packaged = CORE / "gaspatchio" / "_skills"
+    in_the_tree = {
+        path.relative_to(CORE).as_posix(): path.read_bytes()
+        for path in packaged.rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+
+    with zipfile.ZipFile(named) as wheel:
+        shipped = {
+            name: wheel.read(name)
+            for name in wheel.namelist()
+            if name.startswith("gaspatchio/_skills/")
+            and not name.endswith("/")
+            and "__pycache__" not in name
+        }
+
+    assert in_the_tree
+    assert shipped == in_the_tree

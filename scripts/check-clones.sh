@@ -8,5 +8,5 @@
 set -euo pipefail
 exec npx --yes jscpd@5.1.2 bindings/python/gaspatchio core/src engines/jax/src \
   --min-lines 12 --min-tokens 70 --reporters console \
-  --ignore "**/tutorials/**,**/__pycache__/**,**/schemas/vectors/**,**/schemas/conformance/**" \
+  --ignore "**/tutorials/**,**/_skills/**,**/__pycache__/**,**/schemas/vectors/**,**/schemas/conformance/**" \
   --baseline .github/jscpd-baseline.json --fail-on-new-clones

@@ -262,6 +262,18 @@ def _command_lines() -> dict[str, tuple[str, _CommandLine]]:
             "--output",
             lambda _f, t: ["tutorial", "check", "level-1", "-o", t],
         ),
+        "skills list --output": ("--output", lambda _f, t: ["skills", "list", "-o", t]),
+        "skills install --output": (
+            "--output",
+            lambda f, t: [
+                *("skills", "install", "--target", "claude"),
+                *("--dir", str(f["a_file"].parent), "-o", t),
+            ],
+        ),
+        "skills status --output": (
+            "--output",
+            lambda _f, t: ["skills", "status", "-o", t],
+        ),
     }
 
 

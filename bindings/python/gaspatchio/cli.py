@@ -164,6 +164,7 @@ from .scenarios._graph_export import (
 from .scenarios._memory import STATED_LIMIT_VARIABLE, IrreducibleCellError, stated_limit
 from .scenarios._portfolio_export import fold_the_book
 from .scenarios._with_scenarios import scenario_axis_columns
+from .skills_cli import skills_app
 from .tutorial_cli import tutorial_app
 from .util import read_model_points
 
@@ -379,6 +380,7 @@ you don't need to weigh multiple options.
     pretty_exceptions_show_locals=False,
 )
 app.add_typer(tutorial_app, name="tutorial")
+app.add_typer(skills_app, name="skills")
 
 audit_app = typer.Typer(
     help=(

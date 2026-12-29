@@ -134,6 +134,20 @@ def _command_lines() -> dict[
             lambda _f, _t: ["tutorial", "check", "rollforward-patterns"],
             {"tutorial", "verdict", "scripts", "said"},
         ),
+        "skills list": (
+            lambda _f, _t: ["skills", "list"],
+            {"gaspatchio", "skills", "said"},
+        ),
+        "skills install": (
+            lambda _f, t: [
+                *("skills", "install", "--target", "agents", "--dir", str(t)),
+            ],
+            {"gaspatchio", "directory", "targets", "said"},
+        ),
+        "skills status": (
+            lambda _f, t: ["skills", "status", "--dir", str(t)],
+            {"gaspatchio", "directory", "targets"},
+        ),
     }
 
 

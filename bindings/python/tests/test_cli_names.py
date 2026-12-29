@@ -57,7 +57,8 @@ def _said(output: str) -> str:
 def test_the_top_level_names_a_model_s_commands_and_one_audit_group() -> None:
     said = runner.invoke(app, ["--help"]).output
 
-    for name in ("run", "audit", "describe", "docs", "knowledge", "tutorial"):
+    names = ("run", "audit", "describe", "docs", "knowledge", "tutorial", "skills")
+    for name in names:
         assert f" {name} " in said
     for gone in ("run-model", "run-single-policy", "calc-graph", "run-artifact"):
         assert gone not in said

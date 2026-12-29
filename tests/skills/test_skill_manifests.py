@@ -14,6 +14,8 @@ import tomllib
 import types
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = REPO_ROOT / "skills"
 REGISTRY = SKILLS_DIR / "skills.toml"
@@ -284,3 +286,62 @@ def test_each_agents_md_is_under_its_own_ceiling() -> None:
             f"{SUBTREE_AGENTS_CEILING} B ceiling by {size - SUBTREE_AGENTS_CEILING} B; "
             f"general practice belongs in that subtree's docs/ directory"
         )
+
+
+def test_the_packaged_copy_holds_every_skill_and_nothing_else() -> None:
+    """The wheel ships what is under gaspatchio/, so the copy there is what ships."""
+    gen = _load_generator()
+    held = {
+        p.relative_to(gen.PACKAGE_COPY).as_posix()
+        for p in gen.PACKAGE_COPY.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+    skills = {
+        p.relative_to(SKILLS_DIR).as_posix()
+        for name in registry_order()
+        for p in (SKILLS_DIR / name).rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+    assert held == skills | {"AGENTS.md", "skills.toml"}
+    assert gen.stray_package_files() == []
+
+
+def test_a_file_no_source_accounts_for_is_drift(tmp_path: Path, monkeypatch) -> None:
+    """A skill's file deleted from skills/ must leave the packaged copy too."""
+    gen = _load_generator()
+    known = tmp_path / "AGENTS.md"
+    known.write_text("kept", encoding="utf-8")
+    left_behind = tmp_path / "gaspatchio-gone" / "SKILL.md"
+    left_behind.parent.mkdir()
+    left_behind.write_text("gone", encoding="utf-8")
+    monkeypatch.setattr(gen, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(gen, "PACKAGE_COPY", tmp_path)
+    monkeypatch.setattr(gen, "ARTIFACTS", {known: lambda: "kept"})
+
+    monkeypatch.setattr("sys.argv", ["gen", "--check"])
+    assert gen.main() != 0
+    assert left_behind.exists()
+    monkeypatch.setattr("sys.argv", ["gen"])
+    gen.main()
+    assert not left_behind.exists()
+    assert known.exists()
+
+
+def test_the_packaged_knowledge_says_nothing_about_this_repository() -> None:
+    """A model's project has no bindings/python/ and no CONTRIBUTING.md."""
+    knowledge = _load_generator().render_packaged_knowledge()
+    for ours in ("bindings/python", "CONTRIBUTING", "PRINCIPLES.md", "GENERATED", "checkout"):
+        assert ours not in knowledge
+    for theirs in ("## Principles", "## API Patterns", "## CLI Reference", "## Skill Routing"):
+        assert theirs in knowledge
+
+
+def test_a_reworded_repository_passage_stops_the_generator(monkeypatch) -> None:
+    """A passage the copy replaces cannot be reworded and slip into the wheel."""
+    gen = _load_generator()
+    whole = gen.render_agents_md()
+    monkeypatch.setattr(
+        gen, "render_agents_md", lambda: whole.replace("in a checkout of", "inside")
+    )
+    with pytest.raises(SystemExit, match="_REPOSITORY_PASSAGES"):
+        gen.render_packaged_knowledge()

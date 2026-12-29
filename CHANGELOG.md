@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+**Added**
+
+- The agent skills ship in the PyPI wheel, and `gspio skills install` puts them
+  into a project for Claude Code, GitHub Copilot, Cursor or an agent that reads
+  `.agents/`. Until now they needed a plugin marketplace or a clone of the
+  repository, so a machine that can reach only PyPI had none. For Copilot they
+  are an instructions file with the skills as plain files beside it, so they
+  work where Copilot's Skills feature is turned off. `gspio skills status` says
+  whether an installed copy is up to date, out of date after an upgrade, or
+  edited, and `install` leaves an edited file alone unless you pass `--force`.
+  `gspio skills list` names what the installed version carries.
+
 ## [1.2.1] — 2026-12-27
 
 **Fixed**

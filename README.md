@@ -157,8 +157,20 @@ settings (Agent Plugins is in preview, so it also needs `"chat.plugins.enabled":
 **Any agent** (universal) — `npx skills add gaspatchio/gaspatchio`; on Windows append
 `--copy`, because symlinks need Developer Mode.
 
-**Firewalled or offline** — clone the repository. Editors auto-detect plugin directories when
-the project is opened.
+**PyPI only** (a firewall that blocks GitHub and the plugin marketplaces) — the wheel carries
+the same skills. After `pip install gaspatchio`, run one of these in your project's directory:
+
+```bash
+gspio skills install --target copilot   # GitHub Copilot: .github/instructions/
+gspio skills install --target claude    # Claude Code: .claude/
+gspio skills install --target cursor    # Cursor: .cursor/
+gspio skills install --target agents    # Codex and others: .agents/
+```
+
+The Copilot target works where Copilot's Skills feature is turned off. After upgrading
+gaspatchio, `gspio skills status` says whether the installed skills are out of date, and
+`gspio skills install` refreshes them. It never overwrites a file you have edited unless you
+pass `--force`, and it leaves your own `AGENTS.md` and `copilot-instructions.md` alone.
 
 What you get:
 

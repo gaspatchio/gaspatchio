@@ -109,7 +109,7 @@ shrink freely, and can only grow in a commit that also raises the number,
 where the raise is visible in the diff. That makes the size of the surface
 this module describes the thing the suite enforces, not just its shape.
 
-Two directories are exempt outright, by path prefix rather than by listing
+Three directories are exempt outright, by path prefix rather than by listing
 every file within them:
 
 - ``frame/lowering/`` — the future home for all raw expression construction.
@@ -119,6 +119,9 @@ every file within them:
   legitimately use raw Polars as advanced/escape-hatch usage in example
   *model* code, the same way a user's own model might; new tutorials are
   added routinely and are not part of the framework's own DSL implementation.
+- ``_skills/`` — the generated copy of the repository's ``skills/`` that the
+  wheel ships. Its scripts read a finished run's results file, and are written
+  into a user's project by ``gspio skills install``; the package imports none.
 
 ## Accessor/lookup/rollforward method definitions (a second, name-keyed check)
 
@@ -327,6 +330,7 @@ EXEMPT_PREFIXES: Final[tuple[str, ...]] = (
     "_authoring/_native_docs.py",
     "frame/lowering/",
     "tutorials/",
+    "_skills/",
 )
 
 # Operator dunder names that, when defined, mark a genuine expression-
@@ -1547,15 +1551,16 @@ def test_tripwire_exempts_frame_lowering_prefix(tmp_path: Path) -> None:
     assert scan(tmp_path) == []
 
 
-def test_tripwire_exempts_tutorials_prefix(tmp_path: Path) -> None:
-    """A raw site under ``tutorials/`` is exempt (example model code)."""
-    target = tmp_path / "tutorials" / "level-9-new" / "model.py"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        "import polars as pl\n\n\ndef total(name: str) -> pl.Expr:\n"
-        "    return pl.col(name).sum()\n",
-        encoding="utf-8",
-    )
+def test_tripwire_exempts_files_written_out_to_a_user(tmp_path: Path) -> None:
+    """A raw site in a tutorial or in a skill's script is exempt."""
+    for shipped in ("tutorials/level-9-new", "_skills/new/scripts"):
+        target = tmp_path / shipped / "model.py"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            "import polars as pl\n\n\ndef total(name: str) -> pl.Expr:\n"
+            "    return pl.col(name).sum()\n",
+            encoding="utf-8",
+        )
 
     assert scan(tmp_path) == []
 
