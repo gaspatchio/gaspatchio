@@ -449,6 +449,21 @@ def test_a_report_never_replaces_an_installed_file(
     assert _files(tmp_path) == before
 
 
+def test_a_listing_never_replaces_an_installed_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``list`` takes no project, so it is held to the one it is run in."""
+    _install(tmp_path, "--target", "claude")
+    before = _files(tmp_path)
+    monkeypatch.chdir(tmp_path)
+
+    asked = ["skills", "list", "--output", _LAYOUT["claude"][1]]
+    result = CliRunner().invoke(app, asked)
+
+    assert result.exit_code == 2, result.output
+    assert _files(tmp_path) == before
+
+
 def test_the_index_covers_a_project_without_uv_a_checkout_or_a_network(
     tmp_path: Path,
 ) -> None:

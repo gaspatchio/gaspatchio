@@ -456,6 +456,7 @@ def list_skills(
     """List the agent skills this package carries."""
     with answering(json_output=json_output, consoles=(console,)):
         refuse_an_output_with_no_place(output_file)
+    _refuse_a_report_over_an_install(Path(), output_file)
         report = {"gaspatchio": package_version(), "skills": _the_skills()}
         answer(**report)
         if not answering_in_json():
