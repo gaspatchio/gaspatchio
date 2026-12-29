@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -663,6 +664,93 @@ def test_a_skills_folder_reached_through_a_link_is_not_vouched_for(
 
     assert (code, state["state"]) == (1, "behind a symbolic link")
     assert state["linked"] == [linked]
+
+
+def test_a_junction_in_the_skills_folder_is_named_and_not_followed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only Windows has junctions, so a plain folder stands in for one."""
+    _install(tmp_path, "--target", "claude")
+    name = ".claude/skills/gaspatchio-added"
+    (tmp_path / name).mkdir()
+    (tmp_path / name / "SKILL.md").write_text("added")
+    monkeypatch.setattr(Path, "is_junction", lambda path: path == tmp_path / name)
+
+    code, state = _state(tmp_path, "claude")
+
+    assert (code, state["not_from_package"]) == (1, [name])
+
+
+def test_a_link_to_a_file_an_older_version_shipped_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_an_older_version(tmp_path, monkeypatch)
+    name = ".claude/skills/gaspatchio-retired/references/old.md"
+    moved = (tmp_path / name).rename(tmp_path / "moved.md")
+    (tmp_path / name).symlink_to(moved)
+
+    code, state = _state(tmp_path, "claude")
+
+    assert (code, state["state"]) == (1, "stale, behind a symbolic link")
+    assert state["linked"] == [name]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such mode")
+def test_a_private_report_is_private_while_it_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = tmp_path / "report.json"
+    report.write_text("private")
+    report.chmod(0o600)
+    (tmp_path / "other").hardlink_to(report)
+    modes = []
+    replace = os.replace
+
+    def seen(old: Path, new: Path) -> None:
+        modes.append(new.stat().st_mode & 0o777)
+        replace(old, new)
+
+    def copied(old: Path, new: Path) -> None:
+        modes.append(new.stat().st_mode & 0o777)
+        new.chmod(old.stat().st_mode & 0o777)
+
+    monkeypatch.setattr(shutil, "copymode", copied)
+    monkeypatch.setattr(os, "replace", seen)
+    old_mask = os.umask(0o022)
+    try:
+        result = CliRunner().invoke(app, ["skills", "list", "-o", str(report)])
+    finally:
+        os.umask(old_mask)
+
+    assert result.exit_code == 0, result.output
+    assert modes == [0o600, 0o600]
+    assert report.stat().st_mode & 0o777 == 0o600
+    assert (tmp_path / "other").read_text() == "private"
+
+
+@pytest.mark.parametrize("command", ["list", "status"])
+@pytest.mark.parametrize("linked", [_SKILLS[0], f"{_SKILLS[0]}/SKILL.md"])
+def test_a_report_never_replaces_a_skill_behind_a_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, linked: str, command: str
+) -> None:
+    project = tmp_path / "project"
+    (project / "models").mkdir(parents=True)
+    _install(project, "--target", "claude")
+    link = project / _LAYOUT["claude"][0] / linked
+    moved = link.rename(tmp_path / "moved")
+    link.symlink_to(moved)
+    skill = moved if moved.is_file() else moved / "SKILL.md"
+    before = skill.read_bytes()
+    # From a folder inside the project, which list is not told of.
+    monkeypatch.chdir(project / "models")
+
+    where = [] if command == "list" else ["--dir", str(project)]
+    asked = ["skills", command, *where, "--output", str(skill)]
+    result = CliRunner().invoke(app, asked)
+
+    assert result.exit_code == 2, result.output
+    assert "is a symbolic link" in " ".join(result.output.split())
+    assert skill.read_bytes() == before
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no named pipes in a folder")

@@ -17,6 +17,7 @@ import shutil
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import product
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 from uuid import uuid4
@@ -77,6 +78,9 @@ class _Place:
     front_matter: str = ""
     next_step: str | None = None
 
+
+# O_BINARY is Windows' own: without it, a line ending is written as two bytes.
+_NEW_FILE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
 
 _ABOUT = "How to build actuarial models with gaspatchio, and its skills"
 
@@ -361,6 +365,8 @@ def _not_from_the_package(
             if (here / name).is_symlink() or (here / name).is_junction()
         ]
         found += [here / name for name in [*files, *links]]
+        # The walk stops at a symbolic link of its own accord, not at a junction.
+        below[:] = [name for name in below if name not in links]
     named = {
         path.relative_to(root).as_posix() for path in [*found, *map(Path, unlisted)]
     }
@@ -374,10 +380,13 @@ def _replace(path: Path, content: bytes) -> None:
     writing into it would change what the other name holds.
     """
     new = path.with_name(f".{uuid4().hex}.gspio-new")
+    replaces = path.exists()
+    # Closed to others until it has the mode of the file it replaces.
+    mode = 0o600 if replaces else 0o666
     try:
-        with new.open("xb") as file:
+        with os.fdopen(os.open(new, _NEW_FILE, mode), "wb") as file:
             file.write(content)
-        if path.exists():
+        if replaces:
             shutil.copymode(path, new)
         os.replace(new, path)  # noqa: PTH105 -- named as the one step that replaces
     finally:
@@ -405,9 +414,15 @@ def _refuse_a_report_over_an_install(root: Path, output_file: Path | None) -> No
                 "installed. Name a file somewhere else."
             )
             raise _refuse(why)
-        for name in (place.skills, *ours):
-            link = _link_to(root, name)
-            if link and report.is_relative_to((root / name).resolve()):
+        above_both = dict.fromkeys([*root.resolve().parents, *report.parents])
+        projects = [
+            root,
+            *(above for above in above_both if os.path.lexists(above / place.record)),
+        ]
+        names = [place.skills, *_planned(place), place.record]
+        for project, name in product(projects, names):
+            link = _link_to(project, name)
+            if link and report.is_relative_to((project / name).resolve()):
                 why = (
                     f"{link} is a symbolic link, and --output {output_file} is "
                     f"where it leads, so it could be one of {place.reader}'s "
@@ -564,7 +579,7 @@ def _state_of(root: Path, target: Target) -> dict[str, Any]:
         return report
     now = {name: _digest(content) for name, content in _planned(place).items()}
     files = record["files"]
-    linked = _links_to(root, [*now, place.record])
+    linked = _links_to(root, [*now, *files, place.record])
     added = _not_from_the_package(root, place, [*now, *files, *linked])
     on_disk = {name: _digest_at(root / name) for name in files}
     edited = [
