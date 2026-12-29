@@ -336,6 +336,20 @@ def test_the_packaged_knowledge_says_nothing_about_this_repository() -> None:
         assert theirs in knowledge
 
 
+def test_no_skill_sends_the_reader_into_this_repository() -> None:
+    """An installed skill sits in a model's project, which has none of these paths."""
+    skills = Path(__file__).resolve().parents[2] / "skills"
+    pages = sorted(skills.glob("gaspatchio-*/**/*.md"))
+    assert pages
+    found = [
+        f"{page.relative_to(skills)}: {ours}"
+        for page in pages
+        for ours in ("bindings/python", "tests/grading", "skills/gaspatchio-")
+        if ours in page.read_text(encoding="utf-8")
+    ]
+    assert found == []
+
+
 def test_a_reworded_repository_passage_stops_the_generator(monkeypatch) -> None:
     """A passage the copy replaces cannot be reworded and slip into the wheel."""
     gen = _load_generator()

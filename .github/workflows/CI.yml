@@ -745,6 +745,15 @@ jobs:
               raise AssertionError("gaspatchio_core imported")
           print("wheel ships gaspatchio, its extension and the refusing stub")
           '
+      # `gspio skills` installs these files out of the package, so the wheel
+      # must hold every one of them as the tree does. maturin decides what it
+      # packs, and no test of the tree can see that.
+      - name: Compare the wheel's agent skills with the tree's
+        run: |
+          cd /tmp
+          shipped="$(/tmp/smoke-venv/bin/python -c 'import gaspatchio; print(gaspatchio.__path__[0])')/_skills"
+          diff -r --exclude=__pycache__ "${GITHUB_WORKSPACE}/bindings/python/gaspatchio/_skills" "${shipped}"
+          /tmp/smoke-venv/bin/gspio skills list
 
   manylinux:
     name: Manylinux Build

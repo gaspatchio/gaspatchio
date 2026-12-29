@@ -105,8 +105,8 @@ The first line, and the JSON's `answer` and `reason`, say `YES`, `NO` or `NOT SH
 | 4 | `NOT SHOWN` | no expected table was given: nothing was compared |
 | 2 | none | the table or the policy data was refused; the message says why |
 
-From real runs on the repository's grading fixtures (`tests/grading/fixtures/increment-1/`, in
-`bindings/python`; tables written with `write_expected_table`):
+From real runs on the models gaspatchio tests this command with (tables written with
+`write_expected_table`):
 
 ```text
 # 01-clean: the model gives every value the source does

@@ -445,7 +445,7 @@ These aggregators require a scenario axis (they count or identify scenarios). Th
 The full list of scalar and `Period*` aggregators — with signatures, merge semantics, and
 usage examples — lives in the `model-scenarios` skill (aggregators are defined there
 because they serve both `for_each_scenario` and `run_aggregated`). Load
-`skills/gaspatchio-model-scenarios/SKILL.md` for the complete reference.
+the `gaspatchio-model-scenarios` skill for the complete reference.
 
 ---
 
