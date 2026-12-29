@@ -753,6 +753,26 @@ def test_a_report_never_replaces_a_skill_behind_a_link(
     assert skill.read_bytes() == before
 
 
+def test_a_report_never_replaces_an_older_versions_file_behind_a_link(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    _as_an_older_version(project, monkeypatch)
+    link = project / ".claude/skills/gaspatchio-retired/references"
+    moved = link.rename(tmp_path / "moved")
+    link.symlink_to(moved)
+
+    for command in (["list"], ["status", "--dir", str(project)]):
+        monkeypatch.chdir(project)
+        asked = ["skills", *command, "--output", str(moved / "old.md")]
+        result = CliRunner().invoke(app, asked)
+
+        assert result.exit_code == 2, result.output
+        assert "is a symbolic link" in " ".join(result.output.split())
+        assert (moved / "old.md").read_bytes() == b"old"
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no named pipes in a folder")
 @pytest.mark.parametrize("kind", ["pipe", "directory", "link", "dangling link"])
 def test_a_record_that_is_not_a_file_is_a_record_that_does_not_read(

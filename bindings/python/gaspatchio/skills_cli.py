@@ -17,7 +17,6 @@ import shutil
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from itertools import product
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 from uuid import uuid4
@@ -78,9 +77,6 @@ class _Place:
     front_matter: str = ""
     next_step: str | None = None
 
-
-# O_BINARY is Windows' own: without it, a line ending is written as two bytes.
-_NEW_FILE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
 
 _ABOUT = "How to build actuarial models with gaspatchio, and its skills"
 
@@ -373,6 +369,11 @@ def _not_from_the_package(
     return sorted(named - set(accounted_for))
 
 
+def _open_privately(path: str, flags: int) -> int:
+    """Open a file so that one it creates is its owner's alone."""
+    return os.open(path, flags, 0o600)
+
+
 def _replace(path: Path, content: bytes) -> None:
     """Put ``content`` at ``path`` as a new file, moved over any file there.
 
@@ -382,15 +383,25 @@ def _replace(path: Path, content: bytes) -> None:
     new = path.with_name(f".{uuid4().hex}.gspio-new")
     replaces = path.exists()
     # Closed to others until it has the mode of the file it replaces.
-    mode = 0o600 if replaces else 0o666
+    opener = _open_privately if replaces else None
     try:
-        with os.fdopen(os.open(new, _NEW_FILE, mode), "wb") as file:
+        with open(new, "xb", opener=opener) as file:
             file.write(content)
         if replaces:
             shutil.copymode(path, new)
         os.replace(new, path)  # noqa: PTH105 -- named as the one step that replaces
     finally:
         new.unlink(missing_ok=True)
+
+
+def _names_of_an_install(root: Path, place: _Place) -> list[str]:
+    """Return each path an install has in a project, from this version or before."""
+    try:
+        record = _recorded(root, place)
+    except _UnreadableRecordError:
+        record = None
+    recorded = record["files"] if record else ()
+    return [place.skills, *{**_planned(place), **dict.fromkeys(recorded)}, place.record]
 
 
 def _refuse_a_report_over_an_install(root: Path, output_file: Path | None) -> None:
@@ -419,8 +430,12 @@ def _refuse_a_report_over_an_install(root: Path, output_file: Path | None) -> No
             root,
             *(above for above in above_both if os.path.lexists(above / place.record)),
         ]
-        names = [place.skills, *_planned(place), place.record]
-        for project, name in product(projects, names):
+        places = [
+            (project, name)
+            for project in projects
+            for name in _names_of_an_install(project, place)
+        ]
+        for project, name in places:
             link = _link_to(project, name)
             if link and report.is_relative_to((project / name).resolve()):
                 why = (
