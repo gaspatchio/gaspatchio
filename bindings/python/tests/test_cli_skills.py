@@ -13,6 +13,7 @@ leads to.
 
 import hashlib
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -294,6 +295,8 @@ def test_nothing_installed_is_nothing_to_report_and_nothing_to_refresh(
             "stale": False,
             "edited": [],
             "missing": [],
+            "not_from_package": [],
+            "linked": [],
         },
     )
 
@@ -515,16 +518,237 @@ def test_a_file_where_a_directory_belongs_is_refused(tmp_path: Path) -> None:
 def test_a_file_that_cannot_be_written_is_a_refusal_not_a_traceback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def full(_path: Path, _content: bytes) -> int:
+    def full(_new: Path, _path: Path) -> None:
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(Path, "write_bytes", full)
+    monkeypatch.setattr(os, "replace", full)
 
     code, said = _install(tmp_path, "--target", "claude")
 
     assert code == 2
     assert "No space left on device" in " ".join(said.split())
-    assert not (tmp_path / _LAYOUT["claude"][2]).exists()
+    assert _files(tmp_path) == {}
+
+
+@pytest.mark.parametrize("recorded", [False, True])
+@pytest.mark.parametrize("force", [(), ("--force",)])
+def test_a_file_that_shares_its_content_with_another_name_is_replaced(
+    tmp_path: Path, force: tuple[str, ...], *, recorded: bool
+) -> None:
+    """The other name, in a snapshot made of hard links, keeps its content."""
+    project = tmp_path / "project"
+    project.mkdir()
+    _install(project, "--target", "claude")
+    record = project / _LAYOUT["claude"][2]
+    installed = project / _LAYOUT["claude"][1]
+    installed.write_text("older words")
+    if recorded:
+        older = json.loads(record.read_text())
+        older["files"][_LAYOUT["claude"][1]] = hashlib.sha256(
+            b"older words"
+        ).hexdigest()
+        record.write_text(json.dumps(older))
+    snapshot = tmp_path / "snapshot"
+    snapshot.mkdir()
+    for path in (installed, record):
+        (snapshot / path.name).hardlink_to(path)
+    before = _files(snapshot)
+
+    code, said = _install(project, "--target", "claude", *force)
+
+    assert code == (0 if recorded or force else 2), said
+    assert _files(snapshot) == before
+    if code == 0:
+        assert _state(project, "claude")[1]["state"] == "up to date"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no such mode")
+def test_a_replaced_file_keeps_its_mode(tmp_path: Path) -> None:
+    _install(tmp_path, "--target", "claude")
+    installed = tmp_path / _LAYOUT["claude"][1]
+    installed.write_text("mine")
+    installed.chmod(0o640)
+
+    assert _install(tmp_path, "--force")[0] == 0
+    assert installed.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.parametrize("target", _TARGETS)
+@pytest.mark.parametrize(
+    "added", ["gaspatchio-added/SKILL.md", f"{_SKILLS[0]}/references/added.md"]
+)
+def test_a_file_in_a_skill_s_folder_that_the_package_does_not_ship_is_named(
+    tmp_path: Path, target: str, added: str
+) -> None:
+    _install(tmp_path, "--target", target)
+    name = f"{_LAYOUT[target][0]}/{added}"
+    (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / name).write_text("added")
+
+    code, state = _state(tmp_path, target)
+    assert (code, state["state"]) == (1, "files not from this package")
+    assert state["not_from_package"] == [name]
+    told = runner.invoke(app, ["skills", "status", "--dir", str(tmp_path)])
+    assert name in "".join(told.output.split())
+
+    code, said = _install(tmp_path, "--force")
+    assert code == 0, said
+    assert name in "".join(said.split())
+    assert (tmp_path / name).read_text() == "added"
+
+
+def test_a_skill_of_the_project_s_own_is_not_named(tmp_path: Path) -> None:
+    _install(tmp_path, "--target", "claude")
+    own = tmp_path / ".claude/skills/ours/SKILL.md"
+    own.parent.mkdir()
+    own.write_text("ours")
+
+    assert _state(tmp_path, "claude")[0] == 0
+
+
+def test_a_linked_skill_the_package_does_not_ship_is_named_and_not_followed(
+    tmp_path: Path,
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "SKILL.md").write_text("added")
+    name = ".claude/skills/gaspatchio-added"
+    (tmp_path / name).symlink_to(elsewhere)
+
+    code, state = _state(tmp_path, "claude")
+
+    assert (code, state["not_from_package"]) == (1, [name])
+
+
+@pytest.mark.parametrize(
+    "linked",
+    [".claude", ".claude/skills", f".claude/skills/{_SKILLS[0]}", _LAYOUT["claude"][1]],
+)
+def test_a_skills_folder_reached_through_a_link_is_not_vouched_for(
+    tmp_path: Path, linked: str
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    moved = tmp_path / "moved"
+    (tmp_path / linked).rename(moved)
+    (tmp_path / linked).symlink_to(moved)
+
+    code, state = _state(tmp_path, "claude")
+
+    assert (code, state["state"]) == (1, "behind a symbolic link")
+    assert state["linked"] == [linked]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no named pipes in a folder")
+@pytest.mark.parametrize("kind", ["pipe", "directory", "link", "dangling link"])
+def test_a_record_that_is_not_a_file_is_a_record_that_does_not_read(
+    tmp_path: Path, kind: str
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    record = tmp_path / _LAYOUT["claude"][2]
+    kept = record.rename(tmp_path / "kept.json")
+    if kind == "pipe":
+        os.mkfifo(record)
+    elif kind == "directory":
+        record.mkdir()
+    else:
+        record.symlink_to(kept if kind == "link" else tmp_path / "nowhere")
+
+    # Another process, so a read that waits fails here and does not hang.
+    def ran(command: str) -> subprocess.CompletedProcess[str]:
+        asked = ["skills", command, "--dir", str(tmp_path), "--json"]
+        run = "from gaspatchio.cli import app; app()"
+        return subprocess.run(  # noqa: S603 -- this interpreter, on fixed words
+            [sys.executable, "-c", run, *asked],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+
+    status = ran("status")
+    assert status.returncode == 1, status.stderr
+    states = {one["target"]: one for one in json.loads(status.stdout)["targets"]}
+    assert states["claude"]["state"] == "record unreadable"
+    assert ran("install").returncode == 2
+
+
+def test_a_record_too_deep_to_read_is_refused_with_status_2(tmp_path: Path) -> None:
+    _install(tmp_path, "--target", "claude")
+    (tmp_path / _LAYOUT["claude"][2]).write_text("[" * 200_000)
+
+    code, state = _state(tmp_path, "claude")
+    assert (code, state["state"]) == (1, "record unreadable")
+    code, said = _install(tmp_path)
+    assert code == 2, said
+    assert _LAYOUT["claude"][2] in "".join(said.split())
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="needs a folder that refuses a write"
+)
+def test_a_folder_that_cannot_be_written_to_stops_every_target(tmp_path: Path) -> None:
+    closed = tmp_path / ".cursor"
+    closed.mkdir()
+    closed.chmod(0o555)
+    try:
+        code, said = _install(tmp_path, "--target", "claude", "--target", "cursor")
+    finally:
+        closed.chmod(0o755)
+
+    assert code == 2
+    assert ".cursor is a folder you cannot write to" in " ".join(said.split())
+    assert _files(tmp_path) == {}
+
+
+def test_a_listing_run_inside_a_project_never_replaces_its_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    before = _files(tmp_path)
+    (tmp_path / "models").mkdir()
+    monkeypatch.chdir(tmp_path / "models")
+
+    asked = ["skills", "list", "--output", f"../{_LAYOUT['claude'][2]}"]
+    result = CliRunner().invoke(app, asked)
+
+    assert result.exit_code == 2, result.output
+    assert _files(tmp_path) == before
+
+
+@pytest.mark.parametrize("command", ["list", "install", "status"])
+def test_a_report_named_as_a_second_name_of_the_record_leaves_the_record(
+    tmp_path: Path, command: str
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    record = tmp_path / _LAYOUT["claude"][2]
+    before = record.read_bytes()
+    report = tmp_path / "report.json"
+    report.hardlink_to(record)
+
+    where = [] if command == "list" else ["--dir", str(tmp_path)]
+    asked = ["skills", command, *where, "--output", str(report)]
+    result = CliRunner().invoke(app, asked)
+
+    assert result.exit_code == 0, result.output
+    assert record.read_bytes() == before
+    assert "files" not in json.loads(report.read_text())
+    assert report.read_bytes() != before
+
+
+def test_a_report_where_a_linked_skills_folder_leads_is_told_of_the_link(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".cursor").mkdir()
+    (tmp_path / ".cursor/skills").symlink_to(tmp_path)
+
+    asked = ["skills", "status", "--dir", str(tmp_path)]
+    result = CliRunner().invoke(app, [*asked, "-o", str(tmp_path / "report.json")])
+
+    said = " ".join(result.output.split())
+    assert result.exit_code == 2, said
+    assert ".cursor/skills is a symbolic link" in said
+    assert "skills are installed" not in said
 
 
 def test_git_ignores_no_packaged_skill_file() -> None:
