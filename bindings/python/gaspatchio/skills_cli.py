@@ -71,6 +71,9 @@ class _Place:
     skills: str
     knowledge: str
     record: str
+    # Whether the skills folder is this command's alone, or one the project
+    # keeps skills of its own in.
+    is_ours_alone: bool = False
     front_matter: str = ""
     next_step: str | None = None
 
@@ -92,6 +95,7 @@ _PLACES = {
         skills=".github/instructions/gaspatchio",
         knowledge=".github/instructions/gaspatchio.instructions.md",
         record=".github/.gaspatchio-skills.json",
+        is_ours_alone=True,
         front_matter=(
             f'---\nname: gaspatchio\ndescription: {_ABOUT}\napplyTo: "**"\n---\n\n'
         ),
@@ -327,8 +331,10 @@ def _not_from_the_package(
 ) -> list[str]:
     """Return what is in the skills' folders beyond the files accounted for.
 
-    An agent that finds skills by folder loads an added one like the rest. A
-    link is named and not followed, and a folder that cannot be listed is
+    An agent that finds skills by folder loads an added one like the rest. In
+    a folder the project shares, only what carries gaspatchio's prefix is
+    looked at; in one that is this command's alone, everything is. A link is
+    named and not followed, and a folder that cannot be listed is
     named itself, because nothing can be said of what it holds.
     """
     skills = root / place.skills
@@ -342,7 +348,7 @@ def _not_from_the_package(
     found: list[Path] = []
     for folder, below, files in os.walk(skills, onerror=cannot_list):
         here = Path(folder)
-        if here == skills:
+        if here == skills and not place.is_ours_alone:
             below[:] = [name for name in below if name.startswith(_SKILL_PREFIX)]
             files = [  # noqa: PLW2901 -- a loose file is not in a skill's folder
                 name

@@ -597,13 +597,39 @@ def test_a_file_in_a_skill_s_folder_that_the_package_does_not_ship_is_named(
     assert (tmp_path / name).read_text() == "added"
 
 
-def test_a_skill_of_the_project_s_own_is_not_named(tmp_path: Path) -> None:
-    _install(tmp_path, "--target", "claude")
-    own = tmp_path / ".claude/skills/ours/SKILL.md"
-    own.parent.mkdir()
-    own.write_text("ours")
+@pytest.mark.parametrize("target", ["agents", "claude", "cursor"])
+def test_a_skill_of_the_project_s_own_is_not_named(tmp_path: Path, target: str) -> None:
+    _install(tmp_path, "--target", target)
+    skills = tmp_path / _LAYOUT[target][0]
+    (skills / "ours").mkdir()
+    (skills / "ours/SKILL.md").write_text("ours")
+    (skills / "README.md").write_text("ours")
 
-    assert _state(tmp_path, "claude")[0] == 0
+    assert _state(tmp_path, target)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "added", ["extra.instructions.md", "helper/extra.instructions.md"]
+)
+def test_a_file_in_the_copilot_folder_that_the_package_does_not_ship_is_named(
+    tmp_path: Path, added: str
+) -> None:
+    """That folder is the command's alone, so the project keeps nothing there."""
+    _install(tmp_path, "--target", "copilot")
+    own = tmp_path / ".github/instructions/ours.instructions.md"
+    own.write_text("ours")
+    name = f"{_LAYOUT['copilot'][0]}/{added}"
+    (tmp_path / name).parent.mkdir(exist_ok=True)
+    (tmp_path / name).write_text("added")
+
+    code, state = _state(tmp_path, "copilot")
+    assert (code, state["state"]) == (1, "files not from this package")
+    assert state["not_from_package"] == [name]
+
+    code, said = _install(tmp_path)
+    assert code == 0, said
+    assert name in "".join(said.split())
+    assert (tmp_path / name).read_text() == "added"
 
 
 def test_a_linked_skill_the_package_does_not_ship_is_named_and_not_followed(
