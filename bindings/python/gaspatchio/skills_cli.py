@@ -12,10 +12,14 @@ agent reads them, and records the version and a digest of every file, so
 
 import hashlib
 import json
+import os
+import shutil
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
+from uuid import uuid4
 
 import typer
 from rich.table import Table
@@ -67,6 +71,9 @@ class _Place:
     skills: str
     knowledge: str
     record: str
+    # Whether the skills folder is this command's alone, or one the project
+    # keeps skills of its own in.
+    is_ours_alone: bool = False
     front_matter: str = ""
     next_step: str | None = None
 
@@ -88,6 +95,7 @@ _PLACES = {
         skills=".github/instructions/gaspatchio",
         knowledge=".github/instructions/gaspatchio.instructions.md",
         record=".github/.gaspatchio-skills.json",
+        is_ours_alone=True,
         front_matter=(
             f'---\nname: gaspatchio\ndescription: {_ABOUT}\napplyTo: "**"\n---\n\n'
         ),
@@ -246,8 +254,11 @@ def _recorded(root: Path, place: _Place) -> dict[str, Any] | None:
     makes the whole record unreadable.
     """
     path = root / place.record
-    if not path.exists():
+    if not path.exists() and not path.is_symlink():
         return None
+    # Reading a pipe would wait for ever, and a link leads to another's file.
+    if path.is_symlink() or not path.is_file():
+        raise _UnreadableRecordError(place.record)
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
         version, files = record["gaspatchio"], record["files"]
@@ -255,11 +266,34 @@ def _recorded(root: Path, place: _Place) -> dict[str, Any] | None:
             isinstance(digest, str) and _is_ours(name, place)
             for name, digest in files.items()
         )
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as why:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        RecursionError,
+    ) as why:
         raise _UnreadableRecordError(place.record) from why
     if not readable:
         raise _UnreadableRecordError(place.record)
     return {"gaspatchio": version, "files": files}
+
+
+def _link_to(root: Path, name: str) -> str | None:
+    """Return the first link on the way to ``name`` in the project, or None."""
+    parts = PurePosixPath(name).parts
+    for depth in range(1, len(parts) + 1):
+        step = PurePosixPath(*parts[:depth])
+        if (root / step).is_symlink() or (root / step).is_junction():
+            return str(step)
+    return None
+
+
+def _links_to(root: Path, names: Iterable[str]) -> list[str]:
+    """Return each link on the way to any of ``names``, once."""
+    links = (_link_to(root, name) for name in names)
+    return list(dict.fromkeys(link for link in links if link))
 
 
 def _no_place_for(root: Path, name: str) -> str | None:
@@ -271,11 +305,8 @@ def _no_place_for(root: Path, name: str) -> str | None:
     leaves it.
     """
     path = root / name
-    parts = PurePosixPath(name).parts
-    for depth in range(1, len(parts) + 1):
-        step = PurePosixPath(*parts[:depth])
-        if (root / step).is_symlink() or (root / step).is_junction():
-            return f"{step} is a symbolic link"
+    if link := _link_to(root, name):
+        return f"{link} is a symbolic link"
     if not path.resolve().is_relative_to(root.resolve()):
         return f"{name} leads outside the project, through a symbolic link"
     if path.exists() and not path.is_file():
@@ -286,20 +317,147 @@ def _no_place_for(root: Path, name: str) -> str | None:
     return None
 
 
+def _closed_folder_of(root: Path, name: str) -> str | None:
+    """Return why the folder that holds ``name`` takes no change, or None."""
+    above = next(parent for parent in (root / name).parents if parent.exists())
+    if os.access(above, os.W_OK | os.X_OK):
+        return None
+    folder = "the project" if above == root else above.relative_to(root).as_posix()
+    return f"{folder} is a folder you cannot write to"
+
+
+def _not_from_the_package(
+    root: Path, place: _Place, accounted_for: Iterable[str]
+) -> list[str]:
+    """Return what is in the skills' folders beyond the files accounted for.
+
+    An agent that finds skills by folder loads an added one like the rest. In
+    a folder the project shares, only what carries gaspatchio's prefix is
+    looked at; in one that is this command's alone, everything is. A link is
+    named and not followed, and a folder that cannot be listed is
+    named itself, because nothing can be said of what it holds.
+    """
+    skills = root / place.skills
+    if _link_to(root, place.skills) or not skills.is_dir():
+        return []
+    unlisted: list[str] = []
+
+    def cannot_list(failed: OSError) -> None:
+        unlisted.append(str(failed.filename))
+
+    found: list[Path] = []
+    for folder, below, files in os.walk(skills, onerror=cannot_list):
+        here = Path(folder)
+        if here == skills and not place.is_ours_alone:
+            below[:] = [name for name in below if name.startswith(_SKILL_PREFIX)]
+            files = [  # noqa: PLW2901 -- a loose file is not in a skill's folder
+                name
+                for name in files
+                if name.startswith(_SKILL_PREFIX) and (here / name).is_symlink()
+            ]
+        links = [
+            name
+            for name in below
+            if (here / name).is_symlink() or (here / name).is_junction()
+        ]
+        found += [here / name for name in [*files, *links]]
+        # The walk stops at a symbolic link of its own accord, not at a junction.
+        below[:] = [name for name in below if name not in links]
+    named = {
+        path.relative_to(root).as_posix() for path in [*found, *map(Path, unlisted)]
+    }
+    return sorted(named - set(accounted_for))
+
+
+def _open_privately(path: str, flags: int) -> int:
+    """Open a file so that one it creates is its owner's alone."""
+    return os.open(path, flags, 0o600)
+
+
+def _replace(path: Path, content: bytes) -> None:
+    """Put ``content`` at ``path`` as a new file, moved over any file there.
+
+    A file can have a second name, as in a snapshot made of hard links, and
+    writing into it would change what the other name holds.
+    """
+    new = path.with_name(f".{uuid4().hex}.gspio-new")
+    replaces = path.exists()
+    # Closed to others until it has the mode of the file it replaces.
+    opener = _open_privately if replaces else None
+    try:
+        with open(new, "xb", opener=opener) as file:
+            file.write(content)
+        if replaces:
+            shutil.copymode(path, new)
+        os.replace(new, path)  # noqa: PTH105 -- named as the one step that replaces
+    finally:
+        new.unlink(missing_ok=True)
+
+
+def _names_of_an_install(root: Path, place: _Place) -> list[str]:
+    """Return each path an install has in a project, from this version or before."""
+    try:
+        record = _recorded(root, place)
+    except _UnreadableRecordError:
+        record = None
+    recorded = record["files"] if record else ()
+    return [place.skills, *{**_planned(place), **dict.fromkeys(recorded)}, place.record]
+
+
 def _refuse_a_report_over_an_install(root: Path, output_file: Path | None) -> None:
-    """Refuse an ``--output`` that would replace a file an install wrote."""
+    """Refuse an ``--output`` that would replace a file an install wrote.
+
+    Any project's install counts, not only the one worked in: ``list`` takes
+    no project, and may be run from a folder inside one.
+    """
     if output_file is None:
         return
     report = output_file.resolve()
     for place in _PLACES.values():
-        ours = [place.knowledge, place.record]
-        inside = report.is_relative_to((root / place.skills).resolve())
-        if inside or report in [(root / name).resolve() for name in ours]:
+        ours = (place.knowledge, place.record)
+        if any(
+            report.is_relative_to(above / place.skills)
+            or report in [above / name for name in ours]
+            for above in report.parents
+        ):
             why = (
                 f"--output {output_file} is where {place.reader}'s skills are "
                 "installed. Name a file somewhere else."
             )
             raise _refuse(why)
+        above_both = dict.fromkeys([*root.resolve().parents, *report.parents])
+        projects = [
+            root,
+            *(above for above in above_both if os.path.lexists(above / place.record)),
+        ]
+        places = [
+            (project, name)
+            for project in projects
+            for name in _names_of_an_install(project, place)
+        ]
+        for project, name in places:
+            link = _link_to(project, name)
+            if link and report.is_relative_to((project / name).resolve()):
+                why = (
+                    f"{link} is a symbolic link, and --output {output_file} is "
+                    f"where it leads, so it could be one of {place.reader}'s "
+                    "skills. Put a folder in the link's place, or name a file "
+                    "somewhere else."
+                )
+                raise _refuse(why)
+
+
+def _store(report: Mapping[str, object], output_file: Path | None) -> None:
+    """Store the report at ``--output``, never into a file with a second name."""
+    if output_file is not None and output_file.is_file():
+        path = output_file.resolve()
+        try:
+            if path.stat().st_nlink > 1:
+                _replace(path, path.read_bytes())
+        except OSError as failed:
+            why = f"The report was reached but not stored at {output_file}: {failed}"
+            raise _refuse(why) from failed
+    store_report(report, output_file)
 
 
 @dataclass(slots=True)
@@ -311,6 +469,7 @@ class _Work:
     unchanged: list[str]
     remove: list[str]
     kept: list[str]
+    not_from_package: list[str]
     record: str
     blocked: list[str]
     not_ours: list[str]
@@ -335,9 +494,6 @@ def _work_for(root: Path, target: Target, *, force: bool) -> _Work:
         for name in planned
         if on_disk[name] not in (None, digests[name], before.get(name)) and not force
     ]
-    # One linked directory stops every file below it, and is said once.
-    whys = (_no_place_for(root, name) for name in [*planned, place.record])
-    blocked = list(dict.fromkeys(why for why in whys if why))
     dropped = [
         name for name in before if name not in planned and on_disk[name] is not None
     ]
@@ -346,12 +502,20 @@ def _work_for(root: Path, target: Target, *, force: bool) -> _Work:
         for name in dropped
         if on_disk[name] == before[name] and _no_place_for(root, name) is None
     ]
+    write = {n: c for n, c in planned.items() if on_disk[n] != digests[n]}
+    # One linked directory stops every file below it, and is said once.
+    whys = [_no_place_for(root, name) for name in [*planned, place.record]]
+    if not any(whys):
+        changed = [*write, *removable, place.record]
+        whys = [_closed_folder_of(root, name) for name in changed]
+    blocked = list(dict.fromkeys(why for why in whys if why))
     return _Work(
         target=target,
-        write={n: c for n, c in planned.items() if on_disk[n] != digests[n]},
+        write=write,
         unchanged=[n for n in planned if on_disk[n] == digests[n]],
         remove=removable,
         kept=[name for name in dropped if name not in removable],
+        not_from_package=_not_from_the_package(root, place, [*planned, *before]),
         record=json.dumps(
             {"gaspatchio": package_version(), "target": target, "files": digests},
             indent=2,
@@ -368,7 +532,7 @@ def _carry_out(root: Path, work: _Work) -> dict[str, Any]:
     for name, content in work.write.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
+        _replace(path, content)
     for name in work.remove:
         path = root / name
         path.unlink()
@@ -377,7 +541,7 @@ def _carry_out(root: Path, work: _Work) -> dict[str, Any]:
             if any(directory.iterdir()):
                 break
             directory.rmdir()
-    (root / place.record).write_bytes(work.record.encode())
+    _replace(root / place.record, work.record.encode())
     return {
         "target": str(work.target),
         "reader": place.reader,
@@ -387,6 +551,7 @@ def _carry_out(root: Path, work: _Work) -> dict[str, Any]:
         "unchanged": len(work.unchanged),
         "removed": work.remove,
         "kept": work.kept,
+        "not_from_package": work.not_from_package,
         "next_step": place.next_step,
     }
 
@@ -399,7 +564,12 @@ def _refuse(why: str) -> typer.Exit:
 
 def _installed_targets(root: Path) -> list[Target]:
     """Return the targets this project has a record of."""
-    return [target for target in Target if (root / _PLACES[target].record).exists()]
+    records = {target: root / _PLACES[target].record for target in Target}
+    return [
+        target
+        for target, record in records.items()
+        if record.exists() or record.is_symlink()
+    ]
 
 
 def _state_of(root: Path, target: Target) -> dict[str, Any]:
@@ -413,6 +583,8 @@ def _state_of(root: Path, target: Target) -> dict[str, Any]:
         "stale": False,
         "edited": [],
         "missing": [],
+        "not_from_package": [],
+        "linked": [],
     }
     try:
         record = _recorded(root, place)
@@ -422,6 +594,8 @@ def _state_of(root: Path, target: Target) -> dict[str, Any]:
         return report
     now = {name: _digest(content) for name, content in _planned(place).items()}
     files = record["files"]
+    linked = _links_to(root, [*now, *files, place.record])
+    added = _not_from_the_package(root, place, [*now, *files, *linked])
     on_disk = {name: _digest_at(root / name) for name in files}
     edited = [
         name
@@ -436,6 +610,8 @@ def _state_of(root: Path, target: Target) -> dict[str, Any]:
             ("edited", edited),
             ("files missing", missing),
             ("stale", stale),
+            ("files not from this package", added),
+            ("behind a symbolic link", linked),
         )
         if holds
     ]
@@ -445,6 +621,8 @@ def _state_of(root: Path, target: Target) -> dict[str, Any]:
         "stale": stale,
         "edited": edited,
         "missing": missing,
+        "not_from_package": added,
+        "linked": linked,
     }
 
 
@@ -470,7 +648,7 @@ def list_skills(
             "\n[bold]Install:[/bold] gspio skills install --target copilot "
             "(or claude, cursor, agents)\n"
         )
-        store_report(report, output_file)
+        _store(report, output_file)
 
 
 @skills_app.command(epilog=exits())
@@ -499,8 +677,10 @@ def install(
     """Install the skills and the framework knowledge into a project.
 
     Writes only files of gaspatchio's own: a project's AGENTS.md, CLAUDE.md
-    and copilot-instructions.md are never touched. Nothing is written unless
-    every file can be.
+    and copilot-instructions.md are never touched. Every place is checked
+    before the first file is written, so an edited file, a link or a folder
+    you cannot write to stops the install with nothing written. A disk that
+    fills up can still stop it part-way.
     """
     with answering(json_output=json_output, consoles=(console,)):
         _install(target, directory, output_file, force=force)
@@ -562,9 +742,14 @@ def _install(
                 f"[yellow]Kept {shown(name)}: gaspatchio {package_version()} no "
                 "longer ships it, and it was edited or is behind a link.[/yellow]"
             )
+        for name in one["not_from_package"]:
+            console.print(
+                f"[yellow]Left {shown(name)}: it is in the skills' folder, and "
+                "this package does not ship it.[/yellow]"
+            )
         if one["next_step"]:
             console.print(one["next_step"])
-    store_report(report, output_file)
+    _store(report, output_file)
 
 
 @skills_app.command(epilog=exits(Status.FINDING))
@@ -575,7 +760,9 @@ def status(
 ) -> None:
     """Say whether a project's installed skills are this package's.
 
-    A copy is up to date, stale after an upgrade, edited, or missing files.
+    A copy is up to date, stale after an upgrade, edited, or missing files. A
+    file in a skill's folder that this package does not ship, or a place
+    reached through a symbolic link, is named too.
     """
     with answering(json_output=json_output, consoles=(console,)):
         _status(directory, output_file)
@@ -607,10 +794,15 @@ def _status(root: Path, output_file: Path | None) -> None:
             console.print(f"Edited: {shown(name)}")
         for name in one["missing"]:
             console.print(f"Missing: {shown(name)}")
-    store_report(report, output_file)
+        for name in one["not_from_package"]:
+            console.print(f"Not from this package: {shown(name)}")
+        for name in one["linked"]:
+            console.print(f"A symbolic link: {shown(name)}")
+    _store(report, output_file)
     if any(one["state"] not in ("not installed", "up to date") for one in targets):
         console.print(
             "Run gspio skills install to refresh; it stops at an edited file "
-            "unless given --force."
+            "unless given --force, and at a link. It never removes a file this "
+            "package does not ship."
         )
         raise typer.Exit(code=Status.FINDING)

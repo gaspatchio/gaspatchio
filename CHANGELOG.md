@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [1.2.2] — 2026-12-29
+## [1.2.2] — 2026-12-30
 
 **Added**
 
@@ -13,7 +13,8 @@
   are an instructions file with the skills as plain files beside it, so they
   work where Copilot's Skills feature is turned off. `gspio skills status` says
   whether an installed copy is up to date, out of date after an upgrade, or
-  edited, and `install` leaves an edited file alone unless you pass `--force`.
+  edited, and names a file in a skill's folder that the package does not ship.
+  `install` leaves an edited file alone unless you pass `--force`.
   `gspio skills list` names what the installed version carries. (#319)
 
 ## [1.2.1] — 2026-12-27
