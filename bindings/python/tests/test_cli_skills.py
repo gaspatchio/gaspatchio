@@ -14,7 +14,9 @@ leads to.
 import hashlib
 import json
 import re
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -415,6 +417,66 @@ def test_a_linked_directory_inside_the_project_is_never_written_through(
     assert code == 2, said
     assert " ".join(said.split()).count(f"{linked} is a symbolic link") == 1
     assert list(source.iterdir()) == []
+
+
+@pytest.mark.parametrize("command", ["install", "status"])
+@pytest.mark.parametrize(
+    "report",
+    [
+        f".claude/skills/{_SKILLS[0]}/SKILL.md",
+        f".claude/skills/{_SKILLS[0]}/report.json",
+        *_LAYOUT["claude"][1:3],
+    ],
+)
+def test_a_report_never_replaces_an_installed_file(
+    tmp_path: Path, command: str, report: str
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    before = _files(tmp_path)
+
+    asked = [
+        "skills",
+        command,
+        "--dir",
+        str(tmp_path),
+        "--output",
+        str(tmp_path / report),
+    ]
+    result = CliRunner().invoke(app, asked)
+
+    assert result.exit_code == 2, result.output
+    assert "Name a file somewhere else" in " ".join(result.output.split())
+    assert _files(tmp_path) == before
+
+
+def test_the_index_covers_a_project_without_uv_a_checkout_or_a_network(
+    tmp_path: Path,
+) -> None:
+    """Each command and path the section gives is one that works."""
+    _install(tmp_path, "--target", "copilot")
+    text = (tmp_path / _LAYOUT["copilot"][1]).read_text()
+    section = text.split("## Where this project differs")[1].split("\n## ")[0]
+
+    lookups = [ln for ln in section.splitlines() if ln.startswith("python -c")]
+    assert len(lookups) == 2
+    for lookup in lookups:
+        told = subprocess.run(  # noqa: S603 -- the command the section gives
+            [sys.executable, *shlex.split(lookup)[1:]],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "Examples" in told.stdout or "Args" in told.stdout
+
+    copied = tmp_path / "level-3-mini-va"
+    result = CliRunner().invoke(
+        app, ["tutorial", "init", "level-3", "--output", str(copied)]
+    )
+    assert result.exit_code == 0, result.output
+    assert f"`{copied.name}/`" in section
+    assert (copied / "model.py").is_file()
+    assert (copied / "steps").is_dir()
+    assert not (copied / "base").exists()
 
 
 def test_a_project_reached_through_a_link_installs(tmp_path: Path) -> None:

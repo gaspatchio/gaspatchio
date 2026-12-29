@@ -162,6 +162,31 @@ def _the_skills() -> list[dict[str, str]]:
     ]
 
 
+# The skills are written for a uv project with a network and a copy of the
+# tutorials. This says once, for all of them, what to do without each.
+_WHERE_A_PROJECT_DIFFERS = """\
+## Where this project differs from what a skill assumes
+
+- **No uv, or a project uv does not manage.** Run a command written as
+  `uv run gspio ...` or `uv run python ...` without `uv run`, in the
+  environment gaspatchio is installed in. Install with `pip`, not `uv sync`.
+- **A path under `tutorial/`.** `gspio tutorial list` names the tutorials and
+  `gspio tutorial init level-3` copies one into the current directory. The copy
+  has no `tutorial/` above it, and what a skill calls `base/` is its top:
+  `tutorial/level-3-mini-va/base/` is `level-3-mini-va/`, and its `steps/` are
+  in `level-3-mini-va/steps/`.
+- **No network.** `gspio docs` and `gspio knowledge` ask a service. Where it
+  cannot be reached, read the method's own documentation out of the installed
+  package. That is the lookup a skill asks for, so carry on from it:
+
+```bash
+python -c "from gaspatchio.assumptions import Table; help(Table.lookup)"
+python -c "from gaspatchio import ActuarialFrame as F; \
+help(F({'a': [1.0]}).a.projection.cumulative_survival)"
+```
+"""
+
+
 def _knowledge(place: _Place) -> str:
     """Return the instructions file one agent loads in every session.
 
@@ -186,6 +211,7 @@ def _knowledge(place: _Place) -> str:
         "another skill, or writes `/gaspatchio-...`, open that skill's file from "
         "this list.\n\n"
         f"{index}\n\n"
+        f"{_WHERE_A_PROJECT_DIFFERS}\n"
         f"{knowledge}"
     )
 
@@ -258,6 +284,22 @@ def _no_place_for(root: Path, name: str) -> str | None:
     if not above.is_dir():
         return f"{name} is inside {above.relative_to(root).as_posix()}, a file"
     return None
+
+
+def _refuse_a_report_over_an_install(root: Path, output_file: Path | None) -> None:
+    """Refuse an ``--output`` that would replace a file an install wrote."""
+    if output_file is None:
+        return
+    report = output_file.resolve()
+    for place in _PLACES.values():
+        ours = [place.knowledge, place.record]
+        inside = report.is_relative_to((root / place.skills).resolve())
+        if inside or report in [(root / name).resolve() for name in ours]:
+            why = (
+                f"--output {output_file} is where {place.reader}'s skills are "
+                "installed. Name a file somewhere else."
+            )
+            raise _refuse(why)
 
 
 @dataclass(slots=True)
@@ -472,6 +514,7 @@ def _install(
 ) -> None:
     """Install for each target, or refuse before writing any file."""
     refuse_an_output_with_no_place(output_file)
+    _refuse_a_report_over_an_install(root, output_file)
     wanted = list(dict.fromkeys(targets or _installed_targets(root)))
     if not wanted:
         why = (
@@ -540,6 +583,7 @@ def status(
 def _status(root: Path, output_file: Path | None) -> None:
     """Report every target, and exit 1 where an installed one needs a hand."""
     refuse_an_output_with_no_place(output_file)
+    _refuse_a_report_over_an_install(root, output_file)
     targets = [_state_of(root, target) for target in Target]
     report = {
         "gaspatchio": package_version(),
