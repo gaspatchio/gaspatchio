@@ -12,7 +12,7 @@
   work where Copilot's Skills feature is turned off. `gspio skills status` says
   whether an installed copy is up to date, out of date after an upgrade, or
   edited, and `install` leaves an edited file alone unless you pass `--force`.
-  `gspio skills list` names what the installed version carries.
+  `gspio skills list` names what the installed version carries. (#319)
 
 ## [1.2.1] — 2026-12-27
 
