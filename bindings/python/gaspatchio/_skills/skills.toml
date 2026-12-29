@@ -1,0 +1,40 @@
+# Canonical, ordered registry of gaspatchio agent skills.
+#
+# THIS IS THE SINGLE SOURCE OF TRUTH for the skill set and its routing order.
+# The Cursor/Copilot plugin manifests, the bindings/python/AGENTS.md install
+# count+list, and the structural-test EXPECTED_SKILLS are all generated from or
+# checked against this list.
+#
+# To add a skill:
+#   1. create skills/<dir>/SKILL.md
+#   2. add "<dir>" to `order` below, in its routing position
+#   3. run: uv run python scripts/gen_skill_manifests.py
+#   4. commit the regenerated manifests
+#
+# The Claude Code manifest lives at skills/.claude-plugin/plugin.json, so the
+# plugin root *is* this directory and its "./" glob scans it for <dir>/SKILL.md.
+# Still a glob, so it is not listed here and needs no edit when a skill is added.
+order = [
+    "gaspatchio-skill-index",
+    "gaspatchio-quickstart",
+    "gaspatchio-model-discovery",
+    "gaspatchio-workbook-conversion",
+    "gaspatchio-model-building",
+    "gaspatchio-model-reconciliation",
+    "gaspatchio-model-review",
+    "gaspatchio-model-scenarios",
+    "gaspatchio-results-analysis",
+    "gaspatchio-extending",
+]
+
+[plugin]
+name         = "gaspatchio"
+display_name = "Gaspatchio"
+description  = "Actuarial modeling skills for gaspatchio (Python + Rust/Polars)."
+version      = "1.7.0"
+author_name  = "Opio Inc."
+author_url   = "https://github.com/gaspatchio"
+homepage     = "https://github.com/gaspatchio/gaspatchio"
+repository   = "https://github.com/gaspatchio/gaspatchio"
+license      = "Apache-2.0"
+keywords     = ["actuarial", "polars", "insurance", "ifrs17", "solvency-ii", "rust"]

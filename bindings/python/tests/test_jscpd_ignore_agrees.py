@@ -53,7 +53,8 @@ def test_shared_scope_and_failure_propagation(tmp_path: Path) -> None:
         "--reporters",
         "console",
         "--ignore",
-        "**/tutorials/**,**/__pycache__/**,**/schemas/vectors/**,**/schemas/conformance/**",
+        "**/tutorials/**,**/_skills/**,**/__pycache__/**,"
+        "**/schemas/vectors/**,**/schemas/conformance/**",
         "--baseline",
         ".github/jscpd-baseline.json",
         "--fail-on-new-clones",

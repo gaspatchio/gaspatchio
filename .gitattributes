@@ -58,6 +58,17 @@ viewer/fixtures/values/* -filter -text diff merge
 # the test refuses -- is visible in review.
 bindings/python/tests/graph/frozen_1_0_0/** -filter -text diff merge
 
+# The agent skills, and the copy of them the wheel carries. LF on every platform
+# for the reason the licence texts below are: maturin packs the working tree as
+# it finds it, and every wheel should carry the same bytes. By extension, so a
+# binary file added to a skill is left alone.
+skills/**/*.md text eol=lf
+skills/**/*.py text eol=lf
+skills/*.toml text eol=lf
+bindings/python/gaspatchio/_skills/**/*.md text eol=lf
+bindings/python/gaspatchio/_skills/**/*.py text eol=lf
+bindings/python/gaspatchio/_skills/*.toml text eol=lf
+
 # The licence texts and notices every distribution carries, which the release
 # job compares byte for byte with this repository as a Linux checkout holds it.
 # Git on Windows checks text files out with CRLF (core.autocrlf), and maturin

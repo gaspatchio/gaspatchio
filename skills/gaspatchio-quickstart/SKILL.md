@@ -27,7 +27,8 @@ uv run gspio --version
 ```
 
 If this fails:
-1. Ensure `uv` is installed: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+1. Ensure `uv` is installed: `curl -LsSf https://astral.sh/uv/install.sh | sh`,
+   or `pip install uv` where only PyPI can be reached
 2. From the project root, install dependencies: `uv sync`
 3. Retry `uv run gspio --version`.
 

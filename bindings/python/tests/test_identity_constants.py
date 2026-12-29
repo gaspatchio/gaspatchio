@@ -82,6 +82,8 @@ def _offenders(prefix: str, *, defined_in: str) -> list[str]:
         f"{path.relative_to(PACKAGE)}:{line}"
         for path in sorted(PACKAGE.rglob("*.py"))
         if path.name != defined_in
+        # Scripts for a user's project, which import nothing of the package's.
+        and path.relative_to(PACKAGE).parts[0] != "_skills"
         for line in _spelt_at(path, prefix)
     ]
 

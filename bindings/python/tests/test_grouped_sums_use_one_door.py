@@ -81,7 +81,7 @@ def test_no_new_grouped_sum_skips_the_helper() -> None:
                 path.read_text(encoding="utf-8")
             )
             for path in PACKAGE.rglob("*.py")
-            if "tutorials" not in path.relative_to(PACKAGE).parts
+            if path.relative_to(PACKAGE).parts[0] not in {"tutorials", "_skills"}
         }
     )
     assert +found == Counter(COUNTS), (

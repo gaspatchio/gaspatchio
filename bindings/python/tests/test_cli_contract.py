@@ -47,6 +47,9 @@ _THE_NAMES = {
     "tutorial list",
     "tutorial init",
     "tutorial check",
+    "skills list",
+    "skills install",
+    "skills status",
 }
 
 

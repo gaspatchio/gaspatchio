@@ -19,6 +19,11 @@ wanted seven markdown skills.
     bindings/python/.venv/bin/python scripts/gen_skill_manifests.py            # write
     bindings/python/.venv/bin/python scripts/gen_skill_manifests.py --check    # verify (exit 1 on drift)
 
+It also writes bindings/python/gaspatchio/_skills/, the copy the wheel ships and
+`gspio skills install` reads: every skill, skills.toml, and AGENTS.md without the
+parts that are about this repository. A file there that no source accounts for is
+drift too, and a write removes it.
+
 The bindings/python/AGENTS.md install count/list is verified by
 tests/skills/test_skill_manifests.py, not rewritten here.
 """
@@ -30,6 +35,7 @@ import json
 import re
 import sys
 import tomllib
+from functools import partial
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -224,6 +230,103 @@ def render_agents_md() -> str:
     return f"{head}\n\n{principles_body()}\n{tail}"
 
 
+PACKAGE_COPY = REPO_ROOT / "bindings" / "python" / "gaspatchio" / "_skills"
+
+# What AGENTS.md says to someone working in this repository, and what the copy
+# installed in a model's project says in its place. Each must be in AGENTS.md
+# exactly once: a reworded one stops the generator, rather than reaching a
+# project that has no bindings/python/.
+_REPOSITORY_SECTIONS = ("## Where the rules live", "## Contributing to gaspatchio")
+_REPOSITORY_PASSAGES = (
+    (
+        """The north star, condensed below because agents must load it, not fetch it: Codex does not
+expand `@file` imports. **Full text: [`PRINCIPLES.md`](PRINCIPLES.md)**
+(<https://gaspatchio.dev/latest/principles/>). The block below is generated from it — edit that file,
+then run `bindings/python/.venv/bin/python scripts/gen_skill_manifests.py`. Each position
+keeps""",
+        """The north star, condensed. **Full text: <https://gaspatchio.dev/latest/principles/>.**
+Each position keeps""",
+    ),
+    (
+        """The
+published docs write `uv run gspio`; **in a checkout of this repository substitute
+`bindings/python/.venv/bin/gspio`** (see the rule at the top of this file).""",
+        """In a
+project managed by uv, write `uv run gspio`.""",
+    ),
+    (
+        """| 3 | system `python3`, or `uv run` on this branch | `ModuleNotFoundError: polars`; `uv run` also swaps the parked release build — use `bindings/python/.venv/bin/python` |""",
+        """| 3 | system `python3` | `ModuleNotFoundError: polars` — use the project's environment, `uv run python` where uv manages it |""",
+    ),
+    (
+        """Each skill is `skills/<name>/SKILL.md`; table names are canonical (directory and
+frontmatter). Claude Code prefixes the plugin: `gaspatchio:gaspatchio-model-building`.""",
+        """Table names are canonical (directory and frontmatter).""",
+    ),
+)
+
+
+def render_packaged_knowledge() -> str:
+    """AGENTS.md as a model's project needs it: how to use gaspatchio.
+
+    The sections and passages about working in this repository name files that
+    project does not have, so they are left out or said in its terms.
+    """
+    text = render_agents_md()
+    for passage, instead in _REPOSITORY_PASSAGES:
+        if text.count(passage) != 1:
+            msg = (
+                "AGENTS.md no longer holds this passage exactly once, so what the "
+                "wheel ships in its place needs another look "
+                f"(_REPOSITORY_PASSAGES):\n{passage}"
+            )
+            raise SystemExit(msg)
+        text = text.replace(passage, instead)
+    kept = []
+    for section in re.split(r"^(?=## )", text, flags=re.MULTILINE):
+        if section.startswith(_REPOSITORY_SECTIONS):
+            continue
+        kept.append(section)
+    if len(kept) != len(re.findall(r"^## ", text, flags=re.MULTILINE)) + 1 - len(
+        _REPOSITORY_SECTIONS
+    ):
+        msg = f"AGENTS.md does not hold each of {_REPOSITORY_SECTIONS} once"
+        raise SystemExit(msg)
+    body = "".join(kept).rstrip().removesuffix("---").rstrip()
+    return (
+        body.replace("<!-- BEGIN GENERATED PRINCIPLES -->\n\n", "").replace(
+            "\n<!-- END GENERATED PRINCIPLES -->\n", ""
+        )
+        + "\n"
+    )
+
+
+def _skill_sources() -> list[Path]:
+    """The files the wheel ships as they stand: the registry and every skill."""
+    skills = REPO_ROOT / "skills"
+    found = [REGISTRY]
+    for name in load_order():
+        found += [
+            path
+            for path in sorted((skills / name).rglob("*"))
+            if path.is_file()
+            and "__pycache__" not in path.parts
+            and not path.name.startswith(".")
+        ]
+    return found
+
+
+def stray_package_files() -> list[Path]:
+    """Files in the packaged copy that no source accounts for."""
+    return [
+        path
+        for path in sorted(PACKAGE_COPY.rglob("*"))
+        if path.is_file()
+        and "__pycache__" not in path.parts
+        and path not in ARTIFACTS
+    ]
+
+
 ARTIFACTS = {
     REPO_ROOT / "skills" / ".claude-plugin" / "plugin.json": render_claude_plugin,
     REPO_ROOT / "skills" / ".codex-plugin" / "plugin.json": render_codex_plugin,
@@ -232,6 +335,13 @@ ARTIFACTS = {
     REPO_ROOT / ".github" / "plugin" / "marketplace.json": render_copilot_marketplace,
     AGENTS_MD: render_agents_md,
     REPO_ROOT / ".github" / "copilot-instructions.md": render_copilot_instructions,
+    PACKAGE_COPY / "AGENTS.md": render_packaged_knowledge,
+    **{
+        PACKAGE_COPY / source.relative_to(REPO_ROOT / "skills"): partial(
+            source.read_text, encoding="utf-8"
+        )
+        for source in _skill_sources()
+    },
 }
 
 
@@ -253,7 +363,12 @@ def main() -> int:
                 drift.append(path)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(expected, encoding="utf-8")
+            path.write_text(expected, encoding="utf-8", newline="\n")
+    for path in stray_package_files():
+        if args.check:
+            drift.append(path)
+        else:
+            path.unlink()
     if args.check and drift:
         names = ", ".join(str(p.relative_to(REPO_ROOT)) for p in drift)
         print(

@@ -239,7 +239,7 @@ something only if the floor below held and the settings digest did not move,
 so the step checks both before it compares the count.
 
 <!-- ratchet: MYPY_MIN_FILES -->
-#### Source files mypy must have checked — `269`
+#### Source files mypy must have checked — `287`
 
 The denominator for the ceiling above: how much of the package the count has
 to have been taken over before it is comparable with `MYPY_MAX` at all. Run
@@ -247,7 +247,7 @@ from `bindings/python`:
 
 ```bash
 .venv/bin/python -m mypy gaspatchio | sed -n 's/.* \([0-9]*\) source files.*/\1/p'
-# -> 269
+# -> 287
 ```
 
 The `sed` reads the file total out of whichever summary line mypy printed —
@@ -267,7 +267,7 @@ a third summary shape, printed when a blocking error stops it early —
 and a run that stopped early is a run over an unknown fraction of the package,
 so the step names it and refuses rather than counting it.
 
-**Why it sits at 269.** It is the number of source files the run checks: every
+**Why it sits at 287.** It is the number of source files the run checks: every
 module under `gaspatchio/` outside the `exclude` list, with a stub checked
 *instead of* the module it sits beside. That is why this figure is smaller
 than pyright's below rather than in conflict with it.
@@ -391,7 +391,7 @@ so any error is a regression; the count is taken under pyright **1.1.411**, whic
 floor and the settings digest are checked first.
 
 <!-- ratchet: PYRIGHT_MIN_FILES -->
-#### Files pyright must have analysed — `289`
+#### Files pyright must have analysed — `307`
 
 The denominator for the ceiling above, on the same argument as
 `MYPY_MIN_FILES`. Run from `bindings/python`:
@@ -399,16 +399,16 @@ The denominator for the ceiling above, on the same argument as
 ```bash
 .venv/bin/python -m pyright gaspatchio --outputjson \
   | python3 -c 'import json, sys; print(json.load(sys.stdin)["summary"]["filesAnalyzed"])'
-# -> 289
+# -> 307
 ```
 
 Read out of the same document as the count, so the floor and the number it
 qualifies come from one run. A run that analysed zero files is the extreme of
 this comparison rather than a case of its own.
 
-**Why it sits at 289.** It is every `.py` and `.pyi` under `gaspatchio/`
+**Why it sits at 307.** It is every `.py` and `.pyi` under `gaspatchio/`
 outside the `exclude` list. Pyright analyses both members of a module/stub
-pair where mypy checks only the stub, which is the difference from mypy's 269
+pair where mypy checks only the stub, which is the difference from mypy's 287
 and the reason a module deleted with its stub takes −2 off this floor where it
 takes −1 off that one.
 

@@ -249,6 +249,9 @@ known-first-party = ["gaspatchio"]
 section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
 
 [tool.ruff.format]
+# Generated from skills/, byte for byte: ruff would reformat the code in its
+# Markdown, and the copy would no longer be the source.
+exclude = ["gaspatchio/_skills/**"]
 docstring-code-format = true # format code in docstrings too
 
 [tool.mypy]
@@ -265,6 +268,8 @@ plugins = []
 # wrong.
 exclude = [
     "gaspatchio/tutorials/",
+    # The copy of skills/ the wheel ships: files for an agent to read and run.
+    "gaspatchio/_skills/",
     "jobs/",
     "tests/scratch/",
 ]
@@ -308,22 +313,25 @@ typeCheckingMode = "standard"
 # this key replaces them wholesale rather than adding to them -- drop them and
 # a bare `pyright` walks `.venv`.
 #
-# The last three are the list `[tool.mypy]` carries, so that both type checkers
+# The last four are the list `[tool.mypy]` carries, so that both type checkers
 # answer for the same files and "the files you touch must be clean" does not
 # depend on which one you ask. The reason differs from mypy's: mypy excludes
-# these three because they reuse module basenames across sibling directories
+# these because they reuse module basenames across sibling directories
 # and it stops at the first collision, which is not a problem pyright has.
 # These are standalone scripts rather than library code -- `gspio tutorial
 # init` copies `gaspatchio/tutorials/` verbatim into a user's own directory --
 # and holding them to the library's ceiling would measure the examples' drift
-# as though it were the package's. It is the only one of the three that bites
-# here: `jobs/` and `tests/scratch/` are outside `gaspatchio/` and a run scoped
+# as though it were the package's. `gaspatchio/_skills/` is the generated copy
+# of `skills/`, which `gspio skills install` writes out the same way. The other
+# two, `jobs/` and `tests/scratch/`, are outside `gaspatchio/` and a run scoped
 # to the package never reached them.
 exclude = [
     "**/node_modules",
     "**/__pycache__",
     "**/.*",
     "gaspatchio/tutorials/",
+    # The copy of skills/ the wheel ships: files for an agent to read and run.
+    "gaspatchio/_skills/",
     "jobs/",
     "tests/scratch/",
 ]
@@ -387,6 +395,7 @@ addopts = [
     # basenames then abort the whole run with `import file mismatch`. Ignoring
     # them keeps the module-level docstring sweep usable.
     "--ignore=gaspatchio/tutorials",
+    "--ignore=gaspatchio/_skills",
     "--ignore=jobs",
     "--ignore=tests/scratch",
 ]
