@@ -12,7 +12,7 @@
   `pv_net_cf` rises from 1,483,059 to 1,514,025; claims, premiums, expenses and
   commissions do not move. A model you started from one of these tutorials has
   the same fault: add `pols_maturity` back to `pols_if` in `inv_income` and
-  `av_total`, as the tutorials now do with `pols_if_bef_mat`. (#PRNUM)
+  `av_total`, as the tutorials now do with `pols_if_bef_mat`. (#322)
 
 ## [1.2.2] — 2026-12-30
 
