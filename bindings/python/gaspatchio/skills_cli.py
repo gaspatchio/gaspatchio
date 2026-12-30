@@ -48,6 +48,13 @@ _PACKAGED = Path(__file__).parent / "_skills"
 # record that names a file anywhere else was not written by this command.
 _SKILL_PREFIX = "gaspatchio-"
 
+# An install's own record is about 8 KB, and its longest name about 100
+# letters. Past these limits a record is not one this command wrote, and is
+# not read through.
+_RECORD_LIMIT = 64 * 1024
+_NAME_LIMIT = 512
+_PART_LIMIT = 255
+
 skills_app = typer.Typer(
     name="skills",
     help="List, install, and check the agent skills this package carries.",
@@ -241,6 +248,9 @@ def _is_ours(name: str, place: _Place) -> bool:
     path = PurePosixPath(name)
     return name == place.knowledge or (
         "\\" not in name
+        and "\0" not in name
+        and len(name.encode()) <= _NAME_LIMIT
+        and all(len(part.encode()) <= _PART_LIMIT for part in path.parts)
         and ".." not in path.parts
         and name.startswith(f"{place.skills}/{_SKILL_PREFIX}")
     )
@@ -260,7 +270,11 @@ def _recorded(root: Path, place: _Place) -> dict[str, Any] | None:
     if path.is_symlink() or not path.is_file():
         raise _UnreadableRecordError(place.record)
     try:
-        record = json.loads(path.read_text(encoding="utf-8"))
+        with path.open("rb") as opened:
+            content = opened.read(_RECORD_LIMIT + 1)
+        if len(content) > _RECORD_LIMIT:
+            raise _UnreadableRecordError(place.record)
+        record = json.loads(content.decode("utf-8"))
         version, files = record["gaspatchio"], record["files"]
         readable = isinstance(version, str) and all(
             isinstance(digest, str) and _is_ours(name, place)
