@@ -16,7 +16,8 @@
   included, with the same identity. `5.5` and `True` are refused; `True` was read
   as a period of 1. **If a model gives `select_period` as a decimal and its table
   fills a miss, its mortality rates past the select period were wrong: run it
-  again.** (#323)
+  again.** A table given `5.0` now has the `source_sha()` of one given `5`, so
+  that identity moves even where the rates were right. (#323)
 
 - `gspio skills` reads the record of an install only as far as an install could
   have written it. A record over 64 KB, or one that names a path no install
