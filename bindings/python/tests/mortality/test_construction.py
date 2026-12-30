@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import FrozenInstanceError
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pytest
 
 from gaspatchio.mortality._mortality_table import MortalityTable
@@ -60,6 +61,39 @@ class TestMortalityTableConstruction:
         )
         assert m.structure == "select_ultimate"
         assert m.select_period == 10
+
+    @pytest.mark.parametrize("written", [10, 10.0, np.int64(10), np.float32(10)])
+    def test_a_whole_select_period_is_an_int_however_it_is_written(
+        self, select_ultimate_table: Table, written: object
+    ) -> None:
+        """10 and 10.0 are one period, and one identity."""
+        tables = [
+            MortalityTable(
+                table=select_ultimate_table,
+                age_basis="age_last_birthday",
+                structure="select_ultimate",
+                select_period=period,  # type: ignore[arg-type]
+            )
+            for period in (written, 10)
+        ]
+        assert type(tables[0].select_period) is int
+        assert tables[0] == tables[1]
+        assert tables[0].source_sha() == tables[1].source_sha()
+
+    @pytest.mark.parametrize(
+        "written", [5.5, float("nan"), float("inf"), True, "5", 0, 0.0, -1]
+    )
+    def test_a_select_period_that_is_not_a_positive_whole_number_is_refused(
+        self, select_ultimate_table: Table, written: object
+    ) -> None:
+        """No duration can be held at half a period."""
+        with pytest.raises(ValueError, match="select_period must be a positive"):
+            MortalityTable(
+                table=select_ultimate_table,
+                age_basis="age_last_birthday",
+                structure="select_ultimate",
+                select_period=written,  # type: ignore[arg-type]
+            )
 
     def test_aggregate_rejects_select_period(self, aggregate_table: Table) -> None:
         """select_period only valid for structure='select_ultimate'."""

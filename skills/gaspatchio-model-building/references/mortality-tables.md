@@ -45,6 +45,7 @@ content is in the graph fingerprint, but it names no file for `verify` to check.
 `MortalityTable` is a frozen dataclass. Construction validates all four fields
 immediately — a `ValueError` is raised if `structure="select_ultimate"` is used without
 `select_period`, or if `select_period` is supplied with `"aggregate"` or `"joint"`.
+`select_period` is a positive whole number: `10.0` is read as 10, and `10.5` is refused.
 
 ### Age-basis literals
 
