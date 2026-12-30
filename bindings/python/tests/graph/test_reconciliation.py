@@ -47,6 +47,12 @@ by a single divisor's reciprocal: the model's ``maint_fee_rate / 12.0`` and
 a power per element instead of ``exp(t * ln b)`` (its inflation and discount
 factors). Five present-value columns moved, in 48 rows, by at most 2.04e-15
 relative (``pv_net_cf``); ``pv_premiums`` and ``pv_commissions`` did not move.
+Regenerated on 2026-12-30, the same way, when the tutorial began to count
+maturing policies in the account value until ``claims_maturity`` pays them
+(GSP-338). ``pv_net_cf`` and ``pv_av_change`` moved in 80 rows and
+``pv_inv_income`` in 79; no other column moved. The 20 rows that did not move
+had matured before the valuation date. The model gained one column,
+``pols_if_bef_mat``.
 """
 
 from __future__ import annotations
@@ -809,10 +815,10 @@ _GOLDEN_MATERIAL_COLUMNS = (
 )
 
 # The level-3 model's complete output schema (name -> dtype) as the golden was
-# pinned (2026-08-26), captured by running
+# last pinned (2026-12-30), captured by running
 # _run_golden_model()'s own main() call and reading back result.schema.
-# _GOLDEN_MATERIAL_COLUMNS only ever narrows the frame to 8 of these 69 --
-# without this, a cutover regression in any of the other 61 (a column
+# _GOLDEN_MATERIAL_COLUMNS only ever narrows the frame to 8 of these 70 --
+# without this, a cutover regression in any of the other 62 (a column
 # renamed, dropped, or changed dtype) would pass silently. Checked before the
 # select below, at zero storage cost (a Python literal, not a fixture file).
 _LEVEL3_OUTPUT_SCHEMA: dict[str, pl.DataType] = {
@@ -871,6 +877,7 @@ _LEVEL3_OUTPUT_SCHEMA: dict[str, pl.DataType] = {
     "expense_maint_total": pl.List(pl.Float64()),
     "expenses": pl.List(pl.Float64()),
     "commissions": pl.List(pl.Float64()),
+    "pols_if_bef_mat": pl.List(pl.Float64()),
     "pols_if_next": pl.List(pl.Float64()),
     "inv_income": pl.List(pl.Float64()),
     "av_total": pl.List(pl.Float64()),
@@ -969,9 +976,9 @@ def _run_golden_model() -> pl.DataFrame:
     ``_GOLDEN_PATH``, so generation and verification can never drift apart.
 
     Asserts the *full* collected frame's row count and complete schema
-    (name -> dtype, all 69 columns) against ``_LEVEL3_OUTPUT_SCHEMA`` before
+    (name -> dtype, all 70 columns) against ``_LEVEL3_OUTPUT_SCHEMA`` before
     narrowing to ``_GOLDEN_MATERIAL_COLUMNS`` -- a schema-level cutover
-    regression in any of the 61 columns the golden itself never sees (a
+    regression in any of the 62 columns the golden itself never sees (a
     column renamed, dropped, added, or changed dtype) fails here instead of
     passing silently.
     """

@@ -233,12 +233,16 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 10: NET CASHFLOW
     # =====================================================================
 
-    af.pols_if_next = af.pols_if.projection.next_period(fill_value=0.0)
+    # Maturing policies leave pols_if at the maturity month, but their account
+    # value is paid out then: they earn the month before it and stay in the
+    # account value until claims_maturity pays them.
+    af.pols_if_bef_mat = af.pols_if + af.pols_maturity
+    af.pols_if_next = af.pols_if_bef_mat.projection.next_period(fill_value=0.0)
     af.inv_income = af.inv_income_pp * af.pols_if_next + 0.5 * af.inv_income_pp * (
         af.pols_death + af.pols_lapse
     )
 
-    af.av_total = af.av_pp * af.pols_if
+    af.av_total = af.av_pp * af.pols_if_bef_mat
     af.av_total_next = af.av_total.projection.next_period(fill_value=0.0)
     af.av_change = af.av_total_next - af.av_total
 
