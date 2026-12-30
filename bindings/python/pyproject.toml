@@ -1,6 +1,6 @@
 [project]
 name = "gaspatchio"
-version = "1.2.2"
+version = "1.2.3"
 description = "Simple, fast and best served cold"
 readme = "README.md"
 authors = [{ name = "mrmattwright", email = "matt@opioinc.com" }]
@@ -133,7 +133,7 @@ evals = [
 ]
 
 [project.optional-dependencies]
-jax = ["gaspatchio-jax==0.3.2"]
+jax = ["gaspatchio-jax==0.3.3"]
 viewer = ["gaspatchio-viewer==0.1.0"]
 pandas = ["polars[rt64]==2.2.0"]
 numpy = ["polars[rt64]==2.2.0"]
