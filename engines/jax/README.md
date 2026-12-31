@@ -86,7 +86,7 @@ are two runs of one version. Both rows use Python 3.12. Local measurements
 on the floor do not establish that either Linux row passes.
 
 Beside them: numpy 2.5.3, polars 2.2.0 **on the 64-bit index runtime**,
-pyarrow 25.0.1, jsonschema 4.26.0. The runtime width is not incidental: polars
+pyarrow 27.0.0, jsonschema 4.26.0. The runtime width is not incidental: polars
 ships its engine as a separate wheel and the bare requirement resolves the
 32-bit one, while the core's own environment runs the 64-bit one — so
 `polars[rt64]` is named in `pyproject.toml` beside `polars`, and the suite
