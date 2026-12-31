@@ -11,7 +11,7 @@
   It now rests on check 3, which runs the model again and rebuilds them, and the
   audit line says how many such columns there are. Where the second run gives
   other values, as an unseeded random draw does, the answer is still `NO`. The
-  audit file is unchanged, and `gspio audit validate --deep` still warns.
+  audit file is unchanged, and `gspio audit validate --deep` still warns. (#325)
 
 ## [1.2.3] — 2026-12-30
 
