@@ -24,10 +24,10 @@ Surrender charges discourage early withdrawal and compensate the insurer for upf
 
 ## Before → After
 
-Section 5 adds mid-month AV (new timing concept):
+Section 5 is unchanged. Claims still use the mid-month account value that the model has had since the base:
 
 ```python
-# NEW: Mid-month account value — assumes decrements occur mid-period
+# Deaths and lapses happen halfway through the month, so half its income is earned
 af.av_pp_mid_mth = af.av_pp_after_fee + 0.5 * af.inv_income_pp
 ```
 
@@ -35,7 +35,7 @@ Section 7 (claims) is completely rewritten with nested `when/then`:
 
 ```python
 # BEFORE (step 02): simple AV payout
-af.claims_death = af.av_pp * af.pols_death
+af.claims_death = af.av_pp_mid_mth * af.pols_death
 
 # AFTER (step 03): GMDB guarantee — max(sum_assured, AV)
 af.claim_pp_death = (

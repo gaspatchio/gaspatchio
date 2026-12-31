@@ -387,6 +387,10 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # Investment income for current period
     af.inv_income_pp = af.inv_return_mth * af.av_pp_after_fee
 
+    # Mid-month account value: deaths and lapses happen halfway through the month,
+    # so their claims include half the month's investment income
+    af.av_pp_mid_mth = af.av_pp_after_fee + 0.5 * af.inv_income_pp
+
     # =====================================================================
     # SECTION 6: POLICY COUNTS
     # =====================================================================
@@ -430,13 +434,13 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 7: CLAIMS
     # =====================================================================
 
-    # Death claims: account value per policy * deaths
+    # Death claims: mid-month account value per policy * deaths
     # (No GMDB guarantee in L3 — simplified to just AV payout)
-    af.claims_death = af.av_pp * af.pols_death
+    af.claims_death = af.av_pp_mid_mth * af.pols_death
 
-    # Lapse claims: account value per policy * lapses
+    # Lapse claims: mid-month account value per policy * lapses
     # (No surrender charges in L3)
-    af.claims_lapse = af.av_pp * af.pols_lapse
+    af.claims_lapse = af.av_pp_mid_mth * af.pols_lapse
 
     # Maturity claims: account value at maturity * maturing policies
     # (No GMAB guarantee in L3)
@@ -572,8 +576,8 @@ if __name__ == "__main__":
     # │ ---      ┆ ---           ┆ ---       ┆ ---         │
     # │ i64      ┆ f64           ┆ f64       ┆ f64         │
     # ╞══════════╪═══════════════╪═══════════╪═════════════╡
-    # │ 1        ┆ 350731.432898 ┆ 5.6454e6  ┆ 0.0         │
-    # │ 2        ┆ 185247.914554 ┆ 1.8317e6  ┆ 0.0         │
-    # │ 3        ┆ 664060.038815 ┆ 1.9260e7  ┆ 0.0         │
-    # │ 4        ┆ 313985.245265 ┆ 3.7319e6  ┆ 0.0         │
+    # │ 1        ┆ 347705.424617 ┆ 5.6484e6  ┆ 0.0         │
+    # │ 2        ┆ 184028.965268 ┆ 1.8330e6  ┆ 0.0         │
+    # │ 3        ┆ 655313.39742  ┆ 1.9269e7  ┆ 0.0         │
+    # │ 4        ┆ 311463.763349 ┆ 3.7345e6  ┆ 0.0         │
     # └──────────┴───────────────┴───────────┴─────────────┘

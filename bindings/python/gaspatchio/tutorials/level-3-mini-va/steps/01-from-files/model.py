@@ -122,6 +122,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.maint_fee_pp = af.av_pp * af.maint_fee_rate / 12.0
     af.av_pp_after_fee = af.av_pp - af.maint_fee_pp
     af.inv_income_pp = af.inv_return_mth * af.av_pp_after_fee
+    af.av_pp_mid_mth = af.av_pp_after_fee + 0.5 * af.inv_income_pp
 
     # =====================================================================
     # SECTION 6: POLICY COUNTS
@@ -158,8 +159,8 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # SECTION 7: CLAIMS
     # =====================================================================
 
-    af.claims_death = af.av_pp * af.pols_death
-    af.claims_lapse = af.av_pp * af.pols_lapse
+    af.claims_death = af.av_pp_mid_mth * af.pols_death
+    af.claims_lapse = af.av_pp_mid_mth * af.pols_lapse
     af.claims_maturity = af.av_pp * af.pols_maturity
     af.claims = af.claims_death + af.claims_lapse + af.claims_maturity
 
