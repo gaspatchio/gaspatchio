@@ -84,7 +84,8 @@ class MortalityTable:
         """Validate metadata; raises ValueError on any inconsistency."""
         validate_age_basis(self.age_basis)
         validate_structure(self.structure)
-        validate_select_period(self.structure, self.select_period)
+        period = validate_select_period(self.structure, self.select_period)
+        object.__setattr__(self, "select_period", period)
 
     def at(
         self,

@@ -818,6 +818,53 @@ def test_a_record_too_deep_to_read_is_refused_with_status_2(tmp_path: Path) -> N
     assert _LAYOUT["claude"][2] in "".join(said.split())
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["a\0b", "a" * 256, "/".join(["a" * 200] * 3), "\ud800"],
+    ids=["nul", "long part", "long path", "not text"],
+)
+def test_a_record_naming_what_no_install_wrote_is_one_that_does_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    record = tmp_path / _LAYOUT["claude"][2]
+    held = json.loads(record.read_text())
+    held["files"][f".claude/skills/gaspatchio-{name}"] = "0" * 64
+    record.write_text(json.dumps(held))
+    monkeypatch.chdir(tmp_path)
+
+    code, state = _state(tmp_path, "claude")
+    assert (code, state["state"]) == (1, "record unreadable")
+    assert _install(tmp_path)[0] == 2
+    listed = runner.invoke(app, ["skills", "list", "-o", "list.json"])
+    assert listed.exit_code == 0, listed.output
+
+
+def test_a_record_is_read_only_as_far_as_an_install_could_have_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(tmp_path, "--target", "claude")
+    record = tmp_path / _LAYOUT["claude"][2]
+    held = record.read_bytes()
+    assert len(held) * 4 < skills_cli._RECORD_LIMIT
+    record.write_bytes(held.ljust(skills_cli._RECORD_LIMIT))
+    assert _state(tmp_path, "claude")[0] == 0
+    record.write_bytes(held.ljust(skills_cli._RECORD_LIMIT + 1))
+    code, state = _state(tmp_path, "claude")
+    assert (code, state["state"]) == (1, "record unreadable")
+
+    with record.open("r+b") as opened:
+        opened.truncate(1 << 30)  # sparse: a gigabyte that takes no disk
+    monkeypatch.chdir(tmp_path)
+
+    code, state = _state(tmp_path, "claude")
+    assert (code, state["state"]) == (1, "record unreadable")
+    listed = runner.invoke(app, ["skills", "list", "-o", "list.json"])
+    assert listed.exit_code == 0, listed.output
+    assert _install(tmp_path, "--force")[0] == 0
+    assert _state(tmp_path, "claude")[0] == 0
+
+
 @pytest.mark.skipif(
     os.name == "nt" or os.geteuid() == 0, reason="needs a folder that refuses a write"
 )

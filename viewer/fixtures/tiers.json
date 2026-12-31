@@ -4,12 +4,12 @@
   "fingerprint_algorithm": "gspv0-preview-3",
   "producer": {
     "name": "gaspatchio",
-    "version": "1.2.2",
+    "version": "1.2.3",
     "versions": {
       "omitted": "withheld"
     }
   },
-  "created_at": "2026-12-23T01:53:22Z",
+  "created_at": "2026-12-30T19:15:19Z",
   "model": {
     "label": null,
     "source_path": "model.py",
@@ -866,5 +866,5 @@
     }
   ],
   "facets": {},
-  "document_digest": "sha256:4ecd573e582261dbac5918f6f73881a64e99f5d798de8a2eb68bdd222fdb86fb"
+  "document_digest": "sha256:24f6254a02418ae25aba3b60153a64adbe2ec0c6b0b4966f241bf6097c2da25e"
 }

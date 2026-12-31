@@ -14,6 +14,28 @@
   the same fault: add `pols_maturity` back to `pols_if` in `inv_income` and
   `av_total`, as the tutorials now do with `pols_if_bef_mat`. (#322)
 
+## [1.2.3] — 2026-12-30
+
+**Fixed**
+
+- A select and ultimate `MortalityTable` reads the ultimate rate past the select
+  period however `select_period` is written. Given as a decimal (`5.0`, or
+  `max(table.dimension_values("duration"))`, which returns one), the period was
+  stored but later durations were not held at it. Those lookups then missed. A
+  table with the default `on_missing="raise"` stopped on the miss, but one with a
+  fill value, such as `on_missing=0.0`, gave that value as the mortality rate
+  without a message. A whole number is now the same period in any form, NumPy's
+  included, with the same identity. `5.5` and `True` are refused; `True` was read
+  as a period of 1. **If a model gives `select_period` as a decimal and its table
+  fills a miss, its mortality rates past the select period were wrong: run it
+  again.** A table given `5.0` now has the `source_sha()` of one given `5`, so
+  that identity moves even where the rates were right. (#323)
+
+- `gspio skills` reads the record of an install only as far as an install could
+  have written it. A record over 64 KB, or one that names a path no install
+  writes, is reported as unreadable; the command used to be slow on the first
+  and could end in a traceback on the second. (#323)
+
 ## [1.2.2] — 2026-12-30
 
 **Added**

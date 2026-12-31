@@ -178,7 +178,7 @@
     "jax": {
       "schema": "gaspatchio-engine-coverage/v0-preview.1",
       "engine": "jax",
-      "engine_version": "0.3.2",
+      "engine_version": "0.3.3",
       "operations": [
         {
           "identifier": "add",
