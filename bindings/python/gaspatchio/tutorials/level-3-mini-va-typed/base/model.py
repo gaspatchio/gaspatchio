@@ -480,13 +480,17 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     # =====================================================================
 
     # Investment income (full period for survivors, half for decrements)
-    af.pols_if_next = af.pols_if.projection.next_period(fill_value=0.0)
+    # Maturing policies leave pols_if at the maturity month, but their account
+    # value is paid out then: they earn the month before it and stay in the
+    # account value until claims_maturity pays them.
+    af.pols_if_bef_mat = af.pols_if + af.pols_maturity
+    af.pols_if_next = af.pols_if_bef_mat.projection.next_period(fill_value=0.0)
     af.inv_income = af.inv_income_pp * af.pols_if_next + 0.5 * af.inv_income_pp * (
         af.pols_death + af.pols_lapse
     )
 
     # Change in account value (reserve change)
-    af.av_total = af.av_pp * af.pols_if
+    af.av_total = af.av_pp * af.pols_if_bef_mat
     af.av_total_next = af.av_total.projection.next_period(fill_value=0.0)
     af.av_change = af.av_total_next - af.av_total
 
@@ -568,8 +572,8 @@ if __name__ == "__main__":
     # │ ---      ┆ ---           ┆ ---       ┆ ---         │
     # │ i64      ┆ f64           ┆ f64       ┆ f64         │
     # ╞══════════╪═══════════════╪═══════════╪═════════════╡
-    # │ 1        ┆ 345203.112821 ┆ 5.6454e6  ┆ 0.0         │
-    # │ 2        ┆ 183780.777719 ┆ 1.8317e6  ┆ 0.0         │
-    # │ 3        ┆ 643026.987196 ┆ 1.9260e7  ┆ 0.0         │
-    # │ 4        ┆ 311048.533918 ┆ 3.7319e6  ┆ 0.0         │
+    # │ 1        ┆ 350731.432898 ┆ 5.6454e6  ┆ 0.0         │
+    # │ 2        ┆ 185247.914554 ┆ 1.8317e6  ┆ 0.0         │
+    # │ 3        ┆ 664060.038815 ┆ 1.9260e7  ┆ 0.0         │
+    # │ 4        ┆ 313985.245265 ┆ 3.7319e6  ┆ 0.0         │
     # └──────────┴───────────────┴───────────┴─────────────┘

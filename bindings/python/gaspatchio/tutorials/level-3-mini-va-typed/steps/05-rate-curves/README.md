@@ -115,10 +115,10 @@ shape: (4, 4)
 │ ---      ┆ ---            ┆ ---                   ┆ ---                 │
 │ i64      ┆ f64            ┆ f64                   ┆ f64                 │
 ╞══════════╪════════════════╪═══════════════════════╪═════════════════════╡
-│ 1        ┆ 393072.301156  ┆ 385877.270586         ┆ 388886.515582       │
-│ 2        ┆ 205109.200413  ┆ 195879.052223         ┆ 203017.602365       │
-│ 3        ┆ 714502.180263  ┆ 718681.961813         ┆ 721951.019996       │
-│ 4        ┆ 366506.99478   ┆ 353820.425684         ┆ 360623.644778       │
+│ 1        ┆ 400991.941145  ┆ 390050.585138         ┆ 397299.701103       │
+│ 2        ┆ 206830.319486  ┆ 196657.718716         ┆ 204738.721438       │
+│ 3        ┆ 762764.862535  ┆ 752212.856749         ┆ 761437.97558        │
+│ 4        ┆ 368597.930487  ┆ 353943.610383         ┆ 364267.285898       │
 └──────────┴────────────────┴───────────────────────┴─────────────────────┘
 
 PV Impact (vs BASE):
@@ -128,28 +128,28 @@ shape: (4, 3)
 │ ---      ┆ ---            ┆ ---           │
 │ i64      ┆ f64            ┆ f64           │
 ╞══════════╪════════════════╪═══════════════╡
-│ 1        ┆ -7195.03057    ┆ -4185.785574  │
-│ 2        ┆ -9230.14819    ┆ -2091.598048  │
-│ 3        ┆ 4179.78155     ┆ 7448.839733   │
-│ 4        ┆ -12686.569095  ┆ -5883.350002  │
+│ 1        ┆ -10941.356007  ┆ -3692.240042  │
+│ 2        ┆ -10172.60077   ┆ -2091.598048  │
+│ 3        ┆ -10552.005786  ┆ -1326.886955  │
+│ 4        ┆ -14654.320104  ┆ -4330.644588  │
 └──────────┴────────────────┴───────────────┘
 ```
 
 ### Reading the results
 
-**Points 1, 2, 4** — parallel shift reduces PV (`delta_parallel < 0`): higher
-discount rates shrink present values of future net cashflows for these longer
-policies (10y, 20y, 15y terms). Key-rate impact is smaller in absolute terms
-because only one knot changes.
+Every monthly net cashflow in this block is zero or positive, so a higher
+discount rate can only reduce its present value. Both shifts reduce PV for all
+four policies.
 
-**Point 3** — 5-year term, age 65. Both shifts *increase* PV here. The net
-cashflow for a very short, high-AV policy includes large account-value changes;
-at higher rates, those near-term AV changes are discounted less (they are
-already near t=0). More strikingly, the 5y key-rate shock (+50bps) has a
-*larger* absolute impact than the 100bps parallel shock — because this policy
-matures at exactly 5 years, it is maximally sensitive to the 5y tenor. A
-localised shock at 5y affects it more than the same total bps spread across 30
-years of curve.
+**Parallel shift**: every cashflow after the valuation date is discounted more,
+and later cashflows lose the most (about 1.0% at one year, 3.8% at four).
+
+**Key-rate shift**: smaller for every policy. Only the 5-year knot moves, so
+rates up to 1 year and from 10 years are unchanged, and between them the shock
+is never more than 50 bps.
+
+**Point 3** feels the key-rate shift least. It matures three years after the
+valuation date, before the shock reaches its full size at 5 years.
 
 ## Running this step
 

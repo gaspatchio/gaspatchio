@@ -116,7 +116,7 @@ af.pols_death = af.pols_if * af.mort_rate_mth
 af.pols_lapse = (af.pols_if - af.pols_death) * af.lapse_rate_mth
 ```
 
-**What you'll discover:** Small differences in `inv_income` and `av_change` near the maturity month, because `pols_if` excludes policies at the maturity month while `pols_if_bef_mat` includes them. The timing of when maturities are removed affects the AV change calculation.
+**What you'll discover:** Small differences in `inv_income` and `av_change` near the maturity month, because `pols_if` excludes policies at the maturity month while `pols_if_bef_mat` includes them. The timing of when maturities are removed affects the AV change calculation. This gap is put back on purpose: Steps 01-05 already avoid it for `inv_income` and `av_change` by using `pols_if_bef_mat`.
 
 **The fix:** Implement the BEF_MAT/BEF_DECR ordering:
 ```python

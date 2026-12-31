@@ -4,6 +4,16 @@
 
 **Fixed**
 
+- The `level-3` tutorial and its typed version count a maturing policy in the
+  account value until its maturity claim is paid. They dropped it one month
+  early, so it lost its last month of investment income and its account value
+  was released a month before the claim. A policy maturing on the valuation date
+  showed its whole claim as a loss. For the four policies of the base model,
+  `pv_net_cf` rises from 1,483,059 to 1,514,025; claims, premiums, expenses and
+  commissions do not move. A model you started from one of these tutorials has
+  the same fault: add `pols_maturity` back to `pols_if` in `inv_income` and
+  `av_total`, as the tutorials now do with `pols_if_bef_mat`. (#322)
+
 - `gspio grade --audit` can pass a model whose values leave the frame and come
   back through `ActuarialFrame(values, continue_from=af)`, or that assigns a
   Series. Check 1 answered "could not be checked" for any such model, because
