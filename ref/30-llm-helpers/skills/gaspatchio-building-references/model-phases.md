@@ -43,6 +43,8 @@ af.claims = af.sum_assured * af.died                    # the model carries on
 
 A column still holding the values the model's calculations produced keeps saying what made it. A column the trip changed, and a column the trip added, is recorded as data arriving at that point, with the line it came back on. What decides which is a comparison of the values, never a match on the name — and the keyword is never implied, so `ActuarialFrame(df)` still means exactly what it always meant. Write `continue_from=` where the frame really left; write `materialize()` everywhere else.
 
+**Seed the draw, and keep the row order fixed** (`group_by(..., maintain_order=True)`). `gspio grade --audit` runs the model again to confirm the values that arrived, and says how many such columns there are. A draw with no seed, or rows that come back in another order, gives other values the second time, and the audit answers `NO`.
+
 **Do NOT call `.collect()` after Phase 2.** Breaking lazy execution during projection destroys performance and can produce incorrect results.
 
 ### Helper Function Pattern

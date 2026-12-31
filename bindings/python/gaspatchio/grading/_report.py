@@ -357,10 +357,9 @@ class GradeReport:
         missed = [one for one in facts.checks if one.outcome != "passed"]
         every = len(facts.checks)
         if not missed:
-            files = next(
-                (one.detail for one in facts.checks if one.name == "files"), None
-            )
-            held = f" · {files}" if files else ""
+            by_name = {one.name: one.detail for one in facts.checks}
+            said = (by_name.get("files"), by_name.get("sealed"))
+            held = "".join(f" · {detail}" for detail in said if detail)
             return f"{'audit':<{_PAD}}{'passed':<16}{every} of {every} checks{held}"
         listed = ", ".join(
             f"{one.number} {one.name} ({one.outcome.replace('_', ' ')})"

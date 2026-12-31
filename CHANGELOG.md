@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+**Fixed**
+
+- `gspio grade --audit` can pass a model whose values leave the frame and come
+  back through `ActuarialFrame(values, continue_from=af)`, or that assigns a
+  Series. Check 1 answered "could not be checked" for any such model, because
+  the audit file does not carry what those columns' identities were taken over.
+  It now rests on check 3, which runs the model again and rebuilds them, and the
+  audit line says how many such columns there are. Where the second run gives
+  other values, as an unseeded random draw does, the answer is still `NO`. The
+  audit file is unchanged, and `gspio audit validate --deep` still warns. (#325)
+
 ## [1.2.3] — 2026-12-30
 
 **Fixed**

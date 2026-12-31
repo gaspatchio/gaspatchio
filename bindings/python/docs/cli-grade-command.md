@@ -278,7 +278,7 @@ temporary folder removed afterwards, and reads each check off the function the `
 
 | Check | Read from | Passes when |
 |---|---|---|
-| 1 sealed | `gspio audit validate A --deep` | no error, and no warning but the remark every model carries, that a leaf has no operation tree |
+| 1 sealed | `gspio audit validate A --deep` | no error, and no warning but the remark every model carries, that a leaf has no operation tree. A column of values handed over at a line (one that came back changed or new through `continue_from=`, or a Series assigned) has none either: it passes where check 3's graph rebuild agrees, and the audit line counts such columns |
 | 2 files | `gspio audit verify`: `results`, `book`, `source_sha`, `modules`, each table | each agrees. A table the model handed by path is held to its file; a table built from a frame, a reshaped table and a join name no file, and pass where `graph` agrees. A pass says how many tables it held to their files, or "no table recorded" |
 | 3 sources | `gspio audit verify`: `holes` and `graph` | both agree. A step the engine cannot see into is also the idiom finding `I1`, and this check points at its line |
 | 4 repeat | `gspio audit diff` on a second export | no calculation, table, policy data, source or results differs, and the graph fingerprint is the same |
@@ -307,6 +307,16 @@ and the same model written in the framework's own expressions:
 ```
 audit    passed          4 of 4 checks · no table recorded
 ```
+
+A model that takes its values out of the frame, adds a column drawn from a seeded generator and comes back through
+`continue_from=` passes too, and the line says so:
+
+```
+audit    passed          4 of 4 checks · no table recorded · 1 column of values handed over at a line, tied by the graph rebuild
+```
+
+The pass says the model run again produces the same values, not where they came from. An unseeded draw does not
+rebuild the graph, so it fails check 3.
 
 `--only audit` runs the two exports and not the grade's run; the numbers say they were not asked for, so the
 answer is `NOT SHOWN` when the four checks pass and `NO` when one does not.
