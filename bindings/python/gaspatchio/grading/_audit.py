@@ -272,7 +272,7 @@ def check_sealed(
         if finding.severity == "warning"
         and (finding.where, finding.message) not in everywhere
         and _A_LEAF_HAS_NONE[0] not in finding.message
-        and _AN_INJECTION_HAS_NONE[0] not in finding.message
+        and not (handed_over and _AN_INJECTION_HAS_NONE[0] in finding.message)
     ]
     if handed_over and not graph_agrees:
         found.append(

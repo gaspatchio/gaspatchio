@@ -291,6 +291,15 @@ def test_values_handed_over_wait_on_check_3_where_the_graph_does_not() -> None:
     assert "2 columns of values" in (check.detail or "")
 
 
+def test_the_remark_is_not_set_aside_where_no_column_is_counted() -> None:
+    # The remark and the count are read apart: where they disagree, nothing
+    # says what a pass would rest on.
+    check = check_sealed(
+        _validated(_HANDED_OVER_REMARK), _validated(), handed_over=0, graph_agrees=True
+    )
+    assert check.outcome == "not_checked"
+
+
 def test_an_altered_record_fails_beside_values_handed_over() -> None:
     edited = Finding(
         section="semantic",
@@ -326,6 +335,17 @@ _OUT_AND_BACK = """
         return af
 """
 
+_A_SERIES_ASSIGNED = """
+    import numpy as np
+    import polars as pl
+
+
+    def main(af):
+        af.shock = pl.Series(np.random.default_rng(7).normal(size=3))
+        af.claims = af.sum_assured * af.shock
+        return af
+"""
+
 _REGROUPED = """
     import polars as pl
 
@@ -352,6 +372,13 @@ def test_a_seeded_draw_that_comes_back_passes_and_is_said(tmp_path: Path) -> Non
         "4 of 4 checks · no table recorded · 1 column of values handed over at a "
         "line, tied by the graph rebuild"
     ) in ran.stdout, ran.output
+
+
+def test_a_series_assigned_passes_and_is_said(tmp_path: Path) -> None:
+    model, data = _a_model(tmp_path, _A_SERIES_ASSIGNED)
+    facts = audit_the_model(model, data, folders=[tmp_path], idiom=None)
+    assert [check.outcome for check in facts.checks] == ["passed"] * 4, facts.checks
+    assert (facts.checks[0].detail or "").startswith("1 column of values")
 
 
 def test_an_unseeded_draw_is_named_by_check_3(tmp_path: Path) -> None:
