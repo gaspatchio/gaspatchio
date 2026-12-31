@@ -33,7 +33,7 @@ from gaspatchio.frame.graph import (
     VerificationReport,
 )
 from gaspatchio.frame.graph.diff import diff_artifacts
-from gaspatchio.frame.graph.validate import _A_LEAF_HAS_NONE
+from gaspatchio.frame.graph.validate import _A_LEAF_HAS_NONE, _AN_INJECTION_HAS_NONE
 from gaspatchio.grading import _audit, write_expected_table
 from gaspatchio.grading._audit import (
     audit_the_model,
@@ -262,6 +262,140 @@ def test_audit_the_model_passes_a_plain_model(tmp_path: Path) -> None:
         "repeat",
     ]
     assert facts.seconds > 0
+
+
+_HANDED_OVER_REMARK = Finding(
+    section="semantic",
+    severity="warning",
+    where="envelope",
+    message=f"2 of 7 nodes were read: {_AN_INJECTION_HAS_NONE[0]}.",
+)
+
+
+def test_values_handed_over_pass_where_the_graph_agrees_and_are_counted() -> None:
+    check = check_sealed(
+        _validated(_HANDED_OVER_REMARK), _validated(), handed_over=2, graph_agrees=True
+    )
+    assert check.outcome == "passed"
+    assert check.detail == (
+        "2 columns of values handed over at a line, tied by the graph rebuild"
+    )
+
+
+def test_values_handed_over_wait_on_check_3_where_the_graph_does_not() -> None:
+    check = check_sealed(
+        _validated(_HANDED_OVER_REMARK), _validated(), handed_over=2, graph_agrees=False
+    )
+    assert check.outcome == "not_checked"
+    assert check.because == 3
+    assert "2 columns of values" in (check.detail or "")
+
+
+def test_the_remark_is_not_set_aside_where_no_column_is_counted() -> None:
+    # The remark and the count are read apart: where they disagree, nothing
+    # says what a pass would rest on.
+    check = check_sealed(
+        _validated(_HANDED_OVER_REMARK), _validated(), handed_over=0, graph_agrees=True
+    )
+    assert check.outcome == "not_checked"
+
+
+def test_an_altered_record_fails_beside_values_handed_over() -> None:
+    edited = Finding(
+        section="semantic",
+        severity="error",
+        where="reserve@1",
+        message="reserve@1 recomputes to another local_fingerprint.",
+    )
+    for agrees in (True, False):
+        check = check_sealed(
+            _validated(_HANDED_OVER_REMARK, edited),
+            _validated(),
+            handed_over=2,
+            graph_agrees=agrees,
+        )
+        assert check.outcome == "failed"
+        assert check.where == "reserve@1"
+
+
+_OUT_AND_BACK = """
+    import numpy as np
+    import polars as pl
+
+    from gaspatchio import ActuarialFrame
+
+
+    def main(af):
+        af.loaded = af.sum_assured * 1.1
+        values = af.collect()
+        draw = np.random.default_rng({seed}).normal(size=values.height)
+        values = values.with_columns(pl.Series("shock", draw))
+        af = ActuarialFrame(values, continue_from=af)
+        af.claims = af.loaded * af.shock
+        return af
+"""
+
+_A_SERIES_ASSIGNED = """
+    import numpy as np
+    import polars as pl
+
+
+    def main(af):
+        af.shock = pl.Series(np.random.default_rng(7).normal(size=3))
+        af.claims = af.sum_assured * af.shock
+        return af
+"""
+
+_REGROUPED = """
+    import polars as pl
+
+    from gaspatchio import ActuarialFrame
+
+
+    def main(af):
+        af.loaded = af.sum_assured * 1.1
+        values = af.collect()
+        grouped = values.group_by(
+            pl.col("policy_id") > 1, maintain_order=True
+        ).agg(pl.col("sum_assured", "loaded").sum())
+        grouped = grouped.with_columns(pl.Series("policy_id", [1, 2]))
+        af = ActuarialFrame(grouped, continue_from=af)
+        af.claims = af.loaded * 0.5
+        return af
+"""
+
+
+def test_a_seeded_draw_that_comes_back_passes_and_is_said(tmp_path: Path) -> None:
+    model, data = _a_model(tmp_path, _OUT_AND_BACK.format(seed=7))
+    ran = runner.invoke(app, ["grade", str(model), str(data), "--audit"])
+    assert (
+        "4 of 4 checks · no table recorded · 1 column of values handed over at a "
+        "line, tied by the graph rebuild"
+    ) in ran.stdout, ran.output
+
+
+def test_a_series_assigned_passes_and_is_said(tmp_path: Path) -> None:
+    model, data = _a_model(tmp_path, _A_SERIES_ASSIGNED)
+    facts = audit_the_model(model, data, folders=[tmp_path], idiom=None)
+    assert [check.outcome for check in facts.checks] == ["passed"] * 4, facts.checks
+    assert (facts.checks[0].detail or "").startswith("1 column of values")
+
+
+def test_an_unseeded_draw_is_named_by_check_3(tmp_path: Path) -> None:
+    model, data = _a_model(tmp_path, _OUT_AND_BACK.format(seed=""))
+    facts = audit_the_model(model, data, folders=[tmp_path], idiom=None)
+    sealed, _, sources, _ = facts.checks
+    assert (sealed.outcome, sealed.because) == ("not_checked", 3), facts.checks
+    assert sources.outcome == "failed"
+    ran = runner.invoke(app, ["grade", str(model), str(data), "--audit"])
+    assert ran.stdout.startswith("NO  audit check 3 (sources) failed"), ran.output
+
+
+def test_a_change_of_rows_outside_comes_back_as_values(tmp_path: Path) -> None:
+    model, data = _a_model(tmp_path, _REGROUPED)
+    facts = audit_the_model(model, data, folders=[tmp_path], idiom=None)
+    assert [check.outcome for check in facts.checks] == ["passed"] * 4, facts.checks
+    assert (facts.checks[0].detail or "").startswith("3 columns of values")
 
 
 def test_a_second_run_that_drifts_fails(tmp_path: Path) -> None:
