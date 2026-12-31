@@ -21,7 +21,7 @@
   `CashValue_ME`, given the same inputs, for each of its four policies, and a
   test holds it there. For the four together, `pv_net_cf` falls from 1,514,025
   to 1,498,512; only claims and net cashflow move. Steps 03 to 06 of `level-3`
-  already did this, so their numbers stay the same. (#PRNUM)
+  already did this, so their numbers stay the same. (#326)
 
 - `gspio grade --audit` can pass a model whose values leave the frame and come
   back through `ActuarialFrame(values, continue_from=af)`, or that assigns a
