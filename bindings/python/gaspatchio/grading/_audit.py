@@ -35,7 +35,12 @@ from gaspatchio.frame.graph.row_identity import (
     stamp_the_book,
     without_the_stamp,
 )
-from gaspatchio.frame.graph.validate import _A_LEAF_HAS_NONE, validate_artifact
+from gaspatchio.frame.graph.validate import (
+    _A_LEAF_HAS_NONE,
+    _AN_INJECTION_HAS_NONE,
+    _HANDED_OVER,
+    validate_artifact,
+)
 from gaspatchio.frame.graph.verify import verify_artifact
 from gaspatchio.grading._identity import of_the_audit_file
 from gaspatchio.grading._speed import peak_bytes
@@ -92,7 +97,9 @@ class AuditCheck:
         number: The check's number, 1 to 4.
         name: ``sealed``, ``files``, ``sources`` or ``repeat``.
         outcome: ``passed``, ``failed`` or ``not_checked``.
-        detail: What was found and what to do; None where it passed.
+        detail: What was found and what to do. Where it passed, what the pass
+            rests on (the tables held to their files, the columns of values
+            handed over), or None.
         where: The node, file, table or line it names; None where it passed.
         because: The check this one waits on, where it could not be made only
             because that one could not: the first line names the cause.
@@ -222,7 +229,13 @@ def _worst(name: CheckName, found: list[AuditCheck]) -> AuditCheck:
     return _check(name, "passed")
 
 
-def check_sealed(report: ValidationReport, shallow: ValidationReport) -> AuditCheck:
+def check_sealed(
+    report: ValidationReport,
+    shallow: ValidationReport,
+    *,
+    handed_over: int = 0,
+    graph_agrees: bool = False,
+) -> AuditCheck:
     """Return check 1 from the deep validation of the grade's own export.
 
     An error fails it. A warning the deep check itself raises -- one that is
@@ -232,6 +245,21 @@ def check_sealed(report: ValidationReport, shallow: ValidationReport) -> AuditCh
     a compilation carrying no movement amounts, is about the document's
     enrichment and not its seal; and the leaf remark every model carries --
     a leaf's identity is its name and its type, with no tree to recompute.
+
+    A column of values handed over at a line -- a column a trip outside the
+    frame changed or added, or a Series assigned -- has no tree either: its
+    identity is a stamp over its values, which the file does not carry. The
+    model run again takes that stamp again, so the remark is set aside where
+    verify's ``graph`` line agrees, and the pass says how many there are.
+    Where it does not agree, this check waits on check 3.
+
+    Args:
+        report: The deep validation.
+        shallow: The same document validated without ``deep``.
+        handed_over: How many columns of values the document records as
+            handed over at a line.
+        graph_agrees: Whether the model run again rebuilds the recorded graph.
+
     """
     everywhere = {(one.where, one.message) for one in shallow.findings}
     found = [
@@ -244,8 +272,47 @@ def check_sealed(report: ValidationReport, shallow: ValidationReport) -> AuditCh
         if finding.severity == "warning"
         and (finding.where, finding.message) not in everywhere
         and _A_LEAF_HAS_NONE[0] not in finding.message
+        and _AN_INJECTION_HAS_NONE[0] not in finding.message
     ]
-    return _worst("sealed", found)
+    if handed_over and not graph_agrees:
+        found.append(
+            _check(
+                "sealed",
+                "not_checked",
+                f"{_counted_columns(handed_over)} handed over at a line, and the "
+                "model run again does not rebuild the recorded graph (check 3), so "
+                "nothing ties the values to the record.",
+                because=CHECKS.index("sources") + 1,
+            )
+        )
+    worst = _worst("sealed", found)
+    if worst.outcome != "passed" or not handed_over:
+        return worst
+    return _check(
+        "sealed",
+        "passed",
+        f"{_counted_columns(handed_over)} handed over at a line, tied by the "
+        "graph rebuild",
+    )
+
+
+def _counted_columns(count: int) -> str:
+    """Return "1 column of values" or "N columns of values"."""
+    return "1 column of values" if count == 1 else f"{count} columns of values"
+
+
+def _handed_over_in(document: dict[str, object]) -> int:
+    """Return how many columns of values the document says were handed over."""
+    nodes = document.get("nodes")
+    return sum(
+        isinstance(node, dict) and node.get("provenance") in _HANDED_OVER
+        for node in (nodes if isinstance(nodes, list) else ())
+    )
+
+
+def _the_graph_agrees(report: VerificationReport) -> bool:
+    """Return whether the model run again rebuilt the recorded graph."""
+    return any(one.name == "graph" and one.outcome == "agree" for one in report.checks)
 
 
 def _line(check: Check, name: CheckName, where: str) -> AuditCheck:
@@ -289,9 +356,7 @@ def check_files(report: VerificationReport, document: dict[str, object]) -> Audi
     """
     found = _lines(report, _FILES, "files")
     by_name = {check.name: check for check in report.checks}
-    graph_agrees = (
-        by_name.get("graph") is not None and by_name["graph"].outcome == "agree"
-    )
+    graph_agrees = _the_graph_agrees(report)
     if "model_points" in by_name and by_name["model_points"].outcome != "not_asked":
         found.append(_line(by_name["model_points"], "files", "model_points"))
     recorded = document.get("assumptions")
@@ -509,6 +574,23 @@ def audit_the_model(
             )
         except Exception as raised:  # noqa: BLE001 -- said as check 4 not checked
             second_failed = _said(raised)
+        graph_agrees = False
+
+        def verified() -> tuple[AuditCheck, ...]:
+            nonlocal graph_agrees
+            report = verify_artifact(
+                first,
+                results=here / "first.parquet",
+                model_points=policy_data,
+                model=code_path,
+                assumptions=list(dict.fromkeys(folders)),
+            )
+            graph_agrees = _the_graph_agrees(report)
+            return check_files(report, first), check_sources(report, idiom)
+
+        files, sources = _or_not_checked(("files", "sources"), verified)
+        # After verify: a column of values handed over is tied to the record
+        # by the graph rebuild alone.
         (sealed,) = _or_not_checked(
             ("sealed",),
             lambda: (
@@ -517,21 +599,11 @@ def audit_the_model(
                         first, deep=True, book=book_from_file(policy_data)
                     ),
                     validate_artifact(first),
+                    handed_over=_handed_over_in(first),
+                    graph_agrees=graph_agrees,
                 ),
             ),
         )
-
-        def verified() -> tuple[AuditCheck, ...]:
-            report = verify_artifact(
-                first,
-                results=here / "first.parquet",
-                model_points=policy_data,
-                model=code_path,
-                assumptions=list(dict.fromkeys(folders)),
-            )
-            return check_files(report, first), check_sources(report, idiom)
-
-        files, sources = _or_not_checked(("files", "sources"), verified)
         repeat = (
             _check(
                 "repeat",
