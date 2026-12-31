@@ -110,6 +110,32 @@ def _basis(node: Call) -> TableData:
     return table_named(name, fingerprint)
 
 
+def _select_period(node: Call) -> int | None:
+    """Return the period a select and ultimate read holds its duration at.
+
+    Read as anything but a whole number it could only be passed over, and
+    every duration past the select period would then miss, which a table
+    that fills a miss answers with its fill value.
+
+    Raises:
+        TypeError: The read is on a select and ultimate base and states no
+            whole select period.
+
+    """
+    attrs = dict(node.attrs)
+    if attrs.get("structure") != "select_ultimate":
+        return None
+    period = attrs.get("select_period")
+    if not isinstance(period, int) or isinstance(period, bool):
+        msg = (
+            f"{node.name}: 'select_period' must be a whole number of durations "
+            f"on a select_ultimate read, got {period!r}. Build the table again "
+            "with select_period as an integer and rerun the model."
+        )
+        raise TypeError(msg)
+    return period
+
+
 def _clamped(duration: pl.Expr, shape: Shape, select_period: int) -> pl.Expr:
     """Hold ``duration`` at ``select_period``, in the form its shape takes.
 
@@ -146,12 +172,12 @@ def _lower_mortality_at(node: Call, ctx: LoweringContext | None) -> pl.Expr:
     basis = _basis(node)
     attrs = dict(node.attrs)
     names = str(attrs["dimensions"]).split(_NAME_SEPARATOR)
-    select_period = attrs.get("select_period")
+    select_period = _select_period(node)
 
     keys: dict[str, pl.Expr] = {}
     for name, arg in zip(names, node.args, strict=True):
         expr, shape = lower_arg(arg, ctx)
-        if name == _DURATION and isinstance(select_period, int):
+        if name == _DURATION and select_period is not None:
             keys[name] = _clamped(expr, shape, select_period)
         else:
             keys[name] = expr

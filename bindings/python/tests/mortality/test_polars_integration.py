@@ -15,10 +15,11 @@ from typing import TYPE_CHECKING
 import polars as pl
 import pytest
 
-from gaspatchio import MortalityTable
+from gaspatchio import ActuarialFrame, MortalityTable
+from gaspatchio.assumptions import Table
 
 if TYPE_CHECKING:
-    from gaspatchio.assumptions import Table
+    from collections.abc import Callable
 
 
 class TestUlWithCoiPattern:
@@ -81,3 +82,61 @@ class TestUlWithCoiPattern:
         # Age 40, policy_year 6 → clamped to 4: 0.001 * 40 * (1 + 0.4) = 0.056
         # Age 50, policy_year 100 → clamped to 4: 0.001 * 50 * (1 + 0.4) = 0.070
         assert result.get_column("qx").to_list() == pytest.approx([0.033, 0.056, 0.070])
+
+
+def _filled(name: str, select_period: object) -> MortalityTable:
+    """Return a five-year select table that answers a miss with 0.0."""
+    rates = pl.DataFrame(
+        {
+            "age": [40] * 5,
+            "duration": [1, 2, 3, 4, 5],
+            "rate": [0.001, 0.002, 0.003, 0.004, 0.005],
+        }
+    )
+    return MortalityTable(
+        table=Table(
+            name=name,
+            source=rates,
+            dimensions={"age": "age", "duration": "duration"},
+            value="rate",
+            on_missing=0.0,
+        ),
+        age_basis="age_last_birthday",
+        structure="select_ultimate",
+        select_period=select_period,  # type: ignore[arg-type]
+    )
+
+
+@pytest.mark.parametrize(
+    "period",
+    [
+        lambda _: 5,
+        lambda _: 5.0,
+        lambda table: max(table.dimension_values("duration")),
+    ],
+    ids=["5", "5.0", "the table's last duration"],
+)
+def test_a_duration_past_the_select_period_reads_the_ultimate_rate(
+    period: Callable[[Table], object],
+) -> None:
+    """Never the table's fill, however the select period was written."""
+    written = period(_filled("select_fill_source", 5).table)
+    mortality = _filled("select_fill", written)
+    af = ActuarialFrame({"age": [40, 40], "duration": [[4, 5, 9], [1, 6, 7]]})
+    af.once = mortality.at(age=af.age, duration=af.duration.list.get(-1))
+    af.each = mortality.at(age=af.age, duration=af.duration)
+
+    rates = af.collect()
+
+    assert rates["once"].to_list() == [0.005, 0.005]
+    assert rates["each"].to_list() == [[0.004, 0.005, 0.005], [0.001, 0.005, 0.005]]
+
+
+def test_a_read_that_states_no_whole_select_period_is_refused() -> None:
+    """A read recorded with one is not run with its durations left unheld."""
+    mortality = _filled("select_fill_stated", 5)
+    object.__setattr__(mortality, "select_period", 5.0)
+    af = ActuarialFrame({"age": [40], "duration": [9]})
+
+    with pytest.raises(TypeError, match="select_period"):
+        af.q = mortality.at(age=af.age, duration=af.duration)

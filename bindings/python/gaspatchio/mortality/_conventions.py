@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from numbers import Integral, Real
 from typing import Literal
 
 AgeBasis = Literal["age_last_birthday", "age_nearest_birthday"]
@@ -47,25 +48,49 @@ def validate_structure(value: str) -> None:
         raise ValueError(msg)
 
 
-def validate_select_period(structure: str, select_period: int | None) -> None:
-    """Enforce the structure <-> select_period coupling.
+def _whole_number(value: object) -> int | None:
+    """Return ``value`` as an int where it is a whole number, else None.
+
+    ``5.0`` is five, and so is a NumPy 5; ``5.5``, NaN and True are not a
+    number of durations.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, Integral):
+        return int(value)
+    if isinstance(value, Real):
+        number = float(value)
+        return int(number) if number.is_integer() else None
+    return None
+
+
+def validate_select_period(structure: str, select_period: object) -> int | None:
+    """Enforce the structure <-> select_period coupling, and return the period.
 
     select_period is required for structure='select_ultimate' and
-    forbidden for the other structures.
+    forbidden for the other structures. It is a whole number of durations,
+    and comes back as an int however it was written, because the read that
+    holds a duration at it, and the record of that read, take only an int.
     """
     if structure == "select_ultimate":
         if select_period is None:
             msg = "select_period is required when structure='select_ultimate'"
             raise ValueError(msg)
-        if select_period < 1:
-            msg = f"select_period must be a positive integer; got {select_period}"
+        period = _whole_number(select_period)
+        if period is None or period < 1:
+            msg = (
+                "select_period must be a positive integer, the last duration the "
+                f"table holds select rates for; got {select_period!r}"
+            )
             raise ValueError(msg)
-    elif select_period is not None:
+        return period
+    if select_period is not None:
         msg = (
             f"select_period only valid for structure='select_ultimate'; "
             f"got structure={structure!r}"
         )
         raise ValueError(msg)
+    return None
 
 
 __all__ = [
