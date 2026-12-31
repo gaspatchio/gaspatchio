@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798577381781,
+  "lastUpdate": 1798679211424,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Gaspatchio vs Lifelib (Windows)": [
@@ -24617,6 +24617,180 @@ window.BENCHMARK_DATA = {
           {
             "name": "speedup/100K",
             "value": 1.07,
+            "unit": "x"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "57c7fa0b5d479753d07c05530a74fc4e2927fdc0",
+          "message": "fix(mortality): hold a select period however it is written, and release 1.2.3 (#323)\n\nA select-ultimate table given its select period as a decimal, such as 5.0,\nnow stores the whole number. A period that is not a whole number is refused\nwhen the table is built. A table given 5.0 has the source_sha of one given 5,\nso its recorded identity moves; one given 5 keeps the identity it had.\n\ngspio skills reads an install record only as far as an install writes one. A\nrecord past that size, or with a name past the limits, does not read.",
+          "timestamp": "2026-12-31T13:53:54+13:00",
+          "tree_id": "b4fb55001d432b34473a8c2d11eb6ac4b93bcfdb",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/57c7fa0b5d479753d07c05530a74fc4e2927fdc0"
+        },
+        "date": 1798679206110,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "gaspatchio-setup",
+            "value": 0.558,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib-setup",
+            "value": 0.509,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-points",
+            "value": 0.222,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/8-throughput",
+            "value": 36,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/8-peak-memory",
+            "value": 143.3,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/8-points",
+            "value": 1.35,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/8-throughput",
+            "value": 5.9,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/8-peak-memory",
+            "value": 130.4,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/8",
+            "value": 6.08,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/1K-points",
+            "value": 0.606,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/1K-throughput",
+            "value": 1650.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/1K-peak-memory",
+            "value": 192.2,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/1K-points",
+            "value": 2.435,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/1K-throughput",
+            "value": 410.7,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/1K-peak-memory",
+            "value": 206.2,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/1K",
+            "value": 4.02,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/10K-points",
+            "value": 4.096,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/10K-throughput",
+            "value": 2441.4,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/10K-peak-memory",
+            "value": 566.4,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/10K-points",
+            "value": 4.49,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/10K-throughput",
+            "value": 2227.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/10K-peak-memory",
+            "value": 818.8,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/10K",
+            "value": 1.1,
+            "unit": "x"
+          },
+          {
+            "name": "gaspatchio/100K-points",
+            "value": 27.429,
+            "unit": "seconds"
+          },
+          {
+            "name": "gaspatchio/100K-throughput",
+            "value": 3645.8,
+            "unit": "points/sec"
+          },
+          {
+            "name": "gaspatchio/100K-peak-memory",
+            "value": 4127,
+            "unit": "MB"
+          },
+          {
+            "name": "lifelib/100K-points",
+            "value": 28.488,
+            "unit": "seconds"
+          },
+          {
+            "name": "lifelib/100K-throughput",
+            "value": 3510.2,
+            "unit": "points/sec"
+          },
+          {
+            "name": "lifelib/100K-peak-memory",
+            "value": 8499.7,
+            "unit": "MB"
+          },
+          {
+            "name": "speedup/100K",
+            "value": 1.04,
             "unit": "x"
           }
         ]
