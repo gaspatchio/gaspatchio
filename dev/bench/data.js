@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798759711781,
+  "lastUpdate": 1798767558546,
   "repoUrl": "https://github.com/gaspatchio/gaspatchio",
   "entries": {
     "Rust Benchmarks": [
@@ -21481,6 +21481,222 @@ window.BENCHMARK_DATA = {
             "name": "realistic_vector/combined_model/hash_10000/10000",
             "value": 343948810,
             "range": "± 796690",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "1277725+mrmattwright@users.noreply.github.com",
+            "name": "Matt Wright",
+            "username": "mrmattwright"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9539156d5a27ddf238b3612ede90098c08d0f6d9",
+          "message": "fix(tutorials): pay level-3 death and lapse claims on the mid-month account value (#326)\n\n* fix(tutorials): pay level-3 death and lapse claims on the mid-month account value\n\nInvestment income already credits half a month to policies that die or lapse\nduring the month, but their claims were paid on the account value at the start\nof it, so that income was earned and never paid out. Claims now use\nav_pp_mid_mth, as steps 03 to 06 already do.\n\nThe base model now matches lifelib's CashValue_ME for each of its four\npolicies, and a test holds it there. pv_net_cf for the four falls from\n1,514,025 to 1,498,512; only claims and net cashflow move.\n\n* docs(changelog): add the PR number to the level-3 claims entry",
+          "timestamp": "2027-01-01T14:32:24+13:00",
+          "tree_id": "d75cb761826d6fa9c2563d990c0b7dac2c925f90",
+          "url": "https://github.com/gaspatchio/gaspatchio/commit/9539156d5a27ddf238b3612ede90098c08d0f6d9"
+        },
+        "date": 1798767555813,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "assumption_table_lookup_1k/mortality_assumption_table_lookup_1k",
+            "value": 25770010,
+            "range": "± 278857",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "assumption_table_vector_lookup_1k/mortality_assumption_table_vector_lookup_1k",
+            "value": 25615383,
+            "range": "± 917387",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/hash_lookup_1k",
+            "value": 25351032,
+            "range": "± 902134",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hash_vs_array_1k/array_lookup_1k",
+            "value": 2664431,
+            "range": "± 128622",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/hash_vector_lookup_1k",
+            "value": 25409621,
+            "range": "± 392757",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "vector_hash_vs_array_1k/array_vector_lookup_1k",
+            "value": 2610245,
+            "range": "± 205563",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/hash/1000",
+            "value": 24997056,
+            "range": "± 1181288",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "lookup_scaling/array/1000",
+            "value": 2561074,
+            "range": "± 135767",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_1000/1000",
+            "value": 287181,
+            "range": "± 5172",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_1000/1000",
+            "value": 7592451,
+            "range": "± 100971",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/array_10000/10000",
+            "value": 13972775,
+            "range": "± 434274",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/mortality_select/hash_10000/10000",
+            "value": 76375750,
+            "range": "± 1057117",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_1000/1000",
+            "value": 199407,
+            "range": "± 9236",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_1000/1000",
+            "value": 4403908,
+            "range": "± 33650",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/array_10000/10000",
+            "value": 3048981,
+            "range": "± 268864",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates/hash_10000/10000",
+            "value": 46026316,
+            "range": "± 1195843",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_1000/1000",
+            "value": 442555,
+            "range": "± 11098",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_1000/1000",
+            "value": 3966070,
+            "range": "± 41710",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/array_10000/10000",
+            "value": 5467734,
+            "range": "± 305436",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/lapse_rates_nullable/hash_10000/10000",
+            "value": 40245241,
+            "range": "± 770754",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_1000/1000",
+            "value": 194309,
+            "range": "± 5125",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_1000/1000",
+            "value": 4347689,
+            "range": "± 110274",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/array_10000/10000",
+            "value": 2292732,
+            "range": "± 89867",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/surrender_charges/hash_10000/10000",
+            "value": 46399463,
+            "range": "± 739646",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_1000/1000",
+            "value": 252202,
+            "range": "± 3389",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_1000/1000",
+            "value": 4911987,
+            "range": "± 130477",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/array_10000/10000",
+            "value": 4139481,
+            "range": "± 208092",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/risk_free_rates/hash_10000/10000",
+            "value": 49590206,
+            "range": "± 609131",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_1000/1000",
+            "value": 931006,
+            "range": "± 19309",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_1000/1000",
+            "value": 20938147,
+            "range": "± 317844",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/array_10000/10000",
+            "value": 34987105,
+            "range": "± 1862963",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "realistic_vector/combined_model/hash_10000/10000",
+            "value": 229019202,
+            "range": "± 3122530",
             "unit": "ns/iter"
           }
         ]
