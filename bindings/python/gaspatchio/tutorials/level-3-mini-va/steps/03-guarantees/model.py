@@ -9,7 +9,6 @@ Adds GMDB/GMAB guarantee logic and surrender charges to claims.
 
 Delta from Step 02:
   - SECTION 1: loads surrender_charges table; model points have guarantee flags
-  - SECTION 5: added av_pp_mid_mth for claims timing
   - SECTION 7: rewritten with nested when/then for GMDB/GMAB + surrender charges
   - All other sections: UNCHANGED
 """
@@ -178,7 +177,7 @@ def main(af: ActuarialFrame) -> ActuarialFrame:
     af.av_pp_after_fee = af.av_pp - af.maint_fee_pp
     af.inv_income_pp = af.inv_return_mth * af.av_pp_after_fee
 
-    # NEW: Mid-month account value (used for claims — assumes decrement at mid-period)
+    # Mid-month account value (used for claims — assumes decrement at mid-period)
     af.av_pp_mid_mth = af.av_pp_after_fee + 0.5 * af.inv_income_pp
 
     # =====================================================================

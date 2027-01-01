@@ -14,6 +14,15 @@
   the same fault: add `pols_maturity` back to `pols_if` in `inv_income` and
   `av_total`, as the tutorials now do with `pols_if_bef_mat`. (#322)
 
+- The `level-3` tutorial and its typed version pay death and lapse claims on the
+  mid-month account value, `av_pp_mid_mth`. They paid them on the account value
+  at the start of the month, while crediting those policies with half a month of
+  investment income that no claim paid out. The base model now matches lifelib's
+  `CashValue_ME`, given the same inputs, for each of its four policies, and a
+  test holds it there. For the four together, `pv_net_cf` falls from 1,514,025
+  to 1,498,512; only claims and net cashflow move. Steps 03 to 06 of `level-3`
+  already did this, so their numbers stay the same. (#326)
+
 - `gspio grade --audit` can pass a model whose values leave the frame and come
   back through `ActuarialFrame(values, continue_from=af)`, or that assigns a
   Series. Check 1 answered "could not be checked" for any such model, because
